@@ -14,7 +14,7 @@ from PHX.PHPP.phpp_model import verification_data
 
 def _verification_shape() -> shape_model.Verification:
     shape_path = Path(__file__).resolve().parents[3] / "PHX" / "PHPP" / "phpp_localization" / "EN_10_6.json"
-    with open(shape_path) as shape_file:
+    with open(shape_path, encoding="utf-8") as shape_file:
         return shape_model.Verification(**json.load(shape_file)["VERIFICATION"])
 
 

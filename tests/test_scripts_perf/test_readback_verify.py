@@ -326,7 +326,7 @@ def test_compare_reports_missing_keys_and_mismatches():
 def test_default_spec_file_is_valid():
     import json
 
-    spec = json.loads(readback_verify.DEFAULT_SPEC.read_text())["entries"]
+    spec = json.loads(readback_verify.DEFAULT_SPEC.read_text(encoding="utf-8"))["entries"]
     assert len(spec) > 10
     names = [entry["name"] for entry in spec]
     assert len(names) == len(set(names)), "spec entry names must be unique"

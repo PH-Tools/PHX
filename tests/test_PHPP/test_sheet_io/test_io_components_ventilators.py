@@ -93,7 +93,7 @@ def connect(_extra_components: dict | None = None) -> tuple[FakeXLFramework, XLC
     The sheet list and base seed come from the replay fixture so that
     'PHPPConnection' can initialize (it reads the 'Data' and 'Areas' sheets).
     """
-    fixture = json.loads(REPLAY_FIXTURE.read_text())
+    fixture = json.loads(REPLAY_FIXTURE.read_text(encoding="utf-8"))
     seed = dict(fixture["seed"])
     seed["Components"] = {**PRISTINE_VENTILATOR_BLOCK, **(_extra_components or {})}
     seed["Addl vent"] = dict(PRISTINE_VENT_UNIT_BLOCK)

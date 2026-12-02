@@ -33,7 +33,7 @@ def _school_xml_variant(
     zone_area: str = '<FloorAreaUtilizationZone unit="m²">50.0</FloorAreaUtilizationZone>',
 ) -> Path:
     """Write a copy of School.xml with the ventilation rooms re-named and areas filled in."""
-    src = SOURCE_XML_FILE.read_text()
+    src = SOURCE_XML_FILE.read_text(encoding="utf-8")
     src = src.replace('<FloorAreaUtilizationZone unit="m²" />', zone_area)
     src = src.replace('<AreaRoom unit="m²" />', room_area)
 
@@ -44,7 +44,7 @@ def _school_xml_variant(
         renamed = renamed.replace(f"<Name>{old}</Name>", f"<Name>{new}</Name>")
 
     target = tmp_path / "school_variant.xml"
-    target.write_text(src[: rooms_block.start()] + renamed + src[rooms_block.end() :])
+    target.write_text(src[: rooms_block.start()] + renamed + src[rooms_block.end() :], encoding="utf-8")
     return target
 
 

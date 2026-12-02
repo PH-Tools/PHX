@@ -58,7 +58,7 @@ def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
     assert len(variant["geom"]["lPoly"]) > 0
 
     # -- Load and compare with reference (structural comparison)
-    with open(metr_json_file) as f:
+    with open(metr_json_file, encoding="utf-8") as f:
         ref = json.load(f)
 
     # -- Compare top-level keys (our output should have all keys the reference has,
