@@ -1,0 +1,323 @@
+# Refactor: optional dependencies (lean default install, `phpp` / `wufi` / `all` extras, `honeybee-ph` import guards)
+
+**Issue:** [#157](https://github.com/PH-Tools/PHX/issues/157)
+
+**Status:** Scoped (2026-12-04). Part A design decided; Part B awaiting a go decision. Nothing
+implemented, implementation not authorized.
+**Date:** 2026-12-04
+**Author:** Ed May + Claude
+**Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
+before the PHX release; `openph-workspace` and `ph-composer-skp` follow it.
+**Absorbs:** [#110](https://github.com/PH-Tools/PHX/issues/110) (optional `honeybee-ph`), merged into #157 on
+2026-12-04 and closed. It is Part B here, see §7.
+
+---
+
+## 1. Decision (Part A: extras)
+
+`pip install PHX` installs only what the HBJSON → METr / WUFI XML / PPP conversion needs. The
+Excel and WUFI-import libraries move to extras.
+
+| Install | Adds | Unlocks |
+|---|---|---|
+| `PHX` | `honeybee-core`, `honeybee-energy`, `honeybee-ph`, `PH-units`, `pydantic>=2.0` | HBJSON → PHX model → METr JSON, WUFI XML, PPP |
+| `PHX[phpp]` | `xlwings`, `openpyxl` | Writing to an open PHPP (`PHX.PHPP`, `hbjson_to_phpp.py`) and reading a closed PHPP (`PHX.from_PHPP`) |
+| `PHX[wufi]` | `lxml` | **Reading** a WUFI XML (`PHX.from_WUFI_XML`). Writing WUFI XML needs no extra |
+| `PHX[all]` | all three | Everything. This is what Grasshopper installs |
+
+`rich` leaves the project altogether (Ed, 2026-12-04): its one use is replaced by the builtin
+`print` (§3.2).
+
+`pydantic` stays in the base list. `PHX.PHPP` and `PHX.from_WUFI_XML` both import it, and any
+resolved install already has it through `honeybee-core` → `honeybee-schema` →
+`pydantic-openapi-helper` → `pydantic~=2.0`.
+
+Why the motivating consumer needs this: `ph-composer-skp` runs PHX inside Pyodide to turn its own
+HBJSON into a METr model, under a payload budget, and that path never touches Excel. The issue says
+`xlwings` has no wheel for that environment. PyPI lists a `py3-none-any` wheel for `xlwings` 0.37.16
+(2026-12-04); nothing was tested in Pyodide. Either way the METr path has no use for it. In the
+clean macOS install `xlwings` was 2.0 MB and
+pulled in the compiled `appscript` and `psutil`.
+
+### Routes considered and dropped
+
+| Route | Why not |
+|---|---|
+| Subtracting extra (`PHX[no-excel]`) | Extras can only add dependencies |
+| Default extras (PEP 771) | Exactly the wanted behaviour, but still a Draft; installers that predate it skip the defaults |
+| Platform marker (`xlwings; sys_platform != 'emscripten'`) | Zero downstream change, but lean by platform only, and unverified in Pyodide |
+| Second distribution (`phx-core`) | Ruled out by Ed, 2026-12-04 |
+
+## 2. Evidence
+
+**Tested** (PHX 1.59.4, 2026-12-04):
+
+- A full conversion of `tests/reference_files/from_grasshopper_tests/hbjson/Multi_Room_Complete.hbjson`
+  to METr JSON, and separately to WUFI XML, leaves none of `xlwings`, `openpyxl`, `rich`, `lxml`,
+  `pydantic` in `sys.modules`. Importing every `PHX.to_PPP` module loads none either.
+- Importing `PHX.PHPP.phpp_app` loads `pydantic` only. Importing `PHX.from_WUFI_XML` loads
+  `pydantic`, `lxml` and `rich`. Importing `PHX.from_PHPP` loads `openpyxl`.
+- On a clean `pip install PHX`, `import PHX.from_PHPP` fails with
+  `ModuleNotFoundError: No module named 'openpyxl'`. It is only in the `dev` extra today. The
+  `phpp` extra closes this gap.
+- `pip install 'PHX[all]>=1.59.4'` against today's release exits 0 with
+  `WARNING: phx 1.59.4 does not provide the extra 'all'` (pip 26.3). The installer can therefore
+  ask for `PHX[all]` before PHX defines it.
+
+**Read, not run:**
+
+- `xlwings` is imported at one line in the whole package, `PHX/hbjson_to_phpp.py:82`, inside
+  `if __name__ == "__main__":`. `PHX/xl` and `PHX/PHPP` receive the framework by injection. The
+  issue text says it is imported under `PHX/xl/` and `PHX/PHPP/`; it is not.
+- Direct imports of the other libraries: `openpyxl` in `PHX/from_PHPP/xl_openpyxl.py:18`; `lxml`
+  in `PHX/from_WUFI_XML/read_WUFI_XML_file.py:9`; `rich` in `PHX/from_WUFI_XML/phx_schemas.py:12`
+  (`from rich import print`, used once at line 1661); `pydantic` in
+  `PHX/PHPP/phpp_localization/shape_model.py:7` and two `from_WUFI_XML` modules.
+- No test imports `xlwings` (the xl tests use `tests/test_xl_replay/fake_xl_framework.py`).
+  `scripts/perf/*` does.
+- `PHX/run.py` raises `Exception(stderr)` when a subprocess writes to stderr, so an `ImportError`
+  message raised in `hbjson_to_phpp.py` reaches the Grasshopper component.
+
+## 3. Changes in PHX
+
+### 3.1 `pyproject.toml`
+
+```toml
+dependencies = [
+    "honeybee-core>=1.64.9",
+    "honeybee-energy>=1.116.103",
+    "honeybee-ph>=1.33.68",
+    "pydantic>=2.0",
+    "PH-units>=1.5.26",
+]
+
+[project.optional-dependencies]
+phpp = ["xlwings", "openpyxl"]
+wufi = ["lxml"]
+all = ["xlwings", "openpyxl", "lxml"]
+dev = [
+    "black==26.5.1",
+    "coverage",
+    "isort==8.0.1",
+    "pytest",
+    "pytest-cov",
+    "xlwings",
+    "openpyxl",
+    "lxml",
+]
+```
+
+`all` and `dev` list the packages explicitly, not as `PHX[phpp,wufi]`, so nothing depends on a
+self-referencing extra resolving. Regenerate `uv.lock` (`uv lock`); the `bumpversion` search
+pattern for `uv.lock` is unaffected.
+
+### 3.2 Import guards
+
+Each direct import of an optional library raises an `ImportError` that names the extra.
+
+| Site | Library | Message names |
+|---|---|---|
+| `PHX/hbjson_to_phpp.py:82` | `xlwings` | `PHX[phpp]`, and "re-run the current Honeybee-PH installer" for a Grasshopper user |
+| `PHX/from_PHPP/xl_openpyxl.py:18` | `openpyxl` | `PHX[phpp]` |
+| `PHX/from_WUFI_XML/read_WUFI_XML_file.py:9` | `lxml` | `PHX[wufi]` |
+
+`rich` gets no guard because it is removed: delete `from rich import print` at
+`PHX/from_WUFI_XML/phx_schemas.py:12` so the one call at line 1661 uses the builtin, and delete the
+`"**/phx_schemas.py" = ["A004"]` per-file ignore in `pyproject.toml` that existed for that import.
+No test or script imports `rich`, so it leaves `dev` too.
+
+`PHX/xl` and `PHX/PHPP` need no guard: they import neither `xlwings` nor `openpyxl`. Nothing about
+how cells are written changes, so the `tests/test_xl_replay/` golden state is untouched.
+
+### 3.3 Tests
+
+- One test runs the HBJSON → METr JSON and HBJSON → WUFI XML conversions in a subprocess and
+  asserts none of `xlwings`, `openpyxl`, `lxml`, `pydantic` are in `sys.modules`
+  afterwards. A subprocess is required because the test session has already loaded them. This is
+  ph-composer's S1 test.
+- One test per guard: with the library hidden, the import raises `ImportError` naming the extra.
+
+### 3.4 CI (`.github/workflows/ci.yml`)
+
+- The existing `test` and `lint` jobs keep `pip install '.[dev]'`.
+- New job `bare-install`: `pip install .` with no extras, assert the three libraries are **not**
+  importable, then convert one fixture HBJSON to METr JSON. This is what keeps the split true.
+- The same job then installs `'.[phpp]'` plus `pytest`, imports `PHX.from_PHPP` and runs
+  `tests/test_from_PHPP`. Today's check of that import ran with `lxml` present, so `phpp` alone is
+  unproven until this step exists.
+- `bump-and-release` adds `bare-install` to `needs`.
+
+### 3.5 Docs
+
+- `docs/getting-started.md:39` and `docs/index.md:20` both say `pip install PHX`: give the four
+  install spellings and what each unlocks. `ph-docs/src/content/docs/phx/index.md:20` carries the
+  same line; confirm it re-syncs from `docs/` and is not edited by hand.
+- `context/PRD.md:15` names `hbjson_to_phpp.py` beside a bare `pip install PHX`.
+- `context/TECH_STACK.md` Dependencies: base list versus extras.
+- `context/PRD.md` or `context/ARCHITECTURE.md`: one line stating the rule that the
+  `from_HBJSON` → `model` → `to_METr_JSON` / `to_WUFI_XML` / `to_PPP` path imports no optional
+  library, with a pointer to the test that enforces it.
+
+### 3.6 Release
+
+A `pyproject.toml` change is a shippable push and auto-releases. Label the PR `bump:minor`
+(1.60.0): a bare install loses three packages it has today (`xlwings`, `lxml`, `rich`; `openpyxl`
+was never in it), which is a breaking change for anyone relying on them arriving transitively.
+
+## 4. Changes outside PHX
+
+### 4.1 `honeybee_grasshopper_ph` (required before the PHX release)
+
+The installer's requirements panel lists `plotly`, `ladybug-rhino`, `honeybee-ph`, `PHX>=1.57.7`
+and `PH-units`. The installer text promises `xlwings` but the panel has no line for it; PHX is the route found
+for it. A `PHX[all]` line breaks three places: the installer's dist-info check and the two
+release scripts. The panel line and `requirements.txt` are the plain edits that follow. Each
+breakage was confirmed 2026-12-04 by calling the function on `PHX[all]>=1.59.4` (the installer's
+two functions extracted from the `.ghx` and run against a clean venv holding PHX 1.59.4); neither
+script was run end to end:
+
+| File | Today | Change |
+|---|---|---|
+| `hbph_installer.ghx`, `pip_install()` | Derives the folder name from the requirement name, so `PHX[all]` looks for `phx[all]-*.dist-info` and reports a failed install | Strip the `[...]` part before deriving the folder name |
+| `hbph_installer.ghx`, requirements panel | `PHX>=1.57.7` | `PHX[all]>=<version>` |
+| `scripts/update_installer_ghx.py` | Matches a line by `startswith("phx")` and rewrites it as `PHX>=<version>`, dropping the extra on every release | Preserve the extras when rewriting |
+| `scripts/update_requirements.py` | Regex `^PHX\s*([><=!~]+)` does not match `PHX[all]>=`, so the pin silently stops updating | Allow an optional `[...]` after the name, and preserve it |
+| `requirements.txt` | `PHX>=1.57.7` | `PHX[all]>=<version>` |
+
+Grasshopper does not need `[wufi]` to export WUFI XML: that path loads none of the optional
+libraries, and no Grasshopper code imports `PHX.from_WUFI_XML`. `[all]` is still the right line,
+because it keeps the installer correct if another extra is added later.
+
+`honeybee_grasshopper_ph_plus` is installed by the same installer and has four scripts that run in
+the Ladybug Tools Python with `from rich import print`:
+`honeybee_ph_plus_rhino/phpp/read_phpp_data_room_ventilation.py`, `read_phpp_data_climate.py`,
+`read_phpp_data_variants.py` and `phpp/bt_web/process_phpp_csv_data.py`. The installer copies that
+repo from GitHub into the Ladybug Tools site-packages, and its requirements panel does not list
+`rich`, so PHX is the only route found for it. That is not proof: the same scripts import `pandas`,
+which is in neither the panel, PHX's dependencies nor `plotly`'s, so that Python gets packages some
+other way that was not traced. If PHX is the only route, these fail on a fresh install once `rich`
+leaves PHX (§1), even with `PHX[all]`. None uses rich markup: delete the four imports so they use
+the builtin `print`, which is harmless either way. The first three also import `xlwings`,
+`PHX.PHPP` and `PHX.xl`, which `PHX[all]` covers. Ship this before the PHX release.
+
+Verify with a fresh install on macOS and on Windows. On Windows the installer runs pip with
+`shell=True`, and the requirement string contains `>`; how `cmd.exe` treats that is untested here
+and predates this change.
+
+### 4.2 `openph-workspace`
+
+`tools/write_native_reference_phpp.py` and `tools/set_surface_resistance_selectors.py` import
+`xlwings` or `PHX.xl`, and the workspace gets `xlwings` only through its editable `phx`
+dependency. Change `phx>=1.56.53` to `phx[phpp]>=1.60.0` (read, not run).
+
+### 4.3 `ph-composer-skp`
+
+- `planning/features/unscheduled/metr-export/DECISIONS.md` DM-06 and `PLAN.md` S1 say five
+  libraries move to extras, including `pydantic`. The decision here is three to extras (`xlwings`,
+  `openpyxl`, `lxml`), `rich` removed, and `pydantic` in the base list. Both rows need that
+  correction.
+- This costs the runtime nothing: `src/ph_composer/html/runtime/runtime.js:211-216` unzips the
+  wheels named in the manifest's `wheel_order` and puts them on `sys.path`. It never reads a
+  wheel's dependency metadata, which is also why the shipped `honeybee-core` wheel works without
+  `honeybee-schema`.
+- `tools/runtime/vendor.py` has no dependency-metadata check either (grep for `Requires-Dist`,
+  `METADATA`, `importlib.metadata`: no hits).
+- Its plan cites "PHX#157" as stage S1. Since the merge that means Part A of #157; the issue
+  stays open afterwards for Part B.
+- S2 as planned: pin the released PHX wheel in `vendor/wheels/` and the manifest, move the `phx`
+  dependency group to the same version, re-measure the payload.
+
+### 4.4 No change needed
+
+| Repo | Why |
+|---|---|
+| `CarbonCheck` | Pins `PHX==1.39.1` with its own `xlwings`, `lxml` and `rich` pins. Use `PHX[all]` when it next bumps PHX; it is the only downstream user of `PHX.from_WUFI_XML` |
+| `PH_Baseliner` | `PHX>=1.40.0`. Imports `PHX.xl` and `PHX.PHPP`, which need only `pydantic`; the caller supplies the `xlwings` connection |
+| `ph-navigator` | Pins `PHX==1.55.0` and uses `PHX.from_HBJSON` only. Its image drops `xlwings`, `lxml` and `rich` when it next bumps |
+
+## 5. Sequence
+
+1. **`honeybee_grasshopper_ph`:** installer fix, `PHX[all]` panel line, both scripts,
+   `requirements.txt`. **`honeybee_grasshopper_ph_plus`:** the four `rich` imports. Release both.
+   Safe ahead of PHX because pip only warns on an unknown extra.
+2. **PHX:** Part A, one PR, `bump:minor` → 1.60.0. The PR says `Part of #157`, not `Closes #157`.
+3. **`honeybee_grasshopper_ph`:** the normal release workflow raises the pin to 1.60.0.
+4. **`openph-workspace`:** `phx[phpp]`.
+5. **`ph-composer-skp`:** correct DM-06 and S1, then S2.
+
+## 6. Accepted risk
+
+An installer file downloaded before step 1, run on a machine with no previous install, installs
+PHX 1.60+ without `xlwings`. "Write to PHPP" then fails with the guard message from §3.2. Nothing
+closes this: the old panel asks for `PHX>=1.57.7` with no upper bound. Existing installs that
+upgrade keep `xlwings`, because pip does not remove a package that a newer release stops
+requiring.
+
+## 7. Part B: `honeybee-ph` import guards (absorbed from #110)
+
+Let a caller build a "bare" PHX model (geometry and assemblies only, no HVAC, no certification
+data) when `honeybee-ph` is not importable, instead of hitting an `ImportError`. Requested by
+Ladybug Tools for Pollination. #110 was the sole record of this; it was merged into #157 on
+2026-12-04 and its scope is carried here unchanged.
+
+**Decided (Ed, 2026-12-04): no dependency-metadata change.** Pollination does not need
+`pip install PHX` to skip `honeybee-ph`. It stays in the base list, so Part B is import guards
+only and does not touch Part A's definition of "base". The one `honeybee-ph` distribution ships
+`honeybee_ph`, `honeybee_energy_ph`, `honeybee_phhvac`, `honeybee_ph_utils` and
+`honeybee_ph_standards`.
+
+**To weigh at the go decision:** a resolved install always has `honeybee-ph`, so the guards only
+help an environment built without dependency resolution (`--no-deps`, a vendored set).
+
+**State:** Scoped 2026-04-02, nothing landed (no `HAS_PH` in `PHX/`, re-checked 2026-12-04).
+Awaiting a go decision: this is an API-surface commitment, not only a refactor.
+
+**Scope as measured 2026-04-02 (re-measure before implementing):**
+
+- 29 module-level imports from the three PH packages across 10 files in `PHX/from_HBJSON/`.
+- About 54 runtime `.properties.ph` accesses across 6 files.
+
+**Approach as drafted:**
+
+- Conditional imports behind a `HAS_PH` flag in `PHX/from_HBJSON/_type_utils.py`.
+- Guard at two levels: `create_project.py` (entry) and `create_variant.from_hb_room()`, where one
+  `if` skips 15 PH-only `add_*` calls.
+- `cleanup.py` already wraps the PH imports in `try`/`except`; change the re-raise to set the flag.
+- `create_building.py:389` already models the pattern with `getattr(..., "ph", None)`.
+
+**Relation to Part A:**
+
+- No code overlap. Part B touches `PHX/from_HBJSON/` only; Part A touches none of it.
+- Part A ships on its own PR. That PR says `Part of #157`, not `Closes #157`, so the issue stays
+  open for Part B.
+- `PHX/from_WUFI_XML/wufi_file_schema.py:9` imports `honeybee_ph_standards`, so the WUFI importer
+  is outside Part B's "bare" path.
+- Part B reuses Part A's guard-message pattern. A CI job that runs with `honeybee-ph` uninstalled
+  would be its equivalent of `bare-install`.
+
+## 8. Decisions and open questions
+
+Decided by Ed, 2026-12-04:
+
+| Question | Decision |
+|---|---|
+| Drop `rich` or make it optional | Drop it. `wufi = ["lxml"]` |
+| The name `wufi` (it covers reading WUFI XML only) | Keep `wufi`. The docs state plainly that writing needs no extra |
+| Does #110 move `honeybee-ph` out of the base list | No. Import guards only (§7) |
+| #157 and #110 | Merged into #157; #110 closed |
+
+Open:
+
+1. **Go decision for Part B.**
+
+## 9. Acceptance
+
+- `pip install PHX` installs none of `xlwings`, `openpyxl`, `lxml`, and converts a fixture
+  HBJSON to METr JSON (the `bare-install` CI job).
+- `pip install "PHX[all]"` installs today's set plus `openpyxl` and minus `rich`;
+  `python -m pytest tests/` passes unchanged.
+- `import PHX.from_PHPP` works on `pip install "PHX[phpp]"` alone, and `tests/test_from_PHPP`
+  passes there (the `phpp-only` CI step).
+- Calling a PHPP or WUFI-import path without its extra raises an `ImportError` naming the extra.
+- `rich` appears nowhere in `pyproject.toml` or `PHX/`.
+- A fresh Grasshopper install from the updated installer writes to a PHPP, on macOS and Windows.
