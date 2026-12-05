@@ -2,9 +2,9 @@
 
 **Issue:** [#157](https://github.com/PH-Tools/PHX/issues/157)
 
-**Status:** Part A (PHX side, §3): Implemented on branch `refactor/optional-dependency-extras-part-a`
-(2026-12-04), PR open, merge held until §5 step 1 releases. Part B (§7): awaiting a go decision.
-This packet is tracked in git (commit `4fed47f`).
+**Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04); §5 steps 1 to 4 and the
+docs half of step 5 are merged. Owed: the fresh Grasshopper install on macOS and Windows (§9, last
+row). Part B (§7): Scoped, awaiting a go decision. Delivery record in §10.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -322,3 +322,47 @@ Open:
 - Calling a PHPP or WUFI-import path without its extra raises an `ImportError` naming the extra.
 - `rich` appears nowhere in `pyproject.toml` or `PHX/`.
 - A fresh Grasshopper install from the updated installer writes to a PHPP, on macOS and Windows.
+
+## 10. Part A delivery record (2026-12-04)
+
+| Step (§5) | Repo | PR | Result |
+|---|---|---|---|
+| 1 | `honeybee_grasshopper_ph` | [#102](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/102) | Merged; released as Honeybee-PH v1.44.1. The released `hbph_installer.ghx` asks for `PHX[all]>=1.59.4` |
+| 1 | `honeybee_grasshopper_ph_plus` | [#12](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/pull/12) | Merged; released as Honeybee-PH+ v1.9.1 |
+| 2 | `PHX` | [#180](https://github.com/PH-Tools/PHX/pull/180) | Merged with a merge commit and the `bump:minor` label; PHX 1.60.0 on PyPI |
+| 3 | `honeybee_grasshopper_ph` | none (release workflow) | Honeybee-PH v1.44.2 released, **pin not raised**: still `PHX[all]>=1.59.4` (see below) |
+| 4 | `openph-workspace` | [#24](https://github.com/Open-PH/openph-workspace/pull/24) | Merged: `phx[phpp]>=1.60.0`, `uv.lock` regenerated |
+| 5 | `ph-composer-skp` | [#667](https://github.com/ph-composer/ph-composer-skp/pull/667) | DM-06 and S1 corrected. S2 (pin the wheel, re-measure the payload) belongs to that repo's METr-export packet and was not started |
+
+**Checked against the published wheel** (clean Python 3.10 venvs, macOS):
+
+- `pip install PHX==1.60.0`: none of `xlwings`, `openpyxl`, `lxml`, `rich` importable. `import PHX.from_PHPP`,
+  importing `PHX.from_WUFI_XML.read_WUFI_XML_file` and running `PHX/hbjson_to_phpp.py` each raise an
+  `ImportError` that names the extra.
+- `pip install 'PHX[all]==1.60.0'`: `xlwings`, `openpyxl` and `lxml` present, `rich` absent; both
+  import paths load.
+
+**Where delivery departed from this plan:**
+
+- §4.1 said none of the four `honeybee_grasshopper_ph_plus` scripts used rich markup. Three did, for one
+  `[bold green]` message each. That message is now plain text.
+- §5 step 3 did not raise the pin. The release workflow read PyPI's JSON API about a minute after the
+  1.60.0 upload and got 1.59.4. A fresh install still resolves `PHX[all]` to 1.60.0, and the next
+  Honeybee-PH release raises the pin on its own.
+- The lean-path test (`tests/test_optional_dependencies.py`) also builds PPP and also asserts `rich` is
+  not loaded.
+- The `phpp`-only CI step is two steps: the import check runs outside the checkout against the
+  installed wheel, the tests run from the checkout.
+- On macOS `xlwings` depends on `appscript`, which depends on `lxml`, so `PHX[phpp]` brings `lxml`
+  there. `phpp` without `lxml` is proven on Linux (CI) only.
+- PHX's CI reads a PR's labels only from a `Merge pull request` commit, so a squash merge would have
+  released a patch. #180 was merged with a merge commit.
+
+**Follow-ups filed, not fixed** (both predate this work, both in `hbph_installer.ghx`):
+
+- [honeybee_grasshopper_ph#103](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/103): the
+  installer never reads pip's exit status, so a failed extra can be reported as success when PHX itself
+  is already installed.
+- [honeybee_grasshopper_ph#104](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/104): on
+  Windows a requirement containing `>` goes through `cmd.exe` unquoted. Read from code, not run. The
+  Windows half of the fresh-install check owed above is where this gets answered.
