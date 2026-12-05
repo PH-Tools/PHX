@@ -2,9 +2,10 @@
 
 **Issue:** [#157](https://github.com/PH-Tools/PHX/issues/157)
 
-**Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04); §5 steps 1 to 4 and the
-docs half of step 5 are merged. Owed: the fresh Grasshopper install on macOS and Windows (§9, last
-row). Part B (§7): Scoped, awaiting a go decision. Delivery record in §10.
+**Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04). §5 steps 1, 2 and 4 and
+the docs half of step 5 are merged; step 3 ran but left the installer pin at `PHX[all]>=1.59.4`
+(§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Part B (§7): Scoped,
+awaiting a go decision. Delivery record in §10.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -332,7 +333,7 @@ Open:
 | 2 | `PHX` | [#180](https://github.com/PH-Tools/PHX/pull/180) | Merged with a merge commit and the `bump:minor` label; PHX 1.60.0 on PyPI |
 | 3 | `honeybee_grasshopper_ph` | none (release workflow) | Honeybee-PH v1.44.2 released, **pin not raised**: still `PHX[all]>=1.59.4` (see below) |
 | 4 | `openph-workspace` | [#24](https://github.com/Open-PH/openph-workspace/pull/24) | Merged: `phx[phpp]>=1.60.0`, `uv.lock` regenerated |
-| 5 | `ph-composer-skp` | [#667](https://github.com/ph-composer/ph-composer-skp/pull/667) | DM-06 and S1 corrected. S2 (pin the wheel, re-measure the payload) belongs to that repo's METr-export packet and was not started |
+| 5 | `ph-composer-skp` | [#667](https://github.com/ph-composer/ph-composer-skp/pull/667) | Merged: DM-06 and S1 corrected. S2 (pin the wheel, re-measure the payload) belongs to that repo's METr-export packet and was not started |
 
 **Checked against the published wheel** (clean Python 3.10 venvs, macOS):
 
@@ -340,7 +341,14 @@ Open:
   importing `PHX.from_WUFI_XML.read_WUFI_XML_file` and running `PHX/hbjson_to_phpp.py` each raise an
   `ImportError` that names the extra.
 - `pip install 'PHX[all]==1.60.0'`: `xlwings`, `openpyxl` and `lxml` present, `rich` absent; both
-  import paths load.
+  import paths load. With `pytest` added, `python -m pytest tests/` gives 1559 passed, 3 skipped,
+  1 deselected.
+
+**Other consumers, swept 2026-12-04:** every repo under `00_PH_Tools` was searched for imports of
+`rich`, `lxml`, `xlwings` and `openpyxl`. Outside the repos in the table, each hit declares the
+library itself (`PH_ADORB`: `rich`; `ph-navigator-v2`: `openpyxl`; `CarbonCheck`: its own pins against
+PHX 1.39.1) or uses `openpyxl`, which PHX never installed (`phx-phpp-bridge`, `PH-Demonstrator`).
+Nothing else needed a change.
 
 **Where delivery departed from this plan:**
 
