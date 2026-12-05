@@ -76,6 +76,15 @@ def _require_honeybee_ph_properties(hb_object: object, object_path: str) -> None
         raise MissingHoneybeePhPropertiesError(object_path)
 
 
+def _in_metres(hb_model: Model) -> Model:
+    """Return the model in metres: itself, or a converted copy so the caller's model is left as it was."""
+    if hb_model.units == "Meters":
+        return hb_model
+    metric_model = hb_model.duplicate()
+    metric_model.convert_to_units("Meters")
+    return metric_model
+
+
 def _from_honeybee_bare(
     hb_model: Model, group_components: bool, merge_faces: bool | float, missing_package: str
 ) -> PhxProject:
@@ -116,7 +125,8 @@ def from_honeybee(
     Arguments:
     ----------
         * hb_model (Model): Live Honeybee model, carrying honeybee-ph extensions
-            when honeybee-ph is importable.
+            when honeybee-ph is importable. A model in units other than Meters is
+            converted on a copy; the model passed in is not changed.
 
         * group_components (bool): Group components by assembly type.
             Default: True.
@@ -148,6 +158,8 @@ def from_honeybee(
         raise TypeError(
             "hb_model must be honeybee.model.Model; " f"got {input_type.__module__}.{input_type.__qualname__}"
         )
+
+    hb_model = _in_metres(hb_model)
 
     if missing_package := _missing_honeybee_ph_package():
         return _from_honeybee_bare(hb_model, group_components, merge_faces, missing_package)
