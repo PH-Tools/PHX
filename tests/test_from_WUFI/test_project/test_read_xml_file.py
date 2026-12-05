@@ -1,7 +1,7 @@
 import pathlib
 
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
-from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
+from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict, get_WUFI_xml_file_as_str
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model.project import PhxProject
 
@@ -42,3 +42,13 @@ def test_read_xml_and_convert_to_phx_project(reset_class_counters) -> None:
     phx_project = convert_WUFI_XML_to_PHX_project(wufi_xml_model)
 
     assert isinstance(phx_project, PhxProject)
+
+
+def test_read_utf8_xml_file_with_non_ascii_names(tmp_path) -> None:
+    # -- PHX writes WUFI-XML as UTF-8; it must not be read back with the OS locale encoding
+    name = "Wohnzimmer 客廳 20°C"
+    file_path = tmp_path / "non_ascii.xml"
+    file_path.write_text(
+        f'<?xml version="1.0" ?><WUFIplusProject><Name>{name}</Name></WUFIplusProject>', encoding="utf-8"
+    )
+    assert name in get_WUFI_xml_file_as_str(file_path)

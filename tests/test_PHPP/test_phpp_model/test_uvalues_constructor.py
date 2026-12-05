@@ -29,7 +29,7 @@ RSE_RANGE = "M11"
 def _make_shape() -> shape_model.UValues:
     """Load the real EN v10.6 shape so the column/offset data is correct."""
     json_path = Path(__file__).resolve().parents[3] / "PHX" / "PHPP" / "phpp_localization" / "EN_10_6.json"
-    data = json.loads(json_path.read_text())
+    data = json.loads(json_path.read_text(encoding="utf-8"))
     return shape_model.UValues(**data["UVALUES"])
 
 

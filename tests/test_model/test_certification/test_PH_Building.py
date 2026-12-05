@@ -38,5 +38,5 @@ assert JSON_PATHS, "no localization files found at {}".format(LOCALIZATION_DIR) 
 @pytest.mark.parametrize("json_path", sorted(Path("PHX/PHPP/phpp_localization").glob("*.json")))
 def test_ihg_options_cover_the_enum(json_path):
     enum_cls = IHG_ENUM_BY_VERSION[json_path.stem.split("_")[1]]
-    options = json.loads(json_path.read_text())["VERIFICATION"]["phi_building_ihg_type"]["options"]
+    options = json.loads(json_path.read_text(encoding="utf-8"))["VERIFICATION"]["phi_building_ihg_type"]["options"]
     assert {str(m.value) for m in enum_cls} == set(options)

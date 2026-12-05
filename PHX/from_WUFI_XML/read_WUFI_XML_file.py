@@ -125,7 +125,7 @@ def get_WUFI_xml_file_as_str(_file_address: pathlib.Path) -> str:
         str: The WUFI XML text, read in from the WUFI-XML file.
     """
 
-    with open(_file_address) as xml_file:
+    with open(_file_address, encoding="utf-8") as xml_file:
         data = xml_file.read()
     return data
 

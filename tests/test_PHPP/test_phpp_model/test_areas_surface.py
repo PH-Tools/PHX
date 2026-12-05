@@ -55,7 +55,7 @@ def _make_shape():
     from PHX.PHPP.phpp_localization import shape_model
 
     json_path = Path(__file__).resolve().parents[3] / "PHX" / "PHPP" / "phpp_localization" / "EN_10_6.json"
-    with open(json_path) as f:
+    with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
     return shape_model.Areas(**data["AREAS"])
 

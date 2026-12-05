@@ -70,7 +70,7 @@ def test_foundation_export_replay_matches_golden_cell_state(reset_class_counters
 
 
 def _assert_replay_matches_golden(_fixture_file: pathlib.Path, _hbjson_file: pathlib.Path) -> None:
-    fixture = json.loads(_fixture_file.read_text())
+    fixture = json.loads(_fixture_file.read_text(encoding="utf-8"))
 
     # -- Build the reference PhxProject (deterministic: counters are reset).
     hb_json_dict = read_HBJSON_file.read_hb_json_from_file(_hbjson_file)

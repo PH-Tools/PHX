@@ -57,7 +57,7 @@ def read_hb_json_from_file(_file_address: pathlib.Path) -> dict:
         logger.critical(e)
         raise e
 
-    with open(_file_address) as json_file:
+    with open(_file_address, encoding="utf-8") as json_file:
         data = json.load(json_file)
 
     if data.get("type", None) != "Model":
