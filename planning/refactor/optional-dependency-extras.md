@@ -4,8 +4,9 @@
 
 **Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04). §5 steps 1, 2 and 4 and
 the docs half of step 5 are merged; step 3 ran but left the installer pin at `PHX[all]>=1.59.4`
-(§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Part B (§7): Scoped,
-awaiting a go decision. Delivery record in §10.
+(§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Delivery record in §10.
+Part B (§7): In progress. Go given 2026-12-04; re-measured the same day, and the drafted approach
+did not survive (§7.1). Design proposed, two decisions open (§7.3). No package code written.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -271,8 +272,8 @@ only and does not touch Part A's definition of "base". The one `honeybee-ph` dis
 **To weigh at the go decision:** a resolved install always has `honeybee-ph`, so the guards only
 help an environment built without dependency resolution (`--no-deps`, a vendored set).
 
-**State:** Scoped 2026-04-02, nothing landed (no `HAS_PH` in `PHX/`, re-checked 2026-12-04).
-Awaiting a go decision: this is an API-surface commitment, not only a refactor.
+**State:** Go given by Ed, 2026-12-04. Re-measured the same day (§7.1); the approach drafted below
+is superseded by §7.2 once the two decisions in §7.3 are made. Nothing landed (no `HAS_PH` in `PHX/`).
 
 **Scope as measured 2026-04-02 (re-measure before implementing):**
 
@@ -297,6 +298,92 @@ Awaiting a go decision: this is an API-surface commitment, not only a refactor.
 - Part B reuses Part A's guard-message pattern. A CI job that runs with `honeybee-ph` uninstalled
   would be its equivalent of `bare-install`.
 
+### 7.1 Re-measure, 2026-12-04 (PHX 1.60.0)
+
+**Tested**, in a clean Python 3.10 venv holding `honeybee-core`, `honeybee-energy`, `pydantic`,
+`PH-units` and PHX 1.60.0 installed with `--no-deps` (so no `honeybee-ph`):
+
+- `PHX.model.project`, `PHX.to_METr_JSON.metr_builder`, `PHX.to_WUFI_XML.xml_builder`,
+  `PHX.to_PPP.ppp_builder` and `PHX.from_HBJSON.read_HBJSON_file` all import.
+- `import PHX.conversion` fails at `PHX/from_HBJSON/create_project.py:11`
+  (`No module named 'honeybee_ph'`). The converter is the only part of the lean path that needs it.
+- `Multi_Room_Complete.hbjson` loads through `honeybee.model.Model.from_dict`. The model, its rooms
+  and its materials have no `.properties.ph`; `.properties.energy` is there.
+- A PHX project built by hand (one variant; then one variant with a zone, an opaque assembly and one
+  wall component) is written by all three writers: METr JSON, WUFI XML and PPP. The writers need no
+  work for a model that carries no spaces, HVAC or certification data.
+
+**Read, not run:**
+
+- 29 module-level imports from the PH packages across 10 files in `PHX/from_HBJSON/` (unchanged
+  since April), and 67 `.properties.ph` accesses across 8 files, `PHX/conversion.py` among them.
+- Only 3 of the 19 modules in `PHX/from_HBJSON/` have `from __future__ import annotations`. The
+  rest name PH classes in signatures, so a guarded import alone ends in a `NameError` at import.
+  `create_building.py` and `create_variant.py` also test PH classes with `isinstance`.
+- `honeybee_ph_utils` ships in the same distribution and is not only "PH data":
+  `face_tools.group_hb_faces` and `polygon2d_tools.merge_lbt_face_polygons` do the face merging
+  (behind `_merge_faces` only), and `create_assemblies.py` and `create_building.py` import
+  `color`, `iso_10077_1` and `aperture_psi_install` at module level.
+- `PHX/from_HBJSON/create_geometry.py` imports nothing from the PH packages. It is the one
+  converter module a bare path can reuse as it stands.
+- No record of which output Pollination needs was found (this packet and #110 are the only
+  mentions in PH-Tools).
+
+**What this breaks in the drafted approach:**
+
+- **A public contract now says the opposite.** `PHX.conversion.from_honeybee` (added 2026-08-14,
+  #82; in `README.md`; two tests) raises `MissingHoneybeePhPropertiesError` when the model or a room
+  has no `properties.ph`, and tells the caller to load honeybee-ph. That is exactly the case in
+  which Part B wants a bare model. The April draft predates the facade.
+- **"One `if` skips 15 PH-only `add_*` calls" does not hold.** `create_variant.from_hb_room` reads
+  `properties.ph` before the first `add_*`, and the calls that are left (`add_building_from_hb_room`,
+  assemblies, rooms) read PH data throughout. Guarding the existing converter means touching all 10
+  files on the path every Grasshopper export runs, where each saved edit deploys into Rhino.
+
+### 7.2 Proposed design
+
+A **separate bare converter**, not guards threaded through the existing one.
+
+- New module in `PHX/from_HBJSON/` that imports only `honeybee`, `honeybee_energy`,
+  `ladybug_geometry`, `PHX.model` and `create_geometry`. The existing converter modules are not
+  edited, so the Grasshopper export path and its tests do not move.
+- `PHX.conversion` gains one new public function for the bare model, beside `from_honeybee`.
+  `from_honeybee` keeps its signature, its checks and `MissingHoneybeePhPropertiesError`.
+- The one edit to existing code: `PHX/conversion.py` imports `create_project` at module level, so
+  `import PHX.conversion` fails without honeybee-ph. That import moves inside `from_honeybee`.
+- The bare model holds: default project data; opaque assemblies from the honeybee-energy
+  constructions (layer thickness, conductivity, density, specific heat); window types from the
+  window constructions (U-factor, SHGC) with PHX's default frame; one variant; one zone per
+  Honeybee room with its volume and floor area; opaque and aperture components with geometry and
+  exposure from the boundary conditions; orphaned shades as shading components. Everything else
+  (spaces, HVAC, loads and schedules, climate, certification, foundations, thermal bridges) stays
+  at the PHX model defaults.
+- "Bare PHX model" gets an entry in `context/UBIQUITOUS_LANGUAGE.md` before any name is chosen.
+
+**Tests and CI:**
+
+- In the normal test session: the bare converter on the reference HBJSON gives one component per
+  exposed face and aperture, and each of the three writers accepts the result.
+- A new CI job, the Part B equivalent of `bare-install`: `pip install .`, `pip uninstall -y
+  honeybee-ph`, confirm `honeybee_ph` is not importable, convert the fixture with the bare
+  function and write METr JSON, WUFI XML and PPP. `bump-and-release` needs it.
+- `from_honeybee` without honeybee-ph raises an error that names the bare function.
+
+**Release:** an additive public function, so `bump:minor` (1.61.0), merged with a merge commit.
+The PR says `Closes #157` only if the Grasshopper fresh-install row (§9) has been ticked by then.
+
+**Docs:** docstrings in the `ph-docs` format, `docs/nav.yml`, the README example, and the
+`context/PRD.md` scope line.
+
+### 7.3 Open decisions (Ed)
+
+1. **Explicit or automatic.** Recommended: explicit. The caller asks for a bare model by calling
+   the new function, and `from_honeybee` keeps raising. The alternative is that `from_honeybee`
+   falls back to a bare model on its own when honeybee-ph is missing, which silently changes a
+   documented error into a model with no HVAC or certification data.
+2. **Separate converter or guards in the existing one.** Recommended: separate (§7.2). The
+   alternative is the April draft: a `HAS_PH` flag and guarded imports through the 10 files.
+
 ## 8. Decisions and open questions
 
 Decided by Ed, 2026-12-04:
@@ -308,9 +395,9 @@ Decided by Ed, 2026-12-04:
 | Does #110 move `honeybee-ph` out of the base list | No. Import guards only (§7) |
 | #157 and #110 | Merged into #157; #110 closed |
 
-Open:
+Decided by Ed, 2026-12-04 (later the same day): **go for Part B.**
 
-1. **Go decision for Part B.**
+Open: the two Part B design decisions in §7.3.
 
 ## 9. Acceptance
 
