@@ -3,6 +3,7 @@
 """Functions to build PHX-Variant from Honeybee Rooms"""
 
 import logging
+from collections.abc import Iterable
 
 logger = logging.getLogger()
 
@@ -724,7 +725,31 @@ def add_heat_pump_systems_from_hb_rooms(_variant: project.PhxVariant, _hb_room: 
 # --- Hot Water ---------------------------------------------------------------
 
 
-def add_shw_storage_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Room) -> None:
+def _hot_water_systems(_hb_room: room.Room, _spaceless_rooms: Iterable[room.Room] = ()) -> list:
+    """Return the PH hot-water systems serving a (merged) HB Room.
+
+    The systems are read from the host Room of each PH-Space. HB Rooms with no
+    PH-Spaces have no Space to reach them through after the Rooms are merged, so
+    their own hot-water systems are passed in separately as `_spaceless_rooms`.
+
+    Arguments:
+    ----------
+        * _hb_room (room.Room): The (merged) Honeybee Room.
+        * _spaceless_rooms (Iterable[room.Room]): Source Honeybee Rooms with no PH-Spaces.
+
+    Returns:
+    --------
+        * (list[PhHotWaterSystem]): One hot-water system per PH-Space, then one per Space-less Room.
+    """
+    room_prop_ph: RoomPhProperties = _hb_room.properties.ph
+    ph_hvacs = [get_ph_hvac_from_space(space) for space in room_prop_ph.spaces if space.host]
+    ph_hvacs += [getattr(rm.properties, "ph_hvac", None) for rm in _spaceless_rooms]
+    return [ph_hvac.hot_water_system for ph_hvac in ph_hvacs if ph_hvac and ph_hvac.hot_water_system]
+
+
+def add_shw_storage_from_hb_rooms(
+    _variant: project.PhxVariant, _hb_room: room.Room, _spaceless_rooms: Iterable[room.Room] = ()
+) -> None:
     """Add new Service Hot Water Equipment to the Variant based on the HB-Rooms.
 
     Arguments:
@@ -737,17 +762,9 @@ def add_shw_storage_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.R
         * None
     """
 
-    room_prop_ph: RoomPhProperties = _hb_room.properties.ph
-    for space in room_prop_ph.spaces:
-        if not space.host:
-            continue
-
-        host_room_prop_ph_hvac = get_ph_hvac_from_space(space)
-        if not host_room_prop_ph_hvac or not host_room_prop_ph_hvac.hot_water_system:
-            continue
-
+    for hot_water_system in _hot_water_systems(_hb_room, _spaceless_rooms):
         # -- Build the HW-Tank
-        for ph_hvac_hw_tank in host_room_prop_ph_hvac.hot_water_system.tanks:
+        for ph_hvac_hw_tank in hot_water_system.tanks:
             if not ph_hvac_hw_tank:
                 continue
 
@@ -762,7 +779,9 @@ def add_shw_storage_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.R
     return None
 
 
-def add_shw_heaters_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Room) -> None:
+def add_shw_heaters_from_hb_rooms(
+    _variant: project.PhxVariant, _hb_room: room.Room, _spaceless_rooms: Iterable[room.Room] = ()
+) -> None:
     """Add DHW heater devices from the HB Room's hot-water system to the PHX Variant.
 
     Arguments:
@@ -775,16 +794,8 @@ def add_shw_heaters_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.R
         * None
     """
 
-    room_prop_ph: RoomPhProperties = _hb_room.properties.ph
-    for space in room_prop_ph.spaces:
-        if not space.host:
-            continue
-
-        host_room_prop_ph_hvac = get_ph_hvac_from_space(space)
-        if not host_room_prop_ph_hvac or not host_room_prop_ph_hvac.hot_water_system:
-            continue
-
-        for heater in host_room_prop_ph_hvac.hot_water_system.heaters:
+    for hot_water_system in _hot_water_systems(_hb_room, _spaceless_rooms):
+        for heater in hot_water_system.heaters:
             # -- If the heater already exists, move on
             if _variant.device_in_collections(heater.identifier):
                 continue
@@ -814,7 +825,9 @@ def shw_recirc_hours(_recirc_temps: set[int]) -> int:
         return 24
 
 
-def add_shw_piping_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Room) -> None:
+def add_shw_piping_from_hb_rooms(
+    _variant: project.PhxVariant, _hb_room: room.Room, _spaceless_rooms: Iterable[room.Room] = ()
+) -> None:
     """Add DHW distribution and recirculation piping from the HB Room to the PHX Variant.
 
     Arguments:
@@ -830,29 +843,21 @@ def add_shw_piping_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Ro
     phx_recirc_temps: set[float] = set()
     phx_recirc_hours: set[int] = set()
 
-    room_prop_ph: RoomPhProperties = _hb_room.properties.ph
-    for hbph_space in room_prop_ph.spaces:
-        if not hbph_space.host:
-            continue
-
-        host_room_prop_ph_hvac = get_ph_hvac_from_space(hbph_space)
-        if not host_room_prop_ph_hvac or not host_room_prop_ph_hvac.hot_water_system:
-            continue
-
+    for hot_water_system in _hot_water_systems(_hb_room, _spaceless_rooms):
         # -- Add the DHW Distribution Piping
-        for distribution_piping_element in host_room_prop_ph_hvac.hot_water_system.distribution_piping:
+        for distribution_piping_element in hot_water_system.distribution_piping:
             phx_mech_sys.add_distribution_piping(build_phx_trunk_pipe(distribution_piping_element))
 
         # -- Set the tap points
-        phx_mech_sys._distribution_num_hw_tap_points = host_room_prop_ph_hvac.hot_water_system.number_tap_points
+        phx_mech_sys._distribution_num_hw_tap_points = hot_water_system.number_tap_points
 
         # -- Add the DHW Recirculation Piping
-        for recirc_piping_element in host_room_prop_ph_hvac.hot_water_system.recirc_piping:
+        for recirc_piping_element in hot_water_system.recirc_piping:
             phx_mech_sys.add_recirc_piping(build_phx_pipe_element(recirc_piping_element))
 
         # -- Get the DHW recirculation parameters
-        phx_recirc_temps.add(host_room_prop_ph_hvac.hot_water_system.recirc_temp)
-        phx_recirc_hours.add(host_room_prop_ph_hvac.hot_water_system.recirc_hours)
+        phx_recirc_temps.add(hot_water_system.recirc_temp)
+        phx_recirc_hours.add(hot_water_system.recirc_hours)
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
@@ -1026,6 +1031,7 @@ def from_hb_room(
     _merge_exhaust_vent_devices: bool = False,
     _tolerance: float = 0.001,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
+    _spaceless_rooms: Iterable[room.Room] = (),
 ) -> project.PhxVariant:
     """Create a new PHX-Variant based on a single PH/Honeybee Room.
 
@@ -1041,6 +1047,9 @@ def from_hb_room(
         * _merge_spaces_by_erv (bool): default=False. Set to true to merge spaces that
             have the same ERV system.
         * _tolerance (float): The tolerance to use when merging spaces.
+        * _spaceless_rooms (Iterable[room.Room]): The source Honeybee Rooms of the merged
+            Room that have no PH-Spaces. Their hot-water systems can not be reached
+            through a Space of the merged Room, so they are passed in here.
 
     Returns:
     --------
@@ -1060,9 +1069,9 @@ def from_hb_room(
     add_ventilation_systems_from_hb_rooms(new_variant, _hb_room)
     add_heating_systems_from_hb_rooms(new_variant, _hb_room)
     add_heat_pump_systems_from_hb_rooms(new_variant, _hb_room)
-    add_shw_heaters_from_hb_rooms(new_variant, _hb_room)
-    add_shw_piping_from_hb_rooms(new_variant, _hb_room)
-    add_shw_storage_from_hb_rooms(new_variant, _hb_room)
+    add_shw_heaters_from_hb_rooms(new_variant, _hb_room, _spaceless_rooms)
+    add_shw_piping_from_hb_rooms(new_variant, _hb_room, _spaceless_rooms)
+    add_shw_storage_from_hb_rooms(new_variant, _hb_room, _spaceless_rooms)
     add_building_from_hb_room(
         _variant=new_variant,
         _hb_room=_hb_room,
