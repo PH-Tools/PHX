@@ -35,6 +35,13 @@ PHX is an **in-memory-only translator** — PHX models are never serialized dire
 constructed Honeybee model carrying honeybee-ph extensions. Reading an HBJSON file into that
 Honeybee object is an optional, separate step used by file-oriented workflows.
 
+When honeybee-ph is not importable, `from_honeybee()` builds a **bare** PHX model instead and
+logs a warning: assemblies, window types, one variant, one zone per Honeybee room, the
+envelope components and the orphaned shades, from the Honeybee and honeybee-energy data
+alone (`from_HBJSON/_bare_project.py`). Everything else stays at the PHX model defaults.
+With honeybee-ph importable, a model or room without `properties.ph` still raises
+`MissingHoneybeePhPropertiesError`.
+
 ## Package Structure
 
 ```
@@ -89,6 +96,7 @@ PHX/
 │   ├── create_foundations.py # Foundation/ground conversion
 │   ├── cleanup.py          # Post-conversion cleanup (vertex welding, face merging)
 │   ├── cleanup_merge_faces.py # Face merging logic
+│   ├── _bare_project.py    # Bare PHX model when honeybee-ph is not importable (no honeybee-ph imports)
 │   └── _type_utils.py      # Type conversion utilities
 │
 ├── from_WUFI_XML/          # WUFI XML -> PHX Model conversion (Pydantic v2)

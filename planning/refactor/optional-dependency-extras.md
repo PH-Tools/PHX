@@ -5,8 +5,8 @@
 **Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04). §5 steps 1, 2 and 4 and
 the docs half of step 5 are merged; step 3 ran but left the installer pin at `PHX[all]>=1.59.4`
 (§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Delivery record in §10.
-Part B (§7): In progress. Go given 2026-12-04; re-measured the same day, and the drafted approach
-did not survive (§7.1). Design decided (§7.2, §7.3); implementation under way on its own PR.
+Part B (§7): Implemented on branch `feat/bare-phx-model` (2026-12-04), PR pending merge. Design in §7.2
+and §7.3; delivery record and evidence in §7.4.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -375,16 +375,17 @@ A **separate bare converter**, not guards threaded through the existing one, rea
 - In the normal test session: the bare converter on the reference HBJSON gives one component per
   exposed face and aperture, and each of the three writers accepts the result.
 - A new CI job, the Part B equivalent of `bare-install`: `pip install .`, `pip uninstall -y
-  honeybee-ph`, confirm `honeybee_ph` is not importable, convert the fixture with the bare
-  function and write METr JSON, WUFI XML and PPP. `bump-and-release` needs it.
+  honeybee-ph`, confirm no honeybee-ph package is importable, convert the fixture through
+  `from_honeybee` and write METr JSON, WUFI XML and PPP. `bump-and-release` needs it.
 - In a child process with the PH packages hidden: `import PHX.conversion` works and `from_honeybee`
   returns a bare model. The existing `tests/test_conversion.py` cases pass unchanged.
 
 **Release:** new behaviour on a public function, so `bump:minor` (1.61.0), merged with a merge commit.
 The PR says `Closes #157` only if the Grasshopper fresh-install row (§9) has been ticked by then.
 
-**Docs:** docstrings in the `ph-docs` format, `docs/nav.yml`, the README example, and the
-`context/PRD.md` scope line.
+**Docs:** docstrings in the `ph-docs` format, the README example, and the `context/PRD.md` scope
+line. `docs/nav.yml` is untouched: the bare converter is the private module `_bare_project.py`, so no
+public name was added.
 
 ### 7.3 Decisions (Ed, 2026-12-04)
 
@@ -392,6 +393,43 @@ The PR says `Closes #157` only if the Grasshopper fresh-install row (§9) has be
 |---|---|
 | How a caller gets the bare model | **Automatic.** `from_honeybee` builds it on its own when honeybee-ph is not importable. The explicit-function alternative (recommended at the time, on the grounds that it is purely additive) was not taken |
 | Separate converter, or guards in the existing one | **Separate converter** (§7.2). The April draft, a `HAS_PH` flag and guarded imports through the 10 files, is dropped |
+
+### 7.4 Implementation record (2026-12-04, branch `feat/bare-phx-model`)
+
+- `PHX/from_HBJSON/_bare_project.py` (new, private): `convert_hb_model_to_bare_PhxProject(hb_model,
+  _group_components=True)`. Imports only `honeybee`, `honeybee_energy`, `PHX.model`, `create_geometry`
+  and `_type_utils`; reads no `.properties.ph`.
+- `PHX/conversion.py`: `_missing_honeybee_ph_package()` imports the five packages and returns the
+  first one whose `ModuleNotFoundError.name` is a honeybee-ph package; any other missing module
+  re-raises. `from_honeybee` builds the bare model when it returns a name, and logs a warning naming
+  it. `create_project` is imported inside `from_honeybee`; `conversion.create_project` stays
+  reachable through a module `__getattr__`, which `tests/test_conversion.py` relies on.
+- New CI job `no-honeybee-ph`, in `bump-and-release.needs`.
+
+**Evidence** (saved logs, scratchpad `evidence/partb-stage-*.txt`):
+
+- Gate: `1572 passed, 3 skipped, 1 deselected`; black `483 files would be left unchanged`; isort clean.
+  `tests/test_conversion.py` unchanged and passing.
+- The `no-honeybee-ph` job's steps, run locally in a Python 3.10 venv built from the branch with
+  `pip uninstall -y honeybee-ph`: none of the five packages importable; `PHX.__file__` in
+  `site-packages`; the warning `honeybee-ph is not importable (no module named 'honeybee_ph'):
+  building a bare PHX model ...`; `Zones: 2, components: 8`; METr JSON 98527 characters, WUFI XML
+  49092 characters, PPP 82564 bytes.
+- Fixture `Multi_Room_Complete.hbjson`, ungrouped: zones `Room_4` and `Room_3` (133.1 m³, 24.2 m²
+  each), 10 opaque components (12 faces less the 2 between the rooms), 5 apertures, 2 shades,
+  4 assemblies, 1 window type. Gross envelope area equals the full converter's (266.2 m²).
+- Each new test was mutation-checked: every mutant was killed.
+
+**Where delivery departs from §7.2:**
+
+- Window types take the full converter's no-PH frame (frame U-value equal to the U-factor, 0.1 m,
+  no psi-values), so the written window U-value is the construction's U-factor.
+- Assemblies also take the outermost material's solar absorptance and thermal emissivity, as the
+  full converter does; both come from honeybee-energy and change the solar results.
+- Assemblies are built only for constructions on envelope faces (the full converter also builds the
+  ones on faces between rooms): 4 for the fixture where the full converter has 6.
+- Component colours stay at PHX defaults; zones carry gross volume and floor area only (net volume
+  stays 0).
 
 ## 8. Decisions and open questions
 

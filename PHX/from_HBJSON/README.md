@@ -12,3 +12,7 @@ phx_project = from_honeybee(hb_model)
 
 The legacy `create_project.convert_hb_model_to_PhxProject()` entry point remains
 available for backwards compatibility.
+
+`_bare_project.py` is the converter `from_honeybee` uses when honeybee-ph is not
+importable. It must import no honeybee-ph package and never read `.properties.ph`
+(`tests/test_bare_project.py` checks both).

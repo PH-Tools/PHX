@@ -16,7 +16,9 @@ Move building-model data into and out of the proprietary Passive House calculato
 
 ## 3. What belongs here
 
-- `from_*` importers that build a PHX model from a source format.
+- `from_*` importers that build a PHX model from a source format. `PHX.conversion.from_honeybee` also
+  builds a **Bare PHX Model** (envelope only, see `context/UBIQUITOUS_LANGUAGE.md`) from a Honeybee
+  model when honeybee-ph is not importable, for environments assembled without dependency resolution.
 - The `model/` object graph.
 - `to_*` exporters that write a PHX model to a target format.
 - The PHPP Excel-interop layer (`PHPP/`, `xl/`) and WUFI XML schema handling.

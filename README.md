@@ -14,6 +14,8 @@ from PHX.conversion import from_honeybee
 phx_project = from_honeybee(hb_model)
 ```
 
+If honeybee-ph is not importable (an environment installed without dependency resolution), `from_honeybee` logs a warning and returns a bare PHX model instead: assemblies, window types, zones and envelope components from the Honeybee and honeybee-energy data, with everything else at PHX defaults.
+
 <img width="1692" alt="Screen Shot 2023-10-28 at 11 53 01 AM" src="https://github.com/PH-Tools/PHX/assets/69652712/03ff5cfa-4a81-4077-b475-e35b39190640">
 
 ## Packages:
