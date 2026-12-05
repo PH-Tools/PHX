@@ -5,8 +5,9 @@
 **Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04). §5 steps 1, 2 and 4 and
 the docs half of step 5 are merged; step 3 ran but left the installer pin at `PHX[all]>=1.59.4`
 (§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Delivery record in §10.
-Part B (§7): Implemented on branch `feat/bare-phx-model` (2026-12-04), PR pending merge. Design in §7.2
-and §7.3; delivery record and evidence in §7.4.
+Part B (§7): Merged to main and released as PHX 1.61.0 (2026-12-04, PR #182). Design in §7.2 and
+§7.3; implementation record in §7.4; release record in §7.5. The packet stays open for the one owed
+Grasshopper check.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -440,6 +441,24 @@ public name was added.
 - Not fixed here (review on #182): `from_honeybee` does not normalize a live model's units, in the
   bare path or in the full one (a 10 ft cube gives 1000 m³ through `create_project` too). Only the
   HBJSON reader converts to metres. A follow-up for both paths.
+
+### 7.5 Release record (2026-12-04)
+
+- [#182](https://github.com/PH-Tools/PHX/pull/182) merged with a merge commit and the `bump:minor`
+  label; PHX 1.61.0 on PyPI. Reviewed by `gpt-6-astra`, two rounds: two P1 findings, one fixed
+  (aperture exposure in a `Surface` face), one declined as pre-existing (units, below), none in
+  round two.
+- **Checked against the published wheel:** a Python 3.10 venv holding `honeybee-core`,
+  `honeybee-energy`, `pydantic`, `PH-units` and `PHX==1.61.0` installed with `--no-deps` (no
+  honeybee-ph). `from_honeybee` on `Multi_Room_Complete.hbjson` logs the bare-model warning and
+  returns 2 zones, 8 components, 4 assemblies and 1 window type; METr JSON (98,527 characters),
+  WUFI XML (49,092 characters) and the PPP file all build.
+- **Merged unreviewed, after the two-round cap:** the test file moved to `tests/test_from_HBJSON/`
+  and one line in `docs/dev/exporter-patterns.md`. No package code.
+- **Follow-up filed, not fixed:** [#183](https://github.com/PH-Tools/PHX/issues/183).
+  `from_honeybee` does not convert a live model's units to metres; only the HBJSON reader does.
+  Reproduced on the full converter: a 10 ft cube gives a 1000 m³ zone. It predates Part B and
+  applies to both converters, and a live model is what a bare-model caller passes in.
 
 ## 8. Decisions and open questions
 
