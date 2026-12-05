@@ -113,3 +113,19 @@ def test_from_honeybee_reports_missing_room_ph_properties(monkeypatch) -> None:
         match=r"Room 'missing_room_ph'.*rooms\['missing_room_ph'\]\.properties\.ph",
     ):
         conversion.from_honeybee(hb_model)
+
+
+@pytest.mark.parametrize("missing_package", [None, "honeybee_ph"], ids=["full converter", "bare converter"])
+def test_from_honeybee_converts_a_live_model_in_feet_to_metres(monkeypatch, missing_package) -> None:
+    monkeypatch.setattr(conversion, "_missing_honeybee_ph_package", lambda: missing_package)
+    hb_model = Model("ft_model", rooms=[Room.from_box("cube", 10, 10, 10)], units="Feet")
+
+    project = conversion.from_honeybee(hb_model)
+
+    building = project.variants[0].building
+    assert sum(zone.volume_gross for zone in building.zones) == pytest.approx(1000 * 0.3048**3)
+    polygon_areas = [polygon.area for component in building.opaque_components for polygon in component.polygons]
+    assert sum(polygon_areas) == pytest.approx(600 * 0.3048**2)
+    # -- The caller's model is left as it was.
+    assert hb_model.units == "Feet"
+    assert hb_model.rooms[0].volume == pytest.approx(1000)

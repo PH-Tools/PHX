@@ -35,6 +35,9 @@ PHX is an **in-memory-only translator** — PHX models are never serialized dire
 constructed Honeybee model carrying honeybee-ph extensions. Reading an HBJSON file into that
 Honeybee object is an optional, separate step used by file-oriented workflows.
 
+The PHX model is always in metres. A live model in other units (Feet, Inches, ...) is converted
+on a copy before either converter runs, so the model passed in is not changed.
+
 When honeybee-ph is not importable, `from_honeybee()` builds a **bare** PHX model instead and
 logs a warning: assemblies, window types, one variant, one zone per Honeybee room, the
 envelope components and the orphaned shades, from the Honeybee and honeybee-energy data
