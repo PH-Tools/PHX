@@ -6,7 +6,7 @@
 the docs half of step 5 are merged; step 3 ran but left the installer pin at `PHX[all]>=1.59.4`
 (§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Delivery record in §10.
 Part B (§7): In progress. Go given 2026-12-04; re-measured the same day, and the drafted approach
-did not survive (§7.1). Design proposed, two decisions open (§7.3). No package code written.
+did not survive (§7.1). Design decided (§7.2, §7.3); implementation under way on its own PR.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -273,7 +273,7 @@ only and does not touch Part A's definition of "base". The one `honeybee-ph` dis
 help an environment built without dependency resolution (`--no-deps`, a vendored set).
 
 **State:** Go given by Ed, 2026-12-04. Re-measured the same day (§7.1); the approach drafted below
-is superseded by §7.2 once the two decisions in §7.3 are made. Nothing landed (no `HAS_PH` in `PHX/`).
+is superseded by §7.2, which Ed's two decisions in §7.3 settle. There will be no `HAS_PH` flag.
 
 **Scope as measured 2026-04-02 (re-measure before implementing):**
 
@@ -340,17 +340,27 @@ is superseded by §7.2 once the two decisions in §7.3 are made. Nothing landed 
   assemblies, rooms) read PH data throughout. Guarding the existing converter means touching all 10
   files on the path every Grasshopper export runs, where each saved edit deploys into Rhino.
 
-### 7.2 Proposed design
+### 7.2 Design
 
-A **separate bare converter**, not guards threaded through the existing one.
+A **separate bare converter**, not guards threaded through the existing one, reached
+**automatically** through `from_honeybee` when honeybee-ph is not importable (§7.3).
 
 - New module in `PHX/from_HBJSON/` that imports only `honeybee`, `honeybee_energy`,
   `ladybug_geometry`, `PHX.model` and `create_geometry`. The existing converter modules are not
   edited, so the Grasshopper export path and its tests do not move.
-- `PHX.conversion` gains one new public function for the bare model, beside `from_honeybee`.
-  `from_honeybee` keeps its signature, its checks and `MissingHoneybeePhPropertiesError`.
-- The one edit to existing code: `PHX/conversion.py` imports `create_project` at module level, so
-  `import PHX.conversion` fails without honeybee-ph. That import moves inside `from_honeybee`.
+- `PHX.conversion.from_honeybee` keeps its signature. When honeybee-ph is not importable it builds
+  the bare model through the new module and logs a warning that says so. When honeybee-ph is
+  importable, nothing changes: the full converter runs, and a model or room without
+  `properties.ph` still raises `MissingHoneybeePhPropertiesError` (that state means the extension
+  failed to attach, not that the caller wants less).
+- The one edit to existing code is `PHX/conversion.py`: it imports `create_project` at module
+  level, so `import PHX.conversion` fails without honeybee-ph. That import moves inside
+  `from_honeybee`.
+- Options in the bare case: `group_components` applies. `merge_faces` needs `honeybee_ph_utils`, so
+  it is not available; asking for it logs a warning and the faces stay unmerged.
+  `merge_spaces_by_erv` and `merge_exhaust_vent_devices` have nothing to act on.
+- The CLI entry points (`PHX/hbjson_to_*.py`) and `create_project.convert_hb_model_to_PhxProject`
+  are the Grasshopper path and keep requiring honeybee-ph.
 - The bare model holds: default project data; opaque assemblies from the honeybee-energy
   constructions (layer thickness, conductivity, density, specific heat); window types from the
   window constructions (U-factor, SHGC) with PHX's default frame; one variant; one zone per
@@ -367,22 +377,21 @@ A **separate bare converter**, not guards threaded through the existing one.
 - A new CI job, the Part B equivalent of `bare-install`: `pip install .`, `pip uninstall -y
   honeybee-ph`, confirm `honeybee_ph` is not importable, convert the fixture with the bare
   function and write METr JSON, WUFI XML and PPP. `bump-and-release` needs it.
-- `from_honeybee` without honeybee-ph raises an error that names the bare function.
+- In a child process with the PH packages hidden: `import PHX.conversion` works and `from_honeybee`
+  returns a bare model. The existing `tests/test_conversion.py` cases pass unchanged.
 
-**Release:** an additive public function, so `bump:minor` (1.61.0), merged with a merge commit.
+**Release:** new behaviour on a public function, so `bump:minor` (1.61.0), merged with a merge commit.
 The PR says `Closes #157` only if the Grasshopper fresh-install row (§9) has been ticked by then.
 
 **Docs:** docstrings in the `ph-docs` format, `docs/nav.yml`, the README example, and the
 `context/PRD.md` scope line.
 
-### 7.3 Open decisions (Ed)
+### 7.3 Decisions (Ed, 2026-12-04)
 
-1. **Explicit or automatic.** Recommended: explicit. The caller asks for a bare model by calling
-   the new function, and `from_honeybee` keeps raising. The alternative is that `from_honeybee`
-   falls back to a bare model on its own when honeybee-ph is missing, which silently changes a
-   documented error into a model with no HVAC or certification data.
-2. **Separate converter or guards in the existing one.** Recommended: separate (§7.2). The
-   alternative is the April draft: a `HAS_PH` flag and guarded imports through the 10 files.
+| Question | Decision |
+|---|---|
+| How a caller gets the bare model | **Automatic.** `from_honeybee` builds it on its own when honeybee-ph is not importable. The explicit-function alternative (recommended at the time, on the grounds that it is purely additive) was not taken |
+| Separate converter, or guards in the existing one | **Separate converter** (§7.2). The April draft, a `HAS_PH` flag and guarded imports through the 10 files, is dropped |
 
 ## 8. Decisions and open questions
 
@@ -397,7 +406,7 @@ Decided by Ed, 2026-12-04:
 
 Decided by Ed, 2026-12-04 (later the same day): **go for Part B.**
 
-Open: the two Part B design decisions in §7.3.
+The two Part B design decisions are in §7.3. Nothing is open.
 
 ## 9. Acceptance
 
