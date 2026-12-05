@@ -455,10 +455,13 @@ public name was added.
   WUFI XML (49,092 characters) and the PPP file all build.
 - **Merged unreviewed, after the two-round cap:** the test file moved to `tests/test_from_HBJSON/`
   and one line in `docs/dev/exporter-patterns.md`. No package code.
-- **Follow-up filed, not fixed:** [#183](https://github.com/PH-Tools/PHX/issues/183).
+- **Follow-up, fixed the same day in PHX 1.61.1** ([#185](https://github.com/PH-Tools/PHX/pull/185)): [#183](https://github.com/PH-Tools/PHX/issues/183).
   `from_honeybee` does not convert a live model's units to metres; only the HBJSON reader does.
   Reproduced on the full converter: a 10 ft cube gives a 1000 m³ zone. It predates Part B and
   applies to both converters, and a live model is what a bare-model caller passes in.
+  `from_honeybee` now converts a model that is not in metres on a copy before either converter runs.
+  Checked against the 1.61.1 wheel, with and without honeybee-ph: the cube gives 28.317 m³ and
+  55.742 m², and the caller's model still reads Feet.
 
 ## 8. Decisions and open questions
 
