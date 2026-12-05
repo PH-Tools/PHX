@@ -411,7 +411,8 @@ remain empty.
 The public live-object entry point is:
 
 - `PHX.conversion.from_honeybee()` — convert a live Honeybee + honeybee-ph `Model` to a transient
-  `PhxProject` without file I/O or serialization
+  `PhxProject` without file I/O or serialization. Without honeybee-ph importable it returns a bare
+  model (envelope only) built by `from_HBJSON/_bare_project.py`
 
 The established implementation remains under `from_HBJSON/` for backwards compatibility and
 for the file-oriented CLI workflows:

@@ -18,6 +18,7 @@ the domain's name disagree, the "Aliases to avoid" column names the loser and th
 | **Exporter** | A `to_*` package (or the PHPP write path) that writes a **PHX Model** to a **Target Format**. | writer, serializer, dumper |
 | **Reader** | A `from_*` package that extracts data from a source *without* building a **PHX Model** (today: `from_PHPP`, which yields a `ResultsRecord`). | importer, scraper |
 | **Conversion** | One end-to-end **Source Format** → **PHX Model** transformation. | import, translation, parse |
+| **Bare PHX Model** | The **PHX Model** that `from_honeybee` builds when honeybee-ph is not importable: envelope only (**Assemblies**, **Window Types**, one **Variant**, one **Zone** per Honeybee Room, **Components**, orphaned shades), built from Honeybee and honeybee-energy data alone; everything else stays at PHX defaults. | lite model, partial model, geometry-only model |
 | **Refusal** | A typed, explanatory "I will not read this" returned by a **Reader** instead of a partial or guessed result. | error, exception, failure |
 
 ---

@@ -37,6 +37,11 @@ The PHX model is normalized and transient. Importers and exporters are symmetric
 
 ## Cross-cutting notes
 
+- **The bare path imports no honeybee-ph package.** When honeybee-ph is not importable,
+  `PHX.conversion.from_honeybee` builds a Bare PHX Model through `from_HBJSON/_bare_project.py`, which
+  imports only Honeybee, honeybee-energy, `create_geometry`, `_type_utils` and `PHX.model`, and never reads
+  `.properties.ph`. The `create_*.py` converter stays honeybee-ph-only. Enforced by
+  `tests/test_from_HBJSON/test_bare_project.py` and the CI `no-honeybee-ph` job.
 - **The lean path imports no optional library.** `from_HBJSON` → `model` → `to_METr_JSON` / `to_WUFI_XML` / `to_PPP` must not import `xlwings`, `openpyxl` or `lxml` (the `phpp` / `wufi` extras), nor `pydantic`. Enforced by `tests/test_optional_dependencies.py::test_lean_conversion_path_loads_no_optional_library` and the CI `bare-install` job.
 - **ID numbering:** many model classes carry a `_count` ClassVar; the `reset_class_counters` test fixture resets them for deterministic IDs.
 - **Non-idiomatic-on-purpose:** `xml_schemas.py` / `xml_writables.py` PascalCase; `PHX/run.py` Py2.7 shim. See `CODING_STANDARDS.md`.

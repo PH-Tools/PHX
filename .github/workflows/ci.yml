@@ -83,9 +83,59 @@ jobs:
       - name: Closed-PHPP reader tests pass with the phpp extra alone
         run: python -m pytest tests/test_from_PHPP
 
+  no-honeybee-ph:
+    name: Bare PHX model (honeybee-ph uninstalled)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - run: pip install .
+      - run: pip uninstall -y honeybee-ph
+      # -- Run from outside the checkout so 'import PHX' resolves to the installed wheel.
+      - name: No honeybee-ph package is importable
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'EOF'
+          import importlib.util
+          packages = ("honeybee_ph", "honeybee_energy_ph", "honeybee_phhvac", "honeybee_ph_utils", "honeybee_ph_standards")
+          present = [name for name in packages if importlib.util.find_spec(name)]
+          assert not present, f"still importable: {present}"
+          EOF
+      - name: Convert a fixture HBJSON to a bare PHX model and write METr JSON, WUFI XML and PPP
+        working-directory: ${{ runner.temp }}
+        env:
+          HBJSON: ${{ github.workspace }}/tests/reference_files/from_grasshopper_tests/hbjson/Multi_Room_Complete.hbjson
+        run: |
+          python - <<'EOF'
+          import logging, os, pathlib
+          import PHX
+          from PHX.conversion import from_honeybee
+          from PHX.from_HBJSON import read_HBJSON_file
+          from PHX.to_METr_JSON import metr_builder
+          from PHX.to_PPP import ppp_builder, ppp_txt_to_file
+          from PHX.to_WUFI_XML import xml_builder
+
+          logging.basicConfig(level=logging.WARNING)
+          assert "site-packages" in PHX.__file__, PHX.__file__
+          hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(
+              read_HBJSON_file.read_hb_json_from_file(os.environ["HBJSON"])
+          )
+          assert not hasattr(hb_model.properties, "ph")
+          project = from_honeybee(hb_model)
+          building = project.variants[0].building
+          print(f"Zones: {len(building.zones)}, components: {len(building.all_components)}")
+          print(f"METr JSON: {len(metr_builder.generate_metr_json_text(project))} characters")
+          print(f"WUFI XML: {len(xml_builder.generate_WUFI_XML_from_object(project))} characters")
+          ppp_path = pathlib.Path("bare.ppp")
+          ppp_txt_to_file.write_ppp_file(ppp_path, ppp_builder.build_ppp_file(project))
+          print(f"PPP: {ppp_path.stat().st_size} bytes")
+          EOF
+
   bump-and-release:
     name: Bump version and publish
-    needs: [test, lint, bare-install]
+    needs: [test, lint, bare-install, no-honeybee-ph]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi
