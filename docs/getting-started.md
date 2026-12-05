@@ -33,11 +33,19 @@ For the full Grasshopper-based workflow, you will also need:
 
 ## Installation
 
-Install from PyPI:
+Install from PyPI. The base install covers the HBJSON conversions; the Excel and WUFI-import
+libraries come with extras:
 
-```bash
-pip install PHX
-```
+| Install | Adds | Unlocks |
+|---|---|---|
+| `pip install PHX` | (base only) | HBJSON → PHX model → METr JSON, WUFI XML, PPP |
+| `pip install "PHX[phpp]"` | `xlwings`, `openpyxl` | Writing to an open PHPP (`PHX.PHPP`, `hbjson_to_phpp.py`) and reading a closed PHPP (`PHX.from_PHPP`) |
+| `pip install "PHX[wufi]"` | `lxml` | Reading a WUFI-Passive XML file (`PHX.from_WUFI_XML`) |
+| `pip install "PHX[all]"` | all three | Everything. The Honeybee-PH Grasshopper installer uses this |
+
+**Writing** WUFI XML needs no extra: `pip install PHX` is enough. Running `hbjson_to_phpp.py`, or
+importing `PHX.from_PHPP` or the WUFI XML reader, without its extra raises an `ImportError` that
+names the extra to install.
 
 ## Typical Workflow
 

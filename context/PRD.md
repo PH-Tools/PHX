@@ -12,7 +12,7 @@ Move building-model data into and out of the proprietary Passive House calculato
 ## 2. Who uses it
 
 - The **honeybee_grasshopper_ph** workflow — the main way practitioners produce the HBJSON PHX consumes and trigger exports.
-- Python users driving the CLIs (`PHX/hbjson_to_wufi_xml.py`, `hbjson_to_phpp.py`, …) or the library directly (`pip install PHX`).
+- Python users driving the CLIs (`PHX/hbjson_to_wufi_xml.py`, `hbjson_to_phpp.py`, …) or the library directly (`pip install PHX` for the HBJSON → METr / WUFI XML / PPP conversions; `PHX[phpp]` for `hbjson_to_phpp.py` and PHPP reading, `PHX[wufi]` for WUFI XML reading, `PHX[all]` for everything).
 
 ## 3. What belongs here
 

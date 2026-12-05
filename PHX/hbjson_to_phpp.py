@@ -79,7 +79,17 @@ def _parse_cli_flags(argv: list[str]) -> tuple[bool, bool]:
 
 
 if __name__ == "__main__":
-    import xlwings as xw
+    try:
+        import xlwings as xw
+    except ModuleNotFoundError as e:
+        if e.name != "xlwings":
+            raise
+        raise ImportError(
+            "Writing to an open PHPP needs 'xlwings', which is not installed. "
+            "Install it with: pip install 'PHX[phpp]'. "
+            "Grasshopper users: re-run the current Honeybee-PH installer.",
+            name=e.name,
+        ) from e
 
     from PHX.xl import xl_app
 

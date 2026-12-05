@@ -34,9 +34,58 @@ jobs:
       - name: isort
         run: python -m isort --check-only --diff .
 
+  # -- Keeps the optional-dependency split true: a bare install carries no extra and
+  # -- still converts HBJSON to METr JSON; the 'phpp' extra alone runs the closed-PHPP reader.
+  bare-install:
+    name: Bare install (no extras)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - run: pip install .
+      # -- Run from outside the checkout so 'import PHX' resolves to the installed wheel.
+      - name: Optional libraries are not importable
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'EOF'
+          import importlib.util
+          present = [name for name in ("xlwings", "openpyxl", "lxml") if importlib.util.find_spec(name)]
+          assert not present, f"a bare install brought in: {present}"
+          EOF
+      - name: Convert a fixture HBJSON to METr JSON
+        working-directory: ${{ runner.temp }}
+        env:
+          HBJSON: ${{ github.workspace }}/tests/reference_files/from_grasshopper_tests/hbjson/Multi_Room_Complete.hbjson
+        run: |
+          python - <<'EOF'
+          import os
+          import PHX
+          from PHX.from_HBJSON import create_project, read_HBJSON_file
+          from PHX.to_METr_JSON import metr_builder
+
+          assert "site-packages" in PHX.__file__, PHX.__file__
+          hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(
+              read_HBJSON_file.read_hb_json_from_file(os.environ["HBJSON"])
+          )
+          project = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True)
+          print(f"METr JSON: {len(metr_builder.generate_metr_json_text(project))} characters")
+          EOF
+      - name: Install the phpp extra alone
+        run: pip install '.[phpp]' pytest
+      - name: Installed closed-PHPP reader imports with the phpp extra alone
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -c "import importlib.util; assert not importlib.util.find_spec('lxml'), 'lxml is installed'"
+          python -c "import PHX, PHX.from_PHPP; assert 'site-packages' in PHX.__file__, PHX.__file__"
+      # -- The tests import PHX from the checkout; the installed extras are what this step proves.
+      - name: Closed-PHPP reader tests pass with the phpp extra alone
+        run: python -m pytest tests/test_from_PHPP
+
   bump-and-release:
     name: Bump version and publish
-    needs: [test, lint]
+    needs: [test, lint, bare-install]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi
