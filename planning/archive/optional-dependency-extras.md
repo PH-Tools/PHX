@@ -2,12 +2,9 @@
 
 **Issue:** [#157](https://github.com/PH-Tools/PHX/issues/157)
 
-**Status:** Part A: Merged to main and released as PHX 1.60.0 (2026-12-04). §5 steps 1, 2 and 4 and
-the docs half of step 5 are merged; step 3 ran but left the installer pin at `PHX[all]>=1.59.4`
-(§10). Owed: the fresh Grasshopper install on macOS and Windows (§9, last row). Delivery record in §10.
-Part B (§7): Merged to main and released as PHX 1.61.0 (2026-12-04, PR #182). Design in §7.2 and
-§7.3; implementation record in §7.4; release record in §7.5. The packet stays open for the one owed
-Grasshopper check.
+**Status:** Complete (2026-12-04). Part A released as PHX 1.60.0, Part B as 1.61.0, follow-up #183 as
+1.61.1. Ed confirmed a fresh Grasshopper install that writes to a PHPP on macOS and on Windows. Records:
+§10 (Part A), §7.4 and §7.5 (Part B), §9 (acceptance). Archived.
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change
@@ -480,6 +477,9 @@ The two Part B design decisions are in §7.3. Nothing is open.
 
 ## 9. Acceptance
 
+All rows met as of 2026-12-04. The first five are ticked with their evidence on #157; the last was run by
+hand.
+
 - `pip install PHX` installs none of `xlwings`, `openpyxl`, `lxml`, and converts a fixture
   HBJSON to METr JSON (the `bare-install` CI job).
 - `pip install "PHX[all]"` installs today's set plus `openpyxl` and minus `rich`;
@@ -489,6 +489,7 @@ The two Part B design decisions are in §7.3. Nothing is open.
 - Calling a PHPP or WUFI-import path without its extra raises an `ImportError` naming the extra.
 - `rich` appears nowhere in `pyproject.toml` or `PHX/`.
 - A fresh Grasshopper install from the updated installer writes to a PHPP, on macOS and Windows.
+  **Confirmed by Ed on both, 2026-12-04.**
 
 ## 10. Part A delivery record (2026-12-04)
 
@@ -539,4 +540,5 @@ Nothing else needed a change.
   is already installed.
 - [honeybee_grasshopper_ph#104](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/104): on
   Windows a requirement containing `>` goes through `cmd.exe` unquoted. Read from code, not run. The
-  Windows half of the fresh-install check owed above is where this gets answered.
+  Windows fresh install passed (2026-12-04), which shows the install works there; it does not show
+  whether the minimum version reaches pip on an upgrade, so the issue stays open.

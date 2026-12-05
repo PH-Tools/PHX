@@ -47,6 +47,9 @@ libraries come with extras:
 importing `PHX.from_PHPP` or the WUFI XML reader, without its extra raises an `ImportError` that
 names the extra to install.
 
+Upgrading from before PHX 1.60: the base install used to bring `xlwings`, `lxml` and `rich` with it.
+If your own scripts counted on that, install `PHX[all]`. PHX no longer uses or installs `rich`.
+
 ## Typical Workflow
 
 ```mermaid
