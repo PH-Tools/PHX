@@ -26,20 +26,21 @@ dependencies = [
     "honeybee-ph>=1.33.68",
     "pydantic>=2.0",
     "PH-units>=1.5.26",
-    "rich",
-    "xlwings",
-    "lxml",
 ]
 
 [project.optional-dependencies]
+phpp = ["xlwings", "openpyxl"]
+wufi = ["lxml"]
+all = ["xlwings", "openpyxl", "lxml"]
 dev = [
     "black==26.5.1",
     "coverage",
     "isort==8.0.1",
-    "openpyxl",
     "pytest",
     "pytest-cov",
-    "rich",
+    "xlwings",
+    "openpyxl",
+    "lxml",
 ]
 
 [project.urls]
@@ -177,8 +178,6 @@ extend-ignore = [
 # Exception naming in PHPP is intentional
 "**/io_exceptions.py" = ["N818"]
 "**/xl_app.py" = ["N818", "SIM105"]
-# Import shadowing is intentional (rich print)
-"**/phx_schemas.py" = ["A004"]
 # Type variable shadowing in WUFI parser (from XML data)
 "**/wufi_file_types.py" = ["A001"]
 # Pydantic v1 validators use 'cls' not 'self' (N805), and other intentional patterns

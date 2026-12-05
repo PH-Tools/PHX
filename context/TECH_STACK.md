@@ -11,16 +11,26 @@ STATUS: CANONICAL
 
 ## Dependencies
 
-Runtime (`pyproject.toml [project] dependencies`):
+Base (`pyproject.toml [project] dependencies`) — everything HBJSON → PHX model → METr JSON / WUFI XML / PPP needs:
 
 - `honeybee-core`, `honeybee-energy`, `honeybee-ph` — source model classes + PH extensions.
-- `pydantic>=2.0` — WUFI XML schema parsing (`from_WUFI_XML/`).
+- `pydantic>=2.0` — WUFI XML schema parsing (`from_WUFI_XML/`) and PHPP localization shapes (`PHPP/`). Also arrives through `honeybee-core` → `honeybee-schema`.
 - `PH-units` — unit conversion.
-- `xlwings` — Excel/PHPP interop.
-- `lxml` — XML parsing/writing.
-- `rich` — console output.
 
-Dev extras: `black`, `isort`, `coverage`, `pytest`, `openpyxl`, etc.
+Extras (`[project.optional-dependencies]`):
+
+| Extra | Adds | For |
+|---|---|---|
+| `phpp` | `xlwings`, `openpyxl` | Writing to an open PHPP (`hbjson_to_phpp.py`; `PHX/xl` and `PHX/PHPP` receive the framework by injection) and reading a closed PHPP (`from_PHPP/`) |
+| `wufi` | `lxml` | **Reading** WUFI XML (`from_WUFI_XML/`). Writing WUFI XML needs no extra |
+| `all` | all three | Everything; the Honeybee-PH Grasshopper installer asks for `PHX[all]` |
+| `dev` | `black`, `isort`, `coverage`, `pytest`, `pytest-cov` + all three | Tests and lint (CI `test` / `lint` jobs) |
+
+`all` and `dev` list packages explicitly rather than self-referencing `PHX[...]`. Each direct
+import of an optional library raises an `ImportError` naming its extra. `rich` was removed
+(#157). On macOS `xlwings` pulls `appscript`, which requires `lxml`, so `PHX[phpp]` there also
+installs `lxml`; on Linux and Windows it does not. The CI `bare-install` job keeps the split
+true (see `context/ARCHITECTURE.md`).
 
 ## Packaging
 

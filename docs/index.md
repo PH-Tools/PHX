@@ -17,8 +17,13 @@ PHX provides an in-memory intermediate representation of Passive House building 
 ## Installation
 
 ```bash
-pip install PHX
+pip install PHX            # HBJSON → METr JSON, WUFI XML, PPP
+pip install "PHX[phpp]"    # + write to / read from PHPP (xlwings, openpyxl)
+pip install "PHX[wufi]"    # + read WUFI-Passive XML (lxml)
+pip install "PHX[all]"     # everything (what Grasshopper installs)
 ```
+
+Writing WUFI XML needs no extra. See [Getting Started](getting-started.md) for details.
 
 ## Key Features
 

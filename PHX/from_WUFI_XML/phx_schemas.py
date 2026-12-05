@@ -9,7 +9,6 @@ from functools import partial
 from typing import Any, Protocol
 
 from ph_units.converter import convert
-from rich import print
 
 from PHX.from_WUFI_XML import wufi_file_schema as wufi_xml
 from PHX.model.building import PhxBuilding, PhxZone

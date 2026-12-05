@@ -15,9 +15,18 @@ import pathlib
 from types import TracebackType
 from typing import Any
 
-import openpyxl
-from openpyxl.utils import column_index_from_string, get_column_letter
-from openpyxl.utils.cell import range_boundaries
+try:
+    import openpyxl
+    from openpyxl.utils import column_index_from_string, get_column_letter
+    from openpyxl.utils.cell import range_boundaries
+except ModuleNotFoundError as e:
+    if e.name != "openpyxl":
+        raise
+    raise ImportError(
+        "Reading a closed PHPP file needs 'openpyxl', which is not installed. "
+        "Install it with: pip install 'PHX[phpp]'",
+        name=e.name,
+    ) from e
 
 from PHX.xl import xl_data
 

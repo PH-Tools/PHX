@@ -37,6 +37,7 @@ The PHX model is normalized and transient. Importers and exporters are symmetric
 
 ## Cross-cutting notes
 
+- **The lean path imports no optional library.** `from_HBJSON` → `model` → `to_METr_JSON` / `to_WUFI_XML` / `to_PPP` must not import `xlwings`, `openpyxl` or `lxml` (the `phpp` / `wufi` extras), nor `pydantic`. Enforced by `tests/test_optional_dependencies.py::test_lean_conversion_path_loads_no_optional_library` and the CI `bare-install` job.
 - **ID numbering:** many model classes carry a `_count` ClassVar; the `reset_class_counters` test fixture resets them for deterministic IDs.
 - **Non-idiomatic-on-purpose:** `xml_schemas.py` / `xml_writables.py` PascalCase; `PHX/run.py` Py2.7 shim. See `CODING_STANDARDS.md`.
 - **Room grouping:** HB-Rooms are grouped into variants by `room.properties.ph.ph_bldg_segment.identifier` (`create_project.sort_hb_rooms_by_bldg_segment`), then merged to a single HB-Room per segment by `cleanup.merge_rooms()` — so each segment yields one `PhxVariant` / `PhxZone`. The caller's Room subdivision is otherwise invisible to PHX.

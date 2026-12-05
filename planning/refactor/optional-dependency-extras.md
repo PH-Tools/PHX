@@ -2,8 +2,9 @@
 
 **Issue:** [#157](https://github.com/PH-Tools/PHX/issues/157)
 
-**Status:** Scoped (2026-12-04). Part A design decided; Part B awaiting a go decision. Nothing
-implemented, implementation not authorized.
+**Status:** Part A (PHX side, §3): Implemented on branch `refactor/optional-dependency-extras-part-a`
+(2026-12-04), PR open, merge held until §5 step 1 releases. Part B (§7): awaiting a go decision.
+This packet is tracked in git (commit `4fed47f`).
 **Date:** 2026-12-04
 **Author:** Ed May + Claude
 **Kind:** Cross-repo packaging refactor. PHX is **primary**. `honeybee_grasshopper_ph` must change

@@ -6,7 +6,16 @@ import pathlib
 from dataclasses import dataclass
 from typing import Any
 
-from lxml import etree
+try:
+    from lxml import etree
+except ModuleNotFoundError as e:
+    if e.name != "lxml":
+        raise
+    raise ImportError(
+        "Reading a WUFI-Passive XML file needs 'lxml', which is not installed. "
+        "Install it with: pip install 'PHX[wufi]'",
+        name=e.name,
+    ) from e
 
 
 @dataclass
