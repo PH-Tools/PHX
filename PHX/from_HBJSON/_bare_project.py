@@ -174,6 +174,7 @@ def _create_aperture_component(
     phx_aperture = components.PhxComponentAperture(_host=_host)
     phx_aperture.display_name = _hb_aperture.display_name
     phx_aperture.exposure_interior = _host.exposure_interior
+    phx_aperture.exposure_exterior = EXTERIOR_EXPOSURES[str(_hb_aperture.boundary_condition)]
     phx_aperture.window_type = _add_window_type(_project, _hb_aperture)
 
     element = components.PhxApertureElement(_host=phx_aperture)

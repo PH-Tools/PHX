@@ -408,7 +408,7 @@ public name was added.
 
 **Evidence** (saved logs, scratchpad `evidence/partb-stage-*.txt`):
 
-- Gate: `1572 passed, 3 skipped, 1 deselected`; black `483 files would be left unchanged`; isort clean.
+- Gate: `1573 passed, 3 skipped, 1 deselected` (after the review fix); black `483 files would be left unchanged`; isort clean.
   `tests/test_conversion.py` unchanged and passing.
 - The `no-honeybee-ph` job's steps, run locally in a Python 3.10 venv built from the branch with
   `pip uninstall -y honeybee-ph`: none of the five packages importable; `PHX.__file__` in
@@ -430,6 +430,11 @@ public name was added.
   ones on faces between rooms): 4 for the fixture where the full converter has 6.
 - Component colours stay at PHX defaults; zones carry gross volume and floor area only (net volume
   stays 0).
+- An aperture takes its exterior exposure from its own boundary condition (review on #182); the full
+  converter leaves every aperture at the default `EXTERIOR`.
+- Not fixed here (review on #182): `from_honeybee` does not normalize a live model's units, in the
+  bare path or in the full one (a 10 ft cube gives 1000 m³ through `create_project` too). Only the
+  HBJSON reader converts to metres. A follow-up for both paths.
 
 ## 8. Decisions and open questions
 

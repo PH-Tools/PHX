@@ -215,3 +215,15 @@ def test_assembly_takes_exterior_radiation_properties_from_the_outermost_materia
     assembly = project.assembly_types["dark_wall"]
     assert assembly.exterior_solar_absorptance == pytest.approx(0.31)
     assert assembly.exterior_thermal_emissivity == pytest.approx(0.85)
+
+
+def test_aperture_in_a_surface_face_takes_the_surface_exposure() -> None:
+    hb_room = Room.from_box("lone_room", 5.0, 5.0, 3.0)
+    hb_face = hb_room.faces[1]
+    hb_face.apertures_by_ratio(0.3)
+    hb_face.boundary_condition = Surface(("other_face", "other_room"))
+    hb_face.apertures[0].boundary_condition = Surface(("other_aperture", "other_face", "other_room"), True)
+    project = _bare_project.convert_hb_model_to_bare_PhxProject(Model("one_room", [hb_room]), _group_components=False)
+
+    (aperture,) = project.variants[0].building.aperture_components
+    assert aperture.exposure_exterior == ComponentExposureExterior.SURFACE
