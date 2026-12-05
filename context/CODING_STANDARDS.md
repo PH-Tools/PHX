@@ -11,7 +11,7 @@ PHX models are in-memory only. Do not add serialization/persistence to the PHX m
 
 ## 2. Commit conventions are load-bearing
 
-Use **conventional commits**: `feat(scope):`, `fix(scope):`, `chore(scope):`, etc. **semantic-release** parses them to compute the next version and auto-publish to PyPI on merge to `main`. A wrong or missing prefix means a wrong or missing release.
+Use **conventional commits**: `feat(scope):`, `fix(scope):`, `chore(scope):`, etc. They are the house style, and PR titles written this way become the generated release notes. They do not set the version: every shippable push to `main` releases a patch, and a `bump:minor` / `bump:major` PR label raises it (see `TECH_STACK.md`, CI & release).
 
 ## 3. Formatting & style
 
