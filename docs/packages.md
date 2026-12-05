@@ -41,7 +41,7 @@ HBJSON reader with that public facade.
 ## from_WUFI_XML
 
 Creates a new PHX model from an existing WUFI-Passive XML file, enabling round-trip
-editing of WUFI models.
+editing of WUFI models. Needs the `wufi` extra: `pip install "PHX[wufi]"`.
 
 [Source](https://github.com/PH-Tools/PHX/tree/main/PHX/from_WUFI_XML)
 
@@ -53,7 +53,7 @@ results (`Verification` + `PER` + `Cooling load`) into a typed `ResultsRecord` â
 value with its source cell and the caption read beside it â€” and reports stale-cache
 signals (`fresh` / `suspect` / `empty`). Anything it cannot read is named in a
 `ReadReport`; unsupported files yield a typed `Refusal`, never an exception. It does
-not (yet) build a PHX model.
+not (yet) build a PHX model. Needs the `phpp` extra: `pip install "PHX[phpp]"`.
 
 ```python
 from PHX.from_PHPP import read_results
@@ -71,14 +71,14 @@ else:
 ## to_WUFI_XML
 
 Exports a PHX model as a WUFI-Passive XML file that can be opened directly
-in the WUFI-Passive application.
+in the WUFI-Passive application. Needs no extra.
 
 [Source](https://github.com/PH-Tools/PHX/tree/main/PHX/to_WUFI_XML)
 
 ## to_PHPP
 
 Exports PHX model data to a PHPP Microsoft Excel spreadsheet using localized
-field mapping.
+field mapping. Needs the `phpp` extra (`pip install "PHX[phpp]"`), which brings `xlwings`.
 
 [Source](https://github.com/PH-Tools/PHX/tree/main/PHX/to_PHPP)
 

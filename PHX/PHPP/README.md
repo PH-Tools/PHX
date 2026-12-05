@@ -1,6 +1,9 @@
 # to_PHPP
 These modules are used to output a PHX model and all relevant building data to a Passive House Planning Package (PHPP) excel document.
 
+# Install:
+Writing to a PHPP needs the `phpp` extra, which brings `xlwings`: `pip install "PHX[phpp]"`. The Honeybee-PH Grasshopper installer installs `PHX[all]`, which includes it.
+
 # Usage:
 1. Ensure that a valid PHPP Excel document is opened before using these export tools.
 2. The modules here will find the 'active' excel document and write to it. To avoid conflicts and errors, it is recommended to close all other excel documents except the PHPP which you would like to write the data to. 
