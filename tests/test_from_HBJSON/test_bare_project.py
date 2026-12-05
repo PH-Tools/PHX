@@ -30,7 +30,7 @@ from PHX.to_METr_JSON import metr_builder
 from PHX.to_PPP import ppp_builder
 from PHX.to_WUFI_XML import xml_builder
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 HBJSON = REPO_ROOT / "tests" / "reference_files" / "from_grasshopper_tests" / "hbjson" / "Multi_Room_Complete.hbjson"
 HONEYBEE_PH_PACKAGES = (
     "honeybee_ph",

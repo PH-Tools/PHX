@@ -34,6 +34,10 @@ phx_project = from_honeybee(
 `merge_faces` accepts `bool | float`; a float supplies the merge tolerance instead of using
 `hb_model.tolerance`.
 
+When honeybee-ph is not importable, `from_honeybee` builds a bare PHX model instead (see
+`docs/dev/architecture.md`). There `group_components` applies, `merge_faces` is ignored with a
+warning, and `merge_spaces_by_erv` and `merge_exhaust_vent_devices` have nothing to act on.
+
 File-oriented entry points prepend the HBJSON reading step:
 
 ```python

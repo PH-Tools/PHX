@@ -418,7 +418,12 @@ public name was added.
 - Fixture `Multi_Room_Complete.hbjson`, ungrouped: zones `Room_4` and `Room_3` (133.1 m³, 24.2 m²
   each), 10 opaque components (12 faces less the 2 between the rooms), 5 apertures, 2 shades,
   4 assemblies, 1 window type. Gross envelope area equals the full converter's (266.2 m²).
-- Each new test was mutation-checked: every mutant was killed.
+- Each behavioural test was mutation-checked and every mutant was killed. The writer test only
+  asserts that each writer returns output; it was not mutated.
+- Review on #182 (Codex `gpt-6-astra`): round 1, 2 P1 (aperture exposure fixed in `ed6b630`; units
+  declined as pre-existing, below); round 2 on `ed6b630`, no findings. After the cap, unreviewed:
+  the test file moved to `tests/test_from_HBJSON/` to mirror the source layout, and a docs line in
+  `docs/dev/exporter-patterns.md`.
 
 **Where delivery departs from §7.2:**
 
