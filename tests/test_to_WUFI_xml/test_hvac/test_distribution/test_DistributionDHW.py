@@ -59,3 +59,11 @@ def test_add_Trunk_to_HW_System(reset_class_counters):
         "</Trunc>",
         "</Truncs>",
     ]
+
+
+def test_simplified_pipe_diameter_written_as_size_index(reset_class_counters):
+    phx_mech_collection = PhxMechanicalSystemCollection()
+    phx_mech_collection._distribution_hw_recirculation_params.pipe_diameter = 12.7  # 1/2 in
+
+    result = generate_WUFI_XML_from_object(phx_mech_collection, _header="", _schema_name="_DistributionDHW")
+    assert "<PipeDiameterSimplifiedMethod>2</PipeDiameterSimplifiedMethod>" in xml_string_to_list(result)

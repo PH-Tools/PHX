@@ -713,14 +713,16 @@ def _PhxCoolingPanelParams(
 # -- DHW Distribution
 
 
-def _simplified_pipe_diameter_mm(_value: float | None) -> float:
+def _simplified_pipe_diameter_mm(_value: float | None) -> float | None:
     """Return the simplified-method pipe diameter (mm) from WUFI's `PipeDiameterSimplifiedMethod`.
 
     WUFI stores a pipe size index (1 = 3/8 in ... 8 = 2 in). PHX 1.61.4 and earlier wrote millimeters
-    (default 25.4), so a value that is not a whole-number index is read as legacy millimeters.
+    (default 25.4), so a value that is not a whole-number index is read as legacy millimeters. A legacy
+    whole value 1-8 is read as an index: nothing in PHX ever set the field except the 25.4 default and
+    this reader, which carried a WUFI index through unchanged. Missing or 0 returns None (unset).
     """
     if not _value:
-        return 0.0
+        return None
     if float(_value).is_integer() and int(_value) in {d.value for d in PhxHotWaterPipingInchDiameterType}:
         diameter_type = PhxHotWaterPipingInchDiameterType(int(_value))
         return convert(diameter_type.name_as_float, "IN", "MM") or 0.0
@@ -738,7 +740,8 @@ def _PhxRecirculationParameters(
     new_params.num_bathrooms = _data.NumberOfBathrooms or 0
     new_params.all_pipes_insulated = _data.AllPipesAreInsulated
     new_params.units_or_floors = PhxHotWaterSelectionUnitsOrFloors(_data.SelectionUnitsOrFloors)
-    new_params.pipe_diameter = _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)
+    if (pipe_diameter_mm := _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)) is not None:
+        new_params.pipe_diameter = pipe_diameter_mm
     new_params.air_temp = _data.TemperatureRoom_WR or 20.0
     new_params.water_temp = _data.DesignFlowTemperature_WR or 50.0
     new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR or 24.0

@@ -29,5 +29,6 @@ def test_legacy_phx_mm_value_reads_as_mm() -> None:
     assert phx_schemas._simplified_pipe_diameter_mm(25.4) == pytest.approx(25.4)
 
 
-def test_missing_value_reads_as_zero() -> None:
-    assert phx_schemas._simplified_pipe_diameter_mm(None) == 0.0
+def test_missing_or_zero_value_is_unset() -> None:
+    assert phx_schemas._simplified_pipe_diameter_mm(None) is None
+    assert phx_schemas._simplified_pipe_diameter_mm(0.0) is None
