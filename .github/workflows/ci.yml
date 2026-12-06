@@ -146,6 +146,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -170,13 +171,18 @@ jobs:
           if [ -n "$latest_tag" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then
             echo "already_released=true" >> "$GITHUB_OUTPUT"
           fi
+          echo "latest_tag=$latest_tag" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Determine version bump
         id: bump_level
         uses: actions/github-script@v8
         env:
           ALREADY_RELEASED: ${{ steps.sync.outputs.already_released }}
+          LATEST_TAG: ${{ steps.sync.outputs.latest_tag }}
+          HEAD_SHA: ${{ steps.sync.outputs.head_sha }}
         with:
+          retries: 3
           script: |
             // An earlier run already released this commit (it bumped from a later main).
             if (process.env.ALREADY_RELEASED === 'true') {
@@ -206,26 +212,35 @@ jobs:
             } catch (e) {
               core.info(`compare failed (${e.message}); defaulting to release`);
             }
-            const commits = context.payload.commits || [];
-            const mergeCommit = commits.find(c => c.message.startsWith('Merge pull request'));
-            if (mergeCommit) {
-              const match = mergeCommit.message.match(/#(\d+)/);
-              if (match) {
-                const pr = await github.rest.pulls.get({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: parseInt(match[1])
-                });
-                const labels = pr.data.labels.map(l => l.name);
-                if (labels.includes('bump:major')) {
-                  core.setOutput('level', 'major');
-                  return;
-                }
-                if (labels.includes('bump:minor')) {
-                  core.setOutput('level', 'minor');
-                  return;
-                }
+            // This run releases every commit on main since the last tag, so the
+            // level is the highest bump:* label among the PRs merged in that range
+            // (squash, rebase or merge commit alike). Without a tag, the pushed commit only.
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            let shas = [process.env.HEAD_SHA || context.payload.after];
+            if (process.env.LATEST_TAG) {
+              const { data: range } = await github.rest.repos.compareCommits({
+                owner, repo, base: process.env.LATEST_TAG, head: process.env.HEAD_SHA,
+              });
+              shas = range.commits.map(c => c.sha);
+            }
+            const labels = new Set();
+            const seen = new Set();
+            for (const sha of shas) {
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: sha });
+              for (const pr of prs.filter(p => p.merged_at && p.base.ref === 'main' && !seen.has(p.number))) {
+                seen.add(pr.number);
+                pr.labels.forEach(l => labels.add(l.name));
               }
+            }
+            core.info(`PRs since ${process.env.LATEST_TAG || 'start'}: ${[...seen].map(n => '#' + n).join(', ') || 'none'}; labels: ${[...labels].join(', ') || 'none'}`);
+            if (labels.has('bump:major')) {
+              core.setOutput('level', 'major');
+              return;
+            }
+            if (labels.has('bump:minor')) {
+              core.setOutput('level', 'minor');
+              return;
             }
             core.setOutput('level', 'patch');
 
