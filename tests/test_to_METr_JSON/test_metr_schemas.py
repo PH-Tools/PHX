@@ -340,3 +340,20 @@ def test_piping_calc_method_maps_to_a_method_metr_offers(calc_method, metr_cmp_w
 
     assert distribution["cmpW"] == metr_cmp_w
     assert distribution["pdW"] == _diameter_enum_value(collection._distribution_hw_recirculation_params.pipe_diameter)
+
+
+@pytest.mark.parametrize(
+    "selection, user_number, metr_hwfe_w",
+    [(1, 0.1234, 1.0), (2, 0.1234, 0.95), (3, 0.1234, 0.1234)],
+)
+def test_fixture_effectiveness_writes_the_selection_to_sfeW_and_the_number_to_hwfeW(
+    selection, user_number, metr_hwfe_w
+):
+    collection = PhxMechanicalSystemCollection()
+    collection._distribution_hw_recirculation_params.hot_water_fixtures = selection
+    collection._distribution_hw_recirculation_params.hot_water_fixture_effectiveness = user_number
+
+    distribution = _build_default_distribution(collection)
+
+    assert distribution["sfeW"] == selection
+    assert distribution["hwfeW"] == pytest.approx(metr_hwfe_w)

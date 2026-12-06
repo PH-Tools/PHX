@@ -359,7 +359,9 @@ HVAC
         └── PHDistribution
             ├── DistributionDHW
             │   ├── CalculationMethodIndividualPipes
-            │   ├── DemandRecirculation, SelectionhotWaterFixtureEff
+            │   ├── DemandRecirculation
+            │   ├── SelectionhotWaterFixtureEff (1 Standard flow, 2 Low flow, 3 User defined)
+            │   ├── HotWaterFixtureEffectiveness (number: 1 Standard, 0.95 Low flow, else user value)
             │   ├── NumberOfBathrooms, AllPipesAreInsulated
             │   ├── SelectionUnitsOrFloors, PipeMaterialSimplifiedMethod
             │   ├── PipeDiameterSimplifiedMethod (pipe size index 1–8, as PipingDiameter; not mm)

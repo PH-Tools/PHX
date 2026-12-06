@@ -738,6 +738,9 @@ def _PhxRecirculationParameters(
     new_params.pipe_material = PhxHotWaterPipingMaterial(_data.PipeMaterialSimplifiedMethod)
     new_params.demand_recirc = _data.DemandRecirculation
     new_params.num_bathrooms = _data.NumberOfBathrooms or 0
+    new_params.hot_water_fixtures = _data.SelectionhotWaterFixtureEff
+    if _data.HotWaterFixtureEffectiveness is not None:
+        new_params.hot_water_fixture_effectiveness = _data.HotWaterFixtureEffectiveness
     new_params.all_pipes_insulated = _data.AllPipesAreInsulated
     new_params.units_or_floors = PhxHotWaterSelectionUnitsOrFloors(_data.SelectionUnitsOrFloors)
     if (pipe_diameter_mm := _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)) is not None:

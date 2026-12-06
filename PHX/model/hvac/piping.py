@@ -35,7 +35,10 @@ class PhxRecirculationParameters:
         pipe_material (PhxHotWaterPipingMaterial): Pipe material type. Default: COPPER_L.
         demand_recirc (bool): True if demand-based recirculation is used. Default: True.
         num_bathrooms (int): Number of bathrooms served. Default: 1.
-        hot_water_fixtures (int): Number of hot water fixtures. Default: 1.
+        hot_water_fixtures (int): Hot water fixture effectiveness selection: 1 Standard flow,
+            2 Low flow, 3 User defined. Default: 2 (Low flow).
+        hot_water_fixture_effectiveness (float): Fixture effectiveness number (0 to 1) used under
+            selection 3 (User defined). Default: 1.0.
         all_pipes_insulated (bool): True if all piping is insulated. Default: True.
         units_or_floors (PhxHotWaterSelectionUnitsOrFloors): Selection basis.
             Default: USER_DETERMINED.
@@ -49,7 +52,8 @@ class PhxRecirculationParameters:
     pipe_material: PhxHotWaterPipingMaterial = field(default=PhxHotWaterPipingMaterial.COPPER_L)
     demand_recirc: bool = True
     num_bathrooms: int = 1
-    hot_water_fixtures: int = 1
+    hot_water_fixtures: int = 2
+    hot_water_fixture_effectiveness: float = 1.0
     all_pipes_insulated: bool = True
     units_or_floors: PhxHotWaterSelectionUnitsOrFloors = field(
         default=PhxHotWaterSelectionUnitsOrFloors.USER_DETERMINED
@@ -58,6 +62,15 @@ class PhxRecirculationParameters:
     air_temp: float = 20.0  # Deg C
     water_temp: float = 60.0  # Deg C
     daily_recirc_hours: float = 0.0
+
+    @property
+    def fixture_effectiveness(self) -> float:
+        """The fixture effectiveness number written for the selection.
+
+        Standard flow (1) is 1.0 and Low flow (2) is 0.95, the numbers WUFI-Passive saves
+        for them; User defined (3) is `hot_water_fixture_effectiveness`.
+        """
+        return {1: 1.0, 2: 0.95}.get(self.hot_water_fixtures, self.hot_water_fixture_effectiveness)
 
 
 @dataclass

@@ -612,7 +612,8 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
@@ -1181,7 +1182,8 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
@@ -1750,7 +1752,8 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
@@ -2319,7 +2322,8 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>

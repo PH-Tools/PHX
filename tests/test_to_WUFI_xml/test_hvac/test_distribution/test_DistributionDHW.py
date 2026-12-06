@@ -33,7 +33,8 @@ def test_add_Trunk_to_HW_System(reset_class_counters):
     assert xml_string_to_list(result) == [
         "<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>",
         "<DemandRecirculation>true</DemandRecirculation>",
-        "<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>",
+        "<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>",
+        "<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>",
         "<NumberOfBathrooms>1</NumberOfBathrooms>",
         "<AllPipesAreInsulated>true</AllPipesAreInsulated>",
         "<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>",
@@ -67,3 +68,15 @@ def test_simplified_pipe_diameter_written_as_size_index(reset_class_counters):
 
     result = generate_WUFI_XML_from_object(phx_mech_collection, _header="", _schema_name="_DistributionDHW")
     assert "<PipeDiameterSimplifiedMethod>2</PipeDiameterSimplifiedMethod>" in xml_string_to_list(result)
+
+
+def test_user_defined_fixture_effectiveness_writes_the_selection_and_the_number(reset_class_counters):
+    phx_mech_collection = PhxMechanicalSystemCollection()
+    phx_mech_collection._distribution_hw_recirculation_params.hot_water_fixtures = 3
+    phx_mech_collection._distribution_hw_recirculation_params.hot_water_fixture_effectiveness = 0.1234
+
+    result = xml_string_to_list(
+        generate_WUFI_XML_from_object(phx_mech_collection, _header="", _schema_name="_DistributionDHW")
+    )
+    assert "<SelectionhotWaterFixtureEff>3</SelectionhotWaterFixtureEff>" in result
+    assert "<HotWaterFixtureEffectiveness>0.1234</HotWaterFixtureEffectiveness>" in result
