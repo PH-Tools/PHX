@@ -47,7 +47,7 @@ def test_user_defined_selection_and_number_survive_a_wufi_round_trip(
 
 def test_older_phx_export_without_the_number_keeps_the_default() -> None:
     # -- PHX wrote no HotWaterFixtureEffectiveness before #193.
-    source = Path("tests", "reference_files", "from_WUFI", "wufi_xml", "School.xml")
+    source = Path("tests", "reference_files", "from_WUFI", "wufi_xml", "_ridgeway.xml")
     project = convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(source)))
 
     params = _recirc_params(project)[0]
