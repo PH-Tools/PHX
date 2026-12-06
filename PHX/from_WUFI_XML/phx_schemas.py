@@ -86,7 +86,12 @@ from PHX.model.hvac import (
     PhxHeatPumpMonthly,
 )
 from PHX.model.hvac._base import PhxUsageProfile
-from PHX.model.hvac.collection import PhxMechanicalSystemCollection, PhxRecirculationParameters, PhxZoneCoverage
+from PHX.model.hvac.collection import (
+    NOMINAL_TO_EXTERIOR_PIPE_DIAMETER_MM,
+    PhxMechanicalSystemCollection,
+    PhxRecirculationParameters,
+    PhxZoneCoverage,
+)
 from PHX.model.hvac.cooling_params import (
     PhxCoolingDehumidificationParams,
     PhxCoolingPanelParams,
@@ -748,6 +753,14 @@ def _PhxRecirculationParameters(
     new_params.air_temp = _data.TemperatureRoom_WR or 20.0
     new_params.water_temp = _data.DesignFlowTemperature_WR or 50.0
     new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR or 24.0
+
+    # -- Keep the saved Simplified Individual Pipes values, so a re-export writes them back.
+    if new_params.calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
+        new_params.individual_pipes_length_m = _data.LengthIndividualPipes_WR
+        if _data.ExteriorPipeDiameter_WR:
+            new_params.individual_pipes_diameter_mm = (
+                _data.ExteriorPipeDiameter_WR - NOMINAL_TO_EXTERIOR_PIPE_DIAMETER_MM
+            )
 
     return new_params
 

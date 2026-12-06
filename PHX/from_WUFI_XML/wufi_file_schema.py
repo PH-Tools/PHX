@@ -502,7 +502,7 @@ class WufiDistributionDHW(WufiBaseModel):
     LengthCirculationPipes_WR: wufi_unit.M | None = None
     HeatLossCoefficient_WR: wufi_unit.Watts_per_MK | None = None
     LengthIndividualPipes_WR: wufi_unit.M | None = None
-    ExteriorPipeDiameter_WR: wufi_unit.M | None = None
+    ExteriorPipeDiameter_WR: wufi_unit.MM | None = None
     Truncs: list[WufiTrunc] | None = None
 
 

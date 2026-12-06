@@ -2,15 +2,20 @@
 
 """Tests for reading the hot water piping method object from HBJSON (PHX#194)."""
 
+import json
 import logging
 
 import pytest
+from honeybee.model import Model
 from honeybee.room import Room
-from honeybee_ph.space import Space
+from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from honeybee_phhvac import hot_water_piping_method as hwpm
 from honeybee_phhvac.hot_water_system import PhHotWaterSystem
+from ladybug_geometry.geometry3d import Face3D, Point3D
 
+from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.create_variant import add_shw_piping_from_hb_rooms
+from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.enums.hvac import (
     PhxHotWaterPipingCalcMethod,
     PhxHotWaterPipingMaterial,
@@ -18,6 +23,8 @@ from PHX.model.enums.hvac import (
 )
 from PHX.model.hvac.piping import PhxRecirculationParameters
 from PHX.model.project import PhxVariant
+from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
+from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 
 def _hw_system(_name: str, _method: hwpm._PhHwPipingMethodBase | None) -> PhHotWaterSystem:
@@ -94,3 +101,26 @@ def test_systems_that_disagree_warn_and_keep_the_defaults(reset_class_counters, 
 
     assert params == PhxRecirculationParameters(water_temp=60.0, daily_recirc_hours=24)
     assert "'System A'" in caplog.text and "'System B'" in caplog.text
+
+
+@pytest.mark.parametrize("method, wufi_method", [(None, 4), (hwpm.PhHwPipingMethodIndividualPipes(12.5), 1)])
+def test_serialized_hbjson_method_reaches_wufi_and_metr(reset_class_counters, method, wufi_method):
+    house = Room.from_box("House", 4, 4, 3)
+    segment = SpaceFloorSegment()
+    segment.geometry = Face3D([Point3D(0, 0, 0), Point3D(4, 0, 0), Point3D(4, 4, 0), Point3D(0, 4, 0)])
+    volume = SpaceVolume()
+    volume.floor = SpaceFloor()
+    volume.floor.add_floor_segment(segment)
+    volume.avg_ceiling_height = 3.0
+    space = Space(house)
+    space.add_new_volumes(volume)
+    house.properties.ph.add_new_space(space)
+    house.properties.ph_hvac.set_hot_water_system(_hw_system("A", method))
+    hb_model = convert_hbjson_dict_to_hb_model(Model("house", rooms=[house]).to_dict())
+
+    project = convert_hb_model_to_PhxProject(hb_model)
+    wufi_xml = generate_WUFI_XML_from_object(project)
+    metr_json = json.dumps(generate_metr_json_dict(project))
+
+    assert f"<CalculationMethodIndividualPipes>{wufi_method}</CalculationMethodIndividualPipes>" in wufi_xml
+    assert f'"cmpW": {1 if wufi_method == 1 else 3}' in metr_json
