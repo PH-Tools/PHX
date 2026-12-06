@@ -15,6 +15,7 @@ from honeybee_phhvac.hot_water_piping import PhHvacPipeElement, PhHvacPipeSegmen
 from honeybee_phhvac.hot_water_system import PhHotWaterSystem
 from ladybug_geometry.geometry3d import Face3D, LineSegment3D, Point3D, Vector3D
 
+from PHX.from_HBJSON import create_variant
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
@@ -214,13 +215,50 @@ def test_spaceless_room_hot_water_reaches_wufi_and_metr():
     system = _piping_system()
     system.tank_1 = PhHvacHotWaterTank()
     system.tank_1.storage_capacity = 300.0
+    system.add_heater(PhHvacHotWaterHeaterElectric())
+    system.piping_method = hwpm.PhHwPipingMethodIndividualPipes(12.5)
     project = _convert(_room("House", 0, BldgSegment(), system, _with_space=False))
     wufi_xml = generate_WUFI_XML_from_object(project)
     metr_json = json.dumps(generate_metr_json_dict(project))
 
     assert "<SolarThermalStorageCapacity>300.0</SolarThermalStorageCapacity>" in wufi_xml
+    assert "<SystemType>2</SystemType>" in wufi_xml  # -- the electric heater
+    assert "<CalculationMethodIndividualPipes>1</CalculationMethodIndividualPipes>" in wufi_xml
+    assert "<LengthIndividualPipes_WR>12.5</LengthIndividualPipes_WR>" in wufi_xml
+    assert "<LengthCirculationPipes_WR>10.0</LengthCirculationPipes_WR>" in wufi_xml
     assert "<DesignFlowTemperature_WR>48.0</DesignFlowTemperature_WR>" in wufi_xml
     assert "<DailyRunningHoursCirculation_WR>8</DailyRunningHoursCirculation_WR>" in wufi_xml
     assert '"volWS": 300.0' in metr_json
+    assert '"info": "Electric"' in metr_json
+    assert '"cmpW": 1' in metr_json
+    assert '"lpW": [12.5' in metr_json
+    assert '"lcpW": [10.0' in metr_json
+    assert '"lTruncW": [{' in metr_json
     assert '"dftW": [48.0' in metr_json
     assert '"dhcW": [8' in metr_json
+
+
+def test_repeated_reference_on_spaceless_rooms_does_not_change_tap_point_precedence():
+    segment, system_a = BldgSegment(), _piping_system(_tap_points=7)
+    project = _convert(
+        _room("Room_1", 0, segment, system_a, _with_space=False),
+        _room("Room_2", 10, segment, _piping_system(_tap_points=4), _with_space=False),
+        _room("Room_3", 20, segment, system_a, _with_space=False),
+    )
+
+    assert _collection(project)._distribution_num_hw_tap_points == 4
+
+
+def test_shared_system_piping_is_built_once(monkeypatch):
+    calls: list[str] = []
+    for name in ("build_phx_trunk_pipe", "build_phx_pipe_element"):
+        original = getattr(create_variant, name)
+        monkeypatch.setattr(create_variant, name, lambda _p, _f=original, _n=name: calls.append(_n) or _f(_p))
+    segment, system = BldgSegment(), _piping_system()
+    _convert(
+        _room("Room_A", 0, segment, system, _with_space=True),
+        _room("Room_B", 10, segment, system, _with_space=True),
+        _room("Mechanical", 20, segment, system, _with_space=False),
+    )
+
+    assert sorted(calls) == ["build_phx_pipe_element", "build_phx_trunk_pipe"]

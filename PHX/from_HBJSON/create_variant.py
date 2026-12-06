@@ -734,7 +734,7 @@ def _hot_water_system_occurrences(
     """Return each Hot Water System occurrence serving a (merged) Honeybee Room, in order.
 
     First the system of each PH-Space's host Room, one per PH-Space, then the system of each
-    source Room whose identifier no PH-Space host already gave. A Room with no PH-Spaces is
+    source Room whose identifier is not already listed, once each. A Room with no PH-Spaces is
     reached only through `_source_hb_rooms`: after the Building Segment's Rooms are merged,
     no PH-Space of the merged Room points at it.
 
@@ -752,11 +752,12 @@ def _hot_water_system_occurrences(
     ph_hvacs = [get_ph_hvac_from_space(space) for space in room_prop_ph.spaces if space.host]
     occurrences = [ph_hvac.hot_water_system for ph_hvac in ph_hvacs if ph_hvac and ph_hvac.hot_water_system]
 
-    host_system_ids = {system.identifier for system in occurrences}
+    listed_ids = {system.identifier for system in occurrences}
     for source_room in _source_hb_rooms:
         ph_hvac = getattr(source_room.properties, "ph_hvac", None)
-        if ph_hvac and ph_hvac.hot_water_system and ph_hvac.hot_water_system.identifier not in host_system_ids:
+        if ph_hvac and ph_hvac.hot_water_system and ph_hvac.hot_water_system.identifier not in listed_ids:
             occurrences.append(ph_hvac.hot_water_system)
+            listed_ids.add(ph_hvac.hot_water_system.identifier)
     return occurrences
 
 
