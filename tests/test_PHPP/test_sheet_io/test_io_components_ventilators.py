@@ -25,6 +25,8 @@ from unittest.mock import Mock
 import pytest
 
 from PHX.model import hvac, project
+from PHX.model.building import PhxZone
+from PHX.model.spaces import PhxSpace
 from PHX.PHPP import phpp_app
 from PHX.PHPP.sheet_io.io_components import Frames, Ventilators
 from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
@@ -119,9 +121,12 @@ def build_project(_ventilator_names_by_variant: list[list[str]]) -> project.PhxP
     for variant_names in _ventilator_names_by_variant:
         variant = project.PhxVariant()
         phx_project.add_new_variant(variant)
+        zone = PhxZone(display_name="Zone")
+        variant.building.zones.append(zone)
         for i, name in enumerate(variant_names):
             vent = build_ventilator(name)
             variant.mech_collections[0].add_new_mech_device(f"{vent.identifier}_{i}", vent)
+            zone.spaces.append(PhxSpace(display_name=f"Space {i}", vent_unit_id_num=vent.id_num))
     return phx_project
 
 

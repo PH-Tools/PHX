@@ -40,6 +40,9 @@ def _project_with_ventilator_and_duct() -> project.PhxProject:
     collection = variant.mech_collections[0]
     collection.add_new_mech_device("test-ventilator", ventilator)
     collection.add_vent_ducting(PhxDuctElement("test-duct", "Test Duct", ventilator.id_num))
+    # -- The ventilator serves a Space (so PHPP writes its unit row) without the project
+    # -- carrying one, which would bring in the Spaces writer's schedule lookups.
+    variant.ventilation_device_ids_serving_spaces = lambda: {ventilator.id_num}  # type: ignore[method-assign]
     return phx_project
 
 

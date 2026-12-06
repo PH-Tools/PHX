@@ -746,6 +746,12 @@ class PHPPConnection:
         if self.easyPh:
             return None
 
+        for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
+            self.xl.output(
+                f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
+                "it is not written to the Components or Additional Vent worksheets.\n"
+            )
+
         phpp_vent_unit_rows: list[vent_units.VentUnitRow] = []
         for phx_ventilator in self._iter_project_ventilators(phx_project):
             phpp_id_ventilator = self.components.ventilators.get_ventilator_phpp_id_by_name(phx_ventilator.display_name)
@@ -767,11 +773,27 @@ class PHPPConnection:
         for phx_variant in phx_project.variants:
             yield from phx_variant.mech_collections
 
+    @staticmethod
+    def _iter_project_collection_ventilators(
+        phx_project: project.PhxProject, *, serving_a_space: bool = True
+    ) -> Iterator[tuple[hvac.PhxMechanicalSystemCollection, hvac.PhxDeviceVentilator]]:
+        """Yield each ventilator with its collection, in PHPP worksheet order.
+
+        PHPP writes only the ventilators that serve a Space. With `serving_a_space=False`,
+        yield the ones it leaves out instead.
+        """
+        for phx_variant in phx_project.variants:
+            serving_ids = phx_variant.ventilation_device_ids_serving_spaces()
+            for mech_collection in phx_variant.mech_collections:
+                for ventilator in mech_collection.ventilation_devices:
+                    if (ventilator.id_num in serving_ids) == serving_a_space:
+                        yield mech_collection, ventilator
+
     @classmethod
     def _iter_project_ventilators(cls, phx_project: project.PhxProject) -> Iterator[hvac.PhxDeviceVentilator]:
-        """Yield project ventilators in their PHPP worksheet order."""
-        for mech_collection in cls._iter_project_mech_collections(phx_project):
-            yield from mech_collection.ventilation_devices
+        """Yield the project ventilators PHPP writes (those that serve a Space), in worksheet order."""
+        for _, ventilator in cls._iter_project_collection_ventilators(phx_project):
+            yield ventilator
 
     def write_project_vent_ducting(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write duct sections between ventilation units and the thermal envelope to PHPP.
@@ -789,26 +811,37 @@ class PHPPConnection:
             return None
 
         unit_number_by_collection_and_id: dict[tuple[int, int], int | None] = {}
-        unit_number = 0
-        for mech_collection in self._iter_project_mech_collections(phx_project):
-            device_id_counts = mech_collection.ventilation_device_id_counts()
-            for ventilator in mech_collection.ventilation_devices:
-                unit_number += 1
-                key = (id(mech_collection), ventilator.id_num)
-                if device_id_counts[ventilator.id_num] > 1:
-                    if key not in unit_number_by_collection_and_id:
-                        self.xl.output(
-                            f"\nPHPPVentDuctWarning: ventilator ID {ventilator.id_num} occurs more than once in one "
-                            "mechanical collection; ducts using that ID will be skipped as ambiguous.\n"
-                        )
-                    unit_number_by_collection_and_id[key] = None
-                else:
-                    unit_number_by_collection_and_id[key] = unit_number
+        for unit_number, (mech_collection, ventilator) in enumerate(
+            self._iter_project_collection_ventilators(phx_project), start=1
+        ):
+            key = (id(mech_collection), ventilator.id_num)
+            if mech_collection.ventilation_device_id_counts()[ventilator.id_num] > 1:
+                if key not in unit_number_by_collection_and_id:
+                    self.xl.output(
+                        f"\nPHPPVentDuctWarning: ventilator ID {ventilator.id_num} occurs more than once in one "
+                        "mechanical collection; ducts using that ID will be skipped as ambiguous.\n"
+                    )
+                unit_number_by_collection_and_id[key] = None
+            else:
+                unit_number_by_collection_and_id[key] = unit_number
+
+        unwritten_keys = {
+            (id(mech_collection), ventilator.id_num)
+            for mech_collection, ventilator in self._iter_project_collection_ventilators(
+                phx_project, serving_a_space=False
+            )
+        }
 
         phpp_vent_duct_rows: list[vent_ducts.VentDuctRow] = []
         for mech_collection in self._iter_project_mech_collections(phx_project):
             for phx_duct in mech_collection.vent_ducting:
                 key = (id(mech_collection), phx_duct.vent_unit_id)
+                if key in unwritten_keys:
+                    self.xl.output(
+                        f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' belongs to ventilator ID "
+                        f"{phx_duct.vent_unit_id}, which serves no Space and is not written; skipping this duct.\n"
+                    )
+                    continue
                 if key not in unit_number_by_collection_and_id:
                     self.xl.output(
                         f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' references unknown "

@@ -30,17 +30,28 @@ def test_readiness_accepts_unassigned_space_and_resolved_references(reset_class_
     variant.assert_ventilation_assignments_ready()
 
 
-def test_readiness_rejects_unassigned_mechanical_airflow_when_a_device_is_modeled(reset_class_counters):
+def test_readiness_rejects_unassigned_mechanical_airflow_when_a_device_serves_a_space(reset_class_counters):
     space = PhxSpace(display_name="Office")
     space.ventilation.load.flow_supply = 25.0
     variant = _variant_with_space(space)
-    variant.default_mech_collection.add_new_mech_device("vent", PhxDeviceVentilator())
+    ventilator = PhxDeviceVentilator()
+    variant.default_mech_collection.add_new_mech_device("vent", ventilator)
+    variant.building.zones[0].spaces.append(PhxSpace(display_name="Bedroom", vent_unit_id_num=ventilator.id_num))
 
     issues = variant.ventilation_assignment_issues()
 
     assert len(issues) == 1
     assert "mechanical airflow" in issues[0]
     assert "no ventilation-device assignment" in issues[0]
+
+
+def test_readiness_accepts_unassigned_airflow_when_the_only_device_serves_no_space(reset_class_counters):
+    space = PhxSpace(display_name="Office")
+    space.ventilation.load.flow_supply = 25.0
+    variant = _variant_with_space(space)
+    variant.default_mech_collection.add_new_mech_device("vent", PhxDeviceVentilator())
+
+    assert variant.ventilation_assignment_issues() == []
 
 
 def test_readiness_accepts_unassigned_airflow_when_no_device_is_modeled():

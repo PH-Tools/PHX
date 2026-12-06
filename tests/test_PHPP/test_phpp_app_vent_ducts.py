@@ -11,8 +11,14 @@ from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.PHPP.phpp_app import PHPPConnection
 
 
+def _variant(*collections, serving_ids=None):
+    """A Variant stand-in. By default every ventilator serves a Space, so PHPP writes it."""
+    ids = {v.id_num for c in collections for v in c.ventilation_devices} if serving_ids is None else serving_ids
+    return SimpleNamespace(mech_collections=list(collections), ventilation_device_ids_serving_spaces=lambda: set(ids))
+
+
 def _project(*collections):
-    return SimpleNamespace(variants=[SimpleNamespace(mech_collections=list(collections))])
+    return SimpleNamespace(variants=[_variant(*collections)])
 
 
 def _collection(ventilator_ids=(), ducts=()):
@@ -51,8 +57,8 @@ def test_duct_assignments_follow_ventilator_write_order(reset_class_counters):
     connection = _connection()
     project = SimpleNamespace(
         variants=[
-            SimpleNamespace(mech_collections=[_collection((11, 12), (_duct("d12", 12), _duct("d11", 11)))]),
-            SimpleNamespace(mech_collections=[_collection((21,), (_duct("d21", 21),))]),
+            _variant(_collection((11, 12), (_duct("d12", 12), _duct("d11", 11)))),
+            _variant(_collection((21,), (_duct("d21", 21),))),
         ]
     )
 
@@ -128,3 +134,50 @@ def test_easyph_skips_ducts_before_project_access():
     connection.write_project_vent_ducting(object())
 
     connection.addnl_vent.write_vent_ducts.assert_not_called()
+
+
+def test_ventilator_serving_no_space_is_left_out_and_its_ducts_skipped(reset_class_counters):
+    connection = _connection()
+    collection = _collection((1, 2), (_duct("unserved", 1), _duct("served", 2)))
+    project = SimpleNamespace(variants=[_variant(collection, serving_ids={2})])
+
+    connection.write_project_vent_ducting(project)
+
+    rows = connection.addnl_vent.write_vent_ducts.call_args.args[0]
+    assert [(row.phx_duct.vent_unit_id, row.phpp_vent_unit_number) for row in rows] == [(2, 1)]
+    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    assert any("'unserved'" in m and "serves no Space" in m for m in messages)
+
+
+def test_unit_rows_leave_out_a_same_name_ventilator_that_serves_no_space(reset_class_counters):
+    connection = _connection()
+    connection.addnl_vent.write_vent_units = Mock()
+    connection.components = SimpleNamespace(
+        ventilators=SimpleNamespace(get_ventilator_phpp_id_by_name=Mock(return_value="01ud-Same"))
+    )
+    spare, serving = _collection((1,)), _collection((1,))
+    for collection in (spare, serving):
+        collection.ventilation_devices[0].display_name = "Same"
+    project = SimpleNamespace(variants=[_variant(spare, serving_ids=set()), _variant(serving)])
+
+    connection.write_project_ventilators(project)
+
+    rows = connection.addnl_vent.write_vent_units.call_args.args[0]
+    assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
+    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    assert any("'Same' serves no Space" in m for m in messages)
+
+
+def test_components_leave_out_a_same_name_ventilator_that_serves_no_space(reset_class_counters):
+    connection = _connection()
+    connection.components = SimpleNamespace(write_ventilators=Mock())
+    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object())
+    spare, serving = _collection((1,)), _collection((1,))
+    for collection in (spare, serving):
+        collection.ventilation_devices[0].display_name = "Same"
+    project = SimpleNamespace(variants=[_variant(spare, serving_ids=set()), _variant(serving)])
+
+    connection.write_project_ventilation_components(project)
+
+    rows = connection.components.write_ventilators.call_args.args[0]
+    assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
