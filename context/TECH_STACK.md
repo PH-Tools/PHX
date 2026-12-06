@@ -53,7 +53,7 @@ true (see `context/ARCHITECTURE.md`).
 ## CI & release
 
 - Every shippable push to `main` releases a **patch** to PyPI (`bump-my-version` in `.github/workflows/ci.yml`). Pushes touching only `planning/`, `context/`, `docs/`, `.github/` or markdown release nothing. **Conventional commits** (`feat(scope):`, `fix(scope):`) are the house style; they do not set the version.
-- A `bump:minor` or `bump:major` PR label raises the level, **only when the PR is merged with a merge commit**: the job reads the labels from the `Merge pull request #N` commit, so a squash merge releases a patch.
+- A `bump:minor` or `bump:major` PR label raises the level. The job finds the merged PR from the pushed commit (`listPullRequestsAssociatedWithCommit`), so squash, rebase and merge-commit merges all work. Before 2026-12-06 it matched `Merge pull request #N` commits only, and squash merges always released a patch (PHX 1.61.6 went out as a patch despite `bump:minor`).
 - GitHub Actions runs pytest on Python 3.10; `.github/workflows/notify-hub.yml` triggers a ph-docs rebuild on doc changes.
 - **Do not push to `main` while a release run is in flight.** The "Bump version and publish"
   job pushes a version commit + tag back to `main`; a racing push rejects that push mid-job and

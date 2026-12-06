@@ -146,6 +146,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -206,26 +207,23 @@ jobs:
             } catch (e) {
               core.info(`compare failed (${e.message}); defaulting to release`);
             }
-            const commits = context.payload.commits || [];
-            const mergeCommit = commits.find(c => c.message.startsWith('Merge pull request'));
-            if (mergeCommit) {
-              const match = mergeCommit.message.match(/#(\d+)/);
-              if (match) {
-                const pr = await github.rest.pulls.get({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: parseInt(match[1])
-                });
-                const labels = pr.data.labels.map(l => l.name);
-                if (labels.includes('bump:major')) {
-                  core.setOutput('level', 'major');
-                  return;
-                }
-                if (labels.includes('bump:minor')) {
-                  core.setOutput('level', 'minor');
-                  return;
-                }
-              }
+            // The PR merged into main by the pushed commit, whether squash, rebase
+            // or merge commit; its bump:* label raises the level.
+            const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.payload.after,
+            });
+            const merged = prs.find(p => p.merged_at && p.base.ref === 'main');
+            const labels = merged ? merged.labels.map(l => l.name) : [];
+            core.info(`PR for ${context.payload.after}: ${merged ? '#' + merged.number : 'none'}; labels: ${labels.join(', ') || 'none'}`);
+            if (labels.includes('bump:major')) {
+              core.setOutput('level', 'major');
+              return;
+            }
+            if (labels.includes('bump:minor')) {
+              core.setOutput('level', 'minor');
+              return;
             }
             core.setOutput('level', 'patch');
 
