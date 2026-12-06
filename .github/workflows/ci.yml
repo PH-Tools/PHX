@@ -189,15 +189,13 @@ jobs:
               core.setOutput('level', 'none');
               return;
             }
-            if (context.eventName === 'workflow_dispatch') {
-              core.setOutput('level', 'patch');
-              return;
-            }
             // No release when the push changed nothing shippable (planning
             // docs, context, markdown, CI config). On any doubt (compare
-            // fails, file list truncated) fall through to releasing.
+            // fails, file list truncated) fall through to releasing. A manual
+            // run has no push range: it skips this check and takes its level
+            // from the labels below, like a push.
             const NON_RELEASE = [/^planning\//, /^context\//, /^docs\//, /^\.github\//, /\.md$/i, /^\.gitignore$/];
-            try {
+            if (context.eventName === 'push') try {
               const { data: cmp } = await github.rest.repos.compareCommits({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
