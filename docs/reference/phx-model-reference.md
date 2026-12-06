@@ -312,6 +312,8 @@ DHW piping uses a three-level hierarchy: `PhxPipeTrunk` → `PhxPipeBranch` → 
 
 One `PhxRecirculationParameters` per variant holds the piping calculation method (`calc_method`, 1 to 4) and its inputs. `from_HBJSON` reads it from honeybee-ph's `PhHotWaterSystem.piping_method`: hot water systems with no method are ignored, and systems that disagree log a warning and keep the default, the floor method (4). Under Simplified Individual Pipes (1), `dhw_individual_pipes_length_m` is the explicit length or else `dhw_distribution_source_to_tap_length_m` (trunk + branch + twig per tap, times the trunk `multiplier`), and `dhw_individual_pipes_diameter_mm` is the nominal diameter plus 1/8 in (3.175 mm). Both writers use these two properties.
 
+`from_HBJSON` collects a Building Segment's hot water systems from the host Room of each PH-Space and from every Room in the segment, so a system on a Room with no PH-Spaces still reaches the variant. A system found on several Rooms (or its copy after an HBJSON round trip) counts once, by identifier. A system with 0 tap points does not overwrite another system's count, and only systems with recirculation piping set the recirculation temperature and hours; when they disagree, or none has recirculation piping, the defaults apply (60 °C, 24 h).
+
 ### `unique_key` Property
 Classes that may be grouped by construction or type expose a `unique_key` property. Components with the same `unique_key` can be merged via `__add__`. For example, `PhxComponentOpaque` instances sharing the same assembly identifier have the same `unique_key` and can be combined into a single component.
 
