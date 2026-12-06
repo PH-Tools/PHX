@@ -165,7 +165,8 @@ def _PhxMaterial(_m: constructions.PhxMaterial) -> dict:
 
 
 # -- METr's assembly Assignment (`tAss`), read from METr v1.98/2.75 save files (#189).
-# -- Only the Assemblies panel uses it (to pick surface films); components carry their own Rsi/Rse.
+# -- Observed: the Assemblies panel picks its surface films by it; components carry their own Rsi/Rse.
+# -- Its effect on annual results is unverified (context/METR.md).
 T_ASS_OUTER_WALL = 1
 T_ASS_FLAT_ROOF = 2
 T_ASS_INCLINED_ROOF = 3
@@ -222,10 +223,11 @@ def _assembly_assignments(_p: project.PhxProject) -> dict[int, int]:
 
     METr allows one Assignment per assembly, PHX any number of uses. Each polygon votes its
     area, across all variants, and the largest total wins; ties go to the lower `tAss`, so the
-    same model always writes the same file. Same rule as the PHPP U-Values selectors (#118).
+    same model always writes the same file. The largest-area rule matches the PHPP U-Values
+    selectors (#118); their tie-break differs.
     Votes go to the assembly id the component exports as `idAssC`; an unset reference (-1) gives none.
     """
-    areas: dict[int, dict[int, float]] = {}
+    areas: dict[int, dict[int, list[float]]] = {}
     for variant in _p.variants:
         for component in variant.building.opaque_components:
             if component.is_shade or component.assembly_type_id_num == -1:
@@ -234,9 +236,13 @@ def _assembly_assignments(_p: project.PhxProject) -> dict[int, int]:
                 if (t_ass := _assembly_assignment(component, polygon)) is None:
                     continue
                 by_t_ass = areas.setdefault(component.assembly_type_id_num, {})
-                by_t_ass[t_ass] = by_t_ass.get(t_ass, 0.0) + polygon.area
+                by_t_ass.setdefault(t_ass, []).append(polygon.area)
 
-    return {id_num: min(by_t_ass.items(), key=lambda kv: (-kv[1], kv[0]))[0] for id_num, by_t_ass in areas.items()}
+    # -- fsum, so subdividing the same area into more polygons cannot shift a tie
+    return {
+        id_num: min(by_t_ass.items(), key=lambda kv: (-math.fsum(kv[1]), kv[0]))[0]
+        for id_num, by_t_ass in areas.items()
+    }
 
 
 def _PhxConstructionOpaque(_a: constructions.PhxConstructionOpaque, _t_ass: int = T_ASS_OUTER_WALL) -> dict:

@@ -252,8 +252,13 @@ def test_mixed_use_assembly_takes_the_assignment_with_the_most_area(reset_class_
     ground_wall_1 = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.GROUND, _area=6.0)
     ground_wall_2 = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.GROUND, _area=6.0)
 
-    assert _assembly_assignments(_project_with(outer_wall, inner_wall, ground_wall_1, ground_wall_2)) == {
-        assembly.id_num: 9  # -- 12 m2 against ground beats 10 m2 outdoors
+    phx_project = _project_with(outer_wall, inner_wall, ground_wall_1)
+    second_variant = project.PhxVariant()
+    second_variant.building.add_components([ground_wall_2])
+    phx_project.add_new_variant(second_variant)
+
+    assert _assembly_assignments(phx_project) == {
+        assembly.id_num: 9  # -- 12 m2 against ground, across both variants, beats 10 m2 outdoors
     }
 
 
@@ -301,3 +306,14 @@ def test_component_without_an_exported_assembly_reference_does_not_vote(reset_cl
     roof.assembly_type_id_num = -1  # -- exported as idAssC -1, though it still holds the Assembly object
 
     assert _assembly_assignments(_project_with(wall, roof)) == {assembly.id_num: 1}
+
+
+def test_subdividing_an_area_does_not_shift_a_tie(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    flat_roof = _component(assembly, ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, _tilt_deg=0.0)
+    flat_roof.polygons = [_polygon(1.1, _tilt_deg=0.0) for _ in range(10)]  # -- sums to 10.999999999999998
+    pitched_roof = _component(
+        assembly, ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, _area=11.0, _tilt_deg=30.0
+    )
+
+    assert _assembly_assignments(_project_with(flat_roof, pitched_roof)) == {assembly.id_num: 2}

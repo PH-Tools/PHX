@@ -139,7 +139,8 @@ v1.98/2.75, [#189](https://github.com/PH-Tools/PHX/issues/189)): 1 Outer wall (d
   excluded). Exposures other than outdoor and ground count as
   interior. A roof polygon at or under 2:12 tilt is a Flat roof, steeper is Inclined.
 - Mixed use: each polygon votes its area across all variants, largest total wins, ties go to
-  the lower `tAss` (same rule as the PHPP U-Values selectors, #118). Unused assemblies write 1.
+  the lower `tAss`. The largest-area rule matches the PHPP U-Values selectors (#118); their
+  tie-break differs (enum order). Unused assemblies write 1.
 - The face-type/exposure mapping is from METr's labels; METr's behaviour per value was checked
   only for 1, 2 and 8.
 
