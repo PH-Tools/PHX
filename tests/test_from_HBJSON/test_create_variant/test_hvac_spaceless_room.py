@@ -1,0 +1,143 @@
+# -*- Python Version: 3.10 -*-
+
+"""Tests that the HVAC systems and devices of a Honeybee Room with no PH-Spaces reach the PHX model (PHX#207)."""
+
+import json
+
+from honeybee.model import Model
+from honeybee.room import Room
+from honeybee_ph.bldg_segment import BldgSegment
+from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
+from honeybee_phhvac.heat_pumps import PhHeatPumpAnnual
+from honeybee_phhvac.heating import PhHeatingDirectElectric
+from honeybee_phhvac.properties.room import RoomPhHvacProperties
+from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice
+from honeybee_phhvac.supportive_device import PhSupportiveDevice
+from honeybee_phhvac.ventilation import ExhaustVentKitchenHood, PhVentilationSystem, Ventilator
+from ladybug_geometry.geometry3d import Face3D, Point3D
+
+from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
+from PHX.model.hvac.collection import PhxMechanicalSystemCollection
+from PHX.model.hvac.heat_pumps import PhxHeatPumpAnnual
+from PHX.model.hvac.heating import PhxHeaterElectric
+from PHX.model.hvac.ventilation import PhxDeviceVentilator
+from PHX.model.project import PhxProject, PhxVariant
+from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
+from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
+
+
+def _room(_name: str, _x: float, _segment: BldgSegment, _with_space: bool) -> Room:
+    room = Room.from_box(_name, 4, 4, 3, origin=Point3D(_x, 0, 0))
+    room.display_name = _name
+    room.properties.ph.ph_bldg_segment = _segment
+    if _with_space:
+        floor_segment = SpaceFloorSegment()
+        floor_segment.geometry = Face3D(
+            [Point3D(_x, 0, 0), Point3D(_x + 4, 0, 0), Point3D(_x + 4, 4, 0), Point3D(_x, 4, 0)]
+        )
+        volume = SpaceVolume()
+        volume.floor = SpaceFloor()
+        volume.floor.add_floor_segment(floor_segment)
+        volume.avg_ceiling_height = 3.0
+        space = Space(room)
+        space.add_new_volumes(volume)
+        room.properties.ph.add_new_space(space)
+    return room
+
+
+def _hvac(_room: Room) -> RoomPhHvacProperties:
+    return _room.properties.ph_hvac
+
+
+def _ventilation_system() -> PhVentilationSystem:
+    system = PhVentilationSystem()
+    system.ventilation_unit = Ventilator()
+    return system
+
+
+def _convert(*_rooms: Room) -> PhxProject:
+    """Convert through a serialized HBJSON round trip, as the CLI and Grasshopper do."""
+    hb_model = convert_hbjson_dict_to_hb_model(Model("house", rooms=list(_rooms)).to_dict())
+    return convert_hb_model_to_PhxProject(hb_model)
+
+
+def _variant(_project: PhxProject) -> PhxVariant:
+    assert len(_project.variants) == 1  # -- every Room is in the one Building Segment
+    return _project.variants[0]
+
+
+def _collection(_project: PhxProject) -> PhxMechanicalSystemCollection:
+    return _variant(_project).default_mech_collection
+
+
+def _count(_project: PhxProject, _type: type) -> int:
+    return sum(isinstance(d, _type) for d in _collection(_project).devices)
+
+
+def test_spaceless_room_ventilator_reaches_the_phx_model():
+    room = _room("House", 0, BldgSegment(), _with_space=False)
+    _hvac(room).set_ventilation_system(_ventilation_system())
+
+    assert _count(_convert(room), PhxDeviceVentilator) == 1
+
+
+def test_spaceless_room_heating_system_reaches_the_phx_model():
+    room = _room("House", 0, BldgSegment(), _with_space=False)
+    _hvac(room).add_heating_system(PhHeatingDirectElectric())
+
+    assert _count(_convert(room), PhxHeaterElectric) == 1
+
+
+def test_spaceless_room_heat_pump_reaches_the_phx_model():
+    room = _room("House", 0, BldgSegment(), _with_space=False)
+    _hvac(room).add_heat_pump_system(PhHeatPumpAnnual())
+
+    assert _count(_convert(room), PhxHeatPumpAnnual) == 1
+
+
+def test_spaceless_room_exhaust_device_reaches_the_phx_model():
+    room = _room("House", 0, BldgSegment(), _with_space=False)
+    _hvac(room).add_exhaust_vent_device(ExhaustVentKitchenHood())
+    zones = _variant(_convert(room)).zones
+
+    assert sum(len(z.exhaust_ventilator_collection.devices) for z in zones) == 1
+
+
+def test_spaceless_room_supportive_device_reaches_the_phx_model():
+    room = _room("House", 0, BldgSegment(), _with_space=False)
+    _hvac(room).add_supportive_device(PhSupportiveDevice())
+
+    assert len(_collection(_convert(room)).supportive_devices.devices) == 1
+
+
+def test_spaceless_room_renewable_device_reaches_the_phx_model():
+    room = _room("House", 0, BldgSegment(), _with_space=False)
+    _hvac(room).add_renewable_device(PhPhotovoltaicDevice())
+
+    assert len(_collection(_convert(room)).renewable_devices.devices) == 1
+
+
+def test_system_shared_by_a_space_room_and_a_spaceless_room_is_added_once():
+    segment, heating, heat_pump = BldgSegment(), PhHeatingDirectElectric(), PhHeatPumpAnnual()
+    rooms = [_room("Apartment", 0, segment, _with_space=True), _room("Mechanical", 10, segment, _with_space=False)]
+    for room in rooms:
+        _hvac(room).add_heating_system(heating)
+        _hvac(room).add_heat_pump_system(heat_pump)
+    project = _convert(*rooms)
+
+    assert _count(project, PhxHeaterElectric) == 1
+    assert _count(project, PhxHeatPumpAnnual) == 1
+
+
+def test_spaceless_room_ventilator_reaches_wufi_and_metr():
+    segment = BldgSegment()
+    apartment = _room("Apartment", 0, segment, _with_space=True)
+    mechanical = _room("Mechanical", 10, segment, _with_space=False)
+    _hvac(mechanical).set_ventilation_system(_ventilation_system())
+    project = _convert(apartment, mechanical)
+    wufi_xml = generate_WUFI_XML_from_object(project)
+    metr_json = json.dumps(generate_metr_json_dict(project))
+
+    assert "<SystemType>1</SystemType>" in wufi_xml  # -- the ventilator
+    assert '"info": "Mechanical ventilation"' in metr_json

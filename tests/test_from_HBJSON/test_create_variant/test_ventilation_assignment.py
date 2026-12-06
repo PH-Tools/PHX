@@ -14,10 +14,9 @@ def test_missing_source_ventilation_unit_rejects_before_variant_or_source_mutati
     original_id = system.id_num
     monkeypatch.setattr(
         create_variant,
-        "get_ph_prop_from_room",
-        lambda room: SimpleNamespace(spaces=[object()]),
+        "_ph_hvac_sources",
+        lambda room, sources: [SimpleNamespace(ventilation_system=system)],
     )
-    monkeypatch.setattr(create_variant, "get_ventilation_system_from_space", lambda space: system)
 
     with pytest.raises(ValueError, match="ventilation_unit"):
         create_variant.add_ventilation_systems_from_hb_rooms(variant, object())
@@ -32,15 +31,11 @@ def test_all_source_systems_are_validated_before_any_mutation(monkeypatch):
     valid.ventilation_unit = Ventilator()
     invalid = PhVentilationSystem()
     original_valid_id = valid.id_num
-    valid_space = object()
-    invalid_space = object()
-    systems = {valid_space: valid, invalid_space: invalid}
     monkeypatch.setattr(
         create_variant,
-        "get_ph_prop_from_room",
-        lambda room: SimpleNamespace(spaces=[valid_space, invalid_space]),
+        "_ph_hvac_sources",
+        lambda room, sources: [SimpleNamespace(ventilation_system=valid), SimpleNamespace(ventilation_system=invalid)],
     )
-    monkeypatch.setattr(create_variant, "get_ventilation_system_from_space", systems.__getitem__)
 
     with pytest.raises(ValueError, match="ventilation_unit"):
         create_variant.add_ventilation_systems_from_hb_rooms(variant, object())
@@ -56,10 +51,9 @@ def test_existing_same_key_device_does_not_bypass_missing_source_unit_validation
     existing_devices = list(variant.default_mech_collection.ventilation_devices)
     monkeypatch.setattr(
         create_variant,
-        "get_ph_prop_from_room",
-        lambda room: SimpleNamespace(spaces=[object()]),
+        "_ph_hvac_sources",
+        lambda room, sources: [SimpleNamespace(ventilation_system=invalid)],
     )
-    monkeypatch.setattr(create_variant, "get_ventilation_system_from_space", lambda space: invalid)
 
     with pytest.raises(ValueError, match="ventilation_unit"):
         create_variant.add_ventilation_systems_from_hb_rooms(variant, object())

@@ -1,6 +1,7 @@
 # -*- Python Version: 3.10 -*-
 
-"""Tests that the Hot Water System of a Honeybee Room with no PH-Spaces reaches the PHX model (PHX#203, #141)."""
+"""Tests that the Hot Water System of a Honeybee Room with no PH-Spaces reaches the PHX model (PHX#203, #141),
+and that the tap points of distinct systems add together (PHX#208)."""
 
 import json
 import logging
@@ -174,25 +175,20 @@ def test_tank_order_follows_the_first_occurrence_of_each_system():
     assert [t.params.storage_capacity for t in tanks] == [200.0, 500.0]
 
 
-def test_spaceless_room_sharing_a_system_does_not_change_tap_point_precedence():
-    segment, system_a = BldgSegment(), _piping_system(_tap_points=7)
+def test_tap_points_of_distinct_systems_add_together():
+    segment = BldgSegment()
     project = _convert(
-        _room("Room_A", 0, segment, system_a, _with_space=True),
-        _room("Room_B", 10, segment, _piping_system(_tap_points=4), _with_space=True),
-        _room("Mechanical", 20, segment, system_a, _with_space=False),
+        _room("Apartment_1", 0, segment, _piping_system(_tap_points=7), _with_space=True),
+        _room("Apartment_2", 10, segment, _piping_system(_tap_points=4), _with_space=True),
     )
 
-    assert _collection(project)._distribution_num_hw_tap_points == 4
+    assert _collection(project)._distribution_num_hw_tap_points == 11
 
 
-def test_system_with_distribution_piping_and_no_tap_points_keeps_its_zero():
-    segment = BldgSegment()
+def test_system_with_no_tap_points_alone_writes_zero():
     trunk_only = PhHotWaterSystem()
     trunk_only.add_distribution_piping(PhHvacPipeTrunk())
-    project = _convert(
-        _room("Room_A", 0, segment, _piping_system(_tap_points=7), _with_space=True),
-        _room("Room_B", 10, segment, trunk_only, _with_space=True),
-    )
+    project = _convert(_room("House", 0, BldgSegment(), trunk_only, _with_space=True))
 
     assert _collection(project)._distribution_num_hw_tap_points == 0
 
@@ -238,15 +234,16 @@ def test_spaceless_room_hot_water_reaches_wufi_and_metr():
     assert '"dhcW": [8' in metr_json
 
 
-def test_repeated_reference_on_spaceless_rooms_does_not_change_tap_point_precedence():
+def test_shared_system_tap_points_count_once():
     segment, system_a = BldgSegment(), _piping_system(_tap_points=7)
     project = _convert(
-        _room("Room_1", 0, segment, system_a, _with_space=False),
+        _room("Room_1", 0, segment, system_a, _with_space=True),
         _room("Room_2", 10, segment, _piping_system(_tap_points=4), _with_space=False),
-        _room("Room_3", 20, segment, system_a, _with_space=False),
+        _room("Room_3", 20, segment, system_a, _with_space=True),
+        _room("Room_4", 30, segment, system_a, _with_space=False),
     )
 
-    assert _collection(project)._distribution_num_hw_tap_points == 4
+    assert _collection(project)._distribution_num_hw_tap_points == 11
 
 
 def test_shared_system_piping_is_built_once(monkeypatch):
