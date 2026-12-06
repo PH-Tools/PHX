@@ -189,6 +189,7 @@ def _convert_hb_model_to_PhxProject(
                 _merge_spaces_by_erv=_merge_spaces_by_erv,
                 _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
                 _tolerance=_hb_model.tolerance,
+                _source_hb_rooms=room_group,
             )
 
             new_variant = cleanup.weld_vertices(new_variant)
