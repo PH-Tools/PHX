@@ -75,7 +75,12 @@ def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
     assert {a["id"]: a["tAss"] for a in parsed["lAssembly"]} == {a["id"]: a["tAss"] for a in ref["lAssembly"]}
 
     # -- Each system's DHW piping method (`cmpW`) and pipe diameter (`pdW`) match the reference
+    # -- and its fixture effectiveness selection (`sfeW`) and number (`hwfeW`)
     def _piping(_d: dict) -> list:
-        return [(s["distrib"]["cmpW"], s["distrib"]["pdW"]) for v in _d["lVariant"] for s in v["HVAC"]["lSystem"]]
+        return [
+            tuple(s["distrib"][k] for k in ("cmpW", "pdW", "sfeW", "hwfeW"))
+            for v in _d["lVariant"]
+            for s in v["HVAC"]["lSystem"]
+        ]
 
     assert _piping(parsed) == _piping(ref)

@@ -490,6 +490,7 @@ class WufiDistributionDHW(WufiBaseModel):
     CalculationMethodIndividualPipes: int
     DemandRecirculation: bool
     SelectionhotWaterFixtureEff: int
+    HotWaterFixtureEffectiveness: wufi_unit._Float | None = None
     NumberOfBathrooms: int | None = None
     AllPipesAreInsulated: bool
     SelectionUnitsOrFloors: int

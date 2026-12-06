@@ -1431,6 +1431,7 @@ def _DistributionDHW(_c: hvac.PhxMechanicalSystemCollection):
         XML_Node("CalculationMethodIndividualPipes", p.calc_method.value),
         XML_Node("DemandRecirculation", p.demand_recirc),
         XML_Node("SelectionhotWaterFixtureEff", p.hot_water_fixtures),
+        XML_Node("HotWaterFixtureEffectiveness", p.fixture_effectiveness),
         XML_Node("NumberOfBathrooms", p.num_bathrooms),
         XML_Node("AllPipesAreInsulated", p.all_pipes_insulated),
         XML_Node("SelectionUnitsOrFloors", p.units_or_floors.value),

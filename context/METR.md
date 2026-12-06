@@ -154,6 +154,15 @@ floor method, is the PHX default); `pdW` follows the written value. The WUFI wri
 four through unchanged. Method 2 is revisited when PHX reads the method from HBJSON
 ([#194](https://github.com/PH-Tools/PHX/issues/194)).
 
+### Hot water fixture effectiveness (`sfeW`, `hwfeW`)
+
+`sfeW` is the selection (1 Standard flow, 2 Low flow, 3 User defined) and `hwfeW` the number;
+a METr-saved file with User defined and 0.1234 holds `sfeW: 3`, `hwfeW: 0.1234`
+([#193](https://github.com/PH-Tools/PHX/issues/193)). PHX defaults to Low flow. Both writers
+take the number from `PhxRecirculationParameters.fixture_effectiveness`: 1.0 for Standard
+flow and 0.95 for Low flow (the numbers WUFI-Passive saves), the user value for User
+defined. What METr itself expects in `hwfeW` under selections 1 and 2 is not checked.
+
 ### Heat pumps (`tHP`)
 
 `def.tHP`: 2 Combined, 3 Heat pump (annual COP), 4 Heat pump – rated monthly COP,
