@@ -362,7 +362,7 @@ HVAC
             │   ├── DemandRecirculation, SelectionhotWaterFixtureEff
             │   ├── NumberOfBathrooms, AllPipesAreInsulated
             │   ├── SelectionUnitsOrFloors, PipeMaterialSimplifiedMethod
-            │   ├── PipeDiameterSimplifiedMethod
+            │   ├── PipeDiameterSimplifiedMethod (pipe size index 1–8, as PipingDiameter; not mm)
             │   ├── TemperatureRoom_WR, DesignFlowTemperature_WR
             │   ├── DailyRunningHoursCirculation_WR
             │   ├── LengthCirculationPipes_WR, HeatLossCoefficient_WR

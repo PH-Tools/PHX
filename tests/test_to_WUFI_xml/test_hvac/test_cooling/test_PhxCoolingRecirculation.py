@@ -64,7 +64,7 @@ def test_default_PhxCoolingRecirculation(reset_class_counters):
         "<AllPipesAreInsulated>true</AllPipesAreInsulated>",
         "<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>",
         "<PipeMaterialSimplifiedMethod>2</PipeMaterialSimplifiedMethod>",
-        "<PipeDiameterSimplifiedMethod>25.4</PipeDiameterSimplifiedMethod>",
+        "<PipeDiameterSimplifiedMethod>5</PipeDiameterSimplifiedMethod>",
         "<TemperatureRoom_WR>20.0</TemperatureRoom_WR>",
         "<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>",
         "<DailyRunningHoursCirculation_WR>0.0</DailyRunningHoursCirculation_WR>",
