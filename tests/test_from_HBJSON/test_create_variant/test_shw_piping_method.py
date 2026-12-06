@@ -103,8 +103,11 @@ def test_systems_that_disagree_warn_and_keep_the_defaults(reset_class_counters, 
     assert "'System A'" in caplog.text and "'System B'" in caplog.text
 
 
-@pytest.mark.parametrize("method, wufi_method", [(None, 4), (hwpm.PhHwPipingMethodIndividualPipes(12.5), 1)])
-def test_serialized_hbjson_method_reaches_wufi_and_metr(reset_class_counters, method, wufi_method):
+@pytest.mark.parametrize(
+    "method, wufi_method, length_m",
+    [(None, 4, 0), (hwpm.PhHwPipingMethodIndividualPipes(12.5), 1, 12.5)],
+)
+def test_serialized_hbjson_method_reaches_wufi_and_metr(reset_class_counters, method, wufi_method, length_m):
     house = Room.from_box("House", 4, 4, 3)
     segment = SpaceFloorSegment()
     segment.geometry = Face3D([Point3D(0, 0, 0), Point3D(4, 0, 0), Point3D(4, 4, 0), Point3D(0, 4, 0)])
@@ -124,3 +127,5 @@ def test_serialized_hbjson_method_reaches_wufi_and_metr(reset_class_counters, me
 
     assert f"<CalculationMethodIndividualPipes>{wufi_method}</CalculationMethodIndividualPipes>" in wufi_xml
     assert f'"cmpW": {1 if wufi_method == 1 else 3}' in metr_json
+    assert f"<LengthIndividualPipes_WR>{length_m}</LengthIndividualPipes_WR>" in wufi_xml
+    assert f'"lpW": [{length_m}' in metr_json
