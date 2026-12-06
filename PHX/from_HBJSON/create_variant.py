@@ -604,11 +604,13 @@ def add_ventilation_systems_from_hb_rooms(
     # -- A system on a Room with no PH-Spaces serves no Space. Add each one once, and none
     # -- a PH-Space host already gave, so a shared system's ducts are not built again.
     listed_keys = {hbph_vent_sys.key for hbph_vent_sys in hbph_vent_systems}
+    spare_keys: set[str] = set()
     for ph_hvac in _other_source_ph_hvacs(_hb_room, _source_hb_rooms):
         hbph_vent_sys = ph_hvac.ventilation_system
         if hbph_vent_sys and hbph_vent_sys.key not in listed_keys:
             hbph_vent_systems.append(hbph_vent_sys)
             listed_keys.add(hbph_vent_sys.key)
+            spare_keys.add(hbph_vent_sys.key)
 
     # -- Validate the complete source set before adding PHX objects or rewriting
     # -- source identifiers. A later malformed system must not leave a partial graph.
@@ -634,11 +636,17 @@ def add_ventilation_systems_from_hb_rooms(
             hbph_vent_sys.ventilation_unit.id_num = phx_ventilator.id_num
 
         # ---------------------------------------------------------------------
-        # -- Add PHX Distribution Ducting from the HBPH Ducts
-        for hbph_supply_duct in hbph_vent_sys.supply_ducting:
-            mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_supply_duct, phx_ventilator.id_num))
-        for hbph_exhaust_duct in hbph_vent_sys.exhaust_ducting:
-            mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_exhaust_duct, phx_ventilator.id_num))
+        # -- Add PHX Distribution Ducting from the HBPH Ducts. Ducts are keyed by identifier,
+        # -- so a system serving no Space never replaces a duct another system already added.
+        existing_duct_ids = {duct.identifier for duct in mech_collection.vent_ducting}
+        for hbph_duct in [*hbph_vent_sys.supply_ducting, *hbph_vent_sys.exhaust_ducting]:
+            if hbph_vent_sys.key in spare_keys and hbph_duct.identifier in existing_duct_ids:
+                logger.warning(
+                    f"Ventilation system '{hbph_vent_sys.display_name}' serves no Space and reuses duct "
+                    f"'{hbph_duct.display_name}' ({hbph_duct.identifier}); keeping the duct on its other system."
+                )
+                continue
+            mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
 
     return None
 

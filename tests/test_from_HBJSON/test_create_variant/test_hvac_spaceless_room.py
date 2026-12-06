@@ -3,6 +3,7 @@
 """Tests that the HVAC systems and devices of a Honeybee Room with no PH-Spaces reach the PHX model (PHX#207)."""
 
 import json
+import re
 
 from honeybee.model import Model
 from honeybee.room import Room
@@ -197,3 +198,35 @@ def test_shared_ventilation_system_ducts_are_built_once(monkeypatch):
 
     assert sorted(calls) == ["Exhaust", "Supply"]
     assert {duct.vent_unit_id for duct in _collection(project).vent_ducting} == ventilator_ids
+
+
+def test_rooms_reference_only_the_serving_ventilator_in_wufi_and_metr():
+    segment = BldgSegment()
+    apartment = _room("Apartment", 0, segment, _with_space=True)
+    apartment.properties.ph.spaces[0].properties.ph._v_sup = 0.025
+    _hvac(apartment).set_ventilation_system(_ventilation_system("Serving"))
+    mechanical = _room("Mechanical", 10, segment, _with_space=False)
+    _hvac(mechanical).set_ventilation_system(_ventilation_system("Spare"))
+    project = _convert(apartment, mechanical)
+    ids = {d.display_name: d.id_num for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)}
+    wufi_xml = generate_WUFI_XML_from_object(project)
+    metr_json = json.dumps(generate_metr_json_dict(project))
+
+    assert set(ids) == {"Serving", "Spare"}
+    assert re.findall(r"<IdentNrVentilationUnit>(\d+)</IdentNrVentilationUnit>", wufi_xml) == [str(ids["Serving"])]
+    assert re.findall(r'"idVUnit": (\d+)', metr_json) == [str(ids["Serving"])]
+
+
+def test_spare_system_reusing_a_duct_identifier_leaves_the_duct_on_the_serving_system():
+    segment, duct = BldgSegment(), _duct("Supply")
+    serving, spare = _ventilation_system("Serving"), _ventilation_system("Spare")
+    serving.add_supply_duct_element(duct)
+    spare.add_supply_duct_element(duct)
+    apartment = _room("Apartment", 0, segment, _with_space=True)
+    _hvac(apartment).set_ventilation_system(serving)
+    mechanical = _room("Mechanical", 10, segment, _with_space=False)
+    _hvac(mechanical).set_ventilation_system(spare)
+    project = _convert(apartment, mechanical)
+    ids = {d.display_name: d.id_num for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)}
+
+    assert [d.vent_unit_id for d in _collection(project).vent_ducting] == [ids["Serving"]]

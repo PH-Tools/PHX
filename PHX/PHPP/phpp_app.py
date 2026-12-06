@@ -518,11 +518,7 @@ class PHPPConnection:
         """Write all of the ventilators from a PhxProject to the PHPP 'Components' worksheet."""
 
         phpp_ventilator_rows: list[component_vent.VentilatorRow] = []
-        for phx_ventilator in (
-            ventilator
-            for mech_collection in self._iter_project_mech_collections(phx_project)
-            for ventilator in mech_collection.ventilation_devices
-        ):
+        for phx_ventilator in self._iter_project_ventilators(phx_project):
             new_vent_row = component_vent.VentilatorRow(
                 shape=self.shape.COMPONENTS,
                 phx_vent_sys=phx_ventilator,
@@ -753,7 +749,7 @@ class PHPPConnection:
         for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
             self.xl.output(
                 f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
-                "it is not written to PHPP.\n"
+                "it is not written to the Components or Additional Vent worksheets.\n"
             )
 
         phpp_vent_unit_rows: list[vent_units.VentUnitRow] = []

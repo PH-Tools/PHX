@@ -166,3 +166,18 @@ def test_unit_rows_leave_out_a_same_name_ventilator_that_serves_no_space(reset_c
     assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
     messages = [call.args[0] for call in connection.xl.output.call_args_list]
     assert any("'Same' serves no Space" in m for m in messages)
+
+
+def test_components_leave_out_a_same_name_ventilator_that_serves_no_space(reset_class_counters):
+    connection = _connection()
+    connection.components = SimpleNamespace(write_ventilators=Mock())
+    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object())
+    spare, serving = _collection((1,)), _collection((1,))
+    for collection in (spare, serving):
+        collection.ventilation_devices[0].display_name = "Same"
+    project = SimpleNamespace(variants=[_variant(spare, serving_ids=set()), _variant(serving)])
+
+    connection.write_project_ventilation_components(project)
+
+    rows = connection.components.write_ventilators.call_args.args[0]
+    assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
