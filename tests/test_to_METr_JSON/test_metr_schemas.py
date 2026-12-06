@@ -332,7 +332,7 @@ def test_subdividing_an_area_does_not_shift_a_tie(reset_class_counters):
         (PhxHotWaterPipingCalcMethod.HOT_WATER_PIPING_FLOOR_METHOD, 3),
     ],
 )
-def test_piping_calc_method_maps_to_a_method_metr_offers(reset_class_counters, calc_method, metr_cmp_w):
+def test_piping_calc_method_maps_to_a_method_metr_offers(calc_method, metr_cmp_w):
     collection = PhxMechanicalSystemCollection()
     collection._distribution_hw_recirculation_params.calc_method = calc_method
 

@@ -6564,9 +6564,9 @@
                 }
               ],
               "tapWT": 45.0,
-              "cmpW": 4,
+              "cmpW": 3,
               "pmW": 2,
-              "pdW": 1,
+              "pdW": 5,
               "hwfeW": 1,
               "drecW": true,
               "sfeW": 1,

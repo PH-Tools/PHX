@@ -2128,8 +2128,8 @@ def _metr_piping_calc_method(_calc_method: PhxHotWaterPipingCalcMethod) -> int:
 
     METr keeps WUFI's numbering but offers only Simplified individual pipes (1) and the
     Hot water piping calculator, unit method (3). Every other method writes 3: the
-    floor method (4, the PHX default) would show blank in METr, and nothing produces the
-    simplified hot water calculator (2) yet (#194).
+    floor method (4, the PHX default) would show blank in METr. The simplified hot water
+    calculator (2) arrives only from a WUFI-XML import; HBJSON cannot set it until #194.
     """
     if _calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
         return PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES.value
