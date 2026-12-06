@@ -1423,6 +1423,9 @@ def _DistributionDHWTrunc(_t: hvac.PhxPipeTrunk) -> list[xml_writable]:
 def _DistributionDHW(_c: hvac.PhxMechanicalSystemCollection):
     # -- alias
     p = _c._distribution_hw_recirculation_params
+    # -- WUFI stores the simplified-method pipe diameter as its pipe size index, not mm.
+    pipe_diameter_inches = convert(p.pipe_diameter, "MM", "IN") or 0.0
+    pipe_diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(pipe_diameter_inches)
     return [
         # -- Settings
         XML_Node("CalculationMethodIndividualPipes", p.calc_method.value),
@@ -1432,7 +1435,7 @@ def _DistributionDHW(_c: hvac.PhxMechanicalSystemCollection):
         XML_Node("AllPipesAreInsulated", p.all_pipes_insulated),
         XML_Node("SelectionUnitsOrFloors", p.units_or_floors.value),
         XML_Node("PipeMaterialSimplifiedMethod", p.pipe_material.value),
-        XML_Node("PipeDiameterSimplifiedMethod", p.pipe_diameter),
+        XML_Node("PipeDiameterSimplifiedMethod", pipe_diameter_type.value),
         # -- Simplified Method
         XML_Node("TemperatureRoom_WR", p.air_temp),
         XML_Node("DesignFlowTemperature_WR", p.water_temp),
