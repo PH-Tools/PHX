@@ -15,12 +15,16 @@ from PHX.model.constructions import (
     PhxWindowFrameElement,
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
 from PHX.model.hvac import heat_pumps
+from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
 from PHX.to_METr_JSON.metr_schemas import (
     NaN,
     _assembly_assignments,
+    _build_default_distribution,
+    _diameter_enum_value,
     _PhxComponentOpaque,
     _PhxConstructionOpaque,
     _PhxConstructionWindow,
@@ -317,3 +321,22 @@ def test_subdividing_an_area_does_not_shift_a_tie(reset_class_counters):
     )
 
     assert _assembly_assignments(_project_with(flat_roof, pitched_roof)) == {assembly.id_num: 2}
+
+
+@pytest.mark.parametrize(
+    "calc_method, metr_cmp_w",
+    [
+        (PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES, 1),
+        (PhxHotWaterPipingCalcMethod.SIMPLIFIED_HOT_WATER_CALCULATOR, 3),
+        (PhxHotWaterPipingCalcMethod.HOT_WATER_PIPING_UNIT_METHOD, 3),
+        (PhxHotWaterPipingCalcMethod.HOT_WATER_PIPING_FLOOR_METHOD, 3),
+    ],
+)
+def test_piping_calc_method_maps_to_a_method_metr_offers(reset_class_counters, calc_method, metr_cmp_w):
+    collection = PhxMechanicalSystemCollection()
+    collection._distribution_hw_recirculation_params.calc_method = calc_method
+
+    distribution = _build_default_distribution(collection)
+
+    assert distribution["cmpW"] == metr_cmp_w
+    assert distribution["pdW"] == _diameter_enum_value(collection._distribution_hw_recirculation_params.pipe_diameter)

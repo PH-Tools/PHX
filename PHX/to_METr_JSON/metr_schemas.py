@@ -24,7 +24,7 @@ from PHX.model import (
     spaces,
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
-from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingInchDiameterType
+from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingCalcMethod, PhxHotWaterPipingInchDiameterType
 from PHX.model.hvac import collection as hvac_collection
 from PHX.model.hvac import heat_pumps, heating, renewable_devices
 from PHX.model.hvac import ventilation as hvac_ventilation
@@ -2123,9 +2123,23 @@ def _build_cooling_distribution(_c: hvac_collection.PhxMechanicalSystemCollectio
     return d
 
 
+def _metr_piping_calc_method(_calc_method: PhxHotWaterPipingCalcMethod) -> int:
+    """Return the METr `cmpW` value for a PHX piping calculation method.
+
+    METr keeps WUFI's numbering but offers only Simplified individual pipes (1) and the
+    Hot water piping calculator, unit method (3). Every other method writes 3: the
+    floor method (4, the PHX default) would show blank in METr, and nothing produces the
+    simplified hot water calculator (2) yet (#194).
+    """
+    if _calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
+        return PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES.value
+    return PhxHotWaterPipingCalcMethod.HOT_WATER_PIPING_UNIT_METHOD.value
+
+
 def _build_default_distribution(_c: hvac_collection.PhxMechanicalSystemCollection) -> dict:
     """Distribution parameters for HVAC system, pulling DHW values from the collection."""
     hw_params = _c._distribution_hw_recirculation_params
+    cmp_w = _metr_piping_calc_method(hw_params.calc_method)
     return {
         "lRadiator": [],
         "lTab": [],
@@ -2147,9 +2161,9 @@ def _build_default_distribution(_c: hvac_collection.PhxMechanicalSystemCollectio
         **_build_cooling_distribution(_c),
         "lVentDuct": [_PhxDuctElement(d) for d in _c.vent_ducting],
         "tapWT": 45.0,
-        "cmpW": hw_params.calc_method.value,
+        "cmpW": cmp_w,
         "pmW": hw_params.pipe_material.value,
-        "pdW": _diameter_enum_value(hw_params.pipe_diameter) if hw_params.calc_method.value < 4 else 1,
+        "pdW": _diameter_enum_value(hw_params.pipe_diameter) if cmp_w < 4 else 1,
         "hwfeW": hw_params.hot_water_fixtures,
         "drecW": hw_params.demand_recirc,
         "sfeW": 1,
