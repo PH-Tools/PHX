@@ -130,10 +130,13 @@ v1.98/2.75, [#189](https://github.com/PH-Tools/PHX/issues/189)): 1 Outer wall (d
 2 Flat roof, 3 Inclined roof, 4 Floor down to outer air, 5 Inner wall, 6 Floor, 7 Ceiling,
 8 Slab on ground, 9 Wall to ground. The dropdown order is not the value order.
 
-- Only the Assemblies panel reads it, to pick the films for its displayed U-value. Components
-  carry their own `Rsi`/`Rse`, and METr's data-check result was identical with and without it.
-- The writer derives it from the opaque components using each assembly (`face_type` ×
-  `exposure_exterior`; shades excluded). Exposures other than outdoor and ground count as
+- Observed effect: the Assemblies panel picks the films for its displayed U-value by it.
+  Components carry their own `Rsi`/`Rse`; on one fixture their U-values and METr's data-check
+  result were identical with and without it. Annual results were not compared (no available
+  fixture completes a METr calculation), so "display only" is unverified there.
+- The writer derives it from the opaque components that reference each assembly by
+  `assembly_type_id_num` (the `idAssC` it writes; `face_type` × `exposure_exterior`; shades
+  excluded). Exposures other than outdoor and ground count as
   interior. A roof polygon at or under 2:12 tilt is a Flat roof, steeper is Inclined.
 - Mixed use: each polygon votes its area across all variants, largest total wins, ties go to
   the lower `tAss` (same rule as the PHPP U-Values selectors, #118). Unused assemblies write 1.

@@ -177,7 +177,9 @@ T_ASS_SLAB_ON_GROUND = 8
 T_ASS_WALL_TO_GROUND = 9
 
 # -- A roof polygon tilted no more than 2:12 is a flat roof (ASHRAE 90.1 'low-slope roof').
+# -- The tolerance keeps an exact 2:12 normal flat despite rounding in `angle_from_horizontal`.
 FLAT_ROOF_MAX_TILT_DEG = math.degrees(math.atan(2.0 / 12.0))
+FLAT_ROOF_TILT_TOLERANCE_DEG = 1e-6
 
 
 def _polygon_tilt_deg(_p: geometry.PhxPolygon) -> float:
@@ -202,7 +204,11 @@ def _assembly_assignment(_c: components.PhxComponentOpaque, _p: geometry.PhxPoly
         return T_ASS_WALL_TO_GROUND if ground else T_ASS_INNER_WALL
     if _c.face_type == ComponentFaceType.ROOF_CEILING:
         if exterior or ground:
-            return T_ASS_FLAT_ROOF if _polygon_tilt_deg(_p) <= FLAT_ROOF_MAX_TILT_DEG else T_ASS_INCLINED_ROOF
+            return (
+                T_ASS_FLAT_ROOF
+                if _polygon_tilt_deg(_p) <= FLAT_ROOF_MAX_TILT_DEG + FLAT_ROOF_TILT_TOLERANCE_DEG
+                else T_ASS_INCLINED_ROOF
+            )
         return T_ASS_CEILING
     if _c.face_type == ComponentFaceType.FLOOR:
         if exterior:
@@ -217,16 +223,17 @@ def _assembly_assignments(_p: project.PhxProject) -> dict[int, int]:
     METr allows one Assignment per assembly, PHX any number of uses. Each polygon votes its
     area, across all variants, and the largest total wins; ties go to the lower `tAss`, so the
     same model always writes the same file. Same rule as the PHPP U-Values selectors (#118).
+    Votes go to the assembly id the component exports as `idAssC`; an unset reference (-1) gives none.
     """
     areas: dict[int, dict[int, float]] = {}
     for variant in _p.variants:
         for component in variant.building.opaque_components:
-            if component.is_shade:
+            if component.is_shade or component.assembly_type_id_num == -1:
                 continue
             for polygon in component.polygons:
                 if (t_ass := _assembly_assignment(component, polygon)) is None:
                     continue
-                by_t_ass = areas.setdefault(component.assembly.id_num, {})
+                by_t_ass = areas.setdefault(component.assembly_type_id_num, {})
                 by_t_ass[t_ass] = by_t_ass.get(t_ass, 0.0) + polygon.area
 
     return {id_num: min(by_t_ass.items(), key=lambda kv: (-kv[1], kv[0]))[0] for id_num, by_t_ass in areas.items()}

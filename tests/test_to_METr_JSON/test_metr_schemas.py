@@ -188,9 +188,9 @@ def test_process_load_writes_the_metr_process_row(reset_class_counters):
 # -- Assembly Assignment (tAss), #189 ------------------------------------------
 
 
-def _polygon(_area: float, _tilt_deg: float = 90.0) -> geometry.PhxPolygon:
+def _polygon(_area: float, _tilt_deg: float = 90.0, _normal: geometry.PhxVector | None = None) -> geometry.PhxPolygon:
     """A polygon of the given area whose normal is tilted _tilt_deg off vertical (0 = flat, facing up)."""
-    normal = geometry.PhxVector(math.sin(math.radians(_tilt_deg)), 0.0, math.cos(math.radians(_tilt_deg)))
+    normal = _normal or geometry.PhxVector(math.sin(math.radians(_tilt_deg)), 0.0, math.cos(math.radians(_tilt_deg)))
     origin = geometry.PhxVertix(0.0, 0.0, 0.0)
     plane = geometry.PhxPlane(normal, origin, geometry.PhxVector(0, 1, 0), geometry.PhxVector(1, 0, 0))
     return geometry.PhxPolygon("no_name", _area, origin, normal, plane)
@@ -276,3 +276,28 @@ def test_shade_components_do_not_vote(reset_class_counters):
     shade.exposure_interior = -1
 
     assert _assembly_assignments(_project_with(roof, shade)) == {assembly.id_num: 2}
+
+
+def test_roof_at_exactly_2_in_12_is_a_flat_roof(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    roof = _component(assembly, ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR)
+    roof.polygons = [_polygon(10.0, _normal=geometry.PhxVector(5.0, 12.0, 78.0))]  # -- rise 13 : run 78
+
+    assert _assembly_assignments(_project_with(roof)) == {assembly.id_num: 2}
+
+
+def test_grouped_roof_classifies_each_polygon_by_its_own_tilt(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    roof = _component(assembly, ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, _tilt_deg=0.0)
+    roof.add_polygons(_polygon(20.0, _tilt_deg=30.0))  # -- the larger, pitched part comes second
+
+    assert _assembly_assignments(_project_with(roof)) == {assembly.id_num: 3}
+
+
+def test_component_without_an_exported_assembly_reference_does_not_vote(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    wall = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, _area=5.0)
+    roof = _component(assembly, ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, _area=25.0)
+    roof.assembly_type_id_num = -1  # -- exported as idAssC -1, though it still holds the Assembly object
+
+    assert _assembly_assignments(_project_with(wall, roof)) == {assembly.id_num: 1}
