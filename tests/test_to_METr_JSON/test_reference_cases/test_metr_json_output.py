@@ -70,3 +70,6 @@ def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
         f"  Missing from output: {ref_top_keys - our_top_keys}\n"
         f"  Extra in output: {our_top_keys - ref_top_keys}"
     )
+
+    # -- Each assembly's METr Assignment (`tAss`) matches the reference
+    assert {a["id"]: a["tAss"] for a in parsed["lAssembly"]} == {a["id"]: a["tAss"] for a in ref["lAssembly"]}

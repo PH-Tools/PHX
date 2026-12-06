@@ -123,6 +123,27 @@ A layer with exchange materials carries three extra keys. Shape taken from Ed's 
   (`{tRes, tRes6946, U, U6946, inh}`). `tRes` is the homogeneous value and `tRes6946` is
   ISO 6946 with the mix. Our `tRes` is ignored and recomputed.
 
+### Assembly Assignment (`tAss`)
+
+`tAss` is the Assignment dropdown on Shared objects > Building elements > Assemblies (METr
+v1.98/2.75, [#189](https://github.com/PH-Tools/PHX/issues/189)): 1 Outer wall (default),
+2 Flat roof, 3 Inclined roof, 4 Floor down to outer air, 5 Inner wall, 6 Floor, 7 Ceiling,
+8 Slab on ground, 9 Wall to ground. The dropdown order is not the value order.
+
+- Observed effect: the Assemblies panel picks the films for its displayed U-value by it.
+  Components carry their own `Rsi`/`Rse`; on one fixture their U-values and METr's data-check
+  result were identical with and without it. Annual results were not compared (no available
+  fixture completes a METr calculation), so "display only" is unverified there.
+- The writer derives it from the opaque components that reference each assembly by
+  `assembly_type_id_num` (the `idAssC` it writes; `face_type` × `exposure_exterior`; shades
+  excluded). Exposures other than outdoor and ground count as
+  interior. A roof polygon at or under 2:12 tilt is a Flat roof, steeper is Inclined.
+- Mixed use: each polygon votes its area across all variants, largest total wins, ties go to
+  the lower `tAss`. The largest-area rule matches the PHPP U-Values selectors (#118); their
+  tie-break differs (enum order). Unused assemblies write 1.
+- The face-type/exposure mapping is from METr's labels; METr's behaviour per value was checked
+  only for 1, 2 and 8.
+
 ### Heat pumps (`tHP`)
 
 `def.tHP`: 2 Combined, 3 Heat pump (annual COP), 4 Heat pump – rated monthly COP,

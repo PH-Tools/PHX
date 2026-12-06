@@ -173,11 +173,11 @@ def to_xml_reference_cases(request):
     params=[
         (
             Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Default_Model_Single_Zone.hbjson"),
-            Path("tests", "reference_files", "from_WUFI", "metr_json", "Default_Model_Single_Zone.json"),
+            Path("tests", "reference_files", "from_hb_json_tests", "metr_json", "Default_Model_Single_Zone.json"),
         ),
         (
             Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Multi_Room_Complete.hbjson"),
-            Path("tests", "reference_files", "from_WUFI", "metr_json", "Multi_Room_Complete.json"),
+            Path("tests", "reference_files", "from_hb_json_tests", "metr_json", "Multi_Room_Complete.json"),
         ),
         (
             Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Non_Residential_Office.hbjson"),
