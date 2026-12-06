@@ -2,9 +2,11 @@
 
 """Focused tests for PHX.to_METr_JSON.metr_schemas."""
 
+import math
+
 import pytest
 
-from PHX.model import building, components, elec_equip, spaces
+from PHX.model import building, components, elec_equip, geometry, project, spaces
 from PHX.model.constructions import (
     PhxConstructionOpaque,
     PhxConstructionWindow,
@@ -12,11 +14,13 @@ from PHX.model.constructions import (
     PhxMaterial,
     PhxWindowFrameElement,
 )
+from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
 from PHX.model.hvac import heat_pumps
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
 from PHX.to_METr_JSON.metr_schemas import (
     NaN,
+    _assembly_assignments,
     _PhxComponentOpaque,
     _PhxConstructionOpaque,
     _PhxConstructionWindow,
@@ -179,3 +183,96 @@ def test_process_load_writes_the_metr_process_row(reset_class_counters):
         "aUHOpt": 0.0,
         "Com": "from HB",
     }
+
+
+# -- Assembly Assignment (tAss), #189 ------------------------------------------
+
+
+def _polygon(_area: float, _tilt_deg: float = 90.0) -> geometry.PhxPolygon:
+    """A polygon of the given area whose normal is tilted _tilt_deg off vertical (0 = flat, facing up)."""
+    normal = geometry.PhxVector(math.sin(math.radians(_tilt_deg)), 0.0, math.cos(math.radians(_tilt_deg)))
+    origin = geometry.PhxVertix(0.0, 0.0, 0.0)
+    plane = geometry.PhxPlane(normal, origin, geometry.PhxVector(0, 1, 0), geometry.PhxVector(1, 0, 0))
+    return geometry.PhxPolygon("no_name", _area, origin, normal, plane)
+
+
+def _component(
+    _assembly: PhxConstructionOpaque,
+    _face: ComponentFaceType,
+    _exposure: ComponentExposureExterior,
+    _area: float = 10.0,
+    _tilt_deg: float = 90.0,
+) -> components.PhxComponentOpaque:
+    component = components.PhxComponentOpaque()
+    component.set_assembly_type(_assembly)
+    component.face_type = _face
+    component.exposure_exterior = _exposure
+    component.add_polygons(_polygon(_area, _tilt_deg))
+    return component
+
+
+def _project_with(*_components: components.PhxComponentOpaque) -> project.PhxProject:
+    phx_project = project.PhxProject()
+    variant = project.PhxVariant()
+    variant.building.add_components(list(_components))
+    phx_project.add_new_variant(variant)
+    return phx_project
+
+
+@pytest.mark.parametrize(
+    "face, exposure, tilt_deg, t_ass",
+    [
+        (ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, 90.0, 1),
+        (ComponentFaceType.WALL, ComponentExposureExterior.GROUND, 90.0, 9),
+        (ComponentFaceType.WALL, ComponentExposureExterior.SURFACE, 90.0, 5),
+        (ComponentFaceType.WALL, ComponentExposureExterior(2), 90.0, 5),  # -- another zone
+        (ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, 0.0, 2),
+        (ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, 9.0, 2),  # -- under 2:12
+        (ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, 10.0, 3),  # -- over 2:12
+        (ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.SURFACE, 0.0, 7),
+        (ComponentFaceType.FLOOR, ComponentExposureExterior.GROUND, 180.0, 8),
+        (ComponentFaceType.FLOOR, ComponentExposureExterior.EXTERIOR, 180.0, 4),
+        (ComponentFaceType.FLOOR, ComponentExposureExterior.SURFACE, 180.0, 6),
+    ],
+)
+def test_assembly_assignment_follows_the_face_type_and_exposure_of_its_use(
+    reset_class_counters, face, exposure, tilt_deg, t_ass
+):
+    assembly = PhxConstructionOpaque()
+
+    result = _assembly_assignments(_project_with(_component(assembly, face, exposure, _tilt_deg=tilt_deg)))
+
+    assert result == {assembly.id_num: t_ass}
+
+
+def test_mixed_use_assembly_takes_the_assignment_with_the_most_area(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    outer_wall = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, _area=10.0)
+    inner_wall = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.SURFACE, _area=6.0)
+    ground_wall_1 = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.GROUND, _area=6.0)
+    ground_wall_2 = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.GROUND, _area=6.0)
+
+    assert _assembly_assignments(_project_with(outer_wall, inner_wall, ground_wall_1, ground_wall_2)) == {
+        assembly.id_num: 9  # -- 12 m2 against ground beats 10 m2 outdoors
+    }
+
+
+def test_mixed_use_tie_goes_to_the_lower_assignment(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    inner_wall = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.SURFACE, _area=5.0)
+    outer_wall = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, _area=5.0)
+
+    assert _assembly_assignments(_project_with(inner_wall, outer_wall)) == {assembly.id_num: 1}
+
+
+def test_unused_assembly_is_written_as_outer_wall(reset_class_counters):
+    assert _PhxConstructionOpaque(PhxConstructionOpaque())["tAss"] == 1
+
+
+def test_shade_components_do_not_vote(reset_class_counters):
+    assembly = PhxConstructionOpaque()
+    roof = _component(assembly, ComponentFaceType.ROOF_CEILING, ComponentExposureExterior.EXTERIOR, _tilt_deg=0.0)
+    shade = _component(assembly, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, _area=50.0)
+    shade.exposure_interior = -1
+
+    assert _assembly_assignments(_project_with(roof, shade)) == {assembly.id_num: 2}

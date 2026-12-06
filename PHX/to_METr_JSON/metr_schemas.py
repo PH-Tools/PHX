@@ -6,6 +6,7 @@ Each function is named `_ClassName` matching the PHX class and returns a dict (o
 The converter discovers these by class name: PhxProject → _PhxProject(), etc.
 """
 
+import math
 from datetime import datetime
 from typing import Any
 
@@ -66,6 +67,8 @@ def _PhxProject(_p: project.PhxProject) -> dict:
                 if mat.id_num not in all_materials:
                     all_materials[mat.id_num] = mat
 
+    t_ass_by_assembly = _assembly_assignments(_p)
+
     return {
         "progVers": "3.5.0.1",
         "SIIP": 2,
@@ -73,7 +76,10 @@ def _PhxProject(_p: project.PhxProject) -> dict:
         "dimVisGeom": _p.visualized_geometry,
         "projD": _PhxProjectData(_p.project_data),
         "lMaterial": [_PhxMaterial(m) for m in all_materials.values()],
-        "lAssembly": [_PhxConstructionOpaque(a) for a in _p.assembly_types.values()],
+        "lAssembly": [
+            _PhxConstructionOpaque(a, t_ass_by_assembly.get(a.id_num, T_ASS_OUTER_WALL))
+            for a in _p.assembly_types.values()
+        ],
         "lWindow": [_PhxConstructionWindow(w) for w in _p.window_types.values()],
         "lSolProt": [_PhxWindowShade(s) for s in _p.shade_types.values()],
         "lOverhang": [],  # TODO: Phase 3 — overhangs
@@ -158,11 +164,80 @@ def _PhxMaterial(_m: constructions.PhxMaterial) -> dict:
 # -- ASSEMBLIES ----------------------------------------------------------------
 
 
-def _PhxConstructionOpaque(_a: constructions.PhxConstructionOpaque) -> dict:
+# -- METr's assembly Assignment (`tAss`), read from METr v1.98/2.75 save files (#189).
+# -- Only the Assemblies panel uses it (to pick surface films); components carry their own Rsi/Rse.
+T_ASS_OUTER_WALL = 1
+T_ASS_FLAT_ROOF = 2
+T_ASS_INCLINED_ROOF = 3
+T_ASS_FLOOR_TO_OUTER_AIR = 4
+T_ASS_INNER_WALL = 5
+T_ASS_FLOOR = 6
+T_ASS_CEILING = 7
+T_ASS_SLAB_ON_GROUND = 8
+T_ASS_WALL_TO_GROUND = 9
+
+# -- A roof polygon tilted no more than 2:12 is a flat roof (ASHRAE 90.1 'low-slope roof').
+FLAT_ROOF_MAX_TILT_DEG = math.degrees(math.atan(2.0 / 12.0))
+
+
+def _polygon_tilt_deg(_p: geometry.PhxPolygon) -> float:
+    """Return the polygon's tilt off horizontal in degrees (0 = flat), whichever way it faces."""
+    angle = _p.angle_from_horizontal
+    return min(angle, 180.0 - angle)
+
+
+def _assembly_assignment(_c: components.PhxComponentOpaque, _p: geometry.PhxPolygon) -> int | None:
+    """Return METr's `tAss` for one polygon of an opaque component, or None if it gives no vote.
+
+    Exposures other than EXTERIOR and GROUND (SURFACE, NONE, another zone's id) are interior.
+    A ground-contact roof is classed as a roof. ADIABATIC, CUSTOM, AIR_BOUNDARY and NONE
+    face types have no METr Assignment and do not vote.
+    """
+    exterior = _c.exposure_exterior == ComponentExposureExterior.EXTERIOR
+    ground = _c.exposure_exterior == ComponentExposureExterior.GROUND
+
+    if _c.face_type == ComponentFaceType.WALL:
+        if exterior:
+            return T_ASS_OUTER_WALL
+        return T_ASS_WALL_TO_GROUND if ground else T_ASS_INNER_WALL
+    if _c.face_type == ComponentFaceType.ROOF_CEILING:
+        if exterior or ground:
+            return T_ASS_FLAT_ROOF if _polygon_tilt_deg(_p) <= FLAT_ROOF_MAX_TILT_DEG else T_ASS_INCLINED_ROOF
+        return T_ASS_CEILING
+    if _c.face_type == ComponentFaceType.FLOOR:
+        if exterior:
+            return T_ASS_FLOOR_TO_OUTER_AIR
+        return T_ASS_SLAB_ON_GROUND if ground else T_ASS_FLOOR
+    return None
+
+
+def _assembly_assignments(_p: project.PhxProject) -> dict[int, int]:
+    """Return {assembly id_num: METr `tAss`} from the opaque components that use each assembly.
+
+    METr allows one Assignment per assembly, PHX any number of uses. Each polygon votes its
+    area, across all variants, and the largest total wins; ties go to the lower `tAss`, so the
+    same model always writes the same file. Same rule as the PHPP U-Values selectors (#118).
+    """
+    areas: dict[int, dict[int, float]] = {}
+    for variant in _p.variants:
+        for component in variant.building.opaque_components:
+            if component.is_shade:
+                continue
+            for polygon in component.polygons:
+                if (t_ass := _assembly_assignment(component, polygon)) is None:
+                    continue
+                by_t_ass = areas.setdefault(component.assembly.id_num, {})
+                by_t_ass[t_ass] = by_t_ass.get(t_ass, 0.0) + polygon.area
+
+    return {id_num: min(by_t_ass.items(), key=lambda kv: (-kv[1], kv[0]))[0] for id_num, by_t_ass in areas.items()}
+
+
+def _PhxConstructionOpaque(_a: constructions.PhxConstructionOpaque, _t_ass: int = T_ASS_OUTER_WALL) -> dict:
     return {
         "id": _a.id_num,
         "idDB": 0,
         "n": _a.display_name,
+        "tAss": _t_ass,
         "orderL": _a.layer_order,
         "typeGr": _a.grid_kind,
         "tRes": _a.r_value,
