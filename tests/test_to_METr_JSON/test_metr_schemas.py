@@ -2,6 +2,7 @@
 
 """Focused tests for PHX.to_METr_JSON.metr_schemas."""
 
+import logging
 import math
 
 import pytest
@@ -357,3 +358,29 @@ def test_fixture_effectiveness_writes_the_selection_to_sfeW_and_the_number_to_hw
 
     assert distribution["sfeW"] == selection
     assert distribution["hwfeW"] == pytest.approx(metr_hwfe_w)
+
+
+def test_simplified_hot_water_calculator_writes_the_unit_method_with_a_warning(caplog):
+    collection = PhxMechanicalSystemCollection()
+    collection._distribution_hw_recirculation_params.calc_method = (
+        PhxHotWaterPipingCalcMethod.SIMPLIFIED_HOT_WATER_CALCULATOR
+    )
+
+    with caplog.at_level(logging.WARNING):
+        distribution = _build_default_distribution(collection)
+
+    assert distribution["cmpW"] == 3
+    assert "method 2" in caplog.text
+
+
+def test_individual_pipes_writes_the_explicit_length_and_exterior_diameter():
+    collection = PhxMechanicalSystemCollection()
+    params = collection._distribution_hw_recirculation_params
+    params.calc_method = PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES
+    params.individual_pipes_length_m = 12.5
+    params.individual_pipes_diameter_mm = 12.7
+
+    distribution = _build_default_distribution(collection)
+
+    assert distribution["lpW"][0] == 12.5
+    assert distribution["dpW"][0] == pytest.approx(15.875)

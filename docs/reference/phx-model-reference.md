@@ -310,6 +310,8 @@ Constructions/windows/shades live in project-level dicts; components reference t
 ### Piping Hierarchy
 DHW piping uses a three-level hierarchy: `PhxPipeTrunk` → `PhxPipeBranch` → `PhxPipeElement` (fixtures). Each `PhxPipeElement` contains `PhxPipeSegment` objects. Recirculation piping is stored separately as flat `PhxPipeElement` entries.
 
+One `PhxRecirculationParameters` per variant holds the piping calculation method (`calc_method`, 1 to 4) and its inputs. `from_HBJSON` reads it from honeybee-ph's `PhHotWaterSystem.piping_method`: hot water systems with no method are ignored, and systems that disagree log a warning and keep the default, the floor method (4). Under Simplified Individual Pipes (1), `dhw_individual_pipes_length_m` is the explicit length or else `dhw_distribution_source_to_tap_length_m` (trunk + branch + twig per tap, times the trunk `multiplier`), and `dhw_individual_pipes_diameter_mm` is the nominal diameter plus 1/8 in (3.175 mm). Both writers use these two properties.
+
 ### `unique_key` Property
 Classes that may be grouped by construction or type expose a `unique_key` property. Components with the same `unique_key` can be merged via `__add__`. For example, `PhxComponentOpaque` instances sharing the same assembly identifier have the same `unique_key` and can be combined into a single component.
 

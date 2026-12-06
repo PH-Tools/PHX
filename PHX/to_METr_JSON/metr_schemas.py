@@ -6,6 +6,7 @@ Each function is named `_ClassName` matching the PHX class and returns a dict (o
 The converter discovers these by class name: PhxProject → _PhxProject(), etc.
 """
 
+import logging
 import math
 from datetime import datetime
 from typing import Any
@@ -32,6 +33,8 @@ from PHX.model.hvac import water
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.schedules import occupancy, ventilation
 from PHX.model.ventilation_rooms import VentilationRoom, ventilation_rooms
+
+logger = logging.getLogger(__name__)
 
 TOL_LEV1 = 2  # Rounding tolerance: 9.843181919194 -> 9.84
 TOL_LEV2 = 10  # Rounding tolerance: 9.843181919194 -> 9.8431819192
@@ -2129,10 +2132,15 @@ def _metr_piping_calc_method(_calc_method: PhxHotWaterPipingCalcMethod) -> int:
     METr keeps WUFI's numbering but offers only Simplified individual pipes (1) and the
     Hot water piping calculator, unit method (3). Every other method writes 3: the
     floor method (4, the PHX default) would show blank in METr. The simplified hot water
-    calculator (2) arrives only from a WUFI-XML import; HBJSON cannot set it until #194.
+    calculator (2) also writes 3, with a warning, since METr has no equivalent.
     """
     if _calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
         return PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES.value
+    if _calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_HOT_WATER_CALCULATOR:
+        logger.warning(
+            "METr does not offer the simplified hot water piping calculator (method 2). "
+            "Writing the hot water piping calculator, unit method (3) instead."
+        )
     return PhxHotWaterPipingCalcMethod.HOT_WATER_PIPING_UNIT_METHOD.value
 
 
@@ -2176,7 +2184,7 @@ def _build_default_distribution(_c: hvac_collection.PhxMechanicalSystemCollectio
         "trW": [hw_params.air_temp, NaN, NaN],
         "dftW": [hw_params.water_temp, NaN, NaN],
         "dhcW": [hw_params.daily_recirc_hours, NaN, NaN],
-        "lpW": [_c.dhw_distribution_total_length_m, NaN, NaN],
-        "dpW": [_c.dhw_distribution_weighted_diameter_mm, NaN, NaN],
+        "lpW": [_c.dhw_individual_pipes_length_m, NaN, NaN],
+        "dpW": [_c.dhw_individual_pipes_diameter_mm, NaN, NaN],
         "hrsW": [NaN, NaN, NaN],
     }

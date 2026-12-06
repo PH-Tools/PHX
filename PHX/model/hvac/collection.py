@@ -17,7 +17,7 @@ from functools import reduce
 from typing import ClassVar, Union
 
 from PHX.model import hvac
-from PHX.model.enums.hvac import DeviceType, PhxSupportiveDeviceType
+from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingCalcMethod, PhxSupportiveDeviceType
 from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
 from PHX.model.hvac.heating import AnyPhxHeater
 from PHX.model.hvac.piping import PhxRecirculationParameters
@@ -32,6 +32,9 @@ from PHX.model.hvac.ventilation import (
 )
 from PHX.model.hvac.water import AnyWaterTank
 from PHX.model.identity import IdentityNamespaces, allocate_identity
+
+# -- Nominal to exterior pipe diameter (1/8 in), for the Simplified Individual Pipes method
+NOMINAL_TO_EXTERIOR_PIPE_DIAMETER_MM = 3.175
 
 # ------------------------------------------------------------------------------
 
@@ -762,6 +765,59 @@ class PhxMechanicalSystemCollection:
         for phx_pipe_element in self.dhw_distribution_piping:
             weighted_total += phx_pipe_element.weighted_diameter_mm * phx_pipe_element.length_m
         return weighted_total / self.dhw_distribution_total_length_m
+
+    @property
+    def dhw_distribution_source_to_tap_length_m(self) -> float:
+        """The Phius source-to-tap length (m): one run from each Trunk's start to each tap.
+
+        Each twig adds its Trunk + Branch + twig length; a Branch with no twigs, or a Trunk
+        with no Branches, counts as one tap at its end. Each Trunk's sum is multiplied by
+        its `multiplier`.
+        """
+        total = 0.0
+        for trunk in self._distribution_piping_trunks.values():
+            trunk_length = trunk.pipe_element.length_m
+            trunk_total = 0.0 if trunk.branches else trunk_length
+            for branch in trunk.branches:
+                to_branch_end = trunk_length + branch.pipe_element.length_m
+                if not branch.fixtures:
+                    trunk_total += to_branch_end
+                for twig in branch.fixtures:
+                    trunk_total += to_branch_end + twig.length_m
+            total += trunk_total * trunk.multiplier
+        return total
+
+    @property
+    def dhw_individual_pipes_length_m(self) -> float:
+        """The individual pipes length (m) written to WUFI and METr.
+
+        Under Simplified Individual Pipes (method 1): the explicit length, else the
+        source-to-tap length. Any other method: the total drawn distribution length.
+        """
+        params = self._distribution_hw_recirculation_params
+        if params.calc_method != PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
+            return self.dhw_distribution_total_length_m
+        if params.individual_pipes_length_m is not None:
+            return params.individual_pipes_length_m
+        return self.dhw_distribution_source_to_tap_length_m
+
+    @property
+    def dhw_individual_pipes_diameter_mm(self) -> float | None:
+        """The individual pipes diameter (mm) written to WUFI and METr.
+
+        Under Simplified Individual Pipes (method 1): the exterior diameter, the nominal
+        size (explicit, else the length-weighted drawn diameter) plus 1/8 in. Any other
+        method: the length-weighted drawn diameter. None when there is nothing to size from.
+        """
+        params = self._distribution_hw_recirculation_params
+        if params.calc_method != PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
+            return self.dhw_distribution_weighted_diameter_mm
+        nominal_mm = params.individual_pipes_diameter_mm
+        if nominal_mm is None:
+            nominal_mm = self.dhw_distribution_weighted_diameter_mm
+        if nominal_mm is None:
+            return None
+        return nominal_mm + NOMINAL_TO_EXTERIOR_PIPE_DIAMETER_MM
 
     # -------------------------------------------------------------------------
     #  -- Distribution Ducting

@@ -13,6 +13,8 @@ from honeybee_energy_ph.properties.load import lighting, people, process
 from honeybee_ph import phi, phius, site
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.room import RoomPhProperties, get_ph_prop_from_room
+from honeybee_phhvac import hot_water_piping_method as hwpm
+from honeybee_phhvac.hot_water_system import PhHotWaterSystem
 from honeybee_phhvac.properties.room import (
     get_exhaust_vent_devices_from_space,
     get_heat_pump_systems_from_space,
@@ -41,6 +43,7 @@ from PHX.from_HBJSON.create_shw_devices import (
 from PHX.model import certification, constructions, phx_site, project
 from PHX.model.enums import hvac, phi_certification_phpp_9, phi_certification_phpp_10, phius_certification
 from PHX.model.enums.building import ZoneType
+from PHX.model.hvac.piping import PhxRecirculationParameters
 from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Lighting,
     UtilizationPatternCollection_Occupancy,
@@ -814,6 +817,64 @@ def shw_recirc_hours(_recirc_temps: set[int]) -> int:
         return 24
 
 
+def shw_piping_method(_hw_systems: list[PhHotWaterSystem]) -> hwpm._PhHwPipingMethodBase | None:
+    """Return the one piping method the Hot Water Systems agree on, or None.
+
+    Systems with no piping method are ignored. When the rest differ, logs a warning naming
+    them and returns None, so the PHX defaults apply.
+
+    Arguments:
+    ----------
+        * _hw_systems (list[PhHotWaterSystem]): The Variant's Hot Water Systems, one per system.
+
+    Returns:
+    --------
+        * (hwpm._PhHwPipingMethodBase | None): The agreed piping method, or None.
+    """
+    with_method = [s for s in _hw_systems if s.piping_method is not None]
+    if not with_method:
+        return None
+
+    method = with_method[0].piping_method
+    if all(s.piping_method == method for s in with_method[1:]):
+        return method
+
+    logger.warning(
+        "Hot water systems disagree on the piping calculation method: "
+        + ", ".join(f"'{s.display_name}' ({s.piping_method})" for s in with_method)
+        + ". Using the default, the hot water piping calculator, floor method (4)."
+    )
+    return None
+
+
+def apply_shw_piping_method(_params: PhxRecirculationParameters, _method: hwpm._PhHwPipingMethodBase) -> None:
+    """Set the method number and that method's own inputs on the PHX recirculation parameters.
+
+    Arguments:
+    ----------
+        * _params (PhxRecirculationParameters): The parameters to set, changed in place.
+        * _method (hwpm._PhHwPipingMethodBase): The honeybee-ph piping method object.
+
+    Returns:
+    --------
+        * None
+    """
+    _params.calc_method = hvac.PhxHotWaterPipingCalcMethod(_method.calc_method)
+
+    if isinstance(_method, hwpm.PhHwPipingMethodIndividualPipes):
+        _params.individual_pipes_length_m = _method.length_m
+        _params.individual_pipes_diameter_mm = _method.pipe_diameter_mm
+    elif isinstance(_method, hwpm.PhHwPipingMethodSimplifiedCalculator):
+        _params.pipe_material = hvac.PhxHotWaterPipingMaterial(_method.pipe_material.number)
+        _params.pipe_diameter = _method.pipe_diameter_mm
+        _params.num_bathrooms = _method.num_bathrooms
+    elif isinstance(_method, hwpm.PhHwPipingMethodCalculator):
+        _params.hot_water_fixtures = _method.fixture_effectiveness.number
+        _params.hot_water_fixture_effectiveness = _method.fixture_effectiveness_value
+        _params.all_pipes_insulated = _method.all_pipes_insulated
+        _params.units_or_floors = hvac.PhxHotWaterSelectionUnitsOrFloors(_method.units_or_floors.number)
+
+
 def add_shw_piping_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Room) -> None:
     """Add DHW distribution and recirculation piping from the HB Room to the PHX Variant.
 
@@ -829,6 +890,7 @@ def add_shw_piping_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Ro
     phx_mech_sys = _variant.default_mech_collection
     phx_recirc_temps: set[float] = set()
     phx_recirc_hours: set[int] = set()
+    hw_systems: dict[str, PhHotWaterSystem] = {}
 
     room_prop_ph: RoomPhProperties = _hb_room.properties.ph
     for hbph_space in room_prop_ph.spaces:
@@ -853,11 +915,14 @@ def add_shw_piping_from_hb_rooms(_variant: project.PhxVariant, _hb_room: room.Ro
         # -- Get the DHW recirculation parameters
         phx_recirc_temps.add(host_room_prop_ph_hvac.hot_water_system.recirc_temp)
         phx_recirc_hours.add(host_room_prop_ph_hvac.hot_water_system.recirc_hours)
+        hw_systems[host_room_prop_ph_hvac.hot_water_system.identifier] = host_room_prop_ph_hvac.hot_water_system
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
     phx_params.water_temp = shw_recirc_temp(phx_recirc_temps)
     phx_params.daily_recirc_hours = shw_recirc_hours(phx_recirc_hours)
+    if (piping_method := shw_piping_method(list(hw_systems.values()))) is not None:
+        apply_shw_piping_method(phx_params, piping_method)
 
     return None
 

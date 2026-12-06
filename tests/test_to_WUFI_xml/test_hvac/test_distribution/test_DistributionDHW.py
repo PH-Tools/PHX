@@ -1,3 +1,4 @@
+from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.piping import PhxHotWaterPipingMaterial, PhxPipeBranch, PhxPipeElement, PhxPipeSegment, PhxPipeTrunk
@@ -80,3 +81,18 @@ def test_user_defined_fixture_effectiveness_writes_the_selection_and_the_number(
     )
     assert "<SelectionhotWaterFixtureEff>3</SelectionhotWaterFixtureEff>" in result
     assert "<HotWaterFixtureEffectiveness>0.1234</HotWaterFixtureEffectiveness>" in result
+
+
+def test_individual_pipes_writes_the_explicit_length_and_exterior_diameter(reset_class_counters):
+    phx_mech_collection = PhxMechanicalSystemCollection()
+    params = phx_mech_collection._distribution_hw_recirculation_params
+    params.calc_method = PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES
+    params.individual_pipes_length_m = 12.5
+    params.individual_pipes_diameter_mm = 12.7
+
+    result = xml_string_to_list(
+        generate_WUFI_XML_from_object(phx_mech_collection, _header="", _schema_name="_DistributionDHW")
+    )
+    assert "<CalculationMethodIndividualPipes>1</CalculationMethodIndividualPipes>" in result
+    assert "<LengthIndividualPipes_WR>12.5</LengthIndividualPipes_WR>" in result
+    assert "<ExteriorPipeDiameter_WR>15.875</ExteriorPipeDiameter_WR>" in result

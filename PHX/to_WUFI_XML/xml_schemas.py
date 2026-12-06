@@ -1446,10 +1446,10 @@ def _DistributionDHW(_c: hvac.PhxMechanicalSystemCollection):
             "HeatLossCoefficient_WR",
             _c.dhw_recirc_weighted_heat_loss_coeff,
         ),
-        XML_Node("LengthIndividualPipes_WR", _c.dhw_distribution_total_length_m),
+        XML_Node("LengthIndividualPipes_WR", _c.dhw_individual_pipes_length_m),
         XML_Node(
             "ExteriorPipeDiameter_WR",
-            _c.dhw_distribution_weighted_diameter_mm,
+            _c.dhw_individual_pipes_diameter_mm,
         ),
         # -- Detailed Trunk, Branch, Fixture (Twig) piping
         XML_List(
