@@ -491,7 +491,7 @@ def _PhxVariant(_v: project.PhxVariant) -> dict:
         "DIN4108": {"selC4108": 1, "reg4108": 2},
         "cliLoc": _PhxSite(_v.site, _v.phius_cert.phius_certification_criteria),
         "building": _PhxBuilding(_v.building, foundations),
-        "HVAC": _Systems(_v._mech_collections),
+        "HVAC": _Systems(_v._mech_collections, _v.ventilation_device_ids_serving_spaces()),
         "res": {
             "cCurv": 0,
             "indexMC": -1,
@@ -1569,19 +1569,36 @@ def _PhxPhiusCertification(_cert: certification.PhxPhiusCertification) -> dict:
 # -- HVAC SYSTEMS --------------------------------------------------------------
 
 
-def _Systems(_collections: list[hvac_collection.PhxMechanicalSystemCollection]) -> dict:
-    """Convert mechanical system collections to METR JSON HVAC dict."""
+def _Systems(
+    _collections: list[hvac_collection.PhxMechanicalSystemCollection],
+    _serving_ventilator_ids: set[int] | None = None,
+) -> dict:
+    """Convert mechanical system collections to METR JSON HVAC dict.
+
+    `_serving_ventilator_ids` holds the IDs of the ventilators that serve a Space; None
+    means every ventilator does.
+    """
     return {
-        "lSystem": [_PhxMechanicalSystemCollection(c) for c in _collections],
+        "lSystem": [_PhxMechanicalSystemCollection(c, _serving_ventilator_ids) for c in _collections],
     }
 
 
-def _PhxMechanicalSystemCollection(_c: hvac_collection.PhxMechanicalSystemCollection) -> dict:
-    """Convert a single PhxMechanicalSystemCollection to METR JSON system dict."""
+def _PhxMechanicalSystemCollection(
+    _c: hvac_collection.PhxMechanicalSystemCollection,
+    _serving_ventilator_ids: set[int] | None = None,
+) -> dict:
+    """Convert a single PhxMechanicalSystemCollection to METR JSON system dict.
+
+    A ventilator that serves no Space is written with no ventilation coverage.
+    """
     zc = _c.zone_coverage
     # -- Combine mechanical devices + renewable devices (PV, etc.)
     all_devices = list(_c.devices) + list(_c.renewable_devices.devices)
     num_ventilators = sum(1 for d in all_devices if isinstance(d, hvac_ventilation.PhxDeviceVentilator))
+
+    def _serves_a_space(_d) -> bool:
+        return _serving_ventilator_ids is None or _d.id_num in _serving_ventilator_ids
+
     return {
         "n": _c.display_name,
         "typeSys": _c.sys_type_num,
@@ -1598,7 +1615,7 @@ def _PhxMechanicalSystemCollection(_c: hvac_collection.PhxMechanicalSystemCollec
                 ],
             }
         ],
-        "lDevice": [_PhxMechanicalDevice(d, num_ventilators) for d in all_devices],
+        "lDevice": [_PhxMechanicalDevice(d, num_ventilators, _serves_a_space(d)) for d in all_devices],
         "distrib": _build_default_distribution(_c),
         "suppDev": {
             "uVal": False,
@@ -1919,7 +1936,7 @@ def _overlay_boiler_wood(_d: heating.PhxHeaterBoilerWood, dev: dict) -> None:
     dev["areaMRB"] = p.area_mech_room or NaN
 
 
-def _PhxMechanicalDevice(_d, _num_ventilators: int = 1) -> dict:
+def _PhxMechanicalDevice(_d, _num_ventilators: int = 1, _serves_a_space: bool = True) -> dict:
     """Convert a mechanical device to a METR JSON device dict.
 
     METR uses a flat ~131-key 'super-device' structure. Every device has ALL keys
@@ -1957,6 +1974,10 @@ def _PhxMechanicalDevice(_d, _num_ventilators: int = 1) -> dict:
     # -- Device-type-specific overlays
     if isinstance(_d, hvac_ventilation.PhxDeviceVentilator):
         _overlay_ventilation(_d, dev)
+        # -- After the overlay, which resets the coverage: a unit that serves no Space
+        # -- covers no ventilation demand
+        if not _serves_a_space:
+            dev["cHWCVHD"][3] = 0.0
     elif isinstance(
         _d,
         (

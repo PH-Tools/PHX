@@ -14,8 +14,8 @@ def test_missing_source_ventilation_unit_rejects_before_variant_or_source_mutati
     original_id = system.id_num
     monkeypatch.setattr(
         create_variant,
-        "_ph_hvac_sources",
-        lambda room, sources: [SimpleNamespace(ventilation_system=system)],
+        "_space_host_ph_hvacs",
+        lambda room: [SimpleNamespace(ventilation_system=system)],
     )
 
     with pytest.raises(ValueError, match="ventilation_unit"):
@@ -33,8 +33,8 @@ def test_all_source_systems_are_validated_before_any_mutation(monkeypatch):
     original_valid_id = valid.id_num
     monkeypatch.setattr(
         create_variant,
-        "_ph_hvac_sources",
-        lambda room, sources: [SimpleNamespace(ventilation_system=valid), SimpleNamespace(ventilation_system=invalid)],
+        "_space_host_ph_hvacs",
+        lambda room: [SimpleNamespace(ventilation_system=valid), SimpleNamespace(ventilation_system=invalid)],
     )
 
     with pytest.raises(ValueError, match="ventilation_unit"):
@@ -51,8 +51,8 @@ def test_existing_same_key_device_does_not_bypass_missing_source_unit_validation
     existing_devices = list(variant.default_mech_collection.ventilation_devices)
     monkeypatch.setattr(
         create_variant,
-        "_ph_hvac_sources",
-        lambda room, sources: [SimpleNamespace(ventilation_system=invalid)],
+        "_space_host_ph_hvacs",
+        lambda room: [SimpleNamespace(ventilation_system=invalid)],
     )
 
     with pytest.raises(ValueError, match="ventilation_unit"):

@@ -560,10 +560,25 @@ def _ph_hvac_sources(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] 
         * (list[RoomPhHvacProperties]): The PH-HVAC properties, one per PH-Space host
             occurrence, then one per remaining source Room.
     """
+    return _space_host_ph_hvacs(_hb_room) + _other_source_ph_hvacs(_hb_room, _source_hb_rooms)
+
+
+def _space_host_ph_hvacs(_hb_room: room.Room) -> list[RoomPhHvacProperties]:
+    """Return the PH-HVAC properties of the host Room of each PH-Space, one per PH-Space."""
     room_prop_ph: RoomPhProperties = _hb_room.properties.ph
     hosts = [space.host for space in room_prop_ph.spaces if space.host]
-    host_ids = {host.identifier for host in hosts}
-    rooms = hosts + [rm for rm in _source_hb_rooms if rm.identifier not in host_ids]
+    return [ph_hvac for rm in hosts if (ph_hvac := getattr(rm.properties, "ph_hvac", None))]
+
+
+def _other_source_ph_hvacs(
+    _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
+) -> list[RoomPhHvacProperties]:
+    """Return the PH-HVAC properties of each source Room that hosts none of the merged Room's PH-Spaces."""
+    if not _source_hb_rooms:
+        return []
+    room_prop_ph: RoomPhProperties = _hb_room.properties.ph
+    host_ids = {space.host.identifier for space in room_prop_ph.spaces if space.host}
+    rooms = [rm for rm in _source_hb_rooms if rm.identifier not in host_ids]
     return [ph_hvac for rm in rooms if (ph_hvac := getattr(rm.properties, "ph_hvac", None))]
 
 
@@ -584,12 +599,16 @@ def add_ventilation_systems_from_hb_rooms(
         * None
     """
 
-    hbph_vent_systems = []
-    for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
+    hbph_vent_systems = [p.ventilation_system for p in _space_host_ph_hvacs(_hb_room) if p.ventilation_system]
+
+    # -- A system on a Room with no PH-Spaces serves no Space. Add each one once, and none
+    # -- a PH-Space host already gave, so a shared system's ducts are not built again.
+    listed_keys = {hbph_vent_sys.key for hbph_vent_sys in hbph_vent_systems}
+    for ph_hvac in _other_source_ph_hvacs(_hb_room, _source_hb_rooms):
         hbph_vent_sys = ph_hvac.ventilation_system
-        if not hbph_vent_sys:
-            continue
-        hbph_vent_systems.append(hbph_vent_sys)
+        if hbph_vent_sys and hbph_vent_sys.key not in listed_keys:
+            hbph_vent_systems.append(hbph_vent_sys)
+            listed_keys.add(hbph_vent_sys.key)
 
     # -- Validate the complete source set before adding PHX objects or rewriting
     # -- source identifiers. A later malformed system must not leave a partial graph.

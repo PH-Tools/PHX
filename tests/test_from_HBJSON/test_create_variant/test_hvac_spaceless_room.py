@@ -8,14 +8,16 @@ from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
+from honeybee_phhvac.ducting import PhDuctElement, PhDuctSegment
 from honeybee_phhvac.heat_pumps import PhHeatPumpAnnual
 from honeybee_phhvac.heating import PhHeatingDirectElectric
 from honeybee_phhvac.properties.room import RoomPhHvacProperties
 from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice
 from honeybee_phhvac.supportive_device import PhSupportiveDevice
 from honeybee_phhvac.ventilation import ExhaustVentKitchenHood, PhVentilationSystem, Ventilator
-from ladybug_geometry.geometry3d import Face3D, Point3D
+from ladybug_geometry.geometry3d import Face3D, LineSegment3D, Point3D, Vector3D
 
+from PHX.from_HBJSON import create_hvac
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
@@ -50,10 +52,22 @@ def _hvac(_room: Room) -> RoomPhHvacProperties:
     return _room.properties.ph_hvac
 
 
-def _ventilation_system() -> PhVentilationSystem:
+def _ventilation_system(_name: str = "Ventilator") -> PhVentilationSystem:
     system = PhVentilationSystem()
     system.ventilation_unit = Ventilator()
+    system.ventilation_unit.display_name = _name
     return system
+
+
+def _duct(_name: str) -> PhDuctElement:
+    duct = PhDuctElement(_name)
+    duct.add_segment(PhDuctSegment(LineSegment3D(Point3D(0, 0, 0), Vector3D(2, 0, 0))))
+    return duct
+
+
+def _metr_ventilators(_project: PhxProject) -> list[dict]:
+    devices = [d for s in generate_metr_json_dict(_project)["lVariant"][0]["HVAC"]["lSystem"] for d in s["lDevice"]]
+    return [d for d in devices if d["info"] == "Mechanical ventilation"]
 
 
 def _convert(*_rooms: Room) -> PhxProject:
@@ -141,3 +155,45 @@ def test_spaceless_room_ventilator_reaches_wufi_and_metr():
 
     assert "<SystemType>1</SystemType>" in wufi_xml  # -- the ventilator
     assert '"info": "Mechanical ventilation"' in metr_json
+
+
+def test_spaceless_room_ventilator_does_not_block_export_of_an_unassigned_space():
+    segment = BldgSegment()
+    apartment = _room("Apartment", 0, segment, _with_space=True)
+    apartment.properties.ph.spaces[0].properties.ph._v_sup = 0.025  # -- airflow, no ventilator assigned
+    mechanical = _room("Mechanical", 10, segment, _with_space=False)
+    _hvac(mechanical).set_ventilation_system(_ventilation_system())
+    project = _convert(apartment, mechanical)
+
+    project.assert_ventilation_assignments_ready()
+    assert _count(project, PhxDeviceVentilator) == 1
+
+
+def test_metr_gives_a_ventilator_serving_no_space_no_ventilation_coverage():
+    segment = BldgSegment()
+    apartment = _room("Apartment", 0, segment, _with_space=True)
+    _hvac(apartment).set_ventilation_system(_ventilation_system("Serving"))
+    mechanical = _room("Mechanical", 10, segment, _with_space=False)
+    _hvac(mechanical).set_ventilation_system(_ventilation_system("Spare"))
+    coverage = {d["n"]: d["cHWCVHD"][3] for d in _metr_ventilators(_convert(apartment, mechanical))}
+
+    assert coverage == {"Serving": 1.0, "Spare": 0.0}
+
+
+def test_shared_ventilation_system_ducts_are_built_once(monkeypatch):
+    calls: list[str] = []
+    original = create_hvac.build_phx_duct
+    monkeypatch.setattr(
+        create_hvac, "build_phx_duct", lambda _d, _id: calls.append(_d.display_name) or original(_d, _id)
+    )
+    segment, system = BldgSegment(), _ventilation_system()
+    system.add_supply_duct_element(_duct("Supply"))
+    system.add_exhaust_duct_element(_duct("Exhaust"))
+    rooms = [_room("Apartment", 0, segment, _with_space=True), _room("Mechanical", 10, segment, _with_space=False)]
+    for room in rooms:
+        _hvac(room).set_ventilation_system(system)
+    project = _convert(*rooms)
+    ventilator_ids = {d.id_num for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)}
+
+    assert sorted(calls) == ["Exhaust", "Supply"]
+    assert {duct.vent_unit_id for duct in _collection(project).vent_ducting} == ventilator_ids

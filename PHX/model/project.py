@@ -283,9 +283,28 @@ class PhxVariant:
                 index[device.id_num] = (first_device, count + 1)
         return index
 
+    def ventilation_device_ids_serving_spaces(self) -> set[int]:
+        """Return the ID of each ventilation device that at least one Space references.
+
+        A ventilation device no Space references is still part of the Variant: METr and WUFI
+        write it with no rooms, PHPP leaves it out.
+        """
+        return {
+            space.vent_unit_id_num
+            for zone in self.building.zones
+            for space in zone.spaces
+            if space.vent_unit_id_num is not None
+        }
+
     def ventilation_assignment_issues(self) -> list[str]:
-        """Return every unresolved or ambiguous Space and duct ventilation reference."""
+        """Return every unresolved or ambiguous Space and duct ventilation reference.
+
+        A Space with mechanical airflow and no ventilation device is an issue only when some
+        ventilation device in the Variant serves a Space: a device that serves none, such as
+        one on a Honeybee Room with no PH-Spaces, does not make the Space's assignment missing.
+        """
         device_counts = {device_id: count for device_id, (_, count) in self.ventilation_device_index().items()}
+        serving_device_ids = self.ventilation_device_ids_serving_spaces() & device_counts.keys()
 
         issues: list[str] = []
 
@@ -302,7 +321,7 @@ class PhxVariant:
             for space in zone.spaces:
                 if (
                     space.vent_unit_id_num is None
-                    and device_counts
+                    and serving_device_ids
                     and (space.ventilation.load.flow_supply > 0 or space.ventilation.load.flow_extract > 0)
                 ):
                     issues.append(
