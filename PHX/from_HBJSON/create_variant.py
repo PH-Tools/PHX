@@ -822,6 +822,14 @@ def shw_piping_method(_hw_systems: list[PhHotWaterSystem]) -> hwpm._PhHwPipingMe
 
     Systems with no piping method are ignored. When the rest differ, logs a warning naming
     them and returns None, so the PHX defaults apply.
+
+    Arguments:
+    ----------
+        * _hw_systems (list[PhHotWaterSystem]): The Variant's Hot Water Systems, one per system.
+
+    Returns:
+    --------
+        * (hwpm._PhHwPipingMethodBase | None): The agreed piping method, or None.
     """
     with_method = [s for s in _hw_systems if s.piping_method is not None]
     if not with_method:
@@ -840,7 +848,17 @@ def shw_piping_method(_hw_systems: list[PhHotWaterSystem]) -> hwpm._PhHwPipingMe
 
 
 def apply_shw_piping_method(_params: PhxRecirculationParameters, _method: hwpm._PhHwPipingMethodBase) -> None:
-    """Set the method number and that method's own inputs on the PHX recirculation parameters."""
+    """Set the method number and that method's own inputs on the PHX recirculation parameters.
+
+    Arguments:
+    ----------
+        * _params (PhxRecirculationParameters): The parameters to set, changed in place.
+        * _method (hwpm._PhHwPipingMethodBase): The honeybee-ph piping method object.
+
+    Returns:
+    --------
+        * None
+    """
     _params.calc_method = hvac.PhxHotWaterPipingCalcMethod(_method.calc_method)
 
     if isinstance(_method, hwpm.PhHwPipingMethodIndividualPipes):
