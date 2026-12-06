@@ -728,15 +728,15 @@ def add_heat_pump_systems_from_hb_rooms(_variant: project.PhxVariant, _hb_room: 
 # --- Hot Water ---------------------------------------------------------------
 
 
-def hot_water_systems(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()) -> list[PhHotWaterSystem]:
-    """Return the Hot Water Systems serving a (merged) Honeybee Room, one per system identifier.
+def _hot_water_system_occurrences(
+    _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
+) -> list[PhHotWaterSystem]:
+    """Return each Hot Water System occurrence serving a (merged) Honeybee Room, in order.
 
-    Systems are read from the host Room of each PH-Space, then from each source Room. A Room
-    with no PH-Spaces is reached only through `_source_hb_rooms`: after the Building Segment's
-    Rooms are merged, no PH-Space of the merged Room points at it.
-
-    A system found more than once (shared by Rooms, or a copy of it after an HBJSON round trip)
-    is listed once, at its last occurrence, so last-wins settings resolve as they did before.
+    First the system of each PH-Space's host Room, one per PH-Space, then the system of each
+    source Room whose identifier no PH-Space host already gave. A Room with no PH-Spaces is
+    reached only through `_source_hb_rooms`: after the Building Segment's Rooms are merged,
+    no PH-Space of the merged Room points at it.
 
     Arguments:
     ----------
@@ -746,19 +746,29 @@ def hot_water_systems(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room]
 
     Returns:
     --------
-        * (list[PhHotWaterSystem]): The unique Hot Water Systems, in last-occurrence order.
+        * (list[PhHotWaterSystem]): The occurrences; a system may appear more than once.
     """
     room_prop_ph: RoomPhProperties = _hb_room.properties.ph
     ph_hvacs = [get_ph_hvac_from_space(space) for space in room_prop_ph.spaces if space.host]
-    ph_hvacs += [getattr(rm.properties, "ph_hvac", None) for rm in _source_hb_rooms]
+    occurrences = [ph_hvac.hot_water_system for ph_hvac in ph_hvacs if ph_hvac and ph_hvac.hot_water_system]
 
+    host_system_ids = {system.identifier for system in occurrences}
+    for source_room in _source_hb_rooms:
+        ph_hvac = getattr(source_room.properties, "ph_hvac", None)
+        if ph_hvac and ph_hvac.hot_water_system and ph_hvac.hot_water_system.identifier not in host_system_ids:
+            occurrences.append(ph_hvac.hot_water_system)
+    return occurrences
+
+
+def _unique_hot_water_systems(_occurrences: list[PhHotWaterSystem]) -> list[PhHotWaterSystem]:
+    """Return one Hot Water System per identifier, in first-occurrence order.
+
+    A system shared by several Rooms is a separate copy on each Room after an HBJSON round
+    trip, so systems are matched by identifier, not by object.
+    """
     systems_by_id: dict[str, PhHotWaterSystem] = {}
-    for ph_hvac in ph_hvacs:
-        if not ph_hvac or not ph_hvac.hot_water_system:
-            continue
-        system = ph_hvac.hot_water_system
-        systems_by_id.pop(system.identifier, None)  # -- move to the end: last occurrence wins
-        systems_by_id[system.identifier] = system
+    for system in _occurrences:
+        systems_by_id.setdefault(system.identifier, system)
     return list(systems_by_id.values())
 
 
@@ -779,7 +789,7 @@ def add_shw_storage_from_hb_rooms(
         * None
     """
 
-    for hot_water_system in hot_water_systems(_hb_room, _source_hb_rooms):
+    for hot_water_system in _unique_hot_water_systems(_hot_water_system_occurrences(_hb_room, _source_hb_rooms)):
         # -- Build the HW-Tank
         for ph_hvac_hw_tank in hot_water_system.tanks:
             if not ph_hvac_hw_tank:
@@ -813,7 +823,7 @@ def add_shw_heaters_from_hb_rooms(
         * None
     """
 
-    for hot_water_system in hot_water_systems(_hb_room, _source_hb_rooms):
+    for hot_water_system in _unique_hot_water_systems(_hot_water_system_occurrences(_hb_room, _source_hb_rooms)):
         for heater in hot_water_system.heaters:
             # -- If the heater already exists, move on
             if _variant.device_in_collections(heater.identifier):
@@ -907,8 +917,9 @@ def add_shw_piping_from_hb_rooms(
 ) -> None:
     """Add DHW distribution and recirculation piping from the HB Room to the PHX Variant.
 
-    A system with no tap points does not overwrite another system's count, and only systems
-    with recirculation piping set the recirculation temperature and hours.
+    A system with no tap points and no distribution piping does not overwrite another
+    system's tap points, and only systems with recirculation piping of positive length set
+    the recirculation temperature and hours.
 
     Arguments:
     ----------
@@ -924,7 +935,8 @@ def add_shw_piping_from_hb_rooms(
     phx_mech_sys = _variant.default_mech_collection
     phx_recirc_temps: set[float] = set()
     phx_recirc_hours: set[int] = set()
-    hw_systems = hot_water_systems(_hb_room, _source_hb_rooms)
+    occurrences = _hot_water_system_occurrences(_hb_room, _source_hb_rooms)
+    hw_systems = _unique_hot_water_systems(occurrences)
 
     for hot_water_system in hw_systems:
         # -- Add the DHW Distribution Piping
@@ -936,14 +948,15 @@ def add_shw_piping_from_hb_rooms(
             phx_mech_sys.add_recirc_piping(build_phx_pipe_element(recirc_piping_element))
 
         # -- Get the DHW recirculation parameters
-        if hot_water_system.recirc_piping:
+        if hot_water_system.total_recirc_pipe_length > 0:
             phx_recirc_temps.add(hot_water_system.recirc_temp)
             phx_recirc_hours.add(hot_water_system.recirc_hours)
 
-    # -- Set the tap points: the last system's count, unless it is 0 and another system's is not
-    if hw_systems:
-        tap_points = [s.number_tap_points for s in hw_systems]
-        phx_mech_sys._distribution_num_hw_tap_points = next((n for n in reversed(tap_points) if n), tap_points[-1])
+    # -- Set the tap points: the last occurrence's count, skipping systems with no tap
+    # -- points and no distribution piping (tank or heater only) when another system counts
+    if occurrences:
+        counted = [s for s in occurrences if s.number_tap_points or s.distribution_piping]
+        phx_mech_sys._distribution_num_hw_tap_points = (counted or occurrences)[-1].number_tap_points
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
