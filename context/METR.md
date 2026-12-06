@@ -151,8 +151,9 @@ Simplified individual pipes and 3 Hot water piping calculator (unit method); any
 shows blank ([#187](https://github.com/PH-Tools/PHX/issues/187), confirmed on a METr-saved file
 2026-12-05). The METr writer writes 1 for PHX method 1 and 3 for methods 2, 3 and 4 (4, the
 floor method, is the PHX default); `pdW` follows the written value. The WUFI writer passes all
-four through unchanged. Method 2 is revisited when PHX reads the method from HBJSON
-([#194](https://github.com/PH-Tools/PHX/issues/194)).
+four through unchanged. Method 2 (simplified hot water piping calculator), which HBJSON can set
+since [#194](https://github.com/PH-Tools/PHX/issues/194), writes 3 with a warning: METr has no
+equivalent, and 3 keeps the drawn piping tree in use.
 
 ### Hot water fixture effectiveness (`sfeW`, `hwfeW`)
 

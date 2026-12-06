@@ -46,6 +46,10 @@ class PhxRecirculationParameters:
         daily_recirc_hours (float): Daily recirculation pump runtime (hours). Default: 0.0.
         hot_water_fixture_effectiveness (float): Fixture effectiveness number (0 to 1) used under
             selection 3 (User defined). Default: 1.0.
+        individual_pipes_length_m (float | None): Simplified Individual Pipes (method 1) length (m).
+            None derives the source-to-tap length from the drawn piping. Default: None.
+        individual_pipes_diameter_mm (float | None): Simplified Individual Pipes (method 1) nominal
+            pipe diameter (mm). None uses the length-weighted diameter of the drawn piping. Default: None.
     """
 
     calc_method: PhxHotWaterPipingCalcMethod = field(default=PhxHotWaterPipingCalcMethod.HOT_WATER_PIPING_FLOOR_METHOD)
@@ -61,7 +65,10 @@ class PhxRecirculationParameters:
     air_temp: float = 20.0  # Deg C
     water_temp: float = 60.0  # Deg C
     daily_recirc_hours: float = 0.0
-    hot_water_fixture_effectiveness: float = 1.0  # -- Last, to keep the positional signature
+    # -- New fields go after the original ones, to keep the positional signature
+    hot_water_fixture_effectiveness: float = 1.0
+    individual_pipes_length_m: float | None = None  # -- Method 1 only
+    individual_pipes_diameter_mm: float | None = None  # -- Method 1 only, nominal size
 
     @property
     def fixture_effectiveness(self) -> float:
