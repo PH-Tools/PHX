@@ -680,6 +680,10 @@ def add_exhaust_vent_devices_from_hb_rooms(
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
         for hbph_device in sorted(ph_hvac.exhaust_vent_devices):
+            # -- A device with no units installed adds no exhaust.
+            if hbph_device.quantity < 1:
+                continue
+
             key = hbph_device.key
 
             # -- Get or Build the PHX Exhaust Ventilation Device
