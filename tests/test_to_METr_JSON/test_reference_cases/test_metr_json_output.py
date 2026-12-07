@@ -84,3 +84,17 @@ def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
         ]
 
     assert _piping(parsed) == _piping(ref)
+
+    # -- Each system's zone coverage (`lZoneCover`) and its ventilators' coverage (`cHWCVHD`)
+    # -- match the reference. Ventilators are sorted: device order is not stable across runs.
+    def _coverage(_d: dict) -> list:
+        return [
+            (
+                s["lZoneCover"],
+                sorted(json.dumps(dev["cHWCVHD"]) for dev in s["lDevice"] if dev["typeDev"] == 1),
+            )
+            for v in _d["lVariant"]
+            for s in v["HVAC"]["lSystem"]
+        ]
+
+    assert _coverage(parsed) == _coverage(ref)
