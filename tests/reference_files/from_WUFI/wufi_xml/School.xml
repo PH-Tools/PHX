@@ -77,7 +77,7 @@
 			<EndUtilization>18.0</EndUtilization>
 			<AnnualUtilizationDays>250.0</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.3</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">0.30000000000000004</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 		<UtilizationPattern index="1">
@@ -99,7 +99,7 @@
 			<EndUtilization>1.0</EndUtilization>
 			<AnnualUtilizationDays>0.0</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.0</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">1.0</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 	</UtilizationPatternsPH>
@@ -5894,6 +5894,85 @@ Instant DHW
 								<LightingFullLoadHours>0</LightingFullLoadHours>
 							</LoadsLighting>
 						</LoadsLightingsPH>
+						<ProcessLoadsPH count="7">
+							<ProcessLoads index="0">
+								<Name>Plainer</Name>
+								<TotalEnergyUse unit="kWh/a">1760.0</TotalEnergyUse>
+								<Quantity>1</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">4400.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">400.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+							<ProcessLoads index="1">
+								<Name>Table Top AC Unit</Name>
+								<TotalEnergyUse unit="kWh/a">1800.0</TotalEnergyUse>
+								<Quantity>4</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">1800.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">1000.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+							<ProcessLoads index="2">
+								<Name>Residential AC Trainer </Name>
+								<TotalEnergyUse unit="kWh/a">3600.0</TotalEnergyUse>
+								<Quantity>1</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">3600.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">1000.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+							<ProcessLoads index="3">
+								<Name>Joiner</Name>
+								<TotalEnergyUse unit="kWh/a">1760.0</TotalEnergyUse>
+								<Quantity>1</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">4400.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">400.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+							<ProcessLoads index="4">
+								<Name>Dust Collector</Name>
+								<TotalEnergyUse unit="kWh/a">960.0</TotalEnergyUse>
+								<Quantity>1</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">2400.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">400.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+							<ProcessLoads index="5">
+								<Name>Table Saw</Name>
+								<TotalEnergyUse unit="kWh/a">600.0</TotalEnergyUse>
+								<Quantity>1</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">1500.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">400.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+							<ProcessLoads index="6">
+								<Name>Table Saw</Name>
+								<TotalEnergyUse unit="kWh/a">600.0</TotalEnergyUse>
+								<Quantity>1</Quantity>
+								<IncludeInSourceEnergyTotal>true</IncludeInSourceEnergyTotal>
+								<IncreaseSourceEnergyAllowance>false</IncreaseSourceEnergyAllowance>
+								<InsideThermalEnvelope>true</InsideThermalEnvelope>
+								<PowerRatingOpt unit="W">1500.0</PowerRatingOpt>
+								<AnnualUseHoursOpt unit="h">400.0</AnnualUseHoursOpt>
+								<Comment></Comment>
+							</ProcessLoads>
+						</ProcessLoadsPH>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>1781.2996</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -6313,12 +6392,13 @@ Instant DHW
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>2</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>2</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>1</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>6</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>2.0</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>2</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>50.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>24.0</DailyRunningHoursCirculation_WR>

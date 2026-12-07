@@ -10,10 +10,10 @@
 		<OwnerIsClient>false</OwnerIsClient>
 		<Date_Project>
 			<Year>2026</Year>
-			<Month>8</Month>
-			<Day>25</Day>
-			<Hour>20</Hour>
-			<Minutes>36</Minutes>
+			<Month>12</Month>
+			<Day>7</Day>
+			<Hour>8</Hour>
+			<Minutes>10</Minutes>
 		</Date_Project>
 		<WhiteBackgroundPictureBuilding/>
 		<Customer_Name/>
@@ -63,7 +63,7 @@
 			<EndUtilization>24</EndUtilization>
 			<AnnualUtilizationDays>365</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.28856164383561644</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">0.7114383561643836</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 	</UtilizationPatternsPH>
@@ -274,6 +274,7 @@
 						<RoomsVentilation count="0"/>
 						<LoadsPersonsPH count="0"/>
 						<LoadsLightingsPH count="0"/>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>60.0</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>

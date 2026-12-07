@@ -63,7 +63,7 @@
 			<EndUtilization>1.0</EndUtilization>
 			<AnnualUtilizationDays>0.0</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.0</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">1.0</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 	</UtilizationPatternsPH>
@@ -29648,6 +29648,7 @@
 								<LightingFullLoadHours>0</LightingFullLoadHours>
 							</LoadsLighting>
 						</LoadsLightingsPH>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>18701.049473978037</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -29878,6 +29879,7 @@
 						<RoomsVentilation count="0"/>
 						<LoadsPersonsPH count="0"/>
 						<LoadsLightingsPH count="0"/>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>0.0</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -29906,6 +29908,7 @@
 						<RoomsVentilation count="0"/>
 						<LoadsPersonsPH count="0"/>
 						<LoadsLightingsPH count="0"/>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>0.0</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -30458,12 +30461,13 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>3</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>1</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>1.0</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>1</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>24.0</DailyRunningHoursCirculation_WR>
@@ -30932,12 +30936,13 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>2</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>25.4</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>5</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>0.0</DailyRunningHoursCirculation_WR>
@@ -31023,12 +31028,13 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>2</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>25.4</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>5</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>0.0</DailyRunningHoursCirculation_WR>
@@ -60642,6 +60648,7 @@
 								<LightingFullLoadHours>0</LightingFullLoadHours>
 							</LoadsLighting>
 						</LoadsLightingsPH>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>18701.049473978037</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -60872,6 +60879,7 @@
 						<RoomsVentilation count="0"/>
 						<LoadsPersonsPH count="0"/>
 						<LoadsLightingsPH count="0"/>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>0.0</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -60900,6 +60908,7 @@
 						<RoomsVentilation count="0"/>
 						<LoadsPersonsPH count="0"/>
 						<LoadsLightingsPH count="0"/>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>0.0</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -61452,12 +61461,13 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>3</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>1</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>1.0</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>1</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>24.0</DailyRunningHoursCirculation_WR>
@@ -61926,12 +61936,13 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>2</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>25.4</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>5</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>0.0</DailyRunningHoursCirculation_WR>
@@ -62017,12 +62028,13 @@
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>2</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>25.4</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>5</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>0.0</DailyRunningHoursCirculation_WR>

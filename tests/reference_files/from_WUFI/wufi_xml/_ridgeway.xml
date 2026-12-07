@@ -85,7 +85,7 @@
 			<EndUtilization>1.0</EndUtilization>
 			<AnnualUtilizationDays>365.0</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.0417</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">0.04169999999999996</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 		<UtilizationPattern index="3">
@@ -107,7 +107,7 @@
 			<EndUtilization>12.8</EndUtilization>
 			<AnnualUtilizationDays>365.0</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.0667</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">0.06669999999999998</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 		<UtilizationPattern index="5">
@@ -151,7 +151,7 @@
 			<EndUtilization>1.0</EndUtilization>
 			<AnnualUtilizationDays>0.0</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
-			<RelativeAbsenteeism unit="-">0.0</RelativeAbsenteeism>
+			<RelativeAbsenteeism unit="-">1.0</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
 		</UtilizationPattern>
 	</UtilizationPatternsPH>
@@ -49943,6 +49943,7 @@ https://airtable.com/shr0OvkasxXJlqLHj
 								<LightingFullLoadHours>0</LightingFullLoadHours>
 							</LoadsLighting>
 						</LoadsLightingsPH>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>26616.5842412238</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -50669,11 +50670,12 @@ https://airtable.com/shr0OvkasxXJlqLHj
 								<CalculationMethodIndividualPipes>3</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
 								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>1.0</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>false</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>1</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>1.0</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>1</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>43.333333333333336</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>24.0</DailyRunningHoursCirculation_WR>
@@ -51819,12 +51821,13 @@ https://airtable.com/shr0OvkasxXJlqLHj
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
 								<DemandRecirculation>true</DemandRecirculation>
-								<SelectionhotWaterFixtureEff>1</SelectionhotWaterFixtureEff>
+								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
+								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
 								<AllPipesAreInsulated>true</AllPipesAreInsulated>
 								<SelectionUnitsOrFloors>2</SelectionUnitsOrFloors>
 								<PipeMaterialSimplifiedMethod>2</PipeMaterialSimplifiedMethod>
-								<PipeDiameterSimplifiedMethod>25.4</PipeDiameterSimplifiedMethod>
+								<PipeDiameterSimplifiedMethod>5</PipeDiameterSimplifiedMethod>
 								<TemperatureRoom_WR>20.0</TemperatureRoom_WR>
 								<DesignFlowTemperature_WR>60.0</DesignFlowTemperature_WR>
 								<DailyRunningHoursCirculation_WR>0.0</DailyRunningHoursCirculation_WR>
