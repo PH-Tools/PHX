@@ -164,6 +164,17 @@ take the number from `PhxRecirculationParameters.fixture_effectiveness`: 1.0 for
 flow and 0.95 for Low flow (the numbers WUFI-Passive saves), the user value for User
 defined. What METr itself expects in `hwfeW` under selections 1 and 2 is not checked.
 
+### Ventilator coverage (`cHWCVHD`)
+
+METr has no per-device ventilation coverage. A METr-saved file with two ventilators in one
+system holds `uHWCVHD [F, F, F, true, F, F]` and `cHWCVHD` all `null` on both; the "Space
+ventilation" column of the system's coverage table stays empty. A room names its unit
+through `idVUnit`. The writer sends a ventilator's `cHWCVHD` as six `null`s, so a unit that
+serves no Space differs from a serving one only in having no room that points at it
+([#213](https://github.com/PH-Tools/PHX/issues/213)). The same file's `lZoneCover` entries
+use `cHWCVHD` with 6 values where PHX writes `czHCVHD` with 5; whether METr accepts PHX's
+form is not checked.
+
 ### Heat pumps (`tHP`)
 
 `def.tHP`: 2 Combined, 3 Heat pump (annual COP), 4 Heat pump – rated monthly COP,

@@ -171,15 +171,20 @@ def test_spaceless_room_ventilator_does_not_block_export_of_an_unassigned_space(
     assert _count(project, PhxDeviceVentilator) == 1
 
 
-def test_metr_gives_a_ventilator_serving_no_space_no_ventilation_coverage():
+def test_metr_writes_ventilators_without_coverage_and_rooms_name_only_the_serving_unit():
+    # -- METr saves a ventilator's coverage as all nulls; a room's idVUnit says which unit serves it
     segment = BldgSegment()
     apartment = _room("Apartment", 0, segment, _with_space=True)
+    apartment.properties.ph.spaces[0].properties.ph._v_sup = 0.025  # -- a ventilated Space
     _hvac(apartment).set_ventilation_system(_ventilation_system("Serving"))
     mechanical = _room("Mechanical", 10, segment, _with_space=False)
     _hvac(mechanical).set_ventilation_system(_ventilation_system("Spare"))
-    coverage = {d["n"]: d["cHWCVHD"][3] for d in _metr_ventilators(_convert(apartment, mechanical))}
+    project = _convert(apartment, mechanical)
+    ventilators = {d["n"]: d for d in _metr_ventilators(project)}
+    zones = generate_metr_json_dict(project)["lVariant"][0]["building"]["lZone"]
 
-    assert coverage == {"Serving": 1.0, "Spare": 0.0}
+    assert {n: d["cHWCVHD"] for n, d in ventilators.items()} == {"Serving": [None] * 6, "Spare": [None] * 6}
+    assert {room["idVUnit"] for zone in zones for room in zone["lRoom"]} == {ventilators["Serving"]["id"]}
 
 
 def test_shared_ventilation_system_ducts_are_built_once(monkeypatch):
