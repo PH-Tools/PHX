@@ -164,8 +164,6 @@ def test_unit_rows_leave_out_a_same_name_ventilator_that_serves_no_space(reset_c
 
     rows = connection.addnl_vent.write_vent_units.call_args.args[0]
     assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
-    messages = [call.args[0] for call in connection.xl.output.call_args_list]
-    assert any("'Same' serves no Space" in m for m in messages)
 
 
 def test_components_leave_out_a_same_name_ventilator_that_serves_no_space(reset_class_counters):
@@ -181,3 +179,19 @@ def test_components_leave_out_a_same_name_ventilator_that_serves_no_space(reset_
 
     rows = connection.components.write_ventilators.call_args.args[0]
     assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
+
+
+def test_spare_ventilator_warns_once_and_also_in_easyph(reset_class_counters):
+    connection = _connection()
+    connection.easyPh = True
+    connection.components = SimpleNamespace(write_ventilators=Mock())
+    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object())
+    spare = _collection((1,))
+    spare.ventilation_devices[0].display_name = "Spare"
+    project = SimpleNamespace(variants=[_variant(spare, serving_ids=set())])
+
+    connection.write_project_ventilation_components(project)
+    connection.write_project_ventilators(project)
+
+    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    assert sum("'Spare' serves no Space" in m for m in messages) == 1

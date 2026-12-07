@@ -515,7 +515,16 @@ class PHPPConnection:
     def write_project_ventilation_components(
         self, phx_project: project.PhxProject, *, clear_stale: bool = False
     ) -> None:
-        """Write all of the ventilators from a PhxProject to the PHPP 'Components' worksheet."""
+        """Write the ventilators that serve a Space to the PHPP 'Components' worksheet.
+
+        A ventilator no Space references is left out here and from 'Additional Vent', with
+        one warning each. This runs in easyPH mode too, so the warning is raised here.
+        """
+        for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
+            self.xl.output(
+                f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
+                "it is not written to the Components or Additional Vent worksheets.\n"
+            )
 
         phpp_ventilator_rows: list[component_vent.VentilatorRow] = []
         for phx_ventilator in self._iter_project_ventilators(phx_project):
@@ -745,12 +754,6 @@ class PHPPConnection:
         """Write all of the used Ventilator Units from a PhxProject to the PHPP 'Additional Vent' worksheet."""
         if self.easyPh:
             return None
-
-        for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
-            self.xl.output(
-                f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
-                "it is not written to the Components or Additional Vent worksheets.\n"
-            )
 
         phpp_vent_unit_rows: list[vent_units.VentUnitRow] = []
         for phx_ventilator in self._iter_project_ventilators(phx_project):

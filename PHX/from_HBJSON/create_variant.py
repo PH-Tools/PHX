@@ -637,15 +637,18 @@ def add_ventilation_systems_from_hb_rooms(
 
         # ---------------------------------------------------------------------
         # -- Add PHX Distribution Ducting from the HBPH Ducts. Ducts are keyed by identifier,
-        # -- so a system serving no Space never replaces a duct another system already added.
-        existing_duct_ids = {duct.identifier for duct in mech_collection.vent_ducting}
+        # -- so a system serving no Space never replaces a duct already in the collection.
+        is_spare = hbph_vent_sys.key in spare_keys
+        duct_ids = {duct.identifier for duct in mech_collection.vent_ducting} if is_spare else set()
         for hbph_duct in [*hbph_vent_sys.supply_ducting, *hbph_vent_sys.exhaust_ducting]:
-            if hbph_vent_sys.key in spare_keys and hbph_duct.identifier in existing_duct_ids:
-                logger.warning(
-                    f"Ventilation system '{hbph_vent_sys.display_name}' serves no Space and reuses duct "
-                    f"'{hbph_duct.display_name}' ({hbph_duct.identifier}); keeping the duct on its other system."
-                )
-                continue
+            if is_spare:
+                if hbph_duct.identifier in duct_ids:
+                    logger.warning(
+                        f"Ventilation system '{hbph_vent_sys.display_name}' serves no Space and reuses duct "
+                        f"'{hbph_duct.display_name}' ({hbph_duct.identifier}); keeping the duct already added."
+                    )
+                    continue
+                duct_ids.add(hbph_duct.identifier)
             mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
 
     return None
