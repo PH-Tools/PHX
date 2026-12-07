@@ -171,9 +171,20 @@ system holds `uHWCVHD [F, F, F, true, F, F]` and `cHWCVHD` all `null` on both; t
 ventilation" column of the system's coverage table stays empty. A room names its unit
 through `idVUnit`. The writer sends a ventilator's `cHWCVHD` as six `null`s, so a unit that
 serves no Space differs from a serving one only in having no room that points at it
-([#213](https://github.com/PH-Tools/PHX/issues/213)). The same file's `lZoneCover` entries
-use `cHWCVHD` with 6 values where PHX writes `czHCVHD` with 5; whether METr accepts PHX's
-form is not checked.
+([#213](https://github.com/PH-Tools/PHX/issues/213)).
+
+### Zone coverage (`lZoneCover[].cHWCVHD`)
+
+A system's `lZoneCover` entry is `{idZone, cHWCVHD}` with 6 values in the device order
+(heating, DHW, cooling, ventilation, humidification, dehumidification). The front end never
+reads any other key: in bundle `index-BfPtcLzv.js` (2026-12-06) only the `FHVAC` / `FHVACPH`
+chunks touch `lZoneCover`, and their `createLC()` rebuilds every entry as six `null`s, copying
+values only from an old entry's `cHWCVHD`. The coverage table is hidden when the project has
+one zone and one system (`oneZoneOneSys()`). PHX wrote `czHCVHD` with 5 values until
+[#219](https://github.com/PH-Tools/PHX/issues/219), which METr dropped. The writer now sends
+`cHWCVHD` with the model's five fractions and `null` for DHW (PHX and WUFI have no DHW zone
+coverage; `null` is what METr creates). Not checked: METr results with non-null zone coverage
+loaded from a PHX export, since earlier exports effectively ran on all `null`s.
 
 ### Heat pumps (`tHP`)
 

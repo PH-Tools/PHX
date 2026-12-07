@@ -29,10 +29,10 @@
     "rEmail": "",
     "date": [
       2026,
-      8,
-      25,
-      20,
-      36,
+      12,
+      6,
+      19,
+      37,
       0
     ],
     "wBkg": false
@@ -1432,23 +1432,38 @@
       "lLayer": [
         {
           "thick": 0.1,
-          "idMat": 2
+          "idMat": 2,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 4
+          "idMat": 4,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.05,
-          "idMat": 6
+          "idMat": 6,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 8
+          "idMat": 8,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.0127,
-          "idMat": 10
+          "idMat": 10,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -1464,15 +1479,24 @@
       "lLayer": [
         {
           "thick": 0.02,
-          "idMat": 12
+          "idMat": 12,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 14
+          "idMat": 14,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 16
+          "idMat": 16,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -1488,23 +1512,38 @@
       "lLayer": [
         {
           "thick": 0.01,
-          "idMat": 18
+          "idMat": 18,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.05,
-          "idMat": 20
+          "idMat": 20,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 22
+          "idMat": 22,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 24
+          "idMat": 24,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.02,
-          "idMat": 26
+          "idMat": 26,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -1520,19 +1559,37 @@
       "lLayer": [
         {
           "thick": 0.0254,
-          "idMat": 28
+          "idMat": 28,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.0254,
-          "idMat": 30
+          "idMat": 30,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.0889,
-          "idMat": 34
+          "idMat": 34,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": [
+            [
+              0,
+              0,
+              32
+            ]
+          ]
         },
         {
           "thick": 0.0254,
-          "idMat": 36
+          "idMat": 36,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -1548,11 +1605,17 @@
       "lLayer": [
         {
           "thick": 0.05,
-          "idMat": 38
+          "idMat": 38,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.2,
-          "idMat": 40
+          "idMat": 40,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -1568,15 +1631,24 @@
       "lLayer": [
         {
           "thick": 0.1,
-          "idMat": 42
+          "idMat": 42,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 44
+          "idMat": 44,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.02,
-          "idMat": 46
+          "idMat": 46,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     }
@@ -1746,7 +1818,7 @@
       "endU": 24,
       "aUtil": 365,
       "illumLev": 300.0,
-      "relAbs": 0.7208333333333333,
+      "relAbs": 0.2791666666666667,
       "pUfLight": 1.0,
       "aOccup": "NaN",
       "rSetpT": "NaN",
@@ -3078,7 +3150,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.7,
             "selSdeC": -1,
             "sdeC": 0.0,
             "selSdiC": -1,
@@ -3220,7 +3292,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.65,
             "selSdeC": -1,
             "sdeC": null,
             "selSdiC": -1,
@@ -3362,7 +3434,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.65,
             "selSdeC": -1,
             "sdeC": null,
             "selSdiC": -1,
@@ -3507,7 +3579,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.7,
             "selSdeC": -1,
             "sdeC": 0.0,
             "selSdiC": -1,
@@ -4483,7 +4555,7 @@
                   "inTE": true,
                   "mDet": false,
                   "facInclW": false,
-                  "frFloorA": 1.0,
+                  "frFloorA": 0.5,
                   "devNorth": 0.0,
                   "roomD": 1.0,
                   "roomW": 1.0,
@@ -4502,7 +4574,7 @@
                   "inTE": true,
                   "mDet": false,
                   "facInclW": false,
-                  "frFloorA": 1.0,
+                  "frFloorA": 0.5,
                   "devNorth": 0.0,
                   "roomD": 1.0,
                   "roomW": 1.0,
@@ -4616,7 +4688,7 @@
                   "freq": "NaN",
                   "rDamp": "NaN",
                   "fHEff": "NaN",
-                  "refED": 3,
+                  "refED": 2,
                   "fSize": 2
                 },
                 {
@@ -4642,7 +4714,7 @@
                   "capCW": 0.081383,
                   "MEF": 2.38,
                   "tDryer": 5,
-                  "GasCon": "NaN",
+                  "GasCon": 0,
                   "CEFGas": 2.67,
                   "fUtilFsel": 1,
                   "fUtilF": 1.18,
@@ -4724,7 +4796,7 @@
                   "tHdev": 16,
                   "Com": "default",
                   "refQ": 8,
-                  "quantity": 1,
+                  "quantity": 2,
                   "inCondSp": false,
                   "refUY": 2,
                   "refUY1": 2,
@@ -5186,8 +5258,9 @@
             "lZoneCover": [
               {
                 "idZone": 1,
-                "czHCVHD": [
+                "cHWCVHD": [
                   1.0,
+                  null,
                   1.0,
                   1.0,
                   1.0,
@@ -5401,7 +5474,7 @@
               {
                 "info": "Heat pump",
                 "n": "Example_Heat_Pump",
-                "id": 1,
+                "id": 2,
                 "typeDev": 5,
                 "typeDevDB": 5,
                 "hRec": 0.0,
@@ -5631,7 +5704,7 @@
               {
                 "info": "Heat pump",
                 "n": "None",
-                "id": 2,
+                "id": 1,
                 "typeDev": 5,
                 "typeDevDB": 5,
                 "hRec": 0.0,
@@ -5875,12 +5948,12 @@
                   false
                 ],
                 "cHWCVHD": [
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0,
-                  0.0,
-                  0.0
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
                 ],
                 "enSB": 1,
                 "mPowB": 10.0,

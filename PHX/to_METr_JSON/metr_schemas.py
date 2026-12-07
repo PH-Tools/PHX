@@ -1589,8 +1589,11 @@ def _PhxMechanicalSystemCollection(_c: hvac_collection.PhxMechanicalSystemCollec
         "lZoneCover": [
             {
                 "idZone": zc.zone_num,
-                "czHCVHD": [
+                # -- METr's device order (heating, DHW, cooling, ventilation, humidification,
+                # -- dehumidification). PHX has no DHW zone coverage: null, as METr creates it.
+                "cHWCVHD": [
                     zc.heating,
+                    None,
                     zc.cooling,
                     zc.ventilation,
                     zc.humidification,
