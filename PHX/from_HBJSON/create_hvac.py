@@ -172,16 +172,9 @@ def _set_exh_vent_quantity_and_flow(
     _phx_exhaust_vent: hvac.AnyPhxExhaustVent,
     _hbeph_exhaust_vent: ventilation._ExhaustVentilatorBase,
 ) -> None:
-    """Copy the HBPH device count onto the PHX device and set the record's total exhaust flow.
-
-    The HBPH flow rate is per unit. WUFI-Passive and METr have no quantity on an
-    exhaust record, so the PHX record carries the flow of all its units together:
-    3 hoods at 100 m3/h become one record of 300 m3/h with quantity 3. Merging
-    records then sums flow and quantity once, and the annual runtime stays per unit.
-    """
+    """Copy the HBPH device count and the flow rate of one unit onto the PHX device."""
     _phx_exhaust_vent.quantity = _hbeph_exhaust_vent.quantity
-    per_unit_flow_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
-    _phx_exhaust_vent.params.exhaust_flow_rate_m3h = per_unit_flow_m3h * _hbeph_exhaust_vent.quantity
+    _phx_exhaust_vent.params.exhaust_flow_rate_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
 
 
 def build_phx_exh_vent_dryer(
@@ -243,6 +236,8 @@ def build_phx_exh_vent_use_defined(
     obj = hvac.PhxExhaustVentilatorUserDefined()
     obj.display_name = _hbeph_exhaust_vent.display_name
     _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    # -- A user-defined record's runtime is explicit, so its flow is the total of all its units.
+    obj.params.exhaust_flow_rate_m3h = obj.params.exhaust_flow_rate_m3h * _hbeph_exhaust_vent.quantity
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
