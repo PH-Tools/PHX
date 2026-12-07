@@ -11,13 +11,10 @@ import textwrap
 
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.to_METr_JSON import metr_builder
-from tests.conftest import _reset_phx_class_counters
 
 
 def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
     """Test that HBJSON → PHX → METr JSON produces valid, parseable JSON."""
-    _reset_phx_class_counters()
-
     hbjson_file, metr_json_file = to_metr_json_reference_cases
 
     # -- Build the PHX Model from HBJSON
