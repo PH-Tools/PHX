@@ -61,9 +61,9 @@ def _ventilation_system(_name: str = "Ventilator") -> PhVentilationSystem:
     return system
 
 
-def _duct(_name: str) -> PhDuctElement:
+def _duct(_name: str, _length: float = 2.0) -> PhDuctElement:
     duct = PhDuctElement(_name)
-    duct.add_segment(PhDuctSegment(LineSegment3D(Point3D(0, 0, 0), Vector3D(2, 0, 0))))
+    duct.add_segment(PhDuctSegment(LineSegment3D(Point3D(0, 0, 0), Vector3D(_length, 0, 0))))
     return duct
 
 
@@ -240,13 +240,14 @@ def test_spare_system_reusing_a_duct_identifier_leaves_the_duct_on_the_serving_s
 
 
 def test_spare_system_reusing_one_duct_identifier_twice_keeps_the_first(caplog):
-    duct, spare = _duct("Supply"), _ventilation_system("Spare")
-    spare.add_supply_duct_element(duct)
-    spare.add_exhaust_duct_element(duct)
+    first, second, spare = _duct("Supply", 2.0), _duct("Exhaust", 5.0), _ventilation_system("Spare")
+    second.identifier = first.identifier
+    spare.add_supply_duct_element(first)
+    spare.add_exhaust_duct_element(second)
     mechanical = _room("Mechanical", 10, BldgSegment(), _with_space=False)
     _hvac(mechanical).set_ventilation_system(spare)
     with caplog.at_level(logging.WARNING):
         project = _convert(mechanical)
 
-    assert len(_collection(project).vent_ducting) == 1
-    assert "reuses duct 'Supply'" in caplog.text
+    assert [(d.display_name, d.length_m) for d in _collection(project).vent_ducting] == [("Supply", 2.0)]
+    assert "reuses duct 'Exhaust'" in caplog.text
