@@ -168,6 +168,22 @@ def build_phx_duct(_hbph_duct: ducting.PhDuctElement, _vent_unit_id: int) -> hva
     return phx_duct
 
 
+def _set_exh_vent_quantity_and_flow(
+    _phx_exhaust_vent: hvac.AnyPhxExhaustVent,
+    _hbeph_exhaust_vent: ventilation._ExhaustVentilatorBase,
+) -> None:
+    """Copy the HBPH device count onto the PHX device and set the record's total exhaust flow.
+
+    The HBPH flow rate is per unit. WUFI-Passive and METr have no quantity on an
+    exhaust record, so the PHX record carries the flow of all its units together:
+    3 hoods at 100 m3/h become one record of 300 m3/h with quantity 3. Merging
+    records then sums flow and quantity once, and the annual runtime stays per unit.
+    """
+    _phx_exhaust_vent.quantity = _hbeph_exhaust_vent.quantity
+    per_unit_flow_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
+    _phx_exhaust_vent.params.exhaust_flow_rate_m3h = per_unit_flow_m3h * _hbeph_exhaust_vent.quantity
+
+
 def build_phx_exh_vent_dryer(
     _hbeph_exhaust_vent: ventilation.ExhaustVentDryer,
 ) -> hvac.PhxExhaustVentilatorDryer:
@@ -184,7 +200,7 @@ def build_phx_exh_vent_dryer(
 
     obj = hvac.PhxExhaustVentilatorDryer()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    obj.params.exhaust_flow_rate_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
+    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
@@ -205,7 +221,7 @@ def build_phx_exh_vent_kitchen_vent(
 
     obj = hvac.PhxExhaustVentilatorRangeHood()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    obj.params.exhaust_flow_rate_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
+    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
@@ -226,7 +242,7 @@ def build_phx_exh_vent_use_defined(
 
     obj = hvac.PhxExhaustVentilatorUserDefined()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    obj.params.exhaust_flow_rate_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
+    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 

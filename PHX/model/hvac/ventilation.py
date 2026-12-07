@@ -209,7 +209,8 @@ class PhxExhaustVentilatorParams(_base.PhxMechanicalDeviceParams):
     Attributes:
         exhaust_type (PhxExhaustVentType): Category of exhaust device. Default: KITCHEN_HOOD.
         annual_runtime_minutes (float): Total annual operating time (minutes). Default: 0.0.
-        exhaust_flow_rate_m3h (float): Exhaust air flow rate (m3/h). Default: 0.0.
+        exhaust_flow_rate_m3h (float): Total exhaust air flow of the record, all of the
+            device's `quantity` units together (m3/h). Default: 0.0.
     """
 
     _exhaust_type: PhxExhaustVentType = PhxExhaustVentType.KITCHEN_HOOD
@@ -276,6 +277,10 @@ class PhxExhaustVentilatorParams(_base.PhxMechanicalDeviceParams):
 @dataclass
 class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
     """Base class for all Exhaust Ventilation.
+
+    `quantity` is the number of identical units the record stands for. The
+    record's `params.exhaust_flow_rate_m3h` is the total for all of them, and
+    `params.annual_runtime_minutes` is the runtime of each unit.
 
     Note that the _count and id_num are implemented here to allow each unique
     type of device to increment the count at the base-class level without affecting
