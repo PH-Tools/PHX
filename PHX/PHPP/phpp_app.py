@@ -515,7 +515,13 @@ class PHPPConnection:
     def write_project_ventilation_components(
         self, phx_project: project.PhxProject, *, clear_stale: bool = False
     ) -> None:
-        """Write all of the ventilators from a PhxProject to the PHPP 'Components' worksheet."""
+        """Write the ventilators that serve a Space to the PHPP 'Components' worksheet.
+
+        A ventilator no Space references is left out here and from 'Additional Vent'. easyPH
+        skips 'Additional Vent', so in easyPH the omission warning is raised here instead.
+        """
+        if self.easyPh:
+            self._warn_ventilators_serving_no_space(phx_project)
 
         phpp_ventilator_rows: list[component_vent.VentilatorRow] = []
         for phx_ventilator in self._iter_project_ventilators(phx_project):
@@ -746,12 +752,7 @@ class PHPPConnection:
         if self.easyPh:
             return None
 
-        for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
-            self.xl.output(
-                f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
-                "it is not written to the Components or Additional Vent worksheets.\n"
-            )
-
+        self._warn_ventilators_serving_no_space(phx_project)
         phpp_vent_unit_rows: list[vent_units.VentUnitRow] = []
         for phx_ventilator in self._iter_project_ventilators(phx_project):
             phpp_id_ventilator = self.components.ventilators.get_ventilator_phpp_id_by_name(phx_ventilator.display_name)
@@ -788,6 +789,14 @@ class PHPPConnection:
                 for ventilator in mech_collection.ventilation_devices:
                     if (ventilator.id_num in serving_ids) == serving_a_space:
                         yield mech_collection, ventilator
+
+    def _warn_ventilators_serving_no_space(self, phx_project: project.PhxProject) -> None:
+        """Warn once for each ventilator left out of PHPP because no Space references it."""
+        for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
+            self.xl.output(
+                f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
+                "it is not written to the Components or Additional Vent worksheets.\n"
+            )
 
     @classmethod
     def _iter_project_ventilators(cls, phx_project: project.PhxProject) -> Iterator[hvac.PhxDeviceVentilator]:

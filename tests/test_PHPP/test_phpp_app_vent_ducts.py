@@ -5,6 +5,8 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.ducting import PhxDuctElement
@@ -164,8 +166,6 @@ def test_unit_rows_leave_out_a_same_name_ventilator_that_serves_no_space(reset_c
 
     rows = connection.addnl_vent.write_vent_units.call_args.args[0]
     assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
-    messages = [call.args[0] for call in connection.xl.output.call_args_list]
-    assert any("'Same' serves no Space" in m for m in messages)
 
 
 def test_components_leave_out_a_same_name_ventilator_that_serves_no_space(reset_class_counters):
@@ -181,3 +181,29 @@ def test_components_leave_out_a_same_name_ventilator_that_serves_no_space(reset_
 
     rows = connection.components.write_ventilators.call_args.args[0]
     assert [row.phx_vent_sys for row in rows] == serving.ventilation_devices
+
+
+@pytest.mark.parametrize(
+    "easy_ph, writers",
+    [
+        (False, ("write_project_ventilation_components", "write_project_ventilators")),
+        (True, ("write_project_ventilation_components", "write_project_ventilators")),
+        (False, ("write_project_ventilators",)),
+    ],
+    ids=["full-export", "full-export-easyph", "addnl-vent-only"],
+)
+def test_spare_ventilator_warns_exactly_once(reset_class_counters, easy_ph, writers):
+    connection = _connection()
+    connection.easyPh = easy_ph
+    connection.addnl_vent.write_vent_units = Mock()
+    connection.components = SimpleNamespace(write_ventilators=Mock())
+    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object())
+    spare = _collection((1,))
+    spare.ventilation_devices[0].display_name = "Spare"
+    project = SimpleNamespace(variants=[_variant(spare, serving_ids=set())])
+
+    for writer in writers:
+        getattr(connection, writer)(project)
+
+    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    assert sum("'Spare' serves no Space" in m for m in messages) == 1

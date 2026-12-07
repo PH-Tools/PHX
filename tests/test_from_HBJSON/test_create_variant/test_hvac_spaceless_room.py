@@ -3,6 +3,7 @@
 """Tests that the HVAC systems and devices of a Honeybee Room with no PH-Spaces reach the PHX model (PHX#207)."""
 
 import json
+import logging
 import re
 
 from honeybee.model import Model
@@ -60,9 +61,9 @@ def _ventilation_system(_name: str = "Ventilator") -> PhVentilationSystem:
     return system
 
 
-def _duct(_name: str) -> PhDuctElement:
+def _duct(_name: str, _length: float = 2.0) -> PhDuctElement:
     duct = PhDuctElement(_name)
-    duct.add_segment(PhDuctSegment(LineSegment3D(Point3D(0, 0, 0), Vector3D(2, 0, 0))))
+    duct.add_segment(PhDuctSegment(LineSegment3D(Point3D(0, 0, 0), Vector3D(_length, 0, 0))))
     return duct
 
 
@@ -217,16 +218,36 @@ def test_rooms_reference_only_the_serving_ventilator_in_wufi_and_metr():
     assert re.findall(r'"idVUnit": (\d+)', metr_json) == [str(ids["Serving"])]
 
 
-def test_spare_system_reusing_a_duct_identifier_leaves_the_duct_on_the_serving_system():
-    segment, duct = BldgSegment(), _duct("Supply")
+def test_spare_system_reusing_a_duct_identifier_leaves_the_duct_on_the_serving_system(caplog):
+    segment, shared = BldgSegment(), _duct("Shared")
     serving, spare = _ventilation_system("Serving"), _ventilation_system("Spare")
-    serving.add_supply_duct_element(duct)
-    spare.add_supply_duct_element(duct)
+    serving.add_supply_duct_element(shared)
+    spare.add_supply_duct_element(shared)
+    spare.add_exhaust_duct_element(_duct("Own"))
     apartment = _room("Apartment", 0, segment, _with_space=True)
     _hvac(apartment).set_ventilation_system(serving)
     mechanical = _room("Mechanical", 10, segment, _with_space=False)
     _hvac(mechanical).set_ventilation_system(spare)
-    project = _convert(apartment, mechanical)
+    with caplog.at_level(logging.WARNING):
+        project = _convert(apartment, mechanical)
     ids = {d.display_name: d.id_num for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)}
 
-    assert [d.vent_unit_id for d in _collection(project).vent_ducting] == [ids["Serving"]]
+    assert {d.display_name: d.vent_unit_id for d in _collection(project).vent_ducting} == {
+        "Shared": ids["Serving"],
+        "Own": ids["Spare"],
+    }
+    assert "reuses duct 'Shared'" in caplog.text
+
+
+def test_spare_system_reusing_one_duct_identifier_twice_keeps_the_first(caplog):
+    first, second, spare = _duct("Supply", 2.0), _duct("Exhaust", 5.0), _ventilation_system("Spare")
+    second.identifier = first.identifier
+    spare.add_supply_duct_element(first)
+    spare.add_exhaust_duct_element(second)
+    mechanical = _room("Mechanical", 10, BldgSegment(), _with_space=False)
+    _hvac(mechanical).set_ventilation_system(spare)
+    with caplog.at_level(logging.WARNING):
+        project = _convert(mechanical)
+
+    assert [(d.display_name, d.length_m) for d in _collection(project).vent_ducting] == [("Supply", 2.0)]
+    assert "reuses duct 'Exhaust'" in caplog.text
