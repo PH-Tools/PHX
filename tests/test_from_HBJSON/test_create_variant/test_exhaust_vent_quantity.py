@@ -42,27 +42,35 @@ def _project_via_hbjson(model: Model, tmp_path: Path, merge: bool = False) -> Ph
     return convert_hb_model_to_PhxProject(hb_model, _merge_exhaust_vent_devices=merge)
 
 
-def _exhaust_outputs(project: PhxProject) -> tuple[list, list[tuple[float, float]], list[tuple[float, float]]]:
-    """Return the PHX devices and the (flow, runtime) pairs, rounded, written to WUFI XML and METr JSON."""
+def _exhaust_outputs(
+    project: PhxProject,
+) -> tuple[list, list[tuple[int, float, float]], list[tuple[int, float, float]]]:
+    """Return the PHX devices and the (type, flow, runtime) records, rounded, written to WUFI XML and METr JSON."""
     zone = next(z for z in project.variants[0].building.zones if z.zone_type == ZoneType.SIMULATED)
 
     root = ET.fromstring(generate_WUFI_XML_from_object(project))
     wufi = [
-        (round(float(v.findtext("ExhaustVolumeFlowRate")), 6), round(float(v.findtext("RunTimePerYear")), 6))
+        (
+            int(v.findtext("Type")),
+            round(float(v.findtext("ExhaustVolumeFlowRate")), 6),
+            round(float(v.findtext("RunTimePerYear")), 6),
+        )
         for v in root.findall(".//Building/Zones/Zone/ExhaustVents/ExhaustVent")
     ]
     metr_zone = generate_metr_json_dict(project)["lVariant"][0]["building"]["lZone"][0]
-    metr = [(round(v["ExhVfR"], 6), round(v["runTU"], 6)) for v in metr_zone["lExhVent"]]
+    metr = [(v["typeExhV"], round(v["ExhVfR"], 6), round(v["runTU"], 6)) for v in metr_zone["lExhVent"]]
     return zone.exhaust_ventilator_collection.devices, wufi, metr
 
 
 @pytest.mark.parametrize("merge", [False, True])
 @pytest.mark.parametrize("quantity", [1, 3])
 @pytest.mark.parametrize(
-    "device_class, scales_with_quantity",
-    [(ExhaustVentKitchenHood, False), (ExhaustVentDryer, False), (ExhaustVentUserDefined, True)],
+    "device_class, type_code, scales_with_quantity",
+    [(ExhaustVentDryer, 1, False), (ExhaustVentKitchenHood, 2, False), (ExhaustVentUserDefined, 3, True)],
 )
-def test_exhaust_quantity_scales_only_user_defined_flow(device_class, scales_with_quantity, quantity, merge, tmp_path):
+def test_exhaust_quantity_scales_only_user_defined_flow(
+    device_class, type_code, scales_with_quantity, quantity, merge, tmp_path
+):
     device = _exhaust_device(device_class, "fan", quantity, flow_m3h=100.0, runtime_minutes=60.0)
     project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents([device])]), tmp_path, merge)
 
@@ -70,8 +78,8 @@ def test_exhaust_quantity_scales_only_user_defined_flow(device_class, scales_wit
 
     expected_flow = 100.0 * quantity if scales_with_quantity else 100.0
     assert [d.quantity for d in phx_devices] == [quantity]
-    assert wufi == [(expected_flow, 60.0)]
-    assert metr == [(expected_flow, 60.0)]
+    assert wufi == [(type_code, expected_flow, 60.0)]
+    assert metr == [(type_code, expected_flow, 60.0)]
 
 
 @pytest.mark.parametrize("merge", [False, True])
@@ -86,12 +94,11 @@ def test_mixed_quantity_user_defined_total_exhaust_volume(merge, tmp_path):
 
     # -- 3 x 100 m3/h x 60 min + 1 x 200 m3/h x 30 min, whether merged or not.
     for records in (wufi, metr):
-        assert sum(flow * runtime for flow, runtime in records) == pytest.approx(24_000.0)
-        assert sum(flow for flow, _ in records) == pytest.approx(500.0)
+        assert sum(flow * runtime for _, flow, runtime in records) == pytest.approx(24_000.0)
     assert sum(d.quantity for d in phx_devices) == 4
-    if merge:
-        assert wufi == [(500.0, 48.0)]
-        assert metr == [(500.0, 48.0)]
+    expected = [(3, 500.0, 48.0)] if merge else [(3, 200.0, 30.0), (3, 300.0, 60.0)]
+    assert sorted(wufi) == expected
+    assert sorted(metr) == expected
 
 
 @pytest.mark.parametrize("merge", [False, True])
@@ -104,14 +111,16 @@ def test_zero_quantity_exhaust_devices_are_left_out(device_class, merge, tmp_pat
 
 
 @pytest.mark.parametrize("merge", [False, True])
-@pytest.mark.parametrize("exhaust_quantity", [1, 3])
-def test_supportive_device_unchanged_beside_exhaust_quantity(exhaust_quantity, merge, tmp_path):
-    room = _room_with_exhaust_vents(
-        [_exhaust_device(ExhaustVentKitchenHood, "hood", exhaust_quantity, flow_m3h=100.0, runtime_minutes=60.0)]
-    )
+@pytest.mark.parametrize("quantity", [1, 3])
+@pytest.mark.parametrize("device_class", [ExhaustVentKitchenHood, ExhaustVentUserDefined])
+def test_supportive_device_unchanged_beside_exhaust_quantity(device_class, quantity, merge, tmp_path):
+    exhaust = _exhaust_device(device_class, "hood", quantity, flow_m3h=100.0, runtime_minutes=60.0)
+    room = _room_with_exhaust_vents([exhaust])
+    # -- The fan's electricity, authored as a supportive device sharing the exhaust device's identifier.
     fan = PhSupportiveDevice()
+    fan.identifier = exhaust.identifier
     fan.display_name = "hood fan"
-    fan.quantity = 3
+    fan.quantity = quantity
     fan.norm_energy_demand_W = 50.0
     fan.annual_period_operation_khrs = 0.5
     room.properties.ph_hvac.add_supportive_device(fan)
@@ -131,5 +140,5 @@ def test_supportive_device_unchanged_beside_exhaust_quantity(exhaust_quantity, m
         if d["n"] == "hood fan"
     ]
 
-    assert wufi == [(3, 50.0, 0.5)]
-    assert metr == [(3, 50.0, 0.5)]
+    assert wufi == [(quantity, 50.0, 0.5)]
+    assert metr == [(quantity, 50.0, 0.5)]
