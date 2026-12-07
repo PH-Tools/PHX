@@ -679,7 +679,7 @@ def add_exhaust_vent_devices_from_hb_rooms(
     simulated_zones = [zone for zone in _variant.zones if zone.zone_type == ZoneType.SIMULATED]
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        for hbph_device in ph_hvac.exhaust_vent_devices:
+        for hbph_device in sorted(ph_hvac.exhaust_vent_devices):
             key = hbph_device.key
 
             # -- Get or Build the PHX Exhaust Ventilation Device
@@ -722,7 +722,7 @@ def add_heating_systems_from_hb_rooms(
     """
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        heating_systems = ph_hvac.heating_systems
+        heating_systems = sorted(ph_hvac.heating_systems)
 
         # -- Get or Build the PHX Heating systems
         for hbph_sys in heating_systems:
@@ -758,7 +758,7 @@ def add_heat_pump_systems_from_hb_rooms(
     """
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        heat_pump_systems = ph_hvac.heat_pump_systems
+        heat_pump_systems = sorted(ph_hvac.heat_pump_systems)
 
         # -- Get or Build the PHX-Cooling systems
         for hbph_sys in heat_pump_systems:
@@ -1089,7 +1089,7 @@ def add_supportive_devices_from_hb_room(
         * None
     """
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        for hbph_device in ph_hvac.supportive_devices:
+        for hbph_device in sorted(ph_hvac.supportive_devices):
             # -- Get or Build the PHX Supportive Device
             # -- If the Device already exists, just use that one.
             # -- If the device is already in one of the Mech System's collection, move on.
@@ -1128,7 +1128,7 @@ def add_renewable_devices_from_hb_room(
         * None
     """
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        for hbph_device in ph_hvac.renewable_devices:
+        for hbph_device in sorted(ph_hvac.renewable_devices):
             # -- Get or Build the PHX Renewable Device
             # -- If the Device already exists, just use that one.
             # -- If the device is already in the Mech System's collection, move on.

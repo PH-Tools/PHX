@@ -32,7 +32,7 @@
       12,
       6,
       19,
-      37,
+      50,
       0
     ],
     "wBkg": false
@@ -5062,16 +5062,16 @@
             "nBedR": 3,
             "lExhVent": [
               {
-                "n": "example_kitchen_hood",
-                "typeExhV": 2,
-                "ExhVfR": 509.7032388,
-                "runTU": 0.08
-              },
-              {
                 "n": "example_dryer_vent",
                 "typeExhV": 1,
                 "ExhVfR": 442800.0,
                 "runTU": 7.625
+              },
+              {
+                "n": "example_kitchen_hood",
+                "typeExhV": 2,
+                "ExhVfR": 509.7032388,
+                "runTU": 0.08
               }
             ],
             "lFoundPH": [
@@ -5474,7 +5474,7 @@
               {
                 "info": "Heat pump",
                 "n": "Example_Heat_Pump",
-                "id": 2,
+                "id": 1,
                 "typeDev": 5,
                 "typeDevDB": 5,
                 "hRec": 0.0,
@@ -5704,7 +5704,7 @@
               {
                 "info": "Heat pump",
                 "n": "None",
-                "id": 1,
+                "id": 2,
                 "typeDev": 5,
                 "typeDevDB": 5,
                 "hRec": 0.0,
@@ -6721,15 +6721,6 @@
               "devCondSp": true,
               "lSuppDev": [
                 {
-                  "n": "Example Kitchen Fan",
-                  "tsDev": 10,
-                  "quantity": 1,
-                  "inCondSp": true,
-                  "nEdem": 500.0,
-                  "contr": false,
-                  "poOper": 0.08
-                },
-                {
                   "n": "Example Device",
                   "tsDev": 10,
                   "quantity": 3,
@@ -6737,6 +6728,15 @@
                   "nEdem": 123.0,
                   "contr": false,
                   "poOper": 6.5
+                },
+                {
+                  "n": "Example Kitchen Fan",
+                  "tsDev": 10,
+                  "quantity": 1,
+                  "inCondSp": true,
+                  "nEdem": 500.0,
+                  "contr": false,
+                  "poOper": 0.08
                 }
               ]
             }
