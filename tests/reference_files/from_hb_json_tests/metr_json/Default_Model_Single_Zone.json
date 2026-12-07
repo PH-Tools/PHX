@@ -29,10 +29,10 @@
     "rEmail": "",
     "date": [
       2026,
-      8,
-      25,
-      20,
-      36,
+      12,
+      6,
+      19,
+      37,
       0
     ],
     "wBkg": false
@@ -772,23 +772,38 @@
       "lLayer": [
         {
           "thick": 0.1,
-          "idMat": 2
+          "idMat": 2,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 4
+          "idMat": 4,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.05,
-          "idMat": 6
+          "idMat": 6,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 8
+          "idMat": 8,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.0127,
-          "idMat": 10
+          "idMat": 10,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -804,11 +819,17 @@
       "lLayer": [
         {
           "thick": 0.05,
-          "idMat": 12
+          "idMat": 12,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.2,
-          "idMat": 14
+          "idMat": 14,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     },
@@ -824,23 +845,38 @@
       "lLayer": [
         {
           "thick": 0.01,
-          "idMat": 16
+          "idMat": 16,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.05,
-          "idMat": 18
+          "idMat": 18,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 20
+          "idMat": 20,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 22
+          "idMat": 22,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         },
         {
           "thick": 0.02,
-          "idMat": 24
+          "idMat": 24,
+          "lExDivH": [],
+          "lExDivV": [],
+          "lExMat": []
         }
       ]
     }
@@ -857,7 +893,7 @@
       "endU": 24,
       "aUtil": 365,
       "illumLev": 300.0,
-      "relAbs": 0.28856164383561644,
+      "relAbs": 0.7114383561643836,
       "pUfLight": 1.0,
       "aOccup": "NaN",
       "rSetpT": "NaN",
@@ -1718,7 +1754,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.7,
             "selSdeC": -1,
             "sdeC": 0.0,
             "selSdiC": -1,
@@ -1860,7 +1896,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.65,
             "selSdeC": -1,
             "sdeC": null,
             "selSdiC": -1,
@@ -2002,7 +2038,7 @@
             "partSolEC": "NaN",
             "solEPaC": "NaN",
             "tAbsC": -2,
-            "absEC": 0.4,
+            "absEC": 0.65,
             "selSdeC": -1,
             "sdeC": null,
             "selSdiC": -1,
@@ -2497,8 +2533,9 @@
             "lZoneCover": [
               {
                 "idZone": 1,
-                "czHCVHD": [
+                "cHWCVHD": [
                   1.0,
+                  null,
                   1.0,
                   1.0,
                   1.0,

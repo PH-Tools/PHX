@@ -19,6 +19,7 @@ from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceTyp
 from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
 from PHX.model.hvac import heat_pumps
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
+from PHX.model.identity import identity_scope
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
 from PHX.to_METr_JSON.metr_schemas import (
@@ -31,6 +32,7 @@ from PHX.to_METr_JSON.metr_schemas import (
     _PhxConstructionWindow,
     _PhxElectricalDevice,
     _PhxMechanicalDevice,
+    _PhxMechanicalSystemCollection,
     _ProcessLoad,
     _UtilizationPattern,
     _zone_loads,
@@ -151,6 +153,18 @@ def test_annual_heat_pump_writes_the_cop_and_ratio_keys_metr_reads(reset_class_c
     result = _PhxMechanicalDevice(heat_pump)
 
     assert (result["tHP"], result["aCOPHP"], result["tSysPHP"]) == (3, 2.5, 0.4)
+
+
+def test_zone_coverage_writes_the_metr_key_in_device_order():
+    """METr reads `lZoneCover[].cHWCVHD` (6 slots, DHW second); it never reads `czHCVHD`."""
+    with identity_scope():
+        collection = PhxMechanicalSystemCollection()
+    zc = collection.zone_coverage
+    zc.heating, zc.cooling, zc.ventilation, zc.humidification, zc.dehumidification = 0.1, 0.2, 0.3, 0.4, 0.5
+
+    assert _PhxMechanicalSystemCollection(collection)["lZoneCover"] == [
+        {"idZone": zc.zone_num, "cHWCVHD": [0.1, None, 0.2, 0.3, 0.4, 0.5]}
+    ]
 
 
 def test_utilization_pattern_writes_presence_as_relative_absence(reset_class_counters):
