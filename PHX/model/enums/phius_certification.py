@@ -75,6 +75,9 @@ class PhiusCertificationProgram(Enum):
         PHIUS_2018_ZERO: Phius ZERO 2018 (net-zero) standard.
         PHIUS_2021_CORE: Phius CORE 2021 (envelope-only) standard.
         PHIUS_2021_ZERO: Phius ZERO 2021 (net-zero) standard.
+        PHIUS_2024_CORE: Phius CORE 2024 standard. METr only; see
+            `PhxPhiusCertificationSettings.wufi_certification_program`.
+        PHIUS_2024_ZERO: Phius ZERO 2024 (net-zero) standard. METr only, as above.
     """
 
     DEFAULT = 1
@@ -85,3 +88,5 @@ class PhiusCertificationProgram(Enum):
     PHIUS_2018_ZERO = 6
     PHIUS_2021_CORE = 7
     PHIUS_2021_ZERO = 8
+    PHIUS_2024_CORE = 9
+    PHIUS_2024_ZERO = 10

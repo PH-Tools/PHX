@@ -104,6 +104,30 @@ The nested `refED` lists in `def.tHdev` appear to be per calc-scope group (compa
 `defVal` groups `[3,5,6]`, `[7,8]`, `[9,10]`), not per `refQ`. That is unconfirmed, so check in
 the UI before relying on it.
 
+### Certification program (`certCri`)
+
+`def.certCri` (METr v1.98/2.75, read 2026-12-16,
+[ph-composer-skp#773](https://github.com/ph-composer/ph-composer-skp/issues/773)). PHX's
+`PhiusCertificationProgram` uses the same codes, and the writer sends the value unchanged, both at
+the top level and in each `lCase` row.
+
+| `certCri` | METr label | PHX |
+|---|---|---|
+| 1 | Default Standard | `DEFAULT` |
+| 2 | PHIUS+ 2015 | `PHIUS_2015` |
+| 3 | PHIUS+ 2018 | `PHIUS_2018` |
+| 4 | Italian | `ITALIAN` |
+| 5 | PHIUS+ 2018 Core | `PHIUS_2018_CORE` |
+| 6 | PHIUS+ 2018 Source Zero | `PHIUS_2018_ZERO` |
+| 7 | PHIUS CORE 2021 | `PHIUS_2021_CORE` |
+| 8 | PHIUS ZERO 2021 | `PHIUS_2021_ZERO` |
+| 9 | PHIUS CORE 2024 | `PHIUS_2024_CORE` |
+| 10 | PHIUS ZERO 2024 | `PHIUS_2024_ZERO` |
+
+WUFI-Passive stops at 8, so 9 and 10 are METr-only: the WUFI writer sends 7 and 8 instead
+(`docs/dev/exporter-patterns.md` § Target-only enum values). A PHX export with 9 or 10 has not yet
+been loaded in METr.
+
 ### Mixed (inhomogeneous) layers
 
 A layer with exchange materials carries three extra keys. Shape taken from Ed's hand-built

@@ -7,7 +7,7 @@ import math
 
 import pytest
 
-from PHX.model import building, components, elec_equip, geometry, project, spaces
+from PHX.model import building, certification, components, elec_equip, geometry, project, spaces
 from PHX.model.constructions import (
     PhxConstructionOpaque,
     PhxConstructionWindow,
@@ -17,6 +17,7 @@ from PHX.model.constructions import (
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
 from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
+from PHX.model.enums.phius_certification import PhiusCertificationProgram
 from PHX.model.hvac import heat_pumps, ventilation
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.identity import identity_scope
@@ -33,6 +34,7 @@ from PHX.to_METr_JSON.metr_schemas import (
     _PhxElectricalDevice,
     _PhxMechanicalDevice,
     _PhxMechanicalSystemCollection,
+    _PhxPhiusCertification,
     _ProcessLoad,
     _UtilizationPattern,
     _zone_loads,
@@ -406,3 +408,24 @@ def test_individual_pipes_writes_the_explicit_length_and_exterior_diameter():
 
     assert distribution["lpW"][0] == 12.5
     assert distribution["dpW"][0] == pytest.approx(15.875)
+
+
+@pytest.mark.parametrize(
+    "program, metr_cert_cri",
+    [
+        (PhiusCertificationProgram.PHIUS_2021_CORE, 7),
+        (PhiusCertificationProgram.PHIUS_2021_ZERO, 8),
+        (PhiusCertificationProgram.PHIUS_2024_CORE, 9),
+        (PhiusCertificationProgram.PHIUS_2024_ZERO, 10),
+    ],
+)
+def test_certification_program_writes_the_metr_code(reset_class_counters, caplog, program, metr_cert_cri):
+    cert = certification.PhxPhiusCertification()
+    cert.phius_certification_settings.phius_building_certification_program = program
+
+    with caplog.at_level(logging.WARNING):
+        result = _PhxPhiusCertification(cert)
+
+    assert result["certCri"] == metr_cert_cri
+    assert [case["certCri"] for case in result["lCase"]] == [metr_cert_cri]
+    assert not caplog.records

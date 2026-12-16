@@ -283,7 +283,7 @@ ClimateLocation
 
 ```
 PassivehouseData
-├── PH_CertificateCriteria (certification program enum)
+├── PH_CertificateCriteria (certification program enum, 1-8; 7=Phius CORE 2021, 8=Phius ZERO 2021, also used for Phius 2024)
 ├── PH_SelectionTargetData (2=user-defined targets)
 ├── AnnualHeatingDemand [kWh/m²a]
 ├── AnnualCoolingDemand [kWh/m²a]

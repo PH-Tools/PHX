@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import ClassVar
@@ -13,6 +14,8 @@ from PHX.model.enums import phi_certification_phpp_9, phius_certification
 from PHX.model.enums.building import WindExposureType
 from PHX.model.enums.hvac import PhxNighttimeVentilationControl, PhxSummerBypassMode
 from PHX.model.identity import IdentityNamespaces, allocate_identity
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -275,6 +278,31 @@ class PhxPhiusCertificationSettings:
     phius_building_use_type = phius_certification.PhiusCertificationBuildingUseType.RESIDENTIAL
     phius_building_status = phius_certification.PhiusCertificationBuildingStatus.IN_PLANNING
     phius_building_type = phius_certification.PhiusCertificationBuildingType.NEW_CONSTRUCTION
+
+    @property
+    def wufi_certification_program(self) -> phius_certification.PhiusCertificationProgram:
+        """The certification program for WUFI-Passive, whose list stops at Phius 2021.
+
+        Phius 2024 CORE and ZERO fall back to the 2021 program of the same level, with a
+        warning, as the Phius 2024 Certification Guidebook directs (Table 1.4.4.1.0).
+        Every other program passes through.
+        """
+        programs = phius_certification.PhiusCertificationProgram
+        wufi_program = {
+            programs.PHIUS_2024_CORE: programs.PHIUS_2021_CORE,
+            programs.PHIUS_2024_ZERO: programs.PHIUS_2021_ZERO,
+        }.get(self.phius_building_certification_program)
+        if wufi_program is None:
+            return self.phius_building_certification_program
+
+        logger.warning(
+            "Certification program %s is not available in WUFI-Passive, which receives %s (%s) instead. "
+            "WUFI-Passive's source energy target will not be the Phius 2024 limit.",
+            self.phius_building_certification_program.name,
+            wufi_program.name,
+            wufi_program.value,
+        )
+        return wufi_program
 
     def __eq__(self, other: PhxPhiusCertificationSettings) -> bool:
         if self.phius_building_certification_program != other.phius_building_certification_program:
