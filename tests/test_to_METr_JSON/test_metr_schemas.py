@@ -450,6 +450,18 @@ def test_climate_name_is_written_to_both_metr_name_fields(climate_name, metr_n, 
     assert (cli_loc["n"], cli_loc["nCli"]) == (metr_n, metr_n_cli)
 
 
+@pytest.mark.parametrize("selection, metr_sel", [(1, 1), (2, 2), (None, 2)])
+def test_target_data_selection_is_written_to_metr(selection, metr_sel):
+    criteria = certification.PhxPhiusCertificationCriteria(ph_selection_target_data=selection)
+
+    assert _PhxSite(PhxSite(), criteria)["selSpCtD"] == metr_sel
+
+
+def test_default_target_data_is_user_defined():
+    assert _PhxSite(PhxSite(), certification.PhxPhiusCertificationCriteria())["selSpCtD"] == 2
+    assert _PhxSite(PhxSite())["selSpCtD"] == 2
+
+
 def test_user_defined_heater_writes_the_keys_metr_reads():
     heater = heating.PhxHeaterUserDefined()
     heater.usage_profile.dhw_heating_percent = 1.0

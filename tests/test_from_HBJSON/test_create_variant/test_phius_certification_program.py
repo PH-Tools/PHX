@@ -1,6 +1,6 @@
 # -*- Python Version: 3.10 -*-
 
-"""Tests for the Phius certification program read from a Honeybee-Room's Building Segment."""
+"""Tests for the Phius certification settings read from a Honeybee-Room's Building Segment."""
 
 import pytest
 from honeybee.room import Room
@@ -9,6 +9,8 @@ from honeybee_ph.phius import PhiusBuildingCertificationProgram
 from PHX.from_HBJSON.create_variant import add_phius_certification_from_hb_room
 from PHX.model.enums.phius_certification import PhiusCertificationProgram
 from PHX.model.project import PhxVariant
+from PHX.to_METr_JSON.metr_schemas import _PhxSite
+from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 
 def test_phx_program_values_are_the_honeybee_ph_numbers() -> None:
@@ -51,3 +53,17 @@ def test_phius_2024_program_is_read_from_the_building_segment(hbph_program: str,
 
     settings = variant.phius_cert.phius_certification_settings
     assert settings.phius_building_certification_program.name == phx_program
+
+
+def test_target_data_selection_reaches_wufi_and_metr() -> None:
+    room = Room.from_box("Room", 4, 4, 3)
+    room.properties.ph.ph_bldg_segment.phius_certification.localization_selection_type = 1
+
+    variant = PhxVariant()
+    add_phius_certification_from_hb_room(variant, room)
+
+    criteria = variant.phius_cert.phius_certification_criteria
+    assert "<PH_SelectionTargetData>1</PH_SelectionTargetData>" in generate_WUFI_XML_from_object(
+        variant.phius_cert, _header=""
+    )
+    assert _PhxSite(variant.site, criteria)["selSpCtD"] == 1

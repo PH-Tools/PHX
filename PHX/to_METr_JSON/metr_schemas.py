@@ -1459,7 +1459,8 @@ def _PhxSite(_s: phx_site.PhxSite, _criteria: certification.PhxPhiusCertificatio
         "CO2c": 350.0,
         "uCO2c": 48,
         "pECO2": _s.energy_factors.selection_pe_co2_factor.value,
-        "selSpCtD": 2,
+        # -- 1 = Calculate from climate data, 2 = User defined
+        "selSpCtD": 1 if _criteria and _criteria.ph_selection_target_data == 1 else 2,
         "hDegDays65": NaN,
         "cDegDays50": NaN,
         "aGlobRad": 1150.0,
