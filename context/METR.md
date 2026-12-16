@@ -128,6 +128,16 @@ WUFI-Passive stops at 8, so 9 and 10 are METr-only: the WUFI writer sends 7 and 
 (`docs/dev/exporter-patterns.md` § Target-only enum values). A PHX export with 9 or 10 has not yet
 been loaded in METr.
 
+### Climate name (`n`, `nCli`)
+
+Both keys sit in `cliLoc` and are labelled "Name" (`def.n`, `def.nCli`: "Informational only").
+The Passive House climate form shows `n` under Climate (front-end chunk `FCliPH`, METr
+v1.98/2.75, read 2026-12-16); no climate form in that bundle reads `nCli`. The writer sends
+`PhxClimate.display_name`, the honeybee-ph `Climate` name, to both. With no name it sends
+"User defined" and "Not defined", as METr does. honeybee-ph names a Climate "New York" when none
+is given, so a model with the default Climate shows that name. WUFI's name field is still open
+([#43](https://github.com/PH-Tools/PHX/issues/43)).
+
 ### Mixed (inhomogeneous) layers
 
 A layer with exchange materials carries three extra keys. Shape taken from Ed's hand-built

@@ -420,6 +420,7 @@ def add_climate_from_hb_room(_variant: project.PhxVariant, _hb_room: room.Room) 
     _variant.site.location.hours_from_UTC = ud_site.location.hours_from_UTC
 
     # -- Basics
+    phx_climate.display_name = ud_climate.display_name
     phx_climate.station_elevation = ud_site.climate.station_elevation
     phx_climate.daily_temp_swing = ud_site.climate.summer_daily_temperature_swing
     phx_climate.avg_wind_speed = ud_site.climate.average_wind_speed

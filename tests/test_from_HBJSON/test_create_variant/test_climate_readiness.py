@@ -135,3 +135,16 @@ def test_full_variant_pipeline_rejects_climate_before_other_builders(monkeypatch
             _occ_sched_collection=None,
             _lighting_sched_collection=None,
         )
+
+
+def test_climate_name_is_copied_without_changing_the_site_name():
+    """PHPP selects its climate block by the Site name, so the Climate name is kept apart."""
+    hb_site = site.Site()
+    hb_site.climate.display_name = "Test Station"
+    variant = project.PhxVariant()
+    site_name = variant.site.display_name
+
+    add_climate_from_hb_room(variant, _hb_room_with_site(hb_site))
+
+    assert variant.site.climate.display_name == "Test Station"
+    assert variant.site.display_name == site_name

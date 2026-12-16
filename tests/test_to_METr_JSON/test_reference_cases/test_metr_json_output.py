@@ -76,6 +76,12 @@ def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
     # -- Each assembly's METr Assignment (`tAss`) matches the reference
     assert {a["id"]: a["tAss"] for a in parsed["lAssembly"]} == {a["id"]: a["tAss"] for a in ref["lAssembly"]}
 
+    # -- Each variant's climate name (`n`, `nCli`) matches the reference
+    def _climate_names(_d: dict) -> list:
+        return [(v["cliLoc"]["n"], v["cliLoc"]["nCli"]) for v in _d["lVariant"]]
+
+    assert _climate_names(parsed) == _climate_names(ref)
+
     # -- Each system's DHW piping method (`cmpW`) and pipe diameter (`pdW`) match the reference
     # -- and its fixture effectiveness selection (`sfeW`) and number (`hwfeW`), and its demand
     # -- recirculation (`drecW`)
