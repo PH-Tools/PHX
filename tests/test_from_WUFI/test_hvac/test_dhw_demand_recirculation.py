@@ -11,7 +11,7 @@ from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 
 @pytest.mark.parametrize("saved_value", [True, False])
-def test_saved_distribution_value_is_written_back(reset_class_counters, saved_value):
+def test_saved_distribution_value_is_written_back(saved_value):
     wufi_data = WufiDistributionDHW.model_validate(
         {
             "CalculationMethodIndividualPipes": 3,
