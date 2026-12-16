@@ -48,7 +48,9 @@ def _params_from(*_systems: PhHotWaterSystem) -> PhxRecirculationParameters:
 
 
 def test_no_piping_method_leaves_the_defaults(reset_class_counters):
-    assert _params_from(_hw_system("A", None)) == PhxRecirculationParameters(water_temp=60.0, daily_recirc_hours=24)
+    assert _params_from(_hw_system("A", None)) == PhxRecirculationParameters(
+        demand_recirc=False, water_temp=60.0, daily_recirc_hours=24
+    )
 
 
 def test_method_1_individual_pipes(reset_class_counters):
@@ -99,7 +101,7 @@ def test_systems_that_disagree_warn_and_keep_the_defaults(reset_class_counters, 
             _hw_system("System B", hwpm.PhHwPipingMethodIndividualPipes(10.0)),
         )
 
-    assert params == PhxRecirculationParameters(water_temp=60.0, daily_recirc_hours=24)
+    assert params == PhxRecirculationParameters(demand_recirc=False, water_temp=60.0, daily_recirc_hours=24)
     assert "'System A'" in caplog.text and "'System B'" in caplog.text
 
 

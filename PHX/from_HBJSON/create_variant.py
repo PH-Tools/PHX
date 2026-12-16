@@ -952,7 +952,8 @@ def add_shw_piping_from_hb_rooms(
     """Add DHW distribution and recirculation piping from the HB Room to the PHX Variant.
 
     The tap points are the total over the distinct systems. Only systems with recirculation
-    piping of positive length set the recirculation temperature and hours.
+    piping of positive length set the recirculation temperature and hours. Demand recirculation
+    is on when any trunk has it, otherwise off.
 
     Arguments:
     ----------
@@ -992,6 +993,7 @@ def add_shw_piping_from_hb_rooms(
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
     phx_params.water_temp = shw_recirc_temp(phx_recirc_temps)
     phx_params.daily_recirc_hours = shw_recirc_hours(phx_recirc_hours)
+    phx_params.demand_recirc = any(t.demand_recirculation for t in phx_mech_sys.dhw_distribution_trunks)
     if (piping_method := shw_piping_method(hw_systems)) is not None:
         apply_shw_piping_method(phx_params, piping_method)
 

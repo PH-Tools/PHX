@@ -33,7 +33,8 @@ class PhxRecirculationParameters:
         calc_method (PhxHotWaterPipingCalcMethod): Piping calculation method.
             Default: HOT_WATER_PIPING_FLOOR_METHOD.
         pipe_material (PhxHotWaterPipingMaterial): Pipe material type. Default: COPPER_L.
-        demand_recirc (bool): True if demand-based recirculation is used. Default: True.
+        demand_recirc (bool): True if demand-based recirculation is used. From HBJSON, True when any
+            trunk has it. Default: True.
         num_bathrooms (int): Number of bathrooms served. Default: 1.
         hot_water_fixtures (int): Hot water fixture effectiveness selection: 1 Standard flow,
             2 Low flow, 3 User defined. Default: 2 (Low flow).
