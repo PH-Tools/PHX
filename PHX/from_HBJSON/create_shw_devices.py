@@ -100,6 +100,7 @@ def build_phx_hw_heater(
         "PhHvacHotWaterHeaterHeatPump_Annual": hvac.PhxHeatPumpAnnual,
         "PhHvacHotWaterHeaterHeatPump_Monthly": hvac.PhxHeatPumpMonthly,
         "PhHvacHotWaterHeaterHeatPump_Inside": hvac.PhxHeatPumpHotWater,
+        "PhHvacHotWaterHeaterUserDefined": hvac.PhxHeaterUserDefined,
     }
 
     # -- Build the basic heater and set basic data

@@ -235,6 +235,28 @@ When either is missing, Status shows "No data or invalid format" for it, and no 
 appear. The writer has set both since 2026-10-24. Monthly (`tHP 4`) and HPWH (`tHP 5`)
 keys are not yet checked this way.
 
+### User defined heater (`typeDev` 7)
+
+Read from `def.typeDev`, `def.selES`, `def.selPdi` and the front-end chunk `FHVACdevPH` (METr
+v1.98/2.75, 2026-12-16, [ph-composer-skp#772](https://github.com/ph-composer/ph-composer-skp/issues/772)).
+Phius asks for this type for a tankless water heater and for a tank rated by EF or UEF (2024
+Certification Guidebook, 1.4.4.14).
+
+| Key | Label | Writer |
+|---|---|---|
+| `perfHG` | Performance ratio of heat generator (input / output) | `performance_ratio` |
+| `pEF` | Source energy factor [kWh/kWh] | `source_energy_factor` |
+| `eCO2` | CO2 emissions factor [g/kWh] | `co2e_factor` |
+| `inTEnvUD` | Within thermal envelope | `in_conditioned_space` |
+| `selES` | Energy source: 1 Electric mix, 2 Natural gas, 6 User defined | 6; METr shows `pEF` and `eCO2` only under 6 |
+| `selPdi` | Performance data input: 1 Performance ratio, 2 EF, 3 UEF | 1 |
+
+6 and 1 are also what METr fills in when a loaded file has neither key. METr can take an EF
+(`selPdi` 2) or a UEF (`selPdi` 3, with the water heater type `selWht`) itself; PHX does not use
+those, and what METr calculates from them is not checked. The source is honeybee-ph's
+`PhHvacHotWaterHeaterUserDefined`; converting a UEF to an EF is the caller's job. A PHX export with
+this device has not yet been loaded in METr or WUFI-Passive.
+
 ### Getting a "truth" file
 
 Ed can fix a value by hand in METr and save it with **Project › Locally › Save**. Diffing

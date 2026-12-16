@@ -642,6 +642,11 @@ class WufiPH_Parameters(WufiBaseModel):
     StandbyHeatLossBoiler70: float | None = None
     MaximalBoilerPower: float | None = None
 
+    # -- User Defined Heater
+    PerformanceRatioHeatGenerator: wufi_unit._Percentage | None = None
+    PrimaryEnergyFactor: wufi_unit.SourceEnergyFactor | None = None
+    CO2EmissionFactor: wufi_unit.G_per_kWh | None = None
+
 
 class WufiDHW_Parameters(WufiBaseModel):
     CoverageWithinSystem: wufi_unit._Percentage

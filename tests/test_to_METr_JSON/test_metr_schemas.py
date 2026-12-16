@@ -18,7 +18,7 @@ from PHX.model.constructions import (
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
 from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
 from PHX.model.enums.phius_certification import PhiusCertificationProgram
-from PHX.model.hvac import heat_pumps, ventilation
+from PHX.model.hvac import heat_pumps, heating, ventilation
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.identity import identity_scope
 from PHX.model.loads.process import PhxProcessLoad
@@ -448,3 +448,24 @@ def test_climate_name_is_written_to_both_metr_name_fields(climate_name, metr_n, 
     cli_loc = _PhxSite(site)
 
     assert (cli_loc["n"], cli_loc["nCli"]) == (metr_n, metr_n_cli)
+
+
+def test_user_defined_heater_writes_the_keys_metr_reads():
+    heater = heating.PhxHeaterUserDefined()
+    heater.usage_profile.dhw_heating_percent = 1.0
+    heater.params.performance_ratio = 1.25
+    heater.params.source_energy_factor = 0.0
+    heater.params.co2e_factor = 680.0
+    heater.params.in_conditioned_space = False
+
+    device = _PhxMechanicalDevice(heater)
+
+    keys = ("typeDev", "info", "selES", "selPdi", "perfHG", "pEF", "eCO2", "inTEnvUD")
+    assert [device[k] for k in keys] == [7, "User defined", 6, 1, 1.25, 0.0, 680.0, False]
+    assert device["cHWCVHD"][1] == 1.0
+
+
+def test_user_defined_heater_with_no_values_writes_blanks():
+    device = _PhxMechanicalDevice(heating.PhxHeaterUserDefined())
+
+    assert [device[k] for k in ("perfHG", "pEF", "eCO2")] == [NaN, NaN, NaN]

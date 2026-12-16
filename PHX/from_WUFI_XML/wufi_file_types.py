@@ -200,6 +200,16 @@ class kWh_per_kWh(float):
         return cls.__value_type__(result)
 
 
+class SourceEnergyFactor(float, BaseConverter):
+    __unit_type__ = "KWH/KWH"
+    __value_type__ = float
+
+
+class G_per_kWh(float, BaseConverter):
+    __unit_type__ = "G/KWH"
+    __value_type__ = float
+
+
 class Wh_per_M3(float, BaseConverter):
     __unit_type__ = "WH/M3"
     __value_type__ = float
