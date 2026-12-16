@@ -2805,7 +2805,7 @@
         "hNNB": 0.0,
         "dUTCB": -4,
         "file": "",
-        "nCli": "Not defined",
+        "nCli": "My_Test_Climate",
         "Com": "",
         "albedo": -2,
         "gRefShort": 0.2,
@@ -2840,7 +2840,7 @@
           ]
         },
         "selCliPH": 6,
-        "n": "User defined",
+        "n": "My_Test_Climate",
         "TSSummer": 10.0,
         "aWindSp": 4.0,
         "cliZUS": 1,

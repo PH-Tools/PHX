@@ -1438,6 +1438,7 @@ def _PhxSite(_s: phx_site.PhxSite, _criteria: certification.PhxPhiusCertificatio
         _s.climate.peak_cooling_1,
         _s.climate.peak_cooling_2,
     ]
+    climate_name = _s.climate.display_name.strip()
     return {
         "selCli": _s.selection.value,
         "lat": _s.location.latitude if _s.location.latitude else NaN,
@@ -1448,7 +1449,7 @@ def _PhxSite(_s: phx_site.PhxSite, _criteria: certification.PhxPhiusCertificatio
         "hNNB": _s.location.site_elevation if _s.location.site_elevation is not None else NaN,
         "dUTCB": _s.location.hours_from_UTC if _s.location.hours_from_UTC else NaN,
         "file": "",
-        "nCli": "Not defined",
+        "nCli": climate_name or "Not defined",
         "Com": "",
         "albedo": -2,
         "gRefShort": 0.2,
@@ -1478,7 +1479,7 @@ def _PhxSite(_s: phx_site.PhxSite, _criteria: certification.PhxPhiusCertificatio
             "color": [0, 255, 255, 255],
         },
         "selCliPH": _s.climate.selection.value,
-        "n": "User defined",
+        "n": climate_name or "User defined",
         "TSSummer": _s.climate.daily_temp_swing,
         "aWindSp": _s.climate.avg_wind_speed,
         "cliZUS": _s.location.climate_zone,

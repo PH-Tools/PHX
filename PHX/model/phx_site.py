@@ -302,6 +302,8 @@ class PhxClimate:
             Default: PhxClimatePeakLoad().
         peak_cooling_2 (PhxClimatePeakLoad): Second peak cooling design-day conditions.
             Default: PhxClimatePeakLoad().
+        display_name (str): Name of the climate dataset or weather station. A label only: not
+            part of the equality check, and not the Site name PHPP uses. Default: "" (no name).
     """
 
     station_elevation: float = 3.0
@@ -323,6 +325,8 @@ class PhxClimate:
     peak_heating_2: PhxClimatePeakLoad = field(default_factory=PhxClimatePeakLoad)
     peak_cooling_1: PhxClimatePeakLoad = field(default_factory=PhxClimatePeakLoad)
     peak_cooling_2: PhxClimatePeakLoad = field(default_factory=PhxClimatePeakLoad)
+
+    display_name: str = ""
 
     @staticmethod
     def _list_eq(list_a: list[float], list_b: list[float]) -> bool:

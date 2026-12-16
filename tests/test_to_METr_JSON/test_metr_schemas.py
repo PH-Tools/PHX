@@ -22,6 +22,7 @@ from PHX.model.hvac import heat_pumps, ventilation
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.identity import identity_scope
 from PHX.model.loads.process import PhxProcessLoad
+from PHX.model.phx_site import PhxSite
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
 from PHX.to_METr_JSON.metr_schemas import (
     NaN,
@@ -35,6 +36,7 @@ from PHX.to_METr_JSON.metr_schemas import (
     _PhxMechanicalDevice,
     _PhxMechanicalSystemCollection,
     _PhxPhiusCertification,
+    _PhxSite,
     _ProcessLoad,
     _UtilizationPattern,
     _zone_loads,
@@ -429,3 +431,20 @@ def test_certification_program_writes_the_metr_code(reset_class_counters, caplog
     assert result["certCri"] == metr_cert_cri
     assert [case["certCri"] for case in result["lCase"]] == [metr_cert_cri]
     assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    ("climate_name", "metr_n", "metr_n_cli"),
+    [
+        ("Test Station", "Test Station", "Test Station"),
+        ("", "User defined", "Not defined"),
+        ("  ", "User defined", "Not defined"),
+    ],
+)
+def test_climate_name_is_written_to_both_metr_name_fields(climate_name, metr_n, metr_n_cli):
+    site = PhxSite()
+    site.climate.display_name = climate_name
+
+    cli_loc = _PhxSite(site)
+
+    assert (cli_loc["n"], cli_loc["nCli"]) == (metr_n, metr_n_cli)
