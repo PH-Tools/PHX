@@ -207,3 +207,14 @@ def test_add_user_determined(reset_class_counters):
     o3 = o1 + o2
     assert o3.params.exhaust_flow_rate_m3h == 650
     assert o3.params.annual_runtime_minutes == pytest.approx(46.92307)
+
+
+@pytest.mark.parametrize(
+    "bypass_a, bypass_b, expected",
+    [(True, True, True), (True, False, False), (False, True, False), (False, False, False)],
+)
+def test_add_PhxVentilatorParams_has_summer_bypass_only_when_both_do(bypass_a, bypass_b, expected):
+    p1 = ventilation.PhxDeviceVentilatorParams(_has_summer_bypass=bypass_a)
+    p2 = ventilation.PhxDeviceVentilatorParams(_has_summer_bypass=bypass_b)
+
+    assert (p1 + p2).has_summer_bypass is expected

@@ -1818,7 +1818,7 @@ def _overlay_ventilation(_d: hvac_ventilation.PhxDeviceVentilator, dev: dict) ->
     dev["defrAV"] = p.frost_protection_reqd
     dev["inCondSpV"] = p.in_conditioned_space
     dev["elEfHP"] = p.electric_efficiency
-    dev["noSByP"] = False
+    dev["noSByP"] = not p.has_summer_bypass
     dev["capV"] = {"PF": 1, "PTVid": [[-1, 1, 17]], "FCid": [-1, -1]}
 
 
