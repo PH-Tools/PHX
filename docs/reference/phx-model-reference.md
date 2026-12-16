@@ -400,6 +400,9 @@ flags `Ground!S31`), a bare `PhxFoundation`, a `foundation_type_num` that contra
 and more than one foundation per variant: sections 2 and 3 have no `Areas` link, so a second
 foundation would count its floor area twice. `H48` (phase shift) is never written.
 
+WUFI XML writes the foundations once, under `PH_Building`. METr JSON writes them in `lFoundPH` on
+the heated zone; an attached zone's `lFoundPH` is empty.
+
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
 
 **HVAC disaggregation:** HB uses high-level `IdealAirSystem`. PHX disaggregates into specific device types (ventilators, heaters, heat pumps, hot water tanks, piping) with usage profiles specifying coverage percentages.
