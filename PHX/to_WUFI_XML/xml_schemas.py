@@ -1013,7 +1013,7 @@ def _DeviceVentilatorPhParams(_p: hvac.PhxDeviceVentilatorParams) -> list[xml_wr
         XML_Node("FrostProtection", _p.frost_protection_reqd),
         XML_Node("TemperatureBelowDefrostUsed", int(_p.temperature_below_defrost_used)),
         XML_Node("InConditionedSpace", _p.in_conditioned_space),
-        XML_Node("NoSummerBypass", False),
+        XML_Node("NoSummerBypass", not _p.has_summer_bypass),
         # XML_Node("VolumeFlowRateFrom", "unit","m³/h", _p.),
         # XML_Node("VolumeFlowRateTo", "unit","m³/h", _p.),
         # XML_Node("Maximum_VOS", _p.),

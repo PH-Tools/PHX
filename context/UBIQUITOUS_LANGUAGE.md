@@ -79,6 +79,7 @@ the domain's name disagree, the "Aliases to avoid" column names the loser and th
 | **Mechanical System Collection** | A **Variant's** grouping of **Devices**, ducting, and piping that together serve some share of the building. | system, HVAC, plant |
 | **Device** | One piece of modeled equipment (ventilator, heater, heat pump, tank, PV array, elevator). | unit, equipment, machine |
 | **Ventilator** | A balanced mechanical ventilation **Device** with heat or energy recovery. | ERV, HRV, vent unit, air handler |
+| **Summer Bypass** | Whether a **Ventilator** has a bypass around its heat exchanger for summer use (`has_summer_bypass`). WUFI and METr store the inverse, "No summer bypass". Not the summer heat-recovery mode (`PhxSummerBypassMode`). | bypass mode |
 | **Ventilation Assignment** | The resolved link from a **Space** to exactly one **Ventilator** in its **Variant**; absent (`None`) when unassigned. | vent unit ID, ERV ID, hookup |
 | **Usage Profile** | The share of each end use (heating, cooling, DHW, ventilation) a **Device** covers. | coverage, allocation |
 | **Zone Coverage** | The share of each **Zone** a **Mechanical System Collection** serves. | coverage, distribution |
