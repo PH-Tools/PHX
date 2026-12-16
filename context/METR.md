@@ -138,6 +138,37 @@ v1.98/2.75, read 2026-12-16); no climate form in that bundle reads `nCli`. The w
 is given, so a model with the default Climate shows that name. WUFI's name field is still open
 ([#43](https://github.com/PH-Tools/PHX/issues/43)).
 
+### Space conditioning target data (`selSpCtD`)
+
+`def.selSpCtD` (METr v1.98/2.75, read 2026-12-16,
+[ph-composer-skp#781](https://github.com/ph-composer/ph-composer-skp/issues/781)): 1 Calculate from
+climate data, 2 User defined. The writer sends 1 when `ph_selection_target_data` is 1 and 2 for
+anything else, so a file without the choice exports as before. The WUFI writer passes the number
+through as `PH_SelectionTargetData`. Only 2 (User defined) has been seen in a WUFI-saved file; what
+WUFI-Passive does with 1 is not checked.
+
+On load METr copies `selSpCtD` and the four limits from `cliLoc` into each `PHIUS.lCase` row that
+lacks them, so `cliLoc` is the only place PHX writes them. Under 1, the Target data tab (chunk
+`FcaseTD`) sends these to METr's server (`C3_TargetD`) and shows the limits that come back:
+
+- from the case: `certCri`, `bCatResnR`, `tOccNRes`, `nCombMat`, `nUnits`, `nFloor`, `pECO2`
+- summed over the case's zones: floor area, net volume, bedrooms, occupants, component area
+- from `cliLoc`: `cliZUS`, `hNN`, `TMo`, `dewPMo`, `gRadMo`, `hDegDays65`, `cDegDays50`, `elPrice`
+
+| Key | Stored unit | In HBJSON | Source (Phius 2024 Guidebook, Appendix A) |
+|---|---|---|---|
+| `hDegDays65` | °C·day (°F·day × 5/9) | no, written `NaN` | ASHRAE Handbook - Fundamentals 2021 |
+| `cDegDays50` | °C·day (°F·day × 5/9) | no, written `NaN` | ASHRAE Handbook - Fundamentals 2021 |
+| `elPrice` | $/kWh | no, written `NaN` | Marginal price by state or province |
+| `gRadMo` | kWh/m² per month | yes, written | Meteonorm |
+
+`aGlobRad` ("Sum of monthly global radiation") is not sent, and no form in that bundle reads it, so
+the writer leaves it at 1150. METr's own climate database fills the degree days and the price when a
+station is picked there.
+
+**Not checked:** a PHX export with 1 has not been loaded in METr. Whether METr returns limits with
+the degree days and the price blank, or at all from our file, is unknown.
+
 ### Mixed (inhomogeneous) layers
 
 A layer with exchange materials carries three extra keys. Shape taken from Ed's hand-built

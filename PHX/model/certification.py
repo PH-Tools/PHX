@@ -231,7 +231,8 @@ class PhxPhiusCertificationCriteria:
     meet for Phius certification.
 
     Attributes:
-        ph_selection_target_data (int): Target data selection mode. Default: 2.
+        ph_selection_target_data (int): Target data selection mode. 1 = METr's "Calculate from climate
+            data", 2 = user defined (the limits below). Default: 2.
         phius_annual_heating_demand (float): Annual heating demand limit in kWh/(m2a). Default: 15.0.
         phius_annual_cooling_demand (float): Annual cooling demand limit in kWh/(m2a). Default: 15.0.
         phius_peak_heating_load (float): Peak heating load limit in W/m2. Default: 10.0.
