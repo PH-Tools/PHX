@@ -2612,7 +2612,7 @@
               "pmW": 2,
               "pdW": 5,
               "hwfeW": 0.95,
-              "drecW": true,
+              "drecW": false,
               "sfeW": 2,
               "nbrW": 1,
               "pinsW": true,

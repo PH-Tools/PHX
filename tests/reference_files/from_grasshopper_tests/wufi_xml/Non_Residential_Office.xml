@@ -611,7 +611,7 @@
 						<PHDistribution>
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
-								<DemandRecirculation>true</DemandRecirculation>
+								<DemandRecirculation>false</DemandRecirculation>
 								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
 								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
@@ -1181,7 +1181,7 @@
 						<PHDistribution>
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
-								<DemandRecirculation>true</DemandRecirculation>
+								<DemandRecirculation>false</DemandRecirculation>
 								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
 								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
@@ -1751,7 +1751,7 @@
 						<PHDistribution>
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
-								<DemandRecirculation>true</DemandRecirculation>
+								<DemandRecirculation>false</DemandRecirculation>
 								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
 								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
@@ -2321,7 +2321,7 @@
 						<PHDistribution>
 							<DistributionDHW>
 								<CalculationMethodIndividualPipes>4</CalculationMethodIndividualPipes>
-								<DemandRecirculation>true</DemandRecirculation>
+								<DemandRecirculation>false</DemandRecirculation>
 								<SelectionhotWaterFixtureEff>2</SelectionhotWaterFixtureEff>
 								<HotWaterFixtureEffectiveness>0.95</HotWaterFixtureEffectiveness>
 								<NumberOfBathrooms>1</NumberOfBathrooms>
