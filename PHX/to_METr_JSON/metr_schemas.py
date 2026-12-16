@@ -1773,6 +1773,7 @@ _DEVICE_INFO_LABELS = {
     DeviceType.BOILER: "Boiler",
     DeviceType.DISTRICT_HEAT: "District heating",
     DeviceType.HEAT_PUMP: "Heat pump",
+    DeviceType.USER_DEFINED: "User defined",
     DeviceType.WATER_STORAGE: "Water storage",
     DeviceType.PHOTOVOLTAIC: "Photovoltaic / RES",
 }
@@ -1925,6 +1926,17 @@ def _overlay_boiler_wood(_d: heating.PhxHeaterBoilerWood, dev: dict) -> None:
     dev["areaMRB"] = p.area_mech_room or NaN
 
 
+def _overlay_heater_user_defined(_d: heating.PhxHeaterUserDefined, dev: dict) -> None:
+    """Overlay the fields of a METr 'User defined' device."""
+    p = _d.params
+    dev["selES"] = 6  # METr energy source "User defined": reads pEF and eCO2 from the device
+    dev["selPdi"] = 1  # METr performance data input "Performance ratio": reads perfHG
+    dev["perfHG"] = p.performance_ratio if p.performance_ratio is not None else NaN
+    dev["pEF"] = p.source_energy_factor if p.source_energy_factor is not None else NaN
+    dev["eCO2"] = p.co2e_factor if p.co2e_factor is not None else NaN
+    dev["inTEnvUD"] = p.in_conditioned_space
+
+
 def _PhxMechanicalDevice(_d) -> dict:
     """Convert a mechanical device to a METR JSON device dict.
 
@@ -1977,6 +1989,8 @@ def _PhxMechanicalDevice(_d) -> dict:
         _overlay_boiler_fossil(_d, dev)
     elif isinstance(_d, heating.PhxHeaterBoilerWood):
         _overlay_boiler_wood(_d, dev)
+    elif isinstance(_d, heating.PhxHeaterUserDefined):
+        _overlay_heater_user_defined(_d, dev)
 
     # -- Non-ventilator devices: set noSByP=True and add capacity profile refs
     if not isinstance(_d, hvac_ventilation.PhxDeviceVentilator):

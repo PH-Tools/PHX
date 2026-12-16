@@ -65,6 +65,7 @@ class DeviceType(Enum):
         BOILER: Combustion boiler device.
         DISTRICT_HEAT: District heating device.
         HEAT_PUMP: Heat pump device.
+        USER_DEFINED: Device given by its performance ratio and fuel factors.
         WATER_STORAGE: Hot water storage tank.
         PHOTOVOLTAIC: Photovoltaic panel array.
     """
@@ -74,6 +75,7 @@ class DeviceType(Enum):
     BOILER = 3
     DISTRICT_HEAT = 4
     HEAT_PUMP = 5
+    USER_DEFINED = 7
     WATER_STORAGE = 8
     PHOTOVOLTAIC = 10
 

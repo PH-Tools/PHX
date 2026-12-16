@@ -186,7 +186,7 @@ All subclass `PhxElectricalDevice`:
 | `_base.py` | `PhxMechanicalDevice` (base), `PhxMechanicalDeviceParams` (base), `PhxUsageProfile` |
 | `collection.py` | `PhxMechanicalSystemCollection`, `PhxExhaustVentilatorCollection`, `PhxSupportiveDeviceCollection`, `PhxRenewableDeviceCollection`, `PhxZoneCoverage` |
 | `ventilation.py` | `PhxDeviceVentilation` (base), `PhxDeviceVentilator`, `PhxDeviceVentilatorParams`, `PhxExhaustVentilatorBase`, `PhxExhaustVentilatorRangeHood`, `PhxExhaustVentilatorDryer`, `PhxExhaustVentilatorUserDefined`, `PhxExhaustVentilatorParams` |
-| `heating.py` | `PhxHeatingDevice` (base), `PhxHeaterElectric`, `PhxHeaterBoilerFossil`, `PhxHeaterBoilerWood`, `PhxHeaterDistrictHeat`, + corresponding `*Params` classes |
+| `heating.py` | `PhxHeatingDevice` (base), `PhxHeaterElectric`, `PhxHeaterBoilerFossil`, `PhxHeaterBoilerWood`, `PhxHeaterDistrictHeat`, `PhxHeaterUserDefined`, + corresponding `*Params` classes |
 | `heat_pumps.py` | `PhxHeatPumpDevice` (base), `PhxHeatPumpAnnual`, `PhxHeatPumpMonthly`, `PhxHeatPumpHotWater`, `PhxHeatPumpCombined`, + corresponding `*Params` classes |
 | `water.py` | `PhxHotWaterDevice` (base), `PhxHotWaterTank`, `PhxHotWaterTankParams` |
 | `piping.py` | `PhxPipeTrunk`, `PhxPipeBranch`, `PhxPipeElement`, `PhxPipeSegment`, `PhxRecirculationParameters` |

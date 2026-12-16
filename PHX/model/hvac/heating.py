@@ -2,8 +2,8 @@
 
 """PHX mechanical heating device classes.
 
-Includes electric resistance, fossil-fuel boilers, wood boilers, and
-district heat devices used for space heating and/or DHW.
+Includes electric resistance, fossil-fuel boilers, wood boilers,
+district heat, and user-defined devices used for space heating and/or DHW.
 """
 
 from __future__ import annotations
@@ -290,6 +290,42 @@ class PhxHeaterDistrictHeat(PhxHeatingDevice):
 
 
 # -----------------------------------------------------------------------------
+# User Defined
+
+
+@dataclass
+class PhxHeaterUserDefinedParams(_base.PhxMechanicalDeviceParams):
+    """Parameters for a heater given by its performance ratio and its fuel's factors.
+
+    Attributes:
+        performance_ratio (float | None): Energy input / heat output (1 / EF). Default: None.
+        source_energy_factor (float | None): Source energy factor of the fuel (kWh/kWh). Default: None.
+        co2e_factor (float | None): CO2e factor of the fuel (g/kWh). Default: None.
+    """
+
+    performance_ratio: float | None = None
+    source_energy_factor: float | None = None
+    co2e_factor: float | None = None
+
+
+@dataclass
+class PhxHeaterUserDefined(PhxHeatingDevice):
+    """A heater that METr and WUFI-Passive store as type "User defined".
+
+    Phius uses this type for a tankless water heater and for a tank rated by EF or UEF.
+
+    Attributes:
+        system_type (SystemType): Always SystemType.USER_DEFINED.
+        device_type (DeviceType): Always DeviceType.USER_DEFINED.
+        params (PhxHeaterUserDefinedParams): Performance ratio and fuel factors.
+    """
+
+    system_type: SystemType = field(init=False, default=SystemType.USER_DEFINED)
+    device_type: DeviceType = field(init=False, default=DeviceType.USER_DEFINED)
+    params: PhxHeaterUserDefinedParams = field(default_factory=PhxHeaterUserDefinedParams)
+
+
+# -----------------------------------------------------------------------------
 
 
 AnyPhxHeater = Union[
@@ -297,6 +333,7 @@ AnyPhxHeater = Union[
     PhxHeaterBoilerFossil,
     PhxHeaterBoilerWood,
     PhxHeaterDistrictHeat,
+    PhxHeaterUserDefined,
 ]
 
 AnyPhxHotWaterHeater = Union[
@@ -304,4 +341,5 @@ AnyPhxHotWaterHeater = Union[
     PhxHeaterBoilerFossil,
     PhxHeaterBoilerWood,
     PhxHeaterDistrictHeat,
+    PhxHeaterUserDefined,
 ]

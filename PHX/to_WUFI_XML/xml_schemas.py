@@ -1223,6 +1223,38 @@ def _DeviceHeaterDistrictDeviceParams(
     ]
 
 
+# -- User Defined Heater ------------------------------------------------------
+
+
+def _PhxDeviceHeaterUserDefined(_d: hvac.PhxHeaterUserDefined) -> list[xml_writable]:
+    return [
+        XML_Node("Name", _d.display_name),
+        XML_Node("IdentNr", _d.id_num),
+        XML_Node("SystemType", _d.system_type.value),
+        XML_Node("TypeDevice", _d.device_type.value),
+        XML_Node("UsedFor_Heating", _d.usage_profile.space_heating),
+        XML_Node("UsedFor_DHW", _d.usage_profile.dhw_heating),
+        XML_Node("UsedFor_Cooling", _d.usage_profile.cooling),
+        XML_Node("UsedFor_Ventilation", _d.usage_profile.ventilation),
+        XML_Node("UsedFor_Humidification", _d.usage_profile.humidification),
+        XML_Node("UsedFor_Dehumidification", _d.usage_profile.dehumidification),
+        XML_Object("PH_Parameters", _d.params, _schema_name="_DeviceHeaterUserDefinedPhParams"),
+        XML_Object("DHW_Parameters", _d, _schema_name="_DeviceHeaterElecDeviceParams"),
+        XML_Object("Heating_Parameters", _d, _schema_name="_DeviceHeaterHeatingDeviceParams"),
+    ]
+
+
+def _DeviceHeaterUserDefinedPhParams(_p: hvac.PhxHeaterUserDefinedParams) -> list[xml_writable]:
+    return [
+        XML_Node("PerformanceRatioHeatGenerator", _p.performance_ratio),
+        XML_Node("PrimaryEnergyFactor", _p.source_energy_factor),
+        XML_Node("CO2EmissionFactor", _p.co2e_factor),
+        XML_Node("AuxiliaryEnergy", _p.aux_energy),
+        XML_Node("AuxiliaryEnergyDHW", _p.aux_energy_dhw),
+        XML_Node("InConditionedSpace", _p.in_conditioned_space),
+    ]
+
+
 # -- Heat Pumps ---------------------------------------------------------------
 
 
@@ -1642,6 +1674,7 @@ def _PhxMechanicalSystemCollection(
         hvac.DeviceType.BOILER: "_PhxDeviceHeaterBoiler",
         hvac.DeviceType.DISTRICT_HEAT: "_PhxDeviceHeaterDistrict",
         hvac.DeviceType.HEAT_PUMP: "_PhxDeviceHeaterHeatPump",
+        hvac.DeviceType.USER_DEFINED: "_PhxDeviceHeaterUserDefined",
         hvac.DeviceType.WATER_STORAGE: "_PhxDeviceWaterStorage",
         hvac.DeviceType.PHOTOVOLTAIC: "_PhxDevicePhotovoltaic",
     }

@@ -349,6 +349,10 @@ HVAC
         │       │   ├── DHW_Parameters (CoverageWithinSystem, Unit, Selection)
         │       │   ├── Heating_Parameters (CoverageWithinSystem, Unit, Selection)
         │       │   └── Cooling_Parameters (CoverageWithinSystem, Unit, Selection)
+        │       ├── (user defined heaters only:)
+        │       │   └── PH_Parameters (PerformanceRatioHeatGenerator,
+        │       │       PrimaryEnergyFactor, CO2EmissionFactor, AnnualCoolingCOP,
+        │       │       AuxiliaryEnergy, AuxiliaryEnergyDHW, InConditionedSpace)
         │       ├── (water storage devices only:)
         │       │   └── PH_Parameters (SolarThermalStorageCapacity,
         │       │       StorageLossesStandby, InputOption, QauntityWS,
@@ -474,6 +478,7 @@ SolarProtectionTypes
 | 3 | 3 | Boiler (fossil fuel or wood) |
 | 4 | 4 | District heat |
 | 5 | 5 | Heat pump (heating, cooling, and/or DHW) |
+| 7 | 7 | User defined heater: `PerformanceRatioHeatGenerator`, `PrimaryEnergyFactor`, `CO2EmissionFactor` in `PH_Parameters` |
 | 8 | 8 | Hot water storage tank |
 | 10 | 10 | Photovoltaic / renewable |
 

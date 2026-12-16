@@ -265,16 +265,16 @@ wheels = [
 
 [[package]]
 name = "honeybee-ph"
-version = "1.33.77"
+version = "1.33.83"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-core" },
     { name = "honeybee-energy" },
     { name = "ph-units" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/14/96/f244b892dbcb8f3f838d719d35d868ed1edeacfdc0437c7e812f55def8af/honeybee_ph-1.33.77.tar.gz", hash = "sha256:8b181dedf8f4783ba16e308fd5b94b77027a4693286bc54af6e2413103166462", size = 173166, upload-time = "2026-12-06T14:28:11.26Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/e8/ff7f59040fcbf9519bc615a9dae2c9d766214fc58941df9f2ab65abeec86/honeybee_ph-1.33.83.tar.gz", hash = "sha256:7adbfa9484e8b71618fd3ef0ea621178870295569622dac0a90aa8ab697917d3", size = 175170, upload-time = "2026-12-16T15:32:08.346Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/18/2b/ca0cc9aea9748b92b19e7bdd6cd9e682eb61c199d71c38b1f238e4ac7425/honeybee_ph-1.33.77-py3-none-any.whl", hash = "sha256:b282958cca7cbd24a2cabffc3177ba8161b5fe664441059d83decbf2dd36a747", size = 226743, upload-time = "2026-12-06T14:28:09.874Z" },
+    { url = "https://files.pythonhosted.org/packages/99/77/4bfb1efd121b764e11940ac5462db77930cc1bfdc54ff0777fbe71a44d35/honeybee_ph-1.33.83-py3-none-any.whl", hash = "sha256:cba5a86eedad013d93fc7c13c96f102fce006d549f98316fe3ec4b33a00a7698", size = 228903, upload-time = "2026-12-16T15:32:06.678Z" },
 ]
 
 [[package]]
@@ -565,7 +565,7 @@ requires-dist = [
     { name = "coverage", marker = "extra == 'dev'" },
     { name = "honeybee-core", specifier = ">=1.64.9" },
     { name = "honeybee-energy", specifier = ">=1.116.103" },
-    { name = "honeybee-ph", specifier = ">=1.33.70" },
+    { name = "honeybee-ph", specifier = ">=1.33.83" },
     { name = "isort", marker = "extra == 'dev'", specifier = "==8.0.1" },
     { name = "lxml", marker = "extra == 'all'" },
     { name = "lxml", marker = "extra == 'dev'" },

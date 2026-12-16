@@ -79,6 +79,7 @@ from PHX.model.hvac import (
     PhxHeaterBoilerWood,
     PhxHeaterDistrictHeat,
     PhxHeaterElectric,
+    PhxHeaterUserDefined,
     PhxHeatPumpAnnual,
     PhxHeatPumpCombined,
     PhxHeatPumpDevice,
@@ -1682,6 +1683,7 @@ def _PhxMechanicalDevice(_data: wufi_xml.WufiDevice) -> Any:
         hvac_enums.SystemType.BOILER: "PhxDevice_Boiler",
         hvac_enums.SystemType.DISTRICT_HEAT: "PhxDevice_DistrictHeat",
         hvac_enums.SystemType.HEAT_PUMP: "PhxDevice_HeatPump",
+        hvac_enums.SystemType.USER_DEFINED: "PhxDevice_UserDefined",
         hvac_enums.SystemType.WATER_STORAGE: "PhxDevice_WaterStorage",
         hvac_enums.SystemType.PHOTOVOLTAIC: "PhxDevice_Photovoltaic",
     }
@@ -1791,6 +1793,22 @@ def _PhxDevice_DistrictHeat(_data: wufi_xml.WufiDevice) -> PhxHeaterDistrictHeat
         return phx_obj
 
     phx_obj.display_name = _data.Name or "unnamed_district_heat"
+    return phx_obj
+
+
+def _PhxDevice_UserDefined(_data: wufi_xml.WufiDevice) -> PhxHeaterUserDefined:
+    phx_obj = PhxHeaterUserDefined()
+    phx_obj.display_name = _data.Name or "unnamed_user_defined_heater"
+
+    if not _data.PH_Parameters:
+        return phx_obj
+
+    phx_obj.params.performance_ratio = _data.PH_Parameters.PerformanceRatioHeatGenerator
+    phx_obj.params.source_energy_factor = _data.PH_Parameters.PrimaryEnergyFactor
+    phx_obj.params.co2e_factor = _data.PH_Parameters.CO2EmissionFactor
+    phx_obj.params.aux_energy = _data.PH_Parameters.AuxiliaryEnergy
+    phx_obj.params.aux_energy_dhw = _data.PH_Parameters.AuxiliaryEnergyDHW
+    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
     return phx_obj
 
 
