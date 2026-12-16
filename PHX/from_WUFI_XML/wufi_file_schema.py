@@ -194,6 +194,8 @@ class WufiPH_ClimateLocation(WufiBaseModel):
             PhiusCertificationProgram.PHIUS_2018_ZERO: phius_source_energy_factors.factors_2018,
             PhiusCertificationProgram.PHIUS_2021_CORE: phius_source_energy_factors.factors_2021,
             PhiusCertificationProgram.PHIUS_2021_ZERO: phius_source_energy_factors.factors_2021,
+            PhiusCertificationProgram.PHIUS_2024_CORE: phius_source_energy_factors.factors_2024,
+            PhiusCertificationProgram.PHIUS_2024_ZERO: phius_source_energy_factors.factors_2024,
         }
         factor_dict = factor_mapping[PhiusCertificationProgram(PH_CertificateCriteriaNum)]
         factor_objects = factors.build_factors_from_library(factor_dict)
@@ -219,6 +221,8 @@ class WufiPH_ClimateLocation(WufiBaseModel):
             PhiusCertificationProgram.PHIUS_2018_ZERO: phius_CO2_factors.factors_2018,
             PhiusCertificationProgram.PHIUS_2021_CORE: phius_CO2_factors.factors_2021,
             PhiusCertificationProgram.PHIUS_2021_ZERO: phius_CO2_factors.factors_2021,
+            PhiusCertificationProgram.PHIUS_2024_CORE: phius_CO2_factors.factors_2024,
+            PhiusCertificationProgram.PHIUS_2024_ZERO: phius_CO2_factors.factors_2024,
         }
         factor_dict = factor_mapping[PhiusCertificationProgram(PH_CertificateCriteriaNum)]
         factor_objects = factors.build_factors_from_library(factor_dict)

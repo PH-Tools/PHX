@@ -210,6 +210,16 @@ place and every writer warns the same way. The clothes dryer is the precedent: M
 `PhxDeviceClothesDryer.dryer_type` stays the METr value; `wufi_phpp_dryer_type` returns 4
 (Condensation dryer) for 7 with a warning naming the device, and both the WUFI `Dryer_Choice`
 and the PHPP selector read that property ([#160](https://github.com/PH-Tools/PHX/issues/160)).
+
+The Phius certification program works the same way. METr offers Phius 2024 CORE (9) and ZERO (10);
+WUFI-Passive has no Phius 2024 option, and the Phius 2024 Certification Guidebook (Table 1.4.4.1.0)
+directs users to the 2021 program of the same level.
+`PhxPhiusCertificationSettings.phius_building_certification_program` keeps the program, and
+`wufi_certification_program` returns 7 or 8 with a warning naming both programs. Only
+`PH_CertificateCriteria` changes: the targets and the energy factors are written from the model.
+WUFI-Passive's own source energy target is then not the Phius 2024 limit. A WUFI XML file read
+back into PHX has the 2021 program.
+
 Per-target defaults that depend on the enum (METr's `refED`/`rDamp` by dryer type) are tables in
 the writer, taken from the target's own saves (`context/METR.md` §2).
 

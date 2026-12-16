@@ -406,7 +406,7 @@ def _PhxPhiusCertification(
     return [
         XML_Node(
             "PH_CertificateCriteria",
-            _phius_cert.phius_certification_settings.phius_building_certification_program.value,
+            _phius_cert.phius_certification_settings.wufi_certification_program.value,
         ),
         XML_Node(
             "PH_SelectionTargetData",

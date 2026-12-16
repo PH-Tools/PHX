@@ -1,4 +1,9 @@
+import logging
+
+import pytest
+
 from PHX.model import certification
+from PHX.model.enums.phius_certification import PhiusCertificationProgram
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_to_WUFI_xml._utils import xml_string_to_list
 
@@ -89,3 +94,36 @@ def test_customized_PhxPhiusCertification(reset_class_counters):
         "</PH_Buildings>",
         "<UseWUFIMeanMonthShading>true</UseWUFIMeanMonthShading>",
     ]
+
+
+@pytest.mark.parametrize("program", [p for p in PhiusCertificationProgram if p.value <= 8])
+def test_certification_program_in_wufi_list_is_written_unchanged(caplog, program):
+    c1 = certification.PhxPhiusCertification()
+    c1.phius_certification_settings.phius_building_certification_program = program
+
+    with caplog.at_level(logging.WARNING):
+        result = generate_WUFI_XML_from_object(c1, _header="")
+
+    assert f"<PH_CertificateCriteria>{program.value}</PH_CertificateCriteria>" in xml_string_to_list(result)
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "program, wufi_code, wufi_name",
+    [
+        (PhiusCertificationProgram.PHIUS_2024_CORE, 7, "PHIUS_2021_CORE"),
+        (PhiusCertificationProgram.PHIUS_2024_ZERO, 8, "PHIUS_2021_ZERO"),
+    ],
+)
+def test_phius_2024_program_is_written_as_2021_with_a_warning(caplog, program, wufi_code, wufi_name):
+    c1 = certification.PhxPhiusCertification()
+    c1.phius_certification_settings.phius_building_certification_program = program
+
+    with caplog.at_level(logging.WARNING):
+        result = generate_WUFI_XML_from_object(c1, _header="")
+
+    assert f"<PH_CertificateCriteria>{wufi_code}</PH_CertificateCriteria>" in xml_string_to_list(result)
+    assert len(caplog.records) == 1
+    assert program.name in caplog.text
+    assert wufi_name in caplog.text
+    assert c1.phius_certification_settings.phius_building_certification_program == program
