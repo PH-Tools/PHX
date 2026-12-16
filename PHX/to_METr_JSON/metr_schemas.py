@@ -24,7 +24,7 @@ from PHX.model import (
     shades,
     spaces,
 )
-from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, ZoneType
 from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingCalcMethod, PhxHotWaterPipingInchDiameterType
 from PHX.model.hvac import collection as hvac_collection
 from PHX.model.hvac import heat_pumps, heating, renewable_devices
@@ -1076,8 +1076,12 @@ def _PhxFoundation(_f: ground.PhxFoundation, _zone_id: int = -1) -> dict:
 
 
 def _PhxZone(_z: building.PhxZone, _foundations: list[ground.PhxFoundation] | None = None) -> dict:
-    """Convert a PhxZone to a METR JSON zone dict."""
+    """Convert a PhxZone to a METR JSON zone dict.
+
+    The foundations belong to the Variant's heated zone. An attached zone gets an empty list.
+    """
     room_list = [_ventilation_room(room) for room in ventilation_rooms(_z)]
+    zone_foundations = [] if _z.zone_type == ZoneType.ATTACHED else (_foundations or [])
 
     return {
         "n": _z.display_name,
@@ -1127,7 +1131,7 @@ def _PhxZone(_z: building.PhxZone, _foundations: list[ground.PhxFoundation] | No
         "vsSp": NaN,
         "nBedR": _z.res_number_bedrooms,
         "lExhVent": [_PhxExhaustVentilator(v) for v in _z.exhaust_ventilator_collection.devices],
-        "lFoundPH": [_PhxFoundation(f, _z.id_num) for f in (_foundations or [])],
+        "lFoundPH": [_PhxFoundation(f, _z.id_num) for f in zone_foundations],
         "trn4108": 1,
         "dVent4108": 1,
         "nVent4108": 1,
