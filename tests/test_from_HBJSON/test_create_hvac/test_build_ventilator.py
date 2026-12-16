@@ -51,7 +51,7 @@ def test_build_phx_ventilator_rejects_missing_source_unit_before_placeholder_cre
 
 
 @pytest.mark.parametrize("has_summer_bypass", [True, False])
-def test_build_phx_ventilator_maps_has_summer_bypass(reset_class_counters, has_summer_bypass):
+def test_build_phx_ventilator_maps_has_summer_bypass(has_summer_bypass):
     hb_vent_system = PhVentilationSystem()
     hb_vent_system.ventilation_unit = Ventilator()
     hb_vent_system.ventilation_unit.has_summer_bypass = has_summer_bypass
@@ -61,7 +61,7 @@ def test_build_phx_ventilator_maps_has_summer_bypass(reset_class_counters, has_s
     assert phx_ventilator.params.has_summer_bypass is has_summer_bypass
 
 
-def test_build_phx_ventilator_from_honeybee_ph_without_has_summer_bypass(reset_class_counters):
+def test_build_phx_ventilator_from_honeybee_ph_without_has_summer_bypass():
     """honeybee-ph releases before the field have no such attribute on the Ventilator."""
     hb_vent_system = PhVentilationSystem()
     hb_vent_system.ventilation_unit = Ventilator()

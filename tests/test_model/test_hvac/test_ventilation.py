@@ -213,9 +213,7 @@ def test_add_user_determined(reset_class_counters):
     "bypass_a, bypass_b, expected",
     [(True, True, True), (True, False, False), (False, True, False), (False, False, False)],
 )
-def test_add_PhxVentilatorParams_has_summer_bypass_only_when_both_do(
-    reset_class_counters, bypass_a, bypass_b, expected
-):
+def test_add_PhxVentilatorParams_has_summer_bypass_only_when_both_do(bypass_a, bypass_b, expected):
     p1 = ventilation.PhxDeviceVentilatorParams(_has_summer_bypass=bypass_a)
     p2 = ventilation.PhxDeviceVentilatorParams(_has_summer_bypass=bypass_b)
 

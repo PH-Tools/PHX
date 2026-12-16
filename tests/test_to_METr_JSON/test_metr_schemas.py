@@ -156,11 +156,11 @@ def test_annual_heat_pump_writes_the_cop_and_ratio_keys_metr_reads(reset_class_c
 
 
 @pytest.mark.parametrize("has_summer_bypass", [True, False])
-def test_ventilator_writes_no_summer_bypass(reset_class_counters, has_summer_bypass):
+def test_ventilator_writes_no_summer_bypass(has_summer_bypass):
     ventilator = ventilation.PhxDeviceVentilator()
     ventilator.params.has_summer_bypass = has_summer_bypass
 
-    assert _PhxMechanicalDevice(ventilator)["noSByP"] is not has_summer_bypass
+    assert _PhxMechanicalDevice(ventilator)["noSByP"] is (not has_summer_bypass)
 
 
 def test_zone_coverage_writes_the_metr_key_in_device_order():

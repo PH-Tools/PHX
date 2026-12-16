@@ -12,7 +12,7 @@ from PHX.from_WUFI_XML import wufi_file_schema as wufi_xml
         ({"Quantity": 1}, True),
     ],
 )
-def test_wufi_ventilator_reads_no_summer_bypass(reset_class_counters, ph_params, has_summer_bypass):
+def test_wufi_ventilator_reads_no_summer_bypass(ph_params, has_summer_bypass):
     wufi_device = wufi_xml.WufiDevice.model_validate(
         {
             "Name": "Ventilator",
