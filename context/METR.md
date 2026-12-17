@@ -345,7 +345,8 @@ and 8 live synthetic probes through METr `Gen/CheckData`, 2026-12-17,
   `condPer: 0.0` under `posPerIns: 3` (Vertical) with "Conductivity perimeter insulation: Below lower range",
   while accepting `0.0 / 0.0 / 0.0` under `posPerIns: 1` (Not defined). Because PHX and `honeybee-ph`
   default an uninsulated slab to `VERTICAL` with `0.0 / 0.0 / 0.0`, PHX writes `posPerIns: 1` whenever
-  both `perInsWD <= 0` and `thickPer <= 0`.
+  both `perInsWD <= 0` and `thickPer <= 0`, and falls back to `0.04` with a warning if active perimeter
+  insulation (`posPerIns != 1`) has non-positive conductivity.
 - **`flSlabTs`**: written as `foundation_setting_num.value` (`6`). Unused in the front-end bundle and
   absent from the Foundations UI; backend use is unverified.
 

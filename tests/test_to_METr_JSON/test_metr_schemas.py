@@ -654,27 +654,39 @@ def test_slab_on_grade_absent_insulation_writes_undefined_position():
     assert d["condPer"] == 0.0
 
 
-def test_slab_on_grade_active_dimensions_preserve_zero_conductivity_and_default_none():
+@pytest.mark.parametrize(
+    "position, expected_pos",
+    [
+        (PerimeterInsulationPosition.VERTICAL, 3),
+        (PerimeterInsulationPosition.HORIZONTAL, 2),
+    ],
+)
+def test_slab_on_grade_active_dimensions_with_nonpositive_conductivity_warns_and_defaults(
+    caplog, position, expected_pos
+):
     fnd_zero_cond = ground.PhxSlabOnGrade()
+    fnd_zero_cond.display_name = "Zero Cond Slab"
     fnd_zero_cond.foundation_type_num = FoundationType.SLAB_ON_GRADE
-    fnd_zero_cond.perim_insulation_position = PerimeterInsulationPosition.HORIZONTAL
+    fnd_zero_cond.perim_insulation_position = position
     fnd_zero_cond.perim_insulation_width_or_depth_m = 1.0
     fnd_zero_cond.perim_insulation_thickness_m = 0.1
     fnd_zero_cond.perim_insulation_conductivity = 0.0
 
-    d_zero = _PhxFoundation(fnd_zero_cond)
-    assert d_zero["posPerIns"] == 2
-    assert d_zero["condPer"] == 0.0
+    with caplog.at_level(logging.WARNING):
+        d_zero = _PhxFoundation(fnd_zero_cond)
+    assert d_zero["posPerIns"] == expected_pos
+    assert d_zero["condPer"] == 0.04
+    assert "Zero Cond Slab" in caplog.text
 
     fnd_none_cond = ground.PhxSlabOnGrade()
     fnd_none_cond.foundation_type_num = FoundationType.SLAB_ON_GRADE
-    fnd_none_cond.perim_insulation_position = PerimeterInsulationPosition.HORIZONTAL
+    fnd_none_cond.perim_insulation_position = position
     fnd_none_cond.perim_insulation_width_or_depth_m = 1.0
     fnd_none_cond.perim_insulation_thickness_m = 0.1
     fnd_none_cond.perim_insulation_conductivity = None
 
     d_none = _PhxFoundation(fnd_none_cond)
-    assert d_none["posPerIns"] == 2
+    assert d_none["posPerIns"] == expected_pos
     assert d_none["condPer"] == 0.04
 
 

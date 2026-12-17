@@ -1123,6 +1123,15 @@ def _PhxFoundation(_f: ground.PhxFoundation, _default_slab_u_value: float | None
             if per_ins_wd <= 0.0 and thick_per <= 0.0
             else _f.perim_insulation_position.value
         )
+        if pos_per_ins != PerimeterInsulationPosition.UNDEFINED.value and cond_per <= 0.0:
+            logger.warning(
+                "Slab-on-grade foundation '%s' has active perimeter insulation (posPerIns=%s) with "
+                "non-positive conductivity (%s); writing 0.04 W/mK so METr does not reject condPer.",
+                _f.display_name,
+                pos_per_ins,
+                cond_per,
+            )
+            cond_per = 0.04
         d["posPerIns"] = pos_per_ins
         d["perInsWD"] = per_ins_wd
         d["thickPer"] = thick_per
