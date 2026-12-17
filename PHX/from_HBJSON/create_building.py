@@ -2,6 +2,7 @@
 
 """Functions to create a new PhxBuilding from Honeybee-Rooms"""
 
+from collections.abc import Iterable, Sequence
 from functools import partial
 
 from honeybee import aperture, face, room
@@ -17,7 +18,11 @@ from honeybee_ph_utils import aperture_psi_install
 from PHX.from_HBJSON import create_geometry
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
 from PHX.from_HBJSON._type_utils import MissingEnergyPropertiesError, get_room_people
-from PHX.from_HBJSON.create_process_loads import build_process_loads_from_hb_rooms, is_phius_non_residential
+from PHX.from_HBJSON.create_process_loads import (
+    annual_full_load_hours,
+    build_process_loads_from_hb_rooms,
+    is_phius_non_residential,
+)
 from PHX.from_HBJSON.create_rooms import create_room_from_space
 from PHX.model import building, components, constructions
 from PHX.model.enums.building import (
@@ -319,10 +324,8 @@ def create_components_from_hb_room(
 
 
 def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.PhxZone:
-    """Set the Zone's occupancy values from the HB Room's people properties and its Building Segment."""
-    if room_prop_ph := getattr(_hb_room.properties, "ph", None):
-        zone.average_occupants = room_prop_ph.ph_bldg_segment.average_occupants
-
+    """Set the Zone's residential occupancy values from the HB Room's people properties."""
+    # -- Type Aliases
     try:
         hb_people = get_room_people(_hb_room)
         hbph_people_prop: PeoplePhProperties = hb_people.properties.ph
@@ -395,6 +398,35 @@ def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.Phx
     return attached_zones
 
 
+def calc_non_res_average_occupants(_hb_rooms: Iterable[room.Room]) -> float:
+    """Return the 24-hour annual average occupant count derived from source Rooms' People loads.
+
+    Each Room contributes ``people_per_area * floor_area * annual_utilization_factor`` where
+    the utilization factor is the occupancy schedule's 8760-hour annual mean.
+    """
+    total_avg_occupants = 0.0
+    for hb_room in _hb_rooms:
+        try:
+            hb_people = get_room_people(hb_room)
+        except MissingEnergyPropertiesError:
+            continue
+
+        if hb_people.people_per_area <= 0.0 or hb_room.floor_area <= 0.0:
+            continue
+
+        peak_occupants = hb_people.people_per_area * hb_room.floor_area
+        sched = hb_people.occupancy_schedule
+        sched_ph = getattr(sched.properties, "ph", None)
+        if sched_ph and getattr(sched_ph, "daily_operating_periods", None):
+            annual_util_factor = (sched_ph.operating_days_year / 365.0) * sched_ph.annual_average_operating_fraction
+        else:
+            annual_util_factor = annual_full_load_hours(sched) / 8760.0
+
+        total_avg_occupants += peak_occupants * annual_util_factor
+
+    return total_avg_occupants
+
+
 def create_zone_from_hb_room(
     _hb_room: room.Room,
     _vent_sched_collection: UtilizationPatternCollection_Ventilation,
@@ -402,6 +434,7 @@ def create_zone_from_hb_room(
     _lighting_sched_collection: UtilizationPatternCollection_Lighting,
     _merge_spaces_by_erv: bool = False,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
+    _source_hb_rooms: Sequence[room.Room] = (),
 ) -> building.PhxZone:
     """Create a new PHX-Zone based on a honeybee-Room.
 
@@ -460,10 +493,14 @@ def create_zone_from_hb_room(
     for phx_thermal_bridge in create_thermal_bridges_from_hb_room(_hb_room):
         new_zone.add_thermal_bridges(phx_thermal_bridge)
 
-    # -- Phius non-residential: equipment comes from the Honeybee-Energy loads, per source Room
+    # -- Phius non-residential: equipment and annual-average occupants come from the Honeybee-Energy
+    # -- loads and schedules per source Room.
     if is_phius_non_residential(_hb_room):
-        source_rooms = {sp.host.identifier: sp.host for sp in sorted_spaces if sp.host} or {"": _hb_room}
-        new_zone.process_loads = build_process_loads_from_hb_rooms(source_rooms.values())
+        space_host_rooms = {sp.host.identifier: sp.host for sp in sorted_spaces if sp.host} or {"": _hb_room}
+        new_zone.process_loads = build_process_loads_from_hb_rooms(space_host_rooms.values())
+        if new_zone.res_occupant_quantity == 0:
+            occ_source_rooms = list(_source_hb_rooms) if _source_hb_rooms else list(space_host_rooms.values())
+            new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(occ_source_rooms)
 
     # --  Set the ICFA / TFA Override Values
     new_zone.icfa_override = room_prop_ph.ph_bldg_segment.phius_certification.icfa_override
