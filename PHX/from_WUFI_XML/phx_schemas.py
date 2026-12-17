@@ -270,8 +270,8 @@ def _PhxProjectData(_model: wufi_xml.WufiProjectData) -> PhxProjectData:
         _model.Responsible_Locality,
         _model.Responsible_PostalCode,
         _model.Responsible_Tel,
-        _model.Responsible_LicenseNr,
-        _model.Responsible_Email,
+        email=_model.Responsible_Email,
+        license_number=_model.Responsible_LicenseNr,
     )
 
     return phx_obj

@@ -1,3 +1,5 @@
+from PHX.from_WUFI_XML.phx_schemas import _PhxProjectData
+from PHX.from_WUFI_XML.wufi_file_schema import WufiProjectData
 from PHX.model.project import PhxProject
 
 
@@ -14,3 +16,11 @@ def test_project_data(
     assert proj_data_hbjson.building == proj_data_xml.building
     assert proj_data_hbjson.owner == proj_data_xml.owner
     assert proj_data_hbjson.designer == proj_data_xml.designer
+
+
+def test_designer_email_and_license_number_keep_their_fields():
+    wufi = WufiProjectData(Responsible_Email="designer@example.com", Responsible_LicenseNr="12345")
+
+    designer = _PhxProjectData(wufi).designer
+
+    assert (designer.email, designer.license_number) == ("designer@example.com", "12345")
