@@ -955,7 +955,7 @@ def _zone_loads(_z: building.PhxZone) -> dict:
         "haLz": {"PF": 1, "PTVid": [[-1, 1, 12]], "FCid": [-1, -1]},
         "cloLz": {"PF": 1, "PTVid": [[-1, 1, 13]], "FCid": [-1, -1]},
         "avLz": {"PF": 1, "PTVid": [[-1, 1, 14]], "FCid": [-1, -1]},
-        "nOcc": int(_z.res_occupant_quantity),
+        "nOcc": _z.occupant_quantity,
         "humSour": 2.0,
         "lPersZ": [_LoadsOccupancy(sp) for sp in _z.spaces],
         "lOffEq": [],

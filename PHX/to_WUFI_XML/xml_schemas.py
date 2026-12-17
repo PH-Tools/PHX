@@ -246,7 +246,7 @@ def _PhxZone(_z: building.PhxZone) -> list[xml_writable]:
         XML_Node("SpecificHeatCapacity_Selection", _z.specific_heat_capacity.value),
         XML_Node("SpecificHeatCapacity", _z.specific_heat_capacity_wh_m2k),
         XML_Node("IdentNrPH_Building", 1),
-        XML_Node("OccupantQuantityUserDef", int(_z.res_occupant_quantity), "unit", "-"),
+        XML_Node("OccupantQuantityUserDef", _z.occupant_quantity, "unit", "-"),
         XML_Node("NumberBedrooms", int(_z.res_number_bedrooms), "unit", "-"),
         XML_List(
             "HomeDevice",
