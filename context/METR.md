@@ -315,6 +315,41 @@ has `suPV` 2 and `ouPV` 1 from `SelectionOnSiteUtilization` 2 and `SelectionUtil
 - Not checked: whether METr runs the calculator for the 2021 and 2024 programs, and what it applies
   to each off-site kind. A PHX export with these choices set has not been loaded in METr.
 
+### Foundations (`typFoundSel`, `lFoundPH`, `idZrel`)
+
+Confirmed against METr v1.98/2.75 (`index-BfPtcLzv.js`, `FormPHcaseF-DP3DKXHN.js`, `FormZonePH-xsCt1fTn.js`,
+and 8 live synthetic probes through METr `Gen/CheckData`, 2026-12-17,
+[#249](https://github.com/PH-Tools/PHX/issues/249)):
+
+- **`typFoundSel` on `lZone`**: `6` = User defined (`lFoundPH`), `2` = Automatic detection (`lFoundPHA`).
+  PHX writes `typFoundSel: 6` on every zone, matching METr's load-time `SetKeyValueIfNotExists` default.
+- **`idZrel` on `lFoundPH[]`**: `FormPHcaseF.createTableParams()` binds the parameter and additional-data
+  tables to `lZone` (or attached zone `dZrel`) whenever `idZrel >= 0`, and reads from the `lFoundPH[i]`
+  entry itself only when `idZrel < 0` ("Not related to zone"). Writing the zone ID while putting values in
+  `lFoundPH[i]` left `lZone` null on first `Gen/CheckData`, causing missing-data errors and dropping PHX
+  inputs. PHX writes `idZrel: -1` so METr reads each foundation's own fields, supports multiple
+  foundations per Zone without collision, and avoids invalid heated-zone links on Unheated Basement
+  (`typFound: 2`) and Vented Crawlspace (`typFound: 4`).
+- **Native ArDF format (`_c3r_.SetArDF`)**: the 15 foundation parameter keys (`bmentDepth`, `hbmentWAG`,
+  `hcsWAG`, `crowlSVentO`, `flSArea`, `bmentFlU`, `slabFlU`, `ceilCelA`, `ceToUCU`, `bmentWU`, `wallUAG`,
+  `wallUcsAG`, `flPer`, `bmentVol`, `crawlFlU`) use `[[[value, label_idx, suffix_num, readonly_flag]], active_idx]`,
+  where `label_idx = 1` ("User defined") and `readonly_flag = 0` (editable). On load `_c3r_.SetArDF(1, ...)`
+  converts legacy `{sel, val, iV}` dicts (ignoring `sel` and reading only `val[iV]`) to this array shape
+  and leaves native ArDF arrays unchanged. PHX writes native ArDF arrays directly.
+- **`PhxSlabOnGrade.floor_slab_u_value is None`**: because `honeybee_ph.foundations.PhSlabOnGrade`
+  defaults to `None` and METr cannot auto-detect U-values on unlinked (`idZrel: -1`) foundations, PHX
+  derives the area-weighted U-value from the Variant's non-shade ground-contact floor Components including
+  EN ISO 6946 surface resistances (`Rsi = 0.17`, `Rse = 0.0`, matching `boundCondZ.tResU`), and logs a
+  warning with `null` when no qualifying ground-contact floor Component exists.
+- **Perimeter insulation (`posPerIns`, `perInsWD`, `thickPer`, `condPer`)**: live `Gen/CheckData` rejects
+  `condPer: 0.0` under `posPerIns: 3` (Vertical) with "Conductivity perimeter insulation: Below lower range",
+  while accepting `0.0 / 0.0 / 0.0` under `posPerIns: 1` (Not defined). Because PHX and `honeybee-ph`
+  default an uninsulated slab to `VERTICAL` with `0.0 / 0.0 / 0.0`, PHX writes `posPerIns: 1` whenever
+  both `perInsWD <= 0` and `thickPer <= 0`, and falls back to `0.04` with a warning if active perimeter
+  insulation (`posPerIns != 1`) has non-positive conductivity.
+- **`flSlabTs`**: written as `foundation_setting_num.value` (`6`). Unused in the front-end bundle and
+  absent from the Foundations UI; backend use is unverified.
+
 ### Getting a "truth" file
 
 Ed can fix a value by hand in METr and save it with **Project › Locally › Save**. Diffing
@@ -328,7 +363,7 @@ unless noted:
 | Field | What METr does |
 |---|---|
 | Selector fields `{sel, iV, val[]}` (e.g. zone `flAreaZ`, `netVolZ`, `grossVolZ`) | `val` holds one value per option and `iV` picks the active one. On load METr recomputes the non-selected `val` slots from geometry and **keeps `val[iV]`** (ours). PHX writes the same number into every slot, so those slots always show up in a diff. That is noise as long as `val[iV]` is unchanged |
-| Foundation-style fields (`slabFlU`, `flPer`, `flSArea`, `bmentFlU` …) | Expanded to `[[[value, …flags]], index]` lists, with null defaults for unused ones |
+| Foundation-style fields (`slabFlU`, `flPer`, `flSArea`, `bmentFlU` …) | Stored as native `[[[value, 1, 0, 0]], 0]` ArDF lists; `_c3r_.SetArDF` converts legacy `{sel, val, iV}` dicts and leaves native ArDF lists unchanged, filling `[[[NaN, 1, 0, 0]], 0]` on `lZone` |
 | `geom.lIDXYZ` vertices | Translated as a whole (re-centered), so every coordinate changes |
 | `geom.lPoly[]` | Rounds `areaP`/`perim`/`incl` to 4 dp, **swaps `horW`/`vertH`**, adds `pos3P`, `tri3P`, `azimN`, `U` |
 | `tv`, `ntv`, `nr`, `view`, `uuid`, `jobNr`, `vFE`, `vBE` … | UI tree and session state |

@@ -34,7 +34,9 @@ def test_metr_json_writes_foundations_on_the_heated_zone_only():
     heated, attached = zones[ZoneType.SIMULATED.value], zones[ZoneType.ATTACHED.value]
 
     assert sorted(f["typFound"] for f in heated["lFoundPH"]) == [1, 3]
-    assert {f["idZrel"] for f in heated["lFoundPH"]} == {heated["id"]}
+    assert {f["idZrel"] for f in heated["lFoundPH"]} == {-1}
+    assert heated["typFoundSel"] == 6
+    assert attached["typFoundSel"] == 6
     assert attached["lFoundPH"] == []
 
 

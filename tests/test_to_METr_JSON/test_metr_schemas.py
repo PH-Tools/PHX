@@ -7,7 +7,7 @@ import math
 
 import pytest
 
-from PHX.model import building, certification, components, elec_equip, geometry, project, spaces
+from PHX.model import building, certification, components, elec_equip, geometry, ground, project, spaces
 from PHX.model.constructions import (
     PhxConstructionOpaque,
     PhxConstructionWindow,
@@ -16,6 +16,7 @@ from PHX.model.constructions import (
     PhxWindowFrameElement,
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.model.enums.foundations import FoundationType, PerimeterInsulationPosition
 from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod, PhxSummerBypassMode
 from PHX.model.enums.phius_certification import PhiusCertificationProgram
 from PHX.model.hvac import heat_pumps, heating, ventilation
@@ -27,19 +28,24 @@ from PHX.model.project import PhxVariant
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
 from PHX.to_METr_JSON.metr_schemas import (
     NaN,
+    _ardf_user_defined,
     _assembly_assignments,
     _build_default_distribution,
     _diameter_enum_value,
+    _ground_floor_u_value,
+    _PhxBuilding,
     _PhxComponentOpaque,
     _PhxConstructionOpaque,
     _PhxConstructionWindow,
     _PhxElectricalDevice,
+    _PhxFoundation,
     _PhxMechanicalDevice,
     _PhxMechanicalSystemCollection,
     _PhxPhiusCertification,
     _PhxProjectData,
     _PhxSite,
     _PhxVariant,
+    _PhxZone,
     _ProcessLoad,
     _UtilizationPattern,
     _zone_loads,
@@ -517,3 +523,302 @@ def test_project_data_writes_the_project_name_year_owner_is_client_and_license()
 
 def test_project_data_without_a_name_writes_no_pN():
     assert "pN" not in _PhxProjectData(project.PhxProjectData())
+
+
+# -- Foundations (lFoundPH / idZrel / typFoundSel), #249 -----------------------
+
+_ARDF_KEYS = (
+    "bmentDepth",
+    "hbmentWAG",
+    "hcsWAG",
+    "crowlSVentO",
+    "flSArea",
+    "bmentFlU",
+    "slabFlU",
+    "ceilCelA",
+    "ceToUCU",
+    "bmentWU",
+    "wallUAG",
+    "wallUcsAG",
+    "flPer",
+    "bmentVol",
+    "crawlFlU",
+)
+
+
+def _ground_floor_component(_area: float, _r_assembly: float) -> components.PhxComponentOpaque:
+    mat = PhxMaterial(display_name="SlabMat", conductivity=1.0)
+    layer = PhxLayer(thickness_m=_r_assembly)
+    layer.set_material(mat)
+    assembly = PhxConstructionOpaque()
+    assembly.layers = [layer]
+    return _component(assembly, ComponentFaceType.FLOOR, ComponentExposureExterior.GROUND, _area=_area, _tilt_deg=180.0)
+
+
+def test_heated_basement_writes_unlinked_ardf_fields():
+    fnd = ground.PhxHeatedBasement()
+    fnd.display_name = "Heated Basement"
+    fnd.foundation_type_num = FoundationType.HEATED_BASEMENT
+    fnd.floor_slab_area_m2 = 120.0
+    fnd.floor_slab_exposed_perimeter_m = 44.0
+    fnd.floor_slab_u_value = 0.25
+    fnd.slab_depth_below_grade_m = 2.6
+    fnd.basement_wall_u_value = 0.30
+
+    d = _PhxFoundation(fnd)
+
+    assert d["n"] == "Heated Basement"
+    assert d["typFound"] == 1
+    assert d["idZrel"] == -1
+    assert d["flSArea"] == _ardf_user_defined(120.0)
+    assert d["flPer"] == _ardf_user_defined(44.0)
+    assert d["bmentFlU"] == _ardf_user_defined(0.25)
+    assert d["slabFlU"] == _ardf_user_defined(0.25)
+    assert d["bmentDepth"] == _ardf_user_defined(2.6)
+    assert d["bmentWU"] == _ardf_user_defined(0.30)
+
+
+@pytest.mark.parametrize("ach, expected_ach", [(0.0, 0.0), (None, 0.0), (0.5, 0.5)])
+def test_unheated_basement_writes_unlinked_ardf_fields_and_ach(ach, expected_ach):
+    fnd = ground.PhxUnHeatedBasement()
+    fnd.display_name = "Unheated Basement"
+    fnd.foundation_type_num = FoundationType.UNHEATED_BASEMENT
+    fnd.slab_depth_below_grade_m = 2.0
+    fnd.basement_wall_height_above_grade_m = 0.5
+    fnd.floor_ceiling_area_m2 = 85.0
+    fnd.floor_slab_u_value = 0.55
+    fnd.ceiling_u_value = 0.22
+    fnd.basement_wall_uValue_below_grade = 0.40
+    fnd.basement_wall_uValue_above_grade = 0.35
+    fnd.floor_slab_exposed_perimeter_m = 38.0
+    fnd.basement_volume_m3 = 210.0
+    fnd.basement_ventilation_ach = ach
+
+    d = _PhxFoundation(fnd)
+
+    assert d["typFound"] == 2
+    assert d["idZrel"] == -1
+    assert d["bmentDepth"] == _ardf_user_defined(2.0)
+    assert d["hbmentWAG"] == _ardf_user_defined(0.5)
+    assert d["flSArea"] == _ardf_user_defined(85.0)
+    assert d["ceilCelA"] == _ardf_user_defined(85.0)
+    assert d["bmentFlU"] == _ardf_user_defined(0.55)
+    assert d["ceToUCU"] == _ardf_user_defined(0.22)
+    assert d["bmentWU"] == _ardf_user_defined(0.40)
+    assert d["wallUAG"] == _ardf_user_defined(0.35)
+    assert d["flPer"] == _ardf_user_defined(38.0)
+    assert d["bmentVol"] == _ardf_user_defined(210.0)
+    assert d["bmentACH"] == expected_ach
+
+
+def test_slab_on_grade_uses_explicit_u_value_and_perimeter_insulation():
+    fnd = ground.PhxSlabOnGrade()
+    fnd.display_name = "Explicit Slab"
+    fnd.foundation_type_num = FoundationType.SLAB_ON_GRADE
+    fnd.floor_slab_area_m2 = 100.0
+    fnd.floor_slab_u_value = 0.56522
+    fnd.floor_slab_exposed_perimeter_m = 40.0
+    fnd.perim_insulation_position = PerimeterInsulationPosition.VERTICAL
+    fnd.perim_insulation_width_or_depth_m = 0.8128
+    fnd.perim_insulation_thickness_m = 0.1016
+    fnd.perim_insulation_conductivity = 0.0287
+
+    d = _PhxFoundation(fnd, _default_slab_u_value=0.33)
+
+    assert d["typFound"] == 3
+    assert d["idZrel"] == -1
+    assert d["flSArea"] == _ardf_user_defined(100.0)
+    assert d["slabFlU"] == _ardf_user_defined(0.56522)
+    assert d["bmentFlU"] == _ardf_user_defined(0.56522)
+    assert d["flPer"] == _ardf_user_defined(40.0)
+    assert d["posPerIns"] == 3
+    assert d["perInsWD"] == 0.8128
+    assert d["thickPer"] == 0.1016
+    assert d["condPer"] == 0.0287
+
+
+def test_slab_on_grade_absent_insulation_writes_undefined_position():
+    """METr rejects condPer=0.0 under Vertical/Horizontal; uninsulated 0/0/0 defaults emit posPerIns=1."""
+    fnd = ground.PhxSlabOnGrade()
+    fnd.foundation_type_num = FoundationType.SLAB_ON_GRADE
+    fnd.perim_insulation_position = PerimeterInsulationPosition.VERTICAL
+    fnd.perim_insulation_width_or_depth_m = 0.0
+    fnd.perim_insulation_thickness_m = 0.0
+    fnd.perim_insulation_conductivity = 0.0
+
+    d = _PhxFoundation(fnd)
+
+    assert d["posPerIns"] == 1
+    assert d["perInsWD"] == 0.0
+    assert d["thickPer"] == 0.0
+    assert d["condPer"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "position, expected_pos",
+    [
+        (PerimeterInsulationPosition.VERTICAL, 3),
+        (PerimeterInsulationPosition.HORIZONTAL, 2),
+    ],
+)
+def test_slab_on_grade_active_dimensions_with_nonpositive_conductivity_warns_and_defaults(
+    caplog, position, expected_pos
+):
+    fnd_zero_cond = ground.PhxSlabOnGrade()
+    fnd_zero_cond.display_name = "Zero Cond Slab"
+    fnd_zero_cond.foundation_type_num = FoundationType.SLAB_ON_GRADE
+    fnd_zero_cond.perim_insulation_position = position
+    fnd_zero_cond.perim_insulation_width_or_depth_m = 1.0
+    fnd_zero_cond.perim_insulation_thickness_m = 0.1
+    fnd_zero_cond.perim_insulation_conductivity = 0.0
+
+    with caplog.at_level(logging.WARNING):
+        d_zero = _PhxFoundation(fnd_zero_cond)
+    assert d_zero["posPerIns"] == expected_pos
+    assert d_zero["condPer"] == 0.04
+    assert "Zero Cond Slab" in caplog.text
+
+    fnd_none_cond = ground.PhxSlabOnGrade()
+    fnd_none_cond.foundation_type_num = FoundationType.SLAB_ON_GRADE
+    fnd_none_cond.perim_insulation_position = position
+    fnd_none_cond.perim_insulation_width_or_depth_m = 1.0
+    fnd_none_cond.perim_insulation_thickness_m = 0.1
+    fnd_none_cond.perim_insulation_conductivity = None
+
+    d_none = _PhxFoundation(fnd_none_cond)
+    assert d_none["posPerIns"] == expected_pos
+    assert d_none["condPer"] == 0.04
+
+
+def test_slab_on_grade_none_insulation_fields_fall_back_to_defaults():
+    fnd = ground.PhxSlabOnGrade()
+    fnd.foundation_type_num = FoundationType.SLAB_ON_GRADE
+    fnd.perim_insulation_width_or_depth_m = None
+    fnd.perim_insulation_thickness_m = None
+    fnd.perim_insulation_conductivity = None
+
+    d = _PhxFoundation(fnd)
+
+    assert d["posPerIns"] == 1
+    assert d["perInsWD"] == 0.0
+    assert d["thickPer"] == 0.0
+    assert d["condPer"] == 0.04
+
+
+def test_slab_on_grade_derives_area_weighted_u_value_with_iso_6946_films():
+    with identity_scope():
+        bldg = building.PhxBuilding()
+        zone = building.PhxZone()
+        bldg.add_zone(zone)
+
+        slab_a = _ground_floor_component(30.0, 1.83)  # R_total = 2.00 -> U = 0.50
+        slab_b = _ground_floor_component(10.0, 3.83)  # R_total = 4.00 -> U = 0.25
+        above_grade = _component(
+            slab_a.assembly, ComponentFaceType.FLOOR, ComponentExposureExterior.EXTERIOR, _area=50.0, _tilt_deg=180.0
+        )
+        shade = _ground_floor_component(100.0, 0.5)
+        shade.exposure_interior = -1
+        empty_floor = _component(
+            PhxConstructionOpaque(),
+            ComponentFaceType.FLOOR,
+            ComponentExposureExterior.GROUND,
+            _area=20.0,
+            _tilt_deg=180.0,
+        )
+        bldg.add_components([slab_a, slab_b, above_grade, shade, empty_floor])
+
+        fnd = ground.PhxSlabOnGrade()
+        fnd.foundation_type_num = FoundationType.SLAB_ON_GRADE
+        fnd.floor_slab_u_value = None
+
+        expected_u = round((30.0 * 0.5 + 10.0 * 0.25) / 40.0, 6)
+        assert _ground_floor_u_value(bldg) == pytest.approx(expected_u)
+
+        exported_zone = _PhxBuilding(bldg, [fnd])["lZone"][0]
+        exported_fnd = exported_zone["lFoundPH"][0]
+        assert exported_fnd["idZrel"] == -1
+        assert exported_fnd["slabFlU"] == _ardf_user_defined(expected_u)
+        assert exported_fnd["bmentFlU"] == _ardf_user_defined(expected_u)
+
+
+def test_slab_on_grade_without_u_value_or_ground_floor_warns_and_writes_null(caplog):
+    with identity_scope():
+        bldg = building.PhxBuilding()
+        bldg.add_zone(building.PhxZone())
+        fnd = ground.PhxSlabOnGrade()
+        fnd.display_name = "Missing U Slab"
+        fnd.foundation_type_num = FoundationType.SLAB_ON_GRADE
+        fnd.floor_slab_u_value = None
+
+        with caplog.at_level(logging.WARNING):
+            exported_fnd = _PhxBuilding(bldg, [fnd])["lZone"][0]["lFoundPH"][0]
+
+    assert exported_fnd["slabFlU"] == _ardf_user_defined(None)
+    assert exported_fnd["bmentFlU"] == _ardf_user_defined(None)
+    assert "Missing U Slab" in caplog.text
+
+
+def test_vented_crawlspace_writes_unlinked_ardf_fields():
+    fnd = ground.PhxVentedCrawlspace()
+    fnd.display_name = "Vented Crawlspace"
+    fnd.foundation_type_num = FoundationType.VENTED_CRAWLSPACE
+    fnd.crawlspace_floor_slab_area_m2 = 90.0
+    fnd.ceiling_above_crawlspace_u_value = 0.18
+    fnd.crawlspace_floor_exposed_perimeter_m = 40.0
+    fnd.crawlspace_wall_height_above_grade_m = 0.6
+    fnd.crawlspace_floor_u_value = 0.80
+    fnd.crawlspace_vent_opening_are_m2 = 0.25
+    fnd.crawlspace_wall_u_value = 0.45
+
+    d = _PhxFoundation(fnd)
+
+    assert d["typFound"] == 4
+    assert d["idZrel"] == -1
+    assert d["ceilCelA"] == _ardf_user_defined(90.0)
+    assert d["flSArea"] == _ardf_user_defined(90.0)
+    assert d["ceToUCU"] == _ardf_user_defined(0.18)
+    assert d["flPer"] == _ardf_user_defined(40.0)
+    assert d["hcsWAG"] == _ardf_user_defined(0.6)
+    assert d["crawlFlU"] == _ardf_user_defined(0.80)
+    assert d["crowlSVentO"] == _ardf_user_defined(0.25)
+    assert d["wallUcsAG"] == _ardf_user_defined(0.45)
+
+
+def test_none_foundation_writes_all_ardf_keys_and_unlinked_id():
+    d = _PhxFoundation(ground.PhxFoundation())
+
+    assert d["typFound"] == 5
+    assert d["idZrel"] == -1
+    for key in _ARDF_KEYS:
+        val = d[key]
+        assert isinstance(val, list) and len(val) == 2 and val[1] == 0
+        assert len(val[0]) == 1 and val[0][0][1:] == [1, 0, 0]
+
+
+def test_zone_with_multiple_foundations_and_empty_foundations():
+    with identity_scope():
+        zone_multi = building.PhxZone()
+        f1 = ground.PhxHeatedBasement()
+        f1.foundation_type_num = FoundationType.HEATED_BASEMENT
+        f1.floor_slab_area_m2 = 60.0
+        f2 = ground.PhxSlabOnGrade()
+        f2.foundation_type_num = FoundationType.SLAB_ON_GRADE
+        f2.floor_slab_area_m2 = 40.0
+        f2.floor_slab_u_value = 0.22
+        f3 = ground.PhxVentedCrawlspace()
+        f3.foundation_type_num = FoundationType.VENTED_CRAWLSPACE
+        f3.crawlspace_floor_slab_area_m2 = 25.0
+
+        exported_multi = _PhxZone(zone_multi, [f1, f2, f3])
+        exported_empty = _PhxZone(building.PhxZone(), [])
+
+    assert exported_multi["typFoundSel"] == 6
+    assert [f["typFound"] for f in exported_multi["lFoundPH"]] == [1, 3, 4]
+    assert [f["idZrel"] for f in exported_multi["lFoundPH"]] == [-1, -1, -1]
+    assert [f["flSArea"] for f in exported_multi["lFoundPH"]] == [
+        _ardf_user_defined(60.0),
+        _ardf_user_defined(40.0),
+        _ardf_user_defined(25.0),
+    ]
+    assert exported_empty["typFoundSel"] == 6
+    assert exported_empty["lFoundPH"] == []
