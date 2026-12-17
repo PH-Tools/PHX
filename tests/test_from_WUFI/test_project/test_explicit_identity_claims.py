@@ -31,7 +31,7 @@ def test_sparse_zone_identity_is_preserved_and_reserved(reset_class_counters):
 
 
 def test_duplicate_window_identity_reports_namespace_value_and_sources(reset_class_counters):
-    source = _wufi_model("_la_mora.xml")
+    source = _wufi_model("_multifamily_lowrise.xml")
     duplicate = deepcopy(source.WindowTypes[0])
     duplicate.Name = "Conflicting window"
     source.WindowTypes.append(duplicate)
@@ -47,7 +47,7 @@ def test_duplicate_window_identity_reports_namespace_value_and_sources(reset_cla
 
 
 def test_same_number_is_legal_for_window_and_variant_namespaces(reset_class_counters):
-    source = _wufi_model("_la_mora.xml")
+    source = _wufi_model("_multifamily_lowrise.xml")
     phx_project = convert_WUFI_XML_to_PHX_project(source)
 
     window_ids = {window.id_num for window in phx_project.window_types.values()}

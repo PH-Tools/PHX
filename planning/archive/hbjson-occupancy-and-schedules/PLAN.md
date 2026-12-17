@@ -132,8 +132,8 @@ Diffs reviewed field by field.
 
 - `tests/test_xl_replay/` passes **unchanged** (R13). Movement means the PHPP path was touched.
 - `test_to_PPP` green.
-- WUFI-XML round-trip on `_ridgeway` / `_la_mora` (R14).
-- Re-export `39_15th_ST_260806.hbjson`; open in METr.
+- WUFI-XML round-trip on `_multifamily_midrise` / `_multifamily_lowrise` (R14).
+- Re-export the reported office project's HBJSON; open in METr.
 
 ---
 
@@ -344,7 +344,7 @@ def full_load_lighting_hours(self) -> float:
 ```
 
 **Verification gate:** boundaries (factor `0.0`, `1.0`, and a case exceeding 8760 pre-clamp);
-39 15th St `8760 → 3010`; `Multi_Room_Complete` `8760 → 365` — confirm before recording, it
+Office project `8760 → 3010`; `Multi_Room_Complete` `8760 → 365` — confirm before recording, it
 moves a residential model.
 
 **Commit:** `fix(model): report lighting full-load hours as EFLH (load-weighted), not the operating window`
@@ -364,10 +364,9 @@ filing, negative gates, and archive closeout are complete.
    WUFI XML validation path was used for the final application-level check.
 4. Docs: `docs/reference/phx-model-reference.md` — the two occupancy channels, the
    mutual-exclusion invariant, the gating rule, and the EFLH convention.
-   `docs/dev/exporter-patterns.md` if the schedule-fallback pattern generalizes. Cite the
-   Phius thread (`phius-correspondance-background/`) for the EFLH convention — when this packet
-   is archived that folder goes with it, so the public docs need the reasoning restated, not
-   just a link.
+   `docs/dev/exporter-patterns.md` if the schedule-fallback pattern generalizes. The EFLH
+   convention rests on a private 2021 Phius email exchange that is not in the repository, so the
+   public docs need the reasoning restated, not a link.
 6. Delete `scenario_harness*.py`. Fold outcomes into `context/`, move this folder to
    `planning/archive/`, update `planning/STATUS.md` and `archive/README.md`.
 7. File the three adjacent upstream bugs (PRD "Adjacent bugs" 1, 2, 4). Bug 3 is already written
@@ -383,10 +382,10 @@ filing, negative gates, and archive closeout are complete.
 
 **Status:** Complete — added after Phase 5 exposed a pre-existing R14 blocker.
 
-`_ridgeway.xml` contained empty `ReferenceWaterContent` elements and 206 person/lighting
+`_multifamily_midrise.xml` contained empty `ReferenceWaterContent` elements and 206 person/lighting
 utilization-zone records but only 148 ventilation-room records. The WUFI schema now treats that
 material field as explicitly optional, and the importer reconstructs load-only `PhxSpace`
-objects without collapsing duplicate-named ventilation rooms. `_ridgeway` and `_la_mora` retain
+objects without collapsing duplicate-named ventilation rooms. `_multifamily_midrise` and `_multifamily_lowrise` retain
 all Space- and zone-level occupancy fields through WUFI XML → PHX → WUFI XML.
 
 Full implementation and verification contract:

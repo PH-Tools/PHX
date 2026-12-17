@@ -5761,7 +5761,7 @@ Instant DHW
 				</Components>
 				<Zones count="1">
 					<Zone index="0">
-						<Name>PUSH Training Center</Name>
+						<Name>Training Center</Name>
 						<KindZone>1</KindZone>
 						<KindAttachedZone>0</KindAttachedZone>
 						<TemperatureReductionFactorUserDefined>1.0</TemperatureReductionFactorUserDefined>

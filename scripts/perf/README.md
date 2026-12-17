@@ -53,12 +53,12 @@ python scripts/perf/bench_interop.py
 
 # T0.3 quick pass, then the real baseline:
 python scripts/perf/profile_export.py --label smoke
-python scripts/perf/profile_export.py --hbjson plans/20260714/excel-interop-refactor/test_files/Linde_Home.hbjson \
-    --deep --golden --label linde
+python scripts/perf/profile_export.py --hbjson plans/20260714/excel-interop-refactor/test_files/<model>.hbjson \
+    --deep --golden --label <model>
 
 # Later: verify a Tier-1 refactor run against the golden capture:
 python scripts/perf/readback_verify.py compare \
-    scripts/perf/baselines/golden_readback__linde.json  new_extract.json
+    scripts/perf/baselines/golden_readback__<model>.json  new_extract.json
 ```
 
 ## Configuration
@@ -74,7 +74,9 @@ gitignored `scripts/perf/config.local.json`:
 ## Outputs
 
 Timing/count baselines and golden read-backs land in `scripts/perf/baselines/`
-(committed — they are the Tier-0 deliverables). The read-back cell set is
+(committed — they are the Tier-0 deliverables). They record file names, never full paths. A
+golden read-back holds the model's PHPP results, so commit one only for a synthetic model;
+move a real project's to the gitignored `_private/` folder before committing. The read-back cell set is
 `readback_spec_en_v10.6.json`; block-count entries are heuristics to be
 validated during the first golden capture (T0.5).
 

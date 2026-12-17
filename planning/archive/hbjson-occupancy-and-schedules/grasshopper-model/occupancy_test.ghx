@@ -2697,7 +2697,7 @@ objects.</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/HBJSON/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/HBJSON/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -5359,7 +5359,7 @@ objects.</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/HBJSON/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/HBJSON/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -8356,7 +8356,7 @@ objects.</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/HBJSON/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/HBJSON/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -11880,7 +11880,7 @@ objects.</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/HBJSON/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/HBJSON/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -15069,7 +15069,7 @@ objects.</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/HBJSON/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/HBJSON/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -19443,7 +19443,7 @@ objects.</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/HBJSON/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/HBJSON/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -28659,7 +28659,7 @@ EM March 28, 2026</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/METr/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/METr/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -28716,7 +28716,7 @@ EM March 28, 2026</item>
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/planning/bug-fix/hbjson-occupancy-and-schedules/WUFI/</item>
+                                <item name="string" type_name="gh_string" type_code="10">planning/archive/hbjson-occupancy-and-schedules/WUFI/</item>
                               </items>
                             </chunk>
                           </chunks>
@@ -32014,7 +32014,7 @@ data for the site specified. This PHX-Site object can be added to a
                             <chunk name="Item" index="0">
                               <items count="2">
                                 <item name="null_string" type_name="gh_bool" type_code="1">false</item>
-                                <item name="string" type_name="gh_string" type_code="10">/Users/em/Dropbox/bldgkraft/Codes &amp; Standards/PHIUS/Climate Data Sets/2022 - Text Files (for Macs)/USA/NY/NEW_YORK_J_F_KENNEDY_INT_AR_NY-mon.txt</item>
+                                <item name="string" type_name="gh_string" type_code="10">NEW_YORK_J_F_KENNEDY_INT_AR_NY-mon.txt</item>
                               </items>
                             </chunk>
                           </chunks>

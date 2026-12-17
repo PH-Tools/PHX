@@ -16,26 +16,26 @@
 			<Minutes>0</Minutes>
 		</Date_Project>
 		<WhiteBackgroundPictureBuilding>false</WhiteBackgroundPictureBuilding>
-		<Customer_Name>TCB (The Community Builders)</Customer_Name>
-		<Customer_Street>8 W. 38th Street</Customer_Street>
-		<Customer_Locality>New York, NY</Customer_Locality>
-		<Customer_PostalCode>10018</Customer_PostalCode>
+		<Customer_Name/>
+		<Customer_Street/>
+		<Customer_Locality/>
+		<Customer_PostalCode/>
 		<Customer_Tel/>
 		<Customer_Email/>
-		<Building_Name>Ridgeway VI</Building_Name>
-		<Building_Street>Bishop Willims J. Walls Place</Building_Street>
-		<Building_Locality>Yonkers, NY</Building_Locality>
-		<Building_PostalCode>10701</Building_PostalCode>
+		<Building_Name/>
+		<Building_Street/>
+		<Building_Locality/>
+		<Building_PostalCode/>
 		<Owner_Name/>
 		<Owner_Street/>
 		<Owner_Locality/>
 		<Owner_PostalCode/>
-		<Responsible_Name>Ed May | bldgtyp, llc</Responsible_Name>
-		<Responsible_Street>231 Park Place, #22</Responsible_Street>
-		<Responsible_Locality>Brooklyn, NY</Responsible_Locality>
-		<Responsible_PostalCode>11238</Responsible_PostalCode>
-		<Responsible_Tel>510-499-5191</Responsible_Tel>
-		<Responsible_LicenseNr>ed@bldgtyp.com</Responsible_LicenseNr>
+		<Responsible_Name/>
+		<Responsible_Street/>
+		<Responsible_Locality/>
+		<Responsible_PostalCode/>
+		<Responsible_Tel/>
+		<Responsible_LicenseNr/>
 		<Responsible_Email/>
 	</ProjectData>
 	<UtilisationPatternsVentilation count="1">
@@ -158,10 +158,8 @@
 	<Variants count="1">
 		<Variant index="0">
 			<IdentNr>1</IdentNr>
-			<Name>Ridgeway VI</Name>
-			<Remarks>Input Data: 
-https://airtable.com/shr0OvkasxXJlqLHj
-</Remarks>
+			<Name>Variant 1</Name>
+			<Remarks/>
 			<Graphics_3D>
 				<Vertices count="4227">
 					<Vertix index="0">

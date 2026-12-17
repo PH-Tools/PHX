@@ -303,7 +303,7 @@ def _cmd_extract(args) -> int:
         workbook_path = pathlib.Path(args.workbook).resolve() if args.workbook else None
         connection = XLConnection(xl_framework=xw, xl_file_path=workbook_path)
         reader: WorkbookReader = XlwingsReader(connection)
-        source = str(connection.wb.fullname)
+        source = pathlib.Path(str(connection.wb.fullname)).name
     else:
         if not args.workbook:
             sys.exit("Error: a saved workbook path is required (or use --live).")
@@ -311,10 +311,10 @@ def _cmd_extract(args) -> int:
         if not workbook_path.exists():
             sys.exit(f"Error: workbook not found: {workbook_path}")
         reader = OpenpyxlReader(workbook_path)
-        source = str(workbook_path)
+        source = workbook_path.name
 
     results = extract(reader, spec)
-    payload = {"source": source, "spec": str(args.spec), "values": results}
+    payload = {"source": source, "spec": pathlib.Path(args.spec).name, "values": results}
     output = json.dumps(payload, indent=2, default=str)
     if args.out:
         pathlib.Path(args.out).write_text(output)

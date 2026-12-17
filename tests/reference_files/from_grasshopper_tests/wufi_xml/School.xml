@@ -9532,7 +9532,7 @@ Instant DHW
             <IdentNr>7</IdentNr>
             <Name>Slab On Grade</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Ground">-2</OuterAttachment>
             <Type choice="Opaque">1</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -9606,7 +9606,7 @@ Instant DHW
             <IdentNr>2</IdentNr>
             <Name>Above Grade Walls</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Opaque">1</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -9711,7 +9711,7 @@ Instant DHW
             <IdentNr>10</IdentNr>
             <Name>Roof</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Opaque">1</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -9793,7 +9793,7 @@ Instant DHW
             <IdentNr>11</IdentNr>
             <Name>Roof</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Opaque">1</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -9875,7 +9875,7 @@ Instant DHW
             <IdentNr>1</IdentNr>
             <Name>Fixed Windows</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Transparent">2</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -9989,7 +9989,7 @@ Instant DHW
             <IdentNr>3</IdentNr>
             <Name>Operable Windows</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Transparent">2</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -10071,7 +10071,7 @@ Instant DHW
             <IdentNr>5</IdentNr>
             <Name>Glass Doors</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Transparent">2</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -10278,7 +10278,7 @@ Instant DHW
             <IdentNr>4</IdentNr>
             <Name>Garage Door</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Opaque">1</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -10357,7 +10357,7 @@ Instant DHW
             <IdentNr>6</IdentNr>
             <Name>Solid Door</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Transparent">2</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -10516,7 +10516,7 @@ Instant DHW
             <IdentNr>16</IdentNr>
             <Name>Hollow Metal Doors</Name>
             <Visual>true</Visual>
-            <InnerAttachment choice="Zone 1: PUSH Training Center">1</InnerAttachment>
+            <InnerAttachment choice="Zone 1: Training Center">1</InnerAttachment>
             <OuterAttachment choice="Outer air">-1</OuterAttachment>
             <Type choice="Transparent">2</Type>
             <HeightAboveGround_Selection choice="User defined">6</HeightAboveGround_Selection>
@@ -10593,7 +10593,7 @@ Instant DHW
         </Components>
         <Zones count="1">
           <Zone index="0">
-            <Name>PUSH Training Center</Name>
+            <Name>Training Center</Name>
             <KindZone choice="Simulated zone">1</KindZone>
             <IdentNr>1</IdentNr>
             <VisualizedVolume_Selection choice="From visualized geometry">2</VisualizedVolume_Selection>
@@ -12037,7 +12037,7 @@ Thermal bridges - how do I account for them? </Comment>
       <IdentNrVariant>1</IdentNrVariant>
       <ObjectType>29</ObjectType>
       <IdentNrObject>1</IdentNrObject>
-      <Comment>Estimated with Isaiah's calculator and PHIUS provided calc. 
+      <Comment>Estimated with a colleague's calculator and PHIUS provided calc. 
 
 </Comment>
     </Comment>

@@ -33,6 +33,9 @@ jobs:
         run: python -m black --check --diff .
       - name: isort
         run: python -m isort --check-only --diff .
+      # -- Every tracked file is public: no home paths, Dropbox paths or unlisted email addresses.
+      - name: Public files
+        run: python .github/scripts/check_public_files.py
 
   # -- Keeps the optional-dependency split true: a bare install carries no extra and
   # -- still converts HBJSON to METr JSON; the 'phpp' extra alone runs the closed-PHPP reader.

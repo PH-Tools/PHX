@@ -13,10 +13,10 @@ def _pipe_diameters_mm(_project: PhxProject) -> list[float]:
 
 
 def test_wufi_saved_size_index_reads_as_mm(
-    phx_project_from_wufi_xml_ARVERNE_D_NO_WIN: PhxProject, phx_project_from_wufi_xml_SCHOOL: PhxProject
+    phx_project_from_wufi_xml_MF_10_STORY_NO_WIN: PhxProject, phx_project_from_wufi_xml_SCHOOL: PhxProject
 ) -> None:
     # -- WUFI-saved files: index 1 (choice="3/8"), index 2 (choice="1/2")
-    assert _pipe_diameters_mm(phx_project_from_wufi_xml_ARVERNE_D_NO_WIN)[0] == pytest.approx(9.525)
+    assert _pipe_diameters_mm(phx_project_from_wufi_xml_MF_10_STORY_NO_WIN)[0] == pytest.approx(9.525)
     assert _pipe_diameters_mm(phx_project_from_wufi_xml_SCHOOL)[0] == pytest.approx(12.7)
 
 

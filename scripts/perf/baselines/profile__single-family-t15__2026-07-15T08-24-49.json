@@ -1,6 +1,6 @@
 {
   "meta": {
-    "timestamp": "2026-07-14T23:48:07",
+    "timestamp": "2026-07-15T08:24:49",
     "platform": "Darwin",
     "platform_release": "25.5.0",
     "machine": "arm64",
@@ -9,211 +9,216 @@
     "excel_build_check": "OK (16.110.3 >= 16.102.2)",
     "macos_version": "26.5.1",
     "xlwings_version": "0.34.0",
-    "hbjson": "/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/plans/20260714/excel-interop-refactor/test_files/Linde_Home.hbjson",
-    "phpp_template": "/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/plans/20260714/excel-interop-refactor/test_files/PHPP_EN_V10.6_Empty.xlsx"
+    "hbjson": "single_family.hbjson",
+    "phpp_template": "PHPP_EN_V10.6_Empty.xlsx"
   },
-  "wall_time_s": 493.42,
+  "wall_time_s": 49.53,
   "facade": {
-    "total_facade_calls": 7281,
-    "total_recorded_s": 494.37,
+    "total_facade_calls": 2133,
+    "total_recorded_s": 50.613,
     "by_method": [
       {
         "method": "write_xl_item",
-        "calls": 3126,
-        "total_s": 449.6286,
-        "mean_ms": 143.84,
-        "max_ms": 1849.09
-      },
-      {
-        "method": "get_data",
-        "calls": 341,
-        "total_s": 26.3853,
-        "mean_ms": 77.38,
-        "max_ms": 348.02
+        "calls": 756,
+        "total_s": 21.0657,
+        "mean_ms": 27.86,
+        "max_ms": 165.61
       },
       {
         "method": "get_row_num_of_value_in_column",
         "calls": 110,
-        "total_s": 10.6083,
-        "mean_ms": 96.44,
-        "max_ms": 111.8
+        "total_s": 10.8108,
+        "mean_ms": 98.28,
+        "max_ms": 205.07
+      },
+      {
+        "method": "get_data",
+        "calls": 137,
+        "total_s": 10.4451,
+        "mean_ms": 76.24,
+        "max_ms": 197.78
       },
       {
         "method": "get_single_column_data",
         "calls": 70,
-        "total_s": 3.8713,
-        "mean_ms": 55.3,
-        "max_ms": 146.72
+        "total_s": 4.0932,
+        "mean_ms": 58.47,
+        "max_ms": 197.78
       },
       {
         "method": "unprotect_all_sheets",
         "calls": 1,
-        "total_s": 1.4587,
-        "mean_ms": 1458.7,
-        "max_ms": 1458.7
+        "total_s": 1.851,
+        "mean_ms": 1850.96,
+        "max_ms": 1850.96
       },
       {
         "method": "get_upper_case_worksheet_names",
         "calls": 1,
-        "total_s": 0.7307,
-        "mean_ms": 730.73,
-        "max_ms": 730.73
+        "total_s": 0.9977,
+        "mean_ms": 997.73,
+        "max_ms": 997.73
       },
       {
         "method": "get_multiple_column_data",
         "calls": 2,
-        "total_s": 0.5079,
-        "mean_ms": 253.95,
-        "max_ms": 293.54
-      },
-      {
-        "method": "get_sheet_by_name",
-        "calls": 3626,
-        "total_s": 0.3608,
-        "mean_ms": 0.1,
-        "max_ms": 12.24
+        "total_s": 0.4774,
+        "mean_ms": 238.68,
+        "max_ms": 269.56
       },
       {
         "method": "calculate",
         "calls": 2,
-        "total_s": 0.3454,
-        "mean_ms": 172.7,
-        "max_ms": 252.88
+        "total_s": 0.2841,
+        "mean_ms": 142.04,
+        "max_ms": 192.25
       },
       {
         "method": "get_single_row_data",
         "calls": 1,
-        "total_s": 0.2773,
-        "mean_ms": 277.27,
-        "max_ms": 277.27
+        "total_s": 0.2838,
+        "mean_ms": 283.78,
+        "max_ms": 283.78
       },
       {
         "method": "get_last_used_column_in_row",
         "calls": 1,
-        "total_s": 0.1957,
-        "mean_ms": 195.74,
-        "max_ms": 195.74
+        "total_s": 0.2021,
+        "mean_ms": 202.15,
+        "max_ms": 202.15
+      },
+      {
+        "method": "get_sheet_by_name",
+        "calls": 1052,
+        "total_s": 0.1017,
+        "mean_ms": 0.1,
+        "max_ms": 2.4
       }
     ],
     "hot_spots_top20": [
       {
-        "method": "write_xl_item",
-        "detail": "Areas:AJ126",
-        "duration_ms": 1849.09
-      },
-      {
         "method": "unprotect_all_sheets",
         "detail": "",
-        "duration_ms": 1458.7
+        "duration_ms": 1850.96
+      },
+      {
+        "method": "get_upper_case_worksheet_names",
+        "detail": "",
+        "duration_ms": 997.73
+      },
+      {
+        "method": "get_single_row_data",
+        "detail": "_sheet_name=Data, _row_number=5",
+        "duration_ms": 283.78
+      },
+      {
+        "method": "get_multiple_column_data",
+        "detail": "_sheet_name=U-Values, _col_start=L, _col_end=M, _row_start=1, _row_end=1730",
+        "duration_ms": 269.56
+      },
+      {
+        "method": "get_multiple_column_data",
+        "detail": "_sheet_name=Variants, _col_start=B, _col_end=C, _row_start=603, _row_end=809",
+        "duration_ms": 207.79
+      },
+      {
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=Components, row_start=1, row_end=500, col=LR, find=System-2",
+        "duration_ms": 205.07
+      },
+      {
+        "method": "get_last_used_column_in_row",
+        "detail": "_sheet_name=Data, _row=5",
+        "duration_ms": 202.15
+      },
+      {
+        "method": "get_single_column_data",
+        "detail": "_sheet_name=Components, _col=IO, _row_start=7, _row_end=32",
+        "duration_ms": 197.78
+      },
+      {
+        "method": "get_data",
+        "detail": "_sheet_name=Components, _range=LQ13",
+        "duration_ms": 197.78
+      },
+      {
+        "method": "calculate",
+        "detail": "",
+        "duration_ms": 192.25
+      },
+      {
+        "method": "get_data",
+        "detail": "_sheet_name=Areas, _range=K81",
+        "duration_ms": 191.51
+      },
+      {
+        "method": "get_single_column_data",
+        "detail": "_sheet_name=Variants, _col=C, _row_start=368, _row_end=468",
+        "duration_ms": 191.39
+      },
+      {
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=U-Values, row_start=1, row_end=1730, col=L, find=F-GR (Garage)",
+        "duration_ms": 190.88
       },
       {
         "method": "write_xl_item",
-        "detail": "Areas:AF127",
-        "duration_ms": 1445.87
+        "detail": "U-Values:M1060:M1061",
+        "duration_ms": 165.61
       },
       {
         "method": "write_xl_item",
-        "detail": "Areas:AF128",
-        "duration_ms": 1221.31
+        "detail": "DHW+Distribution:J169",
+        "duration_ms": 124.85
       },
       {
-        "method": "write_xl_item",
-        "detail": "Areas:AI127",
-        "duration_ms": 1088.25
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=U-Values, row_start=1, row_end=1730, col=L, find=Generic Roof",
+        "duration_ms": 114.46
       },
       {
-        "method": "write_xl_item",
-        "detail": "Components:II13",
-        "duration_ms": 1012.34
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=U-Values, row_start=1, row_end=1730, col=L, find=R-FL (Flat)",
+        "duration_ms": 114.23
       },
       {
-        "method": "write_xl_item",
-        "detail": "Windows:R68",
-        "duration_ms": 969.34
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=U-Values, row_start=1, row_end=1730, col=L, find=Generic Underground Wall",
+        "duration_ms": 114.19
       },
       {
-        "method": "write_xl_item",
-        "detail": "Shading:AB68",
-        "duration_ms": 966.69
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=U-Values, row_start=1, row_end=1730, col=L, find=Generic Exposed Floor",
+        "duration_ms": 113.18
       },
       {
-        "method": "write_xl_item",
-        "detail": "Components:II62",
-        "duration_ms": 966.55
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II26",
-        "duration_ms": 966.05
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II44",
-        "duration_ms": 965.69
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II36",
-        "duration_ms": 964.89
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II49",
-        "duration_ms": 964.43
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II54",
-        "duration_ms": 963.86
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Windows:AN55",
-        "duration_ms": 963.63
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Windows:R61",
-        "duration_ms": 963.59
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II37",
-        "duration_ms": 963.44
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II21",
-        "duration_ms": 963.01
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II25",
-        "duration_ms": 962.6
-      },
-      {
-        "method": "write_xl_item",
-        "detail": "Components:II53",
-        "duration_ms": 962.42
+        "method": "get_row_num_of_value_in_column",
+        "detail": "sheet_name=U-Values, row_start=1, row_end=1730, col=L, find=R-VT (Vaulted)",
+        "duration_ms": 111.36
       }
     ]
   },
   "framework_events": {
-    "total_round_trips": 3720,
+    "total_round_trips": 1146,
     "by_op": [
       {
         "op": "sheet.range.construct",
-        "count": 3626,
+        "count": 1052,
         "is_round_trip": false
       },
       {
-        "op": "range.value.set",
-        "count": 3126,
+        "op": "range.raw_value.set",
+        "count": 636,
         "is_round_trip": true
       },
       {
         "op": "range.value.get",
-        "count": 498,
+        "count": 294,
+        "is_round_trip": true
+      },
+      {
+        "op": "range.value.set",
+        "count": 120,
         "is_round_trip": true
       },
       {
@@ -259,28 +264,20 @@
     ],
     "round_trips_by_sheet": [
       {
-        "sheet": "Components",
-        "round_trips": 1081
-      },
-      {
-        "sheet": "Areas",
-        "round_trips": 1020
-      },
-      {
-        "sheet": "Addl vent",
-        "round_trips": 500
-      },
-      {
         "sheet": "U-values",
         "round_trips": 466
       },
       {
-        "sheet": "Windows",
-        "round_trips": 254
+        "sheet": "Components",
+        "round_trips": 175
       },
       {
         "sheet": "Climate",
         "round_trips": 139
+      },
+      {
+        "sheet": "Areas",
+        "round_trips": 59
       },
       {
         "sheet": "Variants",
@@ -295,6 +292,10 @@
         "round_trips": 52
       },
       {
+        "sheet": "Addl vent",
+        "round_trips": 38
+      },
+      {
         "sheet": "Verification",
         "round_trips": 25
       },
@@ -305,6 +306,10 @@
       {
         "sheet": "Ventilation",
         "round_trips": 13
+      },
+      {
+        "sheet": "Windows",
+        "round_trips": 9
       },
       {
         "sheet": "DHW+Distribution",

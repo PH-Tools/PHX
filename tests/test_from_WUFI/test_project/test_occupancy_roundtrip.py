@@ -12,7 +12,7 @@ from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 @pytest.mark.parametrize(
     ("fixture_name", "expected_space_loads", "expected_zone_loads"),
-    (("_ridgeway.xml", 206, 1), ("_la_mora.xml", 4, 6)),
+    (("_multifamily_midrise.xml", 206, 1), ("_multifamily_lowrise.xml", 4, 6)),
 )
 def test_wufi_occupancy_fields_round_trip(
     reset_class_counters,

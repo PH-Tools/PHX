@@ -16,7 +16,7 @@ Usage:
     python scripts/perf/profile_export.py --yes
 
     # The real T0.3 baseline (deep counting + golden read-back capture):
-    python scripts/perf/profile_export.py --hbjson <...>/Linde_Home.hbjson --deep --golden --label linde
+    python scripts/perf/profile_export.py --hbjson <...>/model.hbjson --deep --golden --label <model>
 
 Deliverables land in 'scripts/perf/baselines/':
     profile__<label>__<ts>.json          - profile report (+ round-trip counts with --deep)
@@ -52,8 +52,9 @@ def main() -> int:
 
     perf_paths.confirm_live_excel_run(args.yes)
     meta = perf_paths.environment_metadata()
-    meta["hbjson"] = str(hbjson_path)
-    meta["phpp_template"] = str(phpp_template)
+    # -- File names only: the baselines are committed, and a full path names the machine and its user.
+    meta["hbjson"] = hbjson_path.name
+    meta["phpp_template"] = phpp_template.name
     print(f"Excel build check (T0.1): {meta['excel_build_check']}")
 
     # -- Build the PhxProject first (offline — no Excel involved).
@@ -120,7 +121,7 @@ def main() -> int:
         values = readback_verify.extract(reader, spec)
         golden_path = perf_paths.BASELINES_DIR / f"golden_readback__{args.label}.json"
         golden_path.write_text(
-            json.dumps({"source": str(scratch_copy), "meta": meta, "values": values}, indent=2, default=str)
+            json.dumps({"source": scratch_copy.name, "meta": meta, "values": values}, indent=2, default=str)
         )
         print(f"Wrote golden read-back -> {golden_path.relative_to(perf_paths.REPO_ROOT)}")
         errors = [k for k, v in values.items() if isinstance(v, str) and v.startswith("#ERROR")]

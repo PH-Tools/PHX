@@ -5,13 +5,13 @@
 
 ## Goal
 
-Make the WUFI-authored `_ridgeway.xml` fixture import and round-trip its Space- and zone-level
-occupancy fields without preprocessing or record loss. Preserve the already-passing `_la_mora.xml`
+Make the WUFI-authored `_multifamily_midrise.xml` fixture import and round-trip its Space- and zone-level
+occupancy fields without preprocessing or record loss. Preserve the already-passing `_multifamily_lowrise.xml`
 behavior.
 
 ## Confirmed failures
 
-1. Raw `_ridgeway.xml` validation raises `TypeError: float() argument must be a string or a real
+1. Raw `_multifamily_midrise.xml` validation raises `TypeError: float() argument must be a string or a real
    number, not 'NoneType'` on an empty numeric XML value.
 2. If empty values are diagnostically replaced with zero, the round-trip emits 148 of the source's
    206 `NumberOccupants` / `FloorAreaUtilizationZone` records.
@@ -27,12 +27,12 @@ behavior.
 
 ## Verification
 
-- `_ridgeway.xml` imports without preprocessing.
-- `_ridgeway.xml` source and regenerated output contain 206 matching values for
+- `_multifamily_midrise.xml` imports without preprocessing.
+- `_multifamily_midrise.xml` source and regenerated output contain 206 matching values for
   `NumberOccupants` and `FloorAreaUtilizationZone`.
-- `_ridgeway.xml` source and regenerated output retain matching `OccupantQuantityUserDef` and
+- `_multifamily_midrise.xml` source and regenerated output retain matching `OccupantQuantityUserDef` and
   `NumberBedrooms` values.
-- `_la_mora.xml` retains its existing matching 4 Space-load and 6 zone-level values.
+- `_multifamily_lowrise.xml` retains its existing matching 4 Space-load and 6 zone-level values.
 - Existing WUFI importer tests and the full PHX suite pass.
 
 ## Commit

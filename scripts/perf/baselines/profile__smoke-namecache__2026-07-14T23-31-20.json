@@ -9,8 +9,8 @@
     "excel_build_check": "OK (16.110.3 >= 16.102.2)",
     "macos_version": "26.5.1",
     "xlwings_version": "0.34.0",
-    "hbjson": "/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/plans/20260714/excel-interop-refactor/test_files/Single_Zone.hbjson",
-    "phpp_template": "/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/plans/20260714/excel-interop-refactor/test_files/PHPP_EN_V10.6_Empty.xlsx"
+    "hbjson": "Single_Zone.hbjson",
+    "phpp_template": "PHPP_EN_V10.6_Empty.xlsx"
   },
   "wall_time_s": 50.02,
   "facade": {

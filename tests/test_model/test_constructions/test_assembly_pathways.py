@@ -51,7 +51,7 @@ class TestCumulativeBoundaries:
         assert result == pytest.approx([0.0, 0.2, 0.5, 1.0])
 
     def test_seven_column_rafter_grid(self) -> None:
-        """Real-world: 7-column rafter grid from linde_home R-VT."""
+        """Real-world: 7-column rafter grid from a single-family roof assembly."""
         from PHX.model.assembly_pathways import _cumulative_boundaries
 
         widths = [0.165, 0.038, 0.038, 0.330, 0.038, 0.038, 0.165]

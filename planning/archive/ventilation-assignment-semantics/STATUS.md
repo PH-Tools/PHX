@@ -32,7 +32,7 @@
 - No contract blocker remains. OpenPH already supports `None`, zero ducts, and
   multiple duct elements; it retains legacy input `0` compatibility.
 - Phase 01 documentation gate: no broken links or stale status language;
-  `/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/.venv/bin/python -m pytest tests/`
+  `.venv/bin/python -m pytest tests/`
   passed with **881 tests**, **3 skipped**, and **1 deselected**.
 - Implementation affected-surface gate: **516 passed**, **3 skipped** across
   HBJSON/WUFI conversion, WUFI/METr/PPP/PHPP exports, xl-replay, project/HVAC

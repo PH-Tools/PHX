@@ -87,7 +87,7 @@ so this class of defect can never again pass silently.
    `< 200.0` `continue`. Around the whole function it would attach an allocator to
    every project the CLI touches.
 
-Greens Phase 0 tests 1–3. Verified outcome on Arverne D: collections `1…9`, new
+Greens Phase 0 tests 1–3. Verified outcome on the 10-story model: collections `1…9`, new
 devices `3…10`, validation PASS.
 
 **Commit:** `fix(identity): allocate export-time cooling systems in the project scope`
@@ -107,7 +107,7 @@ than leaving a misleading name.
 inflated value as correct** and will defend the bug. It must be corrected in this
 phase, with a comment recording that the old expectation was wrong and why.
 
-Arverne D's numbers are unchanged by this phase (one cooling device → both divisors
+The 10-story model's numbers are unchanged by this phase (one cooling device → both divisors
 agree). Greens Phase 0 test 4.
 
 **Commit:** `fix(wufi): conserve total cooling capacity when splitting systems`
@@ -123,7 +123,7 @@ python -m isort  --check . ->  clean
 ```
 
 End-to-end on the reported model
-(`2242 Arverne D/13_HBJSON/Arverne_D_260825.hbjson`), which previously raised
+(a 10-story multifamily project's HBJSON), which previously raised
 `IdentityValidationError`:
 
 ```
@@ -162,8 +162,8 @@ Read the two real-project files in `tests/reference_files/from_WUFI/wufi_xml/`
 
 | file | systems | `CoverageCooling` per system (zone 1) | sum |
 |---|---|---|---|
-| `_la_mora.xml` | 3 — `System`, **`Cooling overflow`**, **`Cooling overflow 2`** | 1.0, 1.0, 1.0 | **3.0** |
-| `_ridgeway.xml` | 2 — `Ideal Air System`, `Extra Cooling System` | 1.0, 0.5 | **1.5** |
+| `_multifamily_lowrise.xml` | 3 — `System`, **`Cooling overflow`**, **`Cooling overflow 2`** | 1.0, 1.0, 1.0 | **3.0** |
+| `_multifamily_midrise.xml` | 2 — `Ideal Air System`, `Extra Cooling System` | 1.0, 0.5 | **1.5** |
 
 Two things follow:
 
@@ -187,7 +187,7 @@ WUFI UI, and round-tripped without WUFI normalising the three 1.0 values away".
 share of the zone load (in which case 9 × 1.0 over-serves) or a per-system
 enable/limit that WUFI reconciles against device capacity and
 `cooling_percent`? The reference files show the field is meaningful and adjustable
-(ridgeway's 0.5) but not normalised, which is consistent with either reading.
+(the midrise file's 0.5) but not normalised, which is consistent with either reading.
 
 **How to unblock — needs Ed, not another file read.** Build a two-system cooling
 model in WUFI-Passive, set the coverages, and compare the reported cooling demand
@@ -204,9 +204,9 @@ If it turns out to be cosmetic, record the finding in the ticket and drop the ph
 
 ## Phase 4 — close out ✅ COMPLETE (2026-09-13)
 
-Result: stripped Arverne D export (PHX 1.56.114, windows and shades removed for WUFI load time) opened in WUFI-Passive with nine systems at 180.94 kW each, and the calculation ran without errors. Docs note added to `docs/dev/exporter-patterns.md`.
+Result: stripped 10-story model export (PHX 1.56.114, windows and shades removed for WUFI load time) opened in WUFI-Passive with nine systems at 180.94 kW each, and the calculation ran without errors. Docs note added to `docs/dev/exporter-patterns.md`.
 
-1. Re-run the Arverne D model end to end through
+1. Re-run the 10-story model end to end through
    `hbjson_to_wufi_xml.py` and confirm a WUFI file is produced. Open it in
    WUFI-Passive and confirm the nine cooling systems load and the total installed
    cooling capacity reads 1 628.5 kW.

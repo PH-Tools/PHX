@@ -41,11 +41,11 @@ def phx_project_from_wufi_xml() -> PhxProject:
 
 
 @pytest.fixture(scope="session")
-def phx_project_from_wufi_xml_LA_MORA() -> PhxProject:
-    """A PhxProject created from WUFI-XML [_la_mora.xml]"""
+def phx_project_from_wufi_xml_MF_LOWRISE() -> PhxProject:
+    """A PhxProject created from WUFI-XML [_multifamily_lowrise.xml]"""
 
     _reset_phx_class_counters()
-    SOURCE_XML_FILE = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_la_mora.xml")
+    SOURCE_XML_FILE = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_multifamily_lowrise.xml")
     wufi_xml_data = get_WUFI_XML_file_as_dict(SOURCE_XML_FILE)
     wufi_xml_model = WUFIplusProject.model_validate(wufi_xml_data)
     phx_project = convert_WUFI_XML_to_PHX_project(wufi_xml_model)
@@ -54,11 +54,11 @@ def phx_project_from_wufi_xml_LA_MORA() -> PhxProject:
 
 
 @pytest.fixture(scope="session")
-def phx_project_from_wufi_xml_RIDGEWAY() -> PhxProject:
-    """A PhxProject created from WUFI-XML [_ridgeway.xml]"""
+def phx_project_from_wufi_xml_MF_MIDRISE() -> PhxProject:
+    """A PhxProject created from WUFI-XML [_multifamily_midrise.xml]"""
 
     _reset_phx_class_counters()
-    SOURCE_XML_FILE = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_ridgeway.xml")
+    SOURCE_XML_FILE = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_multifamily_midrise.xml")
     wufi_xml_data = get_WUFI_XML_file_as_dict(SOURCE_XML_FILE)
     wufi_xml_model = WUFIplusProject.model_validate(wufi_xml_data)
     phx_project = convert_WUFI_XML_to_PHX_project(wufi_xml_model)
@@ -67,11 +67,13 @@ def phx_project_from_wufi_xml_RIDGEWAY() -> PhxProject:
 
 
 @pytest.fixture(scope="session")
-def phx_project_from_wufi_xml_ARVERNE_D_NO_WIN() -> PhxProject:
-    """A PhxProject created from WUFI-XML [_arverne_d_no_win.xml]"""
+def phx_project_from_wufi_xml_MF_10_STORY_NO_WIN() -> PhxProject:
+    """A PhxProject created from WUFI-XML [_multifamily_10_story_no_win.xml]"""
 
     _reset_phx_class_counters()
-    SOURCE_XML_FILE = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_arverne_d_no_win.xml")
+    SOURCE_XML_FILE = Path(
+        "tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_multifamily_10_story_no_win.xml"
+    )
     wufi_xml_data = get_WUFI_XML_file_as_dict(SOURCE_XML_FILE)
     wufi_xml_model = WUFIplusProject.model_validate(wufi_xml_data)
     phx_project = convert_WUFI_XML_to_PHX_project(wufi_xml_model)

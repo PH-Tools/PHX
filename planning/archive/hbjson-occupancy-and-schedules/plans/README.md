@@ -77,7 +77,7 @@ python -m pytest tests/test_xl_replay/ -v
 # export the real reported project and inspect
 PYTHONPATH=. python - <<'PY'
 from PHX.from_HBJSON import read_HBJSON_file, create_project
-p = "/Users/em/Dropbox/bldgtyp/2616 {IA} 39 15th St/14_HBJSON/39_15th_ST_260806.hbjson"
+p = "<path to the reported project HBJSON>"
 m = read_HBJSON_file.convert_hbjson_dict_to_hb_model(read_HBJSON_file.read_hb_json_from_file(p))
 proj = create_project.convert_hb_model_to_PhxProject(m, _group_components=True, _merge_faces=False)
 for v in proj.variants:

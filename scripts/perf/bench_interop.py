@@ -155,7 +155,7 @@ def main() -> int:
         default="xlwings,xlwings-raw,appscript",
         help="Comma-separated: xlwings, xlwings-raw, appscript.",
     )
-    parser.add_argument("--label", default=platform.node().split(".")[0], help="Label for the baseline file.")
+    parser.add_argument("--label", default="local", help="Label for the baseline file (not the host name).")
     parser.add_argument("--yes", action="store_true", help="Skip the confirmation prompt.")
     args = parser.parse_args()
 

@@ -12,7 +12,7 @@ from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.to_WUFI_XML import xml_builder, xml_txt_to_file
 
 SOURCE_DIR = pathlib.Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml")
-SOURCE_FILE_NAMES = ["School.xml", "_la_mora.xml", "_ridgeway.xml"]
+SOURCE_FILE_NAMES = ["School.xml", "_multifamily_lowrise.xml", "_multifamily_midrise.xml"]
 TARGET_DIR = pathlib.Path("tests", "reference_files", "from_WUFI", "wufi_xml")
 
 rich_print(" -" * 50)

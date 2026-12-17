@@ -30,13 +30,11 @@ with no PH properties at all (`hbph_sfh_occupancy.json` → `hbph_sfh_Occupant_P
 
 ## The protocol (authority: the 2021 Phius thread)
 
-From `../phius-correspondance-background/` — **read order 01 → 03 → 02**, the filenames do not
-sort chronologically.
+From the 2021 email exchange with Phius staff (kept privately, outside the repository): the
+proposal was to set the start and end hours to 0 and 24 and the days to 365, compute the annual
+utilization factor from the OpenStudio hourly values, and enter that as the use factor.
 
-> *"set the start / end to 0 and 24 respectively, and 365 days, then calc the annual util factor
-> based on the OpenStudio hourly values, and input that as the use-factor"* — Ed → Al, Sep 24
-
-Al did not object, and the shape is what the WUFI screenshots in that thread show. So the
+Phius did not object, and the shape is what the WUFI screenshots in that exchange show. So the
 fallback is:
 
 ```
@@ -164,7 +162,7 @@ Expected values from the corpus:
 
 | model | schedule | mean |
 |---|---|---|
-| 39 15th St | `OfficeSmall BLDG_OCC_SCH` | 0.2867 |
+| Office project | `OfficeSmall BLDG_OCC_SCH` | 0.2867 |
 | `Default_Model_Single_Zone` | `Generic Office Occupancy` | 0.2886 |
 | `Multi_Room_Complete` | `hbph_sfh_Occupant_Presence` | 0.7208 |
 | `Multi_Room_Complete` | `hbph_sfh_Lighting` | 0.0417 |

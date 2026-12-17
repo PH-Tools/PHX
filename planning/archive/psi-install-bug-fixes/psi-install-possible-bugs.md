@@ -11,7 +11,7 @@ RELATED: psi-install-bug-fixes-plan.md (completed implementation)
 ```
 
 Everything below was verified against source on 2026-08-03. File:line references
-are to the repos under `~/Dropbox/bldgtyp-00/00_PH_Tools/`.
+are to the PH-Tools repositories checked out side by side.
 
 ---
 
