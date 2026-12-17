@@ -80,7 +80,6 @@ class PhxZone:
     weighted_net_floor_area: float = 0.0
     clearance_height: float = 2.5
     res_occupant_quantity: float = 0.0
-    average_occupants: Optional[float] = None
     res_number_bedrooms: int = 0
     res_number_dwellings: int = 0
     specific_heat_capacity: SpecificHeatCapacityType = SpecificHeatCapacityType.LIGHTWEIGHT
@@ -117,6 +116,9 @@ class PhxZone:
     # -- This flag gets stored here since we don't really have any other way to
     # -- pass these kinds of 'settings' down to the XML writer.
     merge_spaces_by_erv: bool = False
+
+    # -- Last, so the positional constructor arguments before it keep their order
+    average_occupants: Optional[float] = None
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.ZONES, self.__class__)
