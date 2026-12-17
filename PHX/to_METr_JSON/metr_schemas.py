@@ -98,7 +98,9 @@ def _PhxProject(_p: project.PhxProject) -> dict:
 
 
 def _PhxProjectData(_pd: project.PhxProjectData) -> dict:
-    return {
+    # -- No `pN` without a name: METr then shows its own default, "Project".
+    named = {"pN": _pd.project_name} if _pd.project_name else {}
+    return named | {
         "cN": _pd.customer.name or "",
         "cLoc": _pd.customer.city or "",
         "cPostC": _pd.customer.post_code or "",

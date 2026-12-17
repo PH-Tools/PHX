@@ -73,13 +73,17 @@ def hb_team_member_to_phx_agent(
         _hb_team_member.post_code,
         _hb_team_member.telephone,
         _hb_team_member.email,
+        _hb_team_member.license_number,
     )
 
 
 def get_project_data_from_hb_model(_hb_model: model.Model) -> PhxProjectData:
-    """Return a new PhxProjectData with all team-member info based on an HB Model."""
+    """Return a new PhxProjectData with the project name, year, owner-is-client and team members of an HB Model."""
     hb_proj_team = _hb_model.properties.ph.team  # type: ProjectTeam # type: ignore
     new_project_data = PhxProjectData()
+    new_project_data.project_name = hb_proj_team.project_name
+    new_project_data.year_constructed = hb_proj_team.year_constructed
+    new_project_data.owner_is_client = hb_proj_team.owner_is_client
     new_project_data.customer = hb_team_member_to_phx_agent(hb_proj_team.customer)
     new_project_data.owner = hb_team_member_to_phx_agent(hb_proj_team.owner)
     new_project_data.building = hb_team_member_to_phx_agent(hb_proj_team.building)

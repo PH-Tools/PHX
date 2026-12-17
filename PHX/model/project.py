@@ -393,6 +393,8 @@ class PhxProjectData:
     """Project-level metadata including stakeholder contacts and dates.
 
     Attributes:
+        project_name (str | None): The project's name; METr's `pN`. WUFI-Passive has no
+            field for it. Default: None.
         customer (ProjectData_Agent): Customer / client contact information.
         building (ProjectData_Agent): Building address and contact.
         owner (ProjectData_Agent): Building owner contact information.
@@ -404,6 +406,7 @@ class PhxProjectData:
         image (bool | None): Whether an image is attached. Default: None.
     """
 
+    project_name: str | None = None
     customer: ProjectData_Agent = field(default_factory=ProjectData_Agent)
     building: ProjectData_Agent = field(default_factory=ProjectData_Agent)
     owner: ProjectData_Agent = field(default_factory=ProjectData_Agent)
