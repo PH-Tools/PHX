@@ -314,7 +314,7 @@ def _cmd_extract(args) -> int:
         source = workbook_path.name
 
     results = extract(reader, spec)
-    payload = {"source": source, "spec": str(args.spec), "values": results}
+    payload = {"source": source, "spec": pathlib.Path(args.spec).name, "values": results}
     output = json.dumps(payload, indent=2, default=str)
     if args.out:
         pathlib.Path(args.out).write_text(output)

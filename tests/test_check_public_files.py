@@ -35,6 +35,7 @@ def _kinds(text):
         "see " + USERS + "jdoe/projects/model.hbjson",
         "installed in " + HOME + "jdoe/.local/lib",
         "C:" + "\\" + "Users" + "\\" + "jdoe" + "\\" + "Documents",
+        "see " + USERS + "\u00e9mile/model.hbjson",
     ],
 )
 def test_a_home_folder_with_a_user_name_fails(text):
@@ -50,9 +51,19 @@ def test_a_dropbox_path_fails(child):
     assert _kinds("open ~/" + DROPBOX + "/" + child) == ["Dropbox path"]
 
 
+@pytest.mark.parametrize("folder", [DROPBOX + " (Studio Team)", DROPBOX + "-Personal"])
+def test_a_team_or_account_dropbox_folder_fails(folder):
+    assert _kinds("open ~/" + folder + "/clients/a.xml") == ["Dropbox path"]
+
+
+def test_the_word_dropbox_alone_passes():
+    assert _kinds("shared through " + DROPBOX + " (the service)") == []
+
+
 def test_an_unlisted_email_address_fails_and_listed_ones_pass():
     assert _kinds("ask jane.doe" + AT + "firm.com") == ["email address"]
     assert _kinds("a" + AT + "notexample.com") == ["email address"]
+    assert _kinds("ask _jane" + AT + "firm.com_ or __joe" + AT + "firm.com__") == ["email address", "email address"]
     assert _kinds("phtools" + AT + "bldgtyp.com, 1+bot" + AT + "users.noreply.github.com, a" + AT + "example.com") == []
 
 
@@ -83,6 +94,29 @@ def test_staged_mode_checks_the_staged_version_not_the_working_copy(repo):
     _git(repo, "add", "note.md")
     note.write_text(BAD)
     assert _run_staged(repo).returncode == 0
+
+
+def test_staged_mode_skips_committed_files_that_are_not_staged(repo):
+    (repo / "old.md").write_text(BAD)
+    _git(repo, "add", "old.md")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t" + AT + "example.com", "commit", "-q", "-m", "x")
+    (repo / "new.md").write_text("clean\n")
+    _git(repo, "add", "new.md")
+    assert _run_staged(repo).returncode == 0
+    assert subprocess.run([sys.executable, str(SCRIPT)], cwd=repo, capture_output=True).returncode == 1
+
+
+def test_a_file_name_is_checked_and_binary_content_is_skipped(repo):
+    (repo / ("notes-" + DROPBOX + "-copy.md")).write_text("clean\n")
+    (repo / "blob.bin").write_bytes(b"\0" + BAD.encode())
+    _git(repo, "add", ".")
+    result = subprocess.run([sys.executable, str(SCRIPT)], cwd=repo, capture_output=True, text=True)
+    assert "blob.bin" not in result.stdout
+    assert result.returncode == 0
+
+    (repo / ("jane" + AT + "firm.com.md")).write_text("clean\n")
+    _git(repo, "add", ".")
+    assert _run_staged(repo).returncode == 1
 
 
 def test_staged_mode_passes_a_staged_deletion(repo):
