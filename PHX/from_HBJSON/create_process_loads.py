@@ -11,6 +11,7 @@ commercial fridge) stay visible as their own line item for review.
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Iterable
 
 from honeybee import room
@@ -38,12 +39,16 @@ def annual_full_load_hours(_schedule: ScheduleRuleset | ScheduleFixedInterval) -
     """Return a schedule's annual full-load hours: its mean fractional value x 8760 [h].
 
     Fixed-interval schedules are read at their own timestep (sub-hourly values are not
-    sampled), and a leap-year schedule is scaled to a 8760-hour year like a ruleset's.
+    sampled), rulesets are sampled at the coarsest divisor of 60 minutes covering every
+    ScheduleDay transition, and leap-year schedules scale to an 8760-hour year. Uses
+    ``math.fsum`` to avoid float drift across 8,760+ terms.
     """
     if isinstance(_schedule, ScheduleFixedInterval):
         values = _schedule.values_at_timestep(_schedule.timestep)
-        return float(sum(values)) / len(values) * 8760
-    return float(sum(_schedule.values()))
+        return math.fsum(values) / len(values) * 8760
+    minutes = [t.minute for day in _schedule.day_schedules for t in day.times]
+    timestep = 60 // math.gcd(60, *minutes)
+    return math.fsum(_schedule.values(timestep=timestep)) / timestep
 
 
 def _inside_envelope(_lost_fraction: float, _row_name: str) -> bool:

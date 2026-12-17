@@ -136,7 +136,7 @@ class PhxZone:
         if self.res_occupant_quantity > 0:
             return int(self.res_occupant_quantity)
         if self.non_res_occupant_quantity is not None:
-            return int(math.floor(self.non_res_occupant_quantity + 0.5))
+            return int(math.floor(round(self.non_res_occupant_quantity, 9) + 0.5))
         return int(self.res_occupant_quantity)
 
     def add_thermal_bridge(self, _thermal_bridge: PhxComponentThermalBridge) -> None:

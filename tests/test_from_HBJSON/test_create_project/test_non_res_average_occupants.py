@@ -17,7 +17,7 @@ from honeybee_energy.schedule.rule import ScheduleRule
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.ruleset import DailyOperationPeriod
 from honeybee_ph.bldg_segment import BldgSegment
-from ladybug.dt import Date
+from ladybug.dt import Date, Time
 from ladybug_geometry.geometry3d import Point3D
 
 from PHX.from_HBJSON import read_HBJSON_file
@@ -193,3 +193,46 @@ def test_occupant_quantity_rounding_and_residential_precedence():
     assert PhxZone(non_res_occupant_quantity=0.0).occupant_quantity == 0
     assert PhxZone(res_occupant_quantity=3.0, non_res_occupant_quantity=10.0).occupant_quantity == 3
     assert PhxZone(res_occupant_quantity=2.6).occupant_quantity == 2
+
+
+def test_sub_hourly_ruleset_occupant_transitions_round_half_up_accurately():
+    # 08:30-16:00 every day is 7.5 h/day; with 24 peak occupants -> 7.5 avg -> rounds to 8
+    rooms = build_rooms(
+        [RoomSpec("Studio", 100.0, 0.0, None)],
+        avg_occ_rate=1.0,
+        people_per_area=0.24,
+        apply_set_occupancy=False,
+    )
+    day = ScheduleDay("Half_Hour_Day", [0.0, 1.0, 0.0], [Time(0, 0), Time(8, 30), Time(16, 0)])
+    _set_room_people(rooms[0], 0.24, ScheduleRuleset("Half_Hour_Ruleset", day))
+    segment = BldgSegment()
+    segment.phius_certification.building_category_type = NON_RESIDENTIAL
+    rooms[0].properties.ph.ph_bldg_segment = segment
+
+    model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(Model("subhourly", rooms=rooms).to_dict())
+    derived, n_occ, _, wufi_n_occ, _ = _outputs(model)
+
+    assert derived == pytest.approx(7.5)
+    assert n_occ == 8
+    assert wufi_n_occ == "8"
+
+
+def test_constant_07_schedule_with_5_peak_occupants_rounds_to_4():
+    # sum([0.7] * 8760) / 8760 * 5 in Py3.10 is 3.499999999999448 without fsum; must export 4
+    rooms = build_rooms(
+        [RoomSpec("Office", 100.0, 0.0, None)],
+        avg_occ_rate=1.0,
+        people_per_area=0.05,
+        apply_set_occupancy=False,
+    )
+    _set_room_people(rooms[0], 0.05, ScheduleRuleset.from_constant_value("Seventy_Pct", 0.7))
+    segment = BldgSegment()
+    segment.phius_certification.building_category_type = NON_RESIDENTIAL
+    rooms[0].properties.ph.ph_bldg_segment = segment
+
+    model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(Model("seventy_pct", rooms=rooms).to_dict())
+    derived, n_occ, _, wufi_n_occ, _ = _outputs(model)
+
+    assert derived == pytest.approx(3.5)
+    assert n_occ == 4
+    assert wufi_n_occ == "4"

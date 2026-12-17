@@ -2,6 +2,7 @@
 
 """Functions to create a new PhxBuilding from Honeybee-Rooms"""
 
+import math
 from collections.abc import Iterable, Sequence
 from functools import partial
 
@@ -404,7 +405,7 @@ def calc_non_res_average_occupants(_hb_rooms: Iterable[room.Room]) -> float:
     Each Room contributes ``people_per_area * floor_area * annual_utilization_factor`` where
     the utilization factor is the occupancy schedule's 8760-hour annual mean.
     """
-    total_avg_occupants = 0.0
+    room_averages: list[float] = []
     for hb_room in _hb_rooms:
         try:
             hb_people = get_room_people(hb_room)
@@ -422,9 +423,9 @@ def calc_non_res_average_occupants(_hb_rooms: Iterable[room.Room]) -> float:
         else:
             annual_util_factor = annual_full_load_hours(sched) / 8760.0
 
-        total_avg_occupants += peak_occupants * annual_util_factor
+        room_averages.append(peak_occupants * annual_util_factor)
 
-    return total_avg_occupants
+    return math.fsum(room_averages)
 
 
 def create_zone_from_hb_room(
