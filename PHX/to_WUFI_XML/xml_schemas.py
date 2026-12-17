@@ -1948,10 +1948,11 @@ def _LoadsLighting(_sp: spaces.PhxSpace) -> list[xml_writable]:
 def _PhxDevicePhotovoltaicParams(
     _p: renewable_devices.PhxDevicePhotovoltaicParams,
 ) -> list[xml_writable]:
+    # -- An unset choice keeps what PHX has always written. The METr writer has its own fallbacks.
     return [
-        XML_Node("SelectionLocation", _p.location_type),
-        XML_Node("SelectionOnSiteUtilization", _p.onsite_utilization_type),
-        XML_Node("SelectionUtilization", _p.utilization_type),
+        XML_Node("SelectionLocation", 1 if _p.location_type is None else _p.location_type),
+        XML_Node("SelectionOnSiteUtilization", 2 if _p.onsite_utilization_type is None else _p.onsite_utilization_type),
+        XML_Node("SelectionUtilization", 1 if _p.utilization_type is None else _p.utilization_type),
         XML_Node("ArraySizePV", _p.array_size),
         XML_Node("PhotovoltaicRenewableEnergy", _p.photovoltaic_renewable_energy),
         XML_Node("OnsiteUtilization", _p.onsite_utilization_factor),

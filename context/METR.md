@@ -288,6 +288,33 @@ those, and what METr calculates from them is not checked. The source is honeybee
 `PhHvacHotWaterHeaterUserDefined`; converting a UEF to an EF is the caller's job. A PHX export with
 this device has not yet been loaded in METr or WUFI-Passive.
 
+### Photovoltaic (`typeDev` 10)
+
+Read from `_c3r_.def` (METr v1.98/2.75, 2026-12-16,
+[ph-composer-skp#776](https://github.com/ph-composer/ph-composer-skp/issues/776)).
+
+| Key | Label | Options or unit | Writer (`PhxDevicePhotovoltaicParams`) | When unset |
+|---|---|---|---|---|
+| `sitePV` | Location | 1 On-site, 2 Off-site | `location_type` | 1 |
+| `suPV` | Onsite utilization | 1 User defined, 2 PV utilization calculator | `onsite_utilization_type` | 1 |
+| `ouPV` | Utilization (off-site kind) | 1 Directly owned off-site, 2 Community, 3 Virtual power purchase agreement, 4 RECs | `utilization_type` | 2 |
+| `aSizePV` | Array size | kW | `array_size` | `NaN` |
+| `renEnPV` | Photovoltaic / renewable energy | Annual total; PHX writes kWh | `photovoltaic_renewable_energy` | `NaN` |
+| `sUtilPV` | Utilization factor | Fraction | `onsite_utilization_factor` | 1.0 |
+
+Until 2026-12-16 the writer put the on-site method in `ouPV` and the off-site kind in `suPV`.
+WUFI-Passive's own METr export of `Multi_Room_Complete` (`tests/reference_files/from_WUFI/metr_json/`)
+has `suPV` 2 and `ouPV` 1 from `SelectionOnSiteUtilization` 2 and `SelectionUtilization` 1.
+
+- **From HBJSON**, the choices are unset unless honeybee-ph (1.33.86 on) sets `location_type`,
+  `onsite_utilization_type` or `offsite_utilization_type`. The unset values above are what PHX wrote
+  before the correction, so an older HBJSON exports the same and its typed factor still applies.
+  An off-site array should state its kind: unset, METr gets 2 (Community) and WUFI gets 1 (Directly owned).
+- **From WUFI XML**, the file states its choices, so its METr output changed: method 2 now chooses
+  the calculator. That includes an XML written by PHX, which states 2 when the choice is unset.
+- Not checked: whether METr runs the calculator for the 2021 and 2024 programs, and what it applies
+  to each off-site kind. A PHX export with these choices set has not been loaded in METr.
+
 ### Getting a "truth" file
 
 Ed can fix a value by hand in METr and save it with **Project › Locally › Save**. Diffing

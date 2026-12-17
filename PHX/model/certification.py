@@ -131,7 +131,7 @@ class PhxPhBuildingData:
     Attributes:
         id_num (int): Auto-incrementing instance identifier (set in __post_init__).
         num_of_units (int | None): Number of dwelling units in the building. Default: 1.
-        num_of_floors (int | None): Number of above-grade stories. Default: 1.
+        num_of_floors (int | None): Total full-height floors. Default: 1.
         occupancy_setting_method (int): Occupancy calculation method (1=Standard, 2=Design). Default: 2.
         airtightness_q50 (float): Envelope airtightness at 50 Pa in m3/(hr-m2). Default: 1.0.
         airtightness_n50 (float): Volume-based airtightness at 50 Pa in ACH. Default: 1.0.
