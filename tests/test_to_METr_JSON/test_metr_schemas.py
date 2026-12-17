@@ -176,10 +176,14 @@ def test_ventilator_derives_no_summer_bypass_from_variant_mode(mode, expected_no
         variant = PhxVariant()
         variant.phius_cert.ph_building_data.summer_ventilation.summer_bypass_mode = mode
         vent = ventilation.PhxDeviceVentilator()
+        heater = heating.PhxHeaterElectric()
         variant.default_mech_collection.add_new_mech_device(vent.identifier, vent)
+        variant.default_mech_collection.add_new_mech_device(heater.identifier, heater)
 
     result = _PhxVariant(variant)
-    assert result["HVAC"]["lSystem"][0]["lDevice"][0]["noSByP"] is expected_no_bypass
+    devices = result["HVAC"]["lSystem"][0]["lDevice"]
+    assert devices[0]["noSByP"] is expected_no_bypass
+    assert devices[1]["noSByP"] is True
     assert _PhxMechanicalDevice(ventilation.PhxDeviceVentilator())["noSByP"] is True
 
 
