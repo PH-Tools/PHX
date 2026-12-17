@@ -34,8 +34,7 @@ certification model.
 
 ## 1. Reported symptom
 
-Grasshopper, `HBJSON → WUFI-XML`, model
-`2242 Arverne D/13_HBJSON/Arverne_D_260825.hbjson`:
+Grasshopper, `HBJSON → WUFI-XML`, model: a 10-story multifamily project's HBJSON:
 
 ```
 PHX.model.identity_validation.IdentityValidationError: wufi identity validation failed with 3 issue(s):
@@ -251,7 +250,7 @@ triggers). Only on the `hbjson_to_wufi_xml.py` path — the sole caller of
 
 Practically: **large multifamily Phius models only.** Single-family and small
 projects never reach 200 kW and never enter the transform. That matches the
-reporting pattern — it broke on Arverne D and nothing else.
+reporting pattern — it broke on one 10-story multifamily model and nothing else.
 
 ### It is not purely a hard-fail
 
@@ -332,7 +331,7 @@ to every *device*, existing (`:71-72`) and new (`:92-93`). Measured:
 
 | pre-existing cooling devices | total in | devices out | total out | ratio |
 |---|---|---|---|---|
-| 1 × 1628.5 kW (Arverne D) | 1628.5 | 9 | 1628.5 | **1.000** |
+| 1 × 1628.5 kW (10-story model) | 1628.5 | 9 | 1628.5 | **1.000** |
 | 1 × 300 kW | 300.0 | 2 | 300.0 | **1.000** |
 | 2 × 150 kW | 300.0 | 3 | 450.0 | **1.500** |
 | 3 × 250 kW | 750.0 | 6 | 1125.0 | **1.500** |
@@ -342,9 +341,9 @@ The divisor should be `target_number_of_cooling_devices`
 (`= total_number_of_cooling_devices + number_of_new_cooling_systems`), which the
 function already computes one line earlier at `:52` and uses correctly for the
 coverage percentage at `:55`. Substituting it makes every row above conserve total
-capacity, and leaves the Arverne D numbers unchanged.
+capacity, and leaves the 10-story model's numbers unchanged.
 
-Arverne D is conservative only because it has exactly one cooling device — which is
+The 10-story model is conservative only because it has exactly one cooling device — which is
 why the bug has never been visible.
 
 Device-level `usage_profile.cooling_percent` is **correct**: it sums to exactly
@@ -358,7 +357,7 @@ this bug. Fixing the divisor requires fixing that test.
 
 `PhxZoneCoverage` defaults to `zone_num=1, cooling=1.0` (`collection.py:74`) and the
 transform never sets it. `_PhxZoneCoverage` (`xml_schemas.py:1615-1623`) writes
-`IdentNrZone` and `CoverageCooling` per collection. Measured on Arverne D after the
+`IdentNrZone` and `CoverageCooling` per collection. Measured on the 10-story model after the
 split:
 
 ```
@@ -371,9 +370,9 @@ on the `from_HBJSON` path; the dangling-reference variant of this (a WUFI-import
 project whose only zone is `IdentNr 5`) stays latent.
 
 **Checked 2026-08-25 — probably not a defect.** Two real-project files in
-`tests/reference_files/from_WUFI/wufi_xml/` disagree with the premise: `_la_mora`
+`tests/reference_files/from_WUFI/wufi_xml/` disagree with the premise: `_multifamily_lowrise`
 has three systems (`System`, `Cooling overflow`, `Cooling overflow 2`) at
-1.0/1.0/1.0 = **3.0**, and `_ridgeway` has two at 1.0/0.5 = **1.5**. Coverage
+1.0/1.0/1.0 = **3.0**, and `_multifamily_midrise` has two at 1.0/0.5 = **1.5**. Coverage
 summing to 1.0 is not a WUFI invariant, and a human splitting cooling into
 overflow systems for this same 200 kW reason left each at 1.0 — the names were
 typed in the WUFI UI (`git log -S "Cooling overflow"` over `PHX/` is empty). PHX's
@@ -398,10 +397,10 @@ with _phx_project.identity_scope(owner=phx_variant.id_num):
     ...create the new collections and heat-pumps...
 ```
 
-Verified on Arverne D: collections `1,2,…,9`, new devices `3…10`, validation PASS.
+Verified on the 10-story model: collections `1,2,…,9`, new devices `3…10`, validation PASS.
 
 `owner=variant.id_num` is the correct key in **both** build paths, verified
-empirically on a 2-variant HBJSON and on `_la_mora.xml` (variants `[3, 1]`,
+empirically on a 2-variant HBJSON and on `_multifamily_lowrise.xml` (variants `[3, 1]`,
 non-sequential):
 
 - `from_HBJSON`: `create_project.py:179` scopes on the 1-based `variant_index` from

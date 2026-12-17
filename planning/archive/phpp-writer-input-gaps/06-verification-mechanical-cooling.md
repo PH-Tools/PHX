@@ -41,7 +41,7 @@ on a building with a slab, silently, and it is what surfaced this item.
 `Verification!N30` means "this building is actively cooled to the summer
 setpoint" — a boundary-condition statement, next to the setpoints on the sheet.
 It is *correlated* with `mech_systems.cooling_devices` being non-empty, but not
-equal to it: BLDGTYP's `linde_home` reference workbook (curated in PHPP by
+equal to it: a single-family reference workbook (curated in PHPP by
 hand) has `N30 = "x"` and its HBJSON has **no** PHX cooling device. Deriving
 would silently flip that building. It needs an explicit, authored flag.
 
@@ -88,7 +88,7 @@ see below).
 - **OpenPH** hardcodes `OpPhPHPP.active_cooling_on = True` ("To Do: Get from
   Model"). Once the flag exists it reads it from
   `variant.phius_cert.ph_building_data.setpoints.mechanical_cooling`, and its
-  committed reference HBJSONs (`linde_home`, `adelphi`, `native_reference`)
+  committed reference HBJSONs (a single-family home, a townhouse, `native_reference`)
   need the flag set `True` to keep matching their `N30 = "x"` workbooks.
   Tracked in `openph-workspace/planning/features/ground-degree-hours-alignment/`
   (decision D2 follow-up).

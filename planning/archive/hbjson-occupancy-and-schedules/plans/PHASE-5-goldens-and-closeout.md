@@ -47,8 +47,8 @@ coupled and the change needs re-scoping.
 
 ## Step 3 — WUFI-XML round-trip (R14)
 
-`from_WUFI_XML` → PHX → `to_WUFI_XML` on `tests/reference_files/from_WUFI/wufi_xml/_ridgeway.xml`
-and `_la_mora.xml`. These are real 206-space and 4-space residential models saved by WUFI itself.
+`from_WUFI_XML` → PHX → `to_WUFI_XML` on `tests/reference_files/from_WUFI/wufi_xml/_multifamily_midrise.xml`
+and `_multifamily_lowrise.xml`. These are real 206-space and 4-space residential models saved by WUFI itself.
 
 `from_WUFI_XML/phx_schemas.py:1392` already sets `peak_occupancy` on import, so their
 `NumberOccupants=0.0` should round-trip unchanged. If it does not, the import and export paths
@@ -58,7 +58,7 @@ now disagree about the field.
 
 ## Step 4 — real-project validation
 
-Re-export `2616 {IA} 39 15th St` and confirm end to end:
+Re-export the reported office project and confirm end to end:
 
 ```
 -FLOOR_01_default_space   peak_occ=  15.04
@@ -90,8 +90,8 @@ pattern — this is the exact screen that reported `Occupant quantity = 0` and s
 `docs/dev/exporter-patterns.md`: the PH-style / HB-style schedule fallback pattern, if it
 generalizes beyond these three schedule types.
 
-> **Restate the reasoning, do not just link.** When this packet is archived,
-> `phius-correspondance-background/` goes with it. The public docs must carry the *why* for the
+> **Restate the reasoning, do not just link.** The Phius email exchange is private and is
+> not in the repository. The public docs must carry the *why* for the
 > EFLH convention on their own — it is the least obvious decision in the whole change and the
 > one most likely to be "corrected" by a future contributor.
 
@@ -128,7 +128,7 @@ bug unwritable. Suggested, not scheduled.
 2. Delete `scenario_harness.py` and `scenario_harness_sfh.py`. They were planning prototypes;
    their logic now lives in the layer-1 and layer-3 tests.
 3. Decide what to keep: `HBJSON/` and `grasshopper-model/` are the reason the gate is testable
-   at all, and `phius-correspondance-background/` is the sole record of the EFLH protocol.
+   at all, and the private Phius email exchange is the sole record of the EFLH protocol.
    Consider promoting all three somewhere durable rather than archiving them out of sight.
 4. Move the folder to `planning/archive/hbjson-occupancy-and-schedules/`.
 5. Add a row to `planning/archive/README.md`.
@@ -141,7 +141,7 @@ bug unwritable. Suggested, not scheduled.
 - [x] Reference files re-recorded; every changed field explained by the Step 1 table
 - [x] Zone-level channel fields unchanged in every fixture
 - [x] `tests/test_xl_replay/` byte-identical; `test_to_PPP` green
-- [x] Round-trip stable on `_ridgeway` / `_la_mora`
+- [x] Round-trip stable on `_multifamily_midrise` / `_multifamily_lowrise`
 - [x] Real project exports 82.31 occupants and reads correctly in METr (or WUFI, if METr is
       blocked by the foundations issue)
 - [x] `python -m pytest tests/` fully green

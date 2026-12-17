@@ -8,7 +8,7 @@ caused PHX models built from HBJSON to export **zero per-space occupants** and a
 (`0-24 h`, `365 d`, relative factor `0.0`, lighting full-load hours `8760`) to WUFI-Passive XML
 and METr JSON. The fourth is an unrelated pre-existing bug found in the same function.
 
-Found while investigating a NON-RESIDENTIAL office project (`2616 {IA} 39 15th St`) that
+Found while investigating a NON-RESIDENTIAL office project that
 exported `Occupant quantity = 0` for all five utilization zones in METr.
 
 | # | Defect | State | Real-project exposure |
@@ -28,10 +28,10 @@ exported `Occupant quantity = 0` for all five utilization zones in METr.
    context, exact edits, guardrails, tests, verification commands, definition of done, and
    commit message. This is the handoff surface; `PLAN.md` is the overview it expands.
 
-Background: [`phius-correspondance-background/`](phius-correspondance-background/) holds the
-Sep-Oct 2021 email thread with Al Mitchell (Phius) that defines the utilization-pattern and EFLH
-protocol — the sole authority for Defects 2 and 3. **Read order is 01 → 03 → 02**; the filenames
-do not sort chronologically.
+Background: a Sep-Oct 2021 email exchange with Phius staff defines the utilization-pattern and
+EFLH protocol, the sole authority for Defects 2 and 3. It is private correspondence and is kept
+outside the repository; `plans/PHASE-3-schedule-hb-fallback.md` and
+`plans/PHASE-4-lighting-eflh.md` summarize what it settled.
 
 ## The rule, in one line
 

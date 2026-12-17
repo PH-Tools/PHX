@@ -27,7 +27,7 @@ may not be reachable; some data does not survive the write.
 | `tests/test_from_WUFI/test_project/test_space_list_reconciliation.py` | new — five tests covering 2a–2e |
 | `tests/test_from_WUFI/test_patterns/test_new_xml_util_patterns_occupancy.py` | new — every Space's occupancy-schedule ID is a member of the project collection |
 
-Not yet committed. Also regenerated: `tests/reference_files/from_WUFI/wufi_xml/{School,_la_mora,_ridgeway}.xml`.
+Not yet committed. Also regenerated: `tests/reference_files/from_WUFI/wufi_xml/{School,_multifamily_lowrise,_multifamily_midrise}.xml`.
 These **are** test inputs (`test_from_WUFI/test_project/test_occupancy_roundtrip.py` reads them),
 and the committed copies are stale from PR #77 — they still carry the item-1 dangling references
 and pre-identity-refactor geometry IDs. The suite passes either way; regenerating leaves the

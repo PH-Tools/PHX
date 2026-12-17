@@ -24,7 +24,7 @@ assembly, and within each block column `L` carries:
 - every **material layer** name of that assembly, on the rows below — whose `Q`
   cells are **empty**.
 
-Verified against `openph-workspace/sample_files/linde_home/linde_home_260702.xlsx`
+Verified against a single-family reference workbook in the OpenPH sample files
 (a real exported project):
 
 | Row | `L` | `Q` |

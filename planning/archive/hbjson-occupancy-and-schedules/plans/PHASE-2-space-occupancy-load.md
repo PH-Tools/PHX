@@ -3,7 +3,7 @@
 **Status:** Complete — 44 focused tests, the 82.31-person real-project check, residential
 field-level comparisons, Excel replay, and the 837-test full gate pass.
 
-**This phase resolves the reported symptom.** After it, `2616 {IA} 39 15th St` exports 82.3
+**This phase resolves the reported symptom.** After it, the reported office project exports 82.3
 occupants instead of 0.
 
 **Depends on:** Phase 0 (same function), Phase 1 (the tests that verify this).

@@ -73,7 +73,7 @@ The bug is visible in the sandbox output committed at PR #77, well before projec
 identities existed:
 
 ```
-tests/reference_files/from_WUFI/wufi_xml/_la_mora.xml  @ 4933ba6
+tests/reference_files/from_WUFI/wufi_xml/_multifamily_lowrise.xml  @ 4933ba6
   <UtilizationPatternsPH count="0"/>
   ...
   LoadPerson 'ERU1 (M701 schedule)' → IdentNrUtilizationPattern 7
@@ -110,7 +110,7 @@ School.xml round-trip, after:
 
 - `tests/test_from_WUFI/test_patterns/test_new_xml_util_patterns_occupancy.py::test_spaces_without_person_loads_reference_a_real_occupancy_pattern` — asserts every Space's occupancy-schedule ID is a member of the project collection. Confirmed **fails** on the pre-fix code, passes after.
 - `python -m pytest tests/` → 972 passed, 3 skipped.
-- All three `_testing_WUFI_to_PHX.py` fixtures (`School`, `_la_mora`, `_ridgeway`) round-trip clean.
+- All three `_testing_WUFI_to_PHX.py` fixtures (`School`, `_multifamily_lowrise`, `_multifamily_midrise`) round-trip clean.
 
 ---
 

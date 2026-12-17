@@ -334,10 +334,10 @@ unless noted:
 | `tv`, `ntv`, `nr`, `view`, `uuid`, `jobNr`, `vFE`, `vBE` … | UI tree and session state |
 | `HVAC…distrib.lVentDuct[].id` | Renumbered from 1 |
 | `lZone[].desCondZ.TRedUD` | Moved up to `lZone[].TRedUD` |
-| `lAssembly[]` | Recomputes `tRes` and adds `U` and `partRes`. The 6.99 → 7.86 gap on Elizabeth St was the missing stud subdivision: METr was computing all-insulation. With the mix written (fixed 2026-10-24), the Exterior-Wall reads `tRes6946` 6.93 / `tRes` 7.86, i.e. R-39.38 inhomogeneous / R-44.66 homogeneous in IP. WUFI shows R-38.38 / R-43.69 for the same wall; that offset of about 1 in both values is METr vs WUFI and not yet explained |
-| `lWindow[]` | Rounds `Uw`/`frF`. **Recomputes `Ufr`** (ours 1.578 → 2.396 on Elizabeth St; see §5) |
+| `lAssembly[]` | Recomputes `tRes` and adds `U` and `partRes`. The 6.99 → 7.86 gap on the reference case (§5) was the missing stud subdivision: METr was computing all-insulation. With the mix written (fixed 2026-10-24), the Exterior-Wall reads `tRes6946` 6.93 / `tRes` 7.86, i.e. R-39.38 inhomogeneous / R-44.66 homogeneous in IP. WUFI shows R-38.38 / R-43.69 for the same wall; that offset of about 1 in both values is METr vs WUFI and not yet explained |
+| `lWindow[]` | Rounds `Uw`/`frF`. **Recomputes `Ufr`** (ours 1.578 → 2.396 on the reference case; see §5) |
 
-## 3a. Internal loads (confirmed 2026-11-04, Rye Nature Center)
+## 3a. Internal loads (confirmed 2026-11-04 on a nature center model)
 
 - **`relAbs` is relative absence** (DIN V 18599-10, 0 = permanently occupied), not utilization.
   Measured: People gains = Σ `nOcc` × (1 − `relAbs`) × 100 W. PHX writes `1 − utilization`.
@@ -347,7 +347,7 @@ unless noted:
   There is no Home Devices tab, so `lHomeDev` may not count on a non-res case (unverified).
 - **`lProces[]` row keys** (from a METr-saved file): `n`, `totEnUse`, `quantity`, `inclSETot`,
   `incrSEA`, `inTEnv`, `powROpt`, `aUHOpt`, `Com`. PHX writes `totEnUse` in kWh/yr, as for
-  WUFI `TotalEnergyUse unit="kWh/a"`. **Confirmed kWh** (Rye run, 2026-11-04): 4,011 kWh of
+  WUFI `TotalEnergyUse unit="kWh/a"`. **Confirmed kWh** (nature center run, 2026-11-04): 4,011 kWh of
   rows raised site energy by exactly 4,011 kWh/a and `IHG_Total` by 458 W (no separate
   `IHG_Process` key). The IP UI labels the column kBtu/yr but shows the raw kWh value unconverted.
 
@@ -363,35 +363,30 @@ correctly.
 
 | Where | Literal | Model has | Status |
 |---|---|---|---|
-| `_component_surface_defaults` | `tAbsC -2`, `absEC 0.4`, `emisEC 0.9` | `assembly.exterior_solar_absorptance` / `exterior_thermal_emissivity` (WUFI writes them when not the PHPP defaults 0.6 / 0.9) | **Fixed 2026-10-24.** METr's own defaults are 0.4 / 0.9 (`def.absEC` help text), so the writer keeps them at the PHPP defaults and overrides only when the assembly differs, the same rule as the WUFI writer. Elizabeth St: 4 components now at 0.7 |
+| `_component_surface_defaults` | `tAbsC -2`, `absEC 0.4`, `emisEC 0.9` | `assembly.exterior_solar_absorptance` / `exterior_thermal_emissivity` (WUFI writes them when not the PHPP defaults 0.6 / 0.9) | **Fixed 2026-10-24.** METr's own defaults are 0.4 / 0.9 (`def.absEC` help text), so the writer keeps them at the PHPP defaults and overrides only when the assembly differs, the same rule as the WUFI writer. Reference case (§5): 4 components now at 0.7 |
 | `_PhxZone` / `_zone_design_conditions` | `tAttZ 0`, `TRedUD 1.0` | `attached_zone_type`, `attached_zone_reduction_factor` | Gap. Only matters for attached zones |
-| `_PhxZone` | `grossVolZ.sel 7`, `netVolZ.sel 6`, `flAreaZ.sel 6` | `volume_gross_mode`, `volume_net_mode`, `weighted_floor_area_mode` | Gap. Matches Elizabeth St's modes by luck |
+| `_PhxZone` | `grossVolZ.sel 7`, `netVolZ.sel 6`, `flAreaZ.sel 6` | `volume_gross_mode`, `volume_net_mode`, `weighted_floor_area_mode` | Gap. Matches the reference case's modes by luck |
 | `_PhxZone` | `shCapZ.iV 0` (always `val[0]` = 60 Wh/m²K) with `sel` from the model | `specific_heat_capacity`, `specific_heat_capacity_wh_m2k` | Suspect for mixed/heavy or user-defined capacity; not tested |
 | `_PhxElectricalDevice` | `refED` 7 / 6 (dishwasher / washer) | `reference_energy_norm` | OK in the Phius scope (§2); the dryer `refED`/`rDamp` follow `dryer_type` |
 | `_PhxElectricalDevice` and ~26 other sites | `<value> or NaN` | a `float | None` field | **Wrong for 0.0.** The gas dryer's `GasCon` 0.0 became `NaN`, and METr's data check reported "Gas consumption: No data or invalid format" (fixed 2026-10-24, [#160](https://github.com/PH-Tools/PHX/issues/160) stage 5). Washer `utilFact`, lighting `fHEff`, heat-pump COPs, PV and tank fields use the same idiom and are unchecked |
 | Components | `inclC 90`, `azimN 180`, `orient 1` | polygon geometry | Probably recomputed from `lPoly` (METr fills polygon `azimN`); not verified |
 | Apertures, foundations, DHW recirculation | type defaults | | OK: overridden from the model per type |
 
-## 5. Reference case: 2626 Elizabeth St
+## 5. Reference case: a multifamily apartment building
 
-- METr JSON: `~/Dropbox/bldgtyp/2626 Elizabeth St/15_METr/Elizabeth_St_Apartments_261024.json`
-- Matching WUFI-Passive XML of the same model: `…/13_WUFI/Elizabeth_St_Apartments_261024.xml`
-- Source HBJSON: `…/14_HBJSON/Elizabeth_St_Apartments_261024.hbjson`. To reproduce Ed's export
-  from the CLI, pass the merge flags (positional, after the output dir: `group_components`,
-  `merge_faces`, `merge_spaces_by_erv`, `merge_exhaust_vent_devices`):
+- One project model, exported 2026-10-24 as METr JSON, WUFI-Passive XML and HBJSON. The files are
+  client material and stay outside the repository.
+- To reproduce the export from the CLI, pass the merge flags (positional, after the output dir:
+  `group_components`, `merge_faces`, `merge_spaces_by_erv`, `merge_exhaust_vent_devices`):
   `.venv/bin/python PHX/hbjson_to_metr_json.py <hbjson> <name> <out_dir> True True True False`.
   The defaults (no ERV merge) give 17 rooms instead of 1 and a different polygon set, which
   buries the real change in a diff.
 - 1 variant, 1 zone, 6 assemblies, 22 materials, 1 window type, 63 components, 764 polygons.
-- METr results after the shading calc (2026-10-24, IP): heating demand 9.52 kBtu/ft²yr,
-  cooling demand 3.02, heating load 7.04 Btu/hr ft², cooling load 1.48, source energy
-  2084 kWh/person yr, site energy 11.48 kBtu/ft²yr.
-- After the fridge Day/Year fix: heating 8.63, cooling 3.64. After the mixed-layer fix as
-  well: heating 9.4 kBtu/ft²yr, heating load 7.3 Btu/hr ft², cooling load 1.65. After the
-  exterior absorptance fix (0.4 → 0.7 on 4 components): heating 9.12, cooling 3.79,
-  heating load 7.34, cooling load 1.74.
-- Warnings: DHW distribution missing inputs, fresh-air supply 1365.9 cfm vs 1161 cfm required,
-  overheating 32 %, ACH50 0.85.
+- Effect of each fix on METr's results (IP, after the shading calc): the fridge Day/Year fix
+  lowered heating demand and raised cooling demand (about 0.9 and 0.6 kBtu/ft²yr); the
+  mixed-layer fix raised heating demand by about 0.8 kBtu/ft²yr; the exterior absorptance fix
+  (0.4 → 0.7 on 4 components) lowered heating demand and raised cooling demand by about
+  0.3 and 0.15 kBtu/ft²yr.
 - Window `Passive_House`: PHX writes `Ufr = Uw = 1.578` to **both** METr and WUFI (WUFI
   `U_Value_Frame` = `U_Value`, with per-edge `Frame_U_*` = 1.3). So the value comes from the
   PHX model, not the METr writer. Not yet checked whether METr's 2.396 is right.

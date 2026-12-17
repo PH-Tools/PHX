@@ -53,7 +53,7 @@ test fixture therefore adds one full-floor PH Space per Room so Phase 2 can prod
 the planned `NumberOccupants 0.0 -> nonzero` delta.
 
 Source of the report: METr showed `Occupant quantity = 0` on all five utilization zones of a
-NON-RESIDENTIAL office project (`2616 {IA} 39 15th St`).
+NON-RESIDENTIAL office project.
 
 ## Confirmed defects
 
@@ -97,7 +97,7 @@ mapping is correct; no change. Settled by the Phius standards library (an open o
 a public restroom at `0.1`) — the reverse reading is absurd.
 
 > **Reversed 2026-11-04.** `RelativeAbsenteeism` / METr `relAbs` is *absence* (DIN V 18599-10:
-> 0 = permanently occupied). Measured in METr on a non-res model (Rye Nature Center): with
+> 0 = permanently occupied). Measured in METr on a non-res model (a nature center): with
 > `relAbs` = utilization 0.065/0.089/0.206 the IHG page shows People 31,394 Btu/hr = exactly
 > 92.0 persons × 100 W = Σ nOcc × (1 − relAbs). The library values above are the PHPP 10
 > *relative presence* complements of the DIN/PHPP 9 absenteeism table (office 0.3 → 0.7, WC
@@ -120,9 +120,9 @@ reason to gate by building category. Golden fields change; residential WUFI resu
 
 - The nine targeted WUFI XML and METr JSON goldens match fresh exporter output field-by-field;
   protected zone-level occupant and bedroom fields remain unchanged.
-- The real 39 15th St export retains 15.04 / 13.91 / 29.25 / 22.23 / 1.88 occupants by Space,
+- The real office project export retains 15.04 / 13.91 / 29.25 / 22.23 / 1.88 occupants by Space,
   82.31 total, `RelativeAbsenteeism=0.286712`, and lighting EFLH of 3009.5.
-- Raw WUFI XML round trips retain `_ridgeway` 206 Space loads / 1 zone value and `_la_mora`
+- Raw WUFI XML round trips retain `_multifamily_midrise` 206 Space loads / 1 zone value and `_multifamily_lowrise`
   4 Space loads / 6 zone values. The desktop METr application was unavailable and the Parallels
   WUFI launch timed out, so the approved raw WUFI XML fallback supplied the final validation.
 
@@ -180,10 +180,9 @@ unit test (PLAN layer 2, invariant 2) rather than another export.
 3. **Test-drift risk.** PHX cannot import `honeybee_grasshopper_ph` (Rhino `System` bindings), so
    fast tests reconstruct post-*Set Occupancy* state rather than producing it. Mitigated by the
    six committed real models (test layer 3).
-4. **The Phius email thread is filed** in `phius-correspondance-background/` and is the sole
-   authority for Defects 2 and 3. **Read order is 01 → 03 → 02** — the filenames do not sort
-   chronologically (Sep 24 → Sep 28 → Oct 7). Phase 4 rests entirely on the Oct 7 line,
-   *"the EFLH overrides the lighting"*.
+4. **The 2021 Phius email exchange** (kept privately, outside the repository) is the sole
+   authority for Defects 2 and 3. Phase 4 rests entirely on its Oct 7 reply: the lighting full
+   load hours (EFLH) override the lighting pattern.
 5. **Explicit `0` destroys HB-side occupancy.** Running *Set Occupancy* with `0` also zeroes
    `people_per_area`, so the room loses its E+ people load. Pre-existing upstream behavior; it is
    *why* the fallback is safe for the hallway/retail cases, but it is a modeling wart.
@@ -193,12 +192,12 @@ unit test (PLAN layer 2, invariant 2) rather than another export.
    material deserialization — old files against the current package. Unrelated; means those
    models cannot be re-exported without a re-save.
 8. **Evidence that residential per-space occupancy stays zero is WUFI's own output.**
-   `_ridgeway.xml` (206 spaces) and `_la_mora.xml` carry `NumberOccupants=0.0` throughout while
+   `_multifamily_midrise.xml` (206 spaces) and `_multifamily_lowrise.xml` carry `NumberOccupants=0.0` throughout while
    `OccupantQuantityUserDef` is 191 / 123. Inference from saved files, not documentation.
 9. **`School.xml` is not usable as a non-residential reference** — `BuildingCategory=2`, but both
    `LoadPerson` entries carry `NumberOccupants=0.0` *and* `FloorAreaUtilizationZone=0.0`. A stub.
 10. **WUFI discards all-zero `LoadsPersonsPH` / `LoadsLightingsPH` blocks on re-save.** Observed
-    on the superseded case-03 round-trip. `_ridgeway.xml` keeps its 206 zero-occupant entries
+    on the superseded case-03 round-trip. `_multifamily_midrise.xml` keeps its 206 zero-occupant entries
     because they carry real `FloorAreaUtilizationZone` values and pattern references. Once
     Defect 1 lands and occupants are nonzero, these sections will start surviving the round-trip
     on models where they currently vanish — a change in WUFI's saved file, not only in ours.

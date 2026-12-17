@@ -45,7 +45,15 @@ Full context index: `context/README.md`. (The rich dev/reference deep-dives live
 3. **Some code is deliberately non-idiomatic.** PascalCase in `xml_schemas.py` / `xml_writables.py` mirrors the WUFI XML / C# structure — keep it. `PHX/run.py` is a Python-2.7 Grasshopper shim, excluded from formatting.
 4. **The PHPP write path has a golden-state invariant.** `tests/test_xl_replay/` record/replays exact cell writes; any change to *how* cells are written must reproduce the recorded golden state (re-record via `scripts/perf/record_replay_fixture.py` only when the output legitimately changes).
 5. **Docs are an autodoc spoke.** New/renamed public API → update `docs/nav.yml` + docstrings in the `ph-docs` format (`docs/.instructions.md`). Never restructure `docs/`.
-6. **Verify before closeout:** `python -m pytest tests/`.
+6. **Every tracked file is public.** No client or project names, project numbers, street addresses,
+   owners, personal home or Dropbox paths, personal email addresses, or results that describe a real
+   project, in code, tests, fixtures (including the name, address and contact fields inside WUFI XML,
+   METr JSON and HBJSON), docs, planning, commits, PRs or issues. Name a case by what it is ("a 10-story
+   multifamily model"). Fixtures are synthetic, or real models with every identifying field blanked. Real
+   files go in the gitignored `_private/` folder, listed in its `MANIFEST.md`; tests that need them skip
+   when it is absent. CI runs `.github/scripts/check_public_files.py`; install the hook once with
+   `git config core.hooksPath .githooks`. Detail: `CONTRIBUTING.md`, "Public repository".
+7. **Verify before closeout:** `python -m pytest tests/`.
 
 ## Ecosystem
 

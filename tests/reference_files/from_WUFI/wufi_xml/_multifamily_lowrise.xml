@@ -16,27 +16,27 @@
 			<Minutes>0</Minutes>
 		</Date_Project>
 		<WhiteBackgroundPictureBuilding>true</WhiteBackgroundPictureBuilding>
-		<Customer_Name>Municipal Housing Authority of Yonkers</Customer_Name>
-		<Customer_Street>1511 Central Park Ave</Customer_Street>
-		<Customer_Locality>Yonkers, NY</Customer_Locality>
-		<Customer_PostalCode>10710</Customer_PostalCode>
-		<Customer_Tel>914-793-8400</Customer_Tel>
+		<Customer_Name/>
+		<Customer_Street/>
+		<Customer_Locality/>
+		<Customer_PostalCode/>
+		<Customer_Tel/>
 		<Customer_Email/>
-		<Building_Name>La Mora Senior Living </Building_Name>
-		<Building_Street>23 Mulberry Street</Building_Street>
-		<Building_Locality>Yonkers, NY</Building_Locality>
-		<Building_PostalCode>10701</Building_PostalCode>
-		<Owner_Name>Municipal Housing Authority of Yonkers</Owner_Name>
-		<Owner_Street>1511 Central Park Ave</Owner_Street>
-		<Owner_Locality>Yonkers, NY</Owner_Locality>
-		<Owner_PostalCode>10710</Owner_PostalCode>
-		<Responsible_Name>John Loercher, Northeast Projects LLC (CPHC 2093)</Responsible_Name>
-		<Responsible_Street>76 Albany Turnpike</Responsible_Street>
-		<Responsible_Locality>Old Chatham, NY</Responsible_Locality>
-		<Responsible_PostalCode>12136</Responsible_PostalCode>
-		<Responsible_Tel>518-227-0732</Responsible_Tel>
-		<Responsible_LicenseNr>John@ne-projects.com</Responsible_LicenseNr>
-		<Responsible_Email>2093</Responsible_Email>
+		<Building_Name/>
+		<Building_Street/>
+		<Building_Locality/>
+		<Building_PostalCode/>
+		<Owner_Name/>
+		<Owner_Street/>
+		<Owner_Locality/>
+		<Owner_PostalCode/>
+		<Responsible_Name/>
+		<Responsible_Street/>
+		<Responsible_Locality/>
+		<Responsible_PostalCode/>
+		<Responsible_Tel/>
+		<Responsible_LicenseNr/>
+		<Responsible_Email/>
 	</ProjectData>
 	<UtilisationPatternsVentilation count="1">
 		<UtilizationPatternVent index="0">
@@ -62072,7 +62072,7 @@
 	<Assemblies count="14">
 		<Assembly index="0">
 			<IdentNr>2</IdentNr>
-			<Name>LaMora_Slab_4in EPS_6&quot; conc</Name>
+			<Name>MF_Slab_4in EPS_6&quot; conc</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="2">
@@ -62123,7 +62123,7 @@
 		</Assembly>
 		<Assembly index="1">
 			<IdentNr>5</IdentNr>
-			<Name>LaMora_Roof_ModBit_5in avg polyiso_Sheathing_fiberglass batt (9.25&quot;) in 11.25&quot; truss</Name>
+			<Name>MF_Roof_ModBit_5in avg polyiso_Sheathing_fiberglass batt (9.25&quot;) in 11.25&quot; truss</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="3">
@@ -62256,7 +62256,7 @@
 		</Assembly>
 		<Assembly index="2">
 			<IdentNr>6</IdentNr>
-			<Name>LaMora_Cantilever floor_R9 ZIP_1/2in GWB_9.5in CCSPF_3/4&quot; PWD</Name>
+			<Name>MF_Cantilever floor_R9 ZIP_1/2in GWB_9.5in CCSPF_3/4&quot; PWD</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="5">
@@ -62402,7 +62402,7 @@
 		</Assembly>
 		<Assembly index="3">
 			<IdentNr>8</IdentNr>
-			<Name>LaMora_Insulated floor_14in insulated joists_plywood_flooring</Name>
+			<Name>MF_Insulated floor_14in insulated joists_plywood_flooring</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="3">
@@ -62506,7 +62506,7 @@
 		</Assembly>
 		<Assembly index="4">
 			<IdentNr>9</IdentNr>
-			<Name>LaMora_Foundation Wall_12in conc_2in EPS</Name>
+			<Name>MF_Foundation Wall_12in conc_2in EPS</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="2">
@@ -62557,7 +62557,7 @@
 		</Assembly>
 		<Assembly index="5">
 			<IdentNr>13</IdentNr>
-			<Name>LaMora_EW-1_R9 Zip-R_Gypsum_2x6 w/ fiberglass batt_Gypsum</Name>
+			<Name>MF_EW-1_R9 Zip-R_Gypsum_2x6 w/ fiberglass batt_Gypsum</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="6">
@@ -62753,7 +62753,7 @@
 		</Assembly>
 		<Assembly index="6">
 			<IdentNr>15</IdentNr>
-			<Name>LaMora_Roof 2_5in avg polyiso_Sheathing_9.25in framing w /fiberglass batt</Name>
+			<Name>MF_Roof 2_5in avg polyiso_Sheathing_9.25in framing w /fiberglass batt</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="4">
@@ -62907,7 +62907,7 @@
 		</Assembly>
 		<Assembly index="7">
 			<IdentNr>4</IdentNr>
-			<Name>LaMora_EW-2_R9 Zip-R_Gypsum_2x4 w/ fiberglass batt_Gypsum</Name>
+			<Name>MF_EW-2_R9 Zip-R_Gypsum_2x4 w/ fiberglass batt_Gypsum</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="6">
@@ -63133,7 +63133,7 @@
 		</Assembly>
 		<Assembly index="9">
 			<IdentNr>3</IdentNr>
-			<Name>LaMora_Slab_Uninsulated_6&quot; conc</Name>
+			<Name>MF_Slab_Uninsulated_6&quot; conc</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="1">
@@ -63163,7 +63163,7 @@
 		</Assembly>
 		<Assembly index="10">
 			<IdentNr>7</IdentNr>
-			<Name>LaMora_Insulated floor_9.25in cavity w/ 3in CCSPF and min wool</Name>
+			<Name>MF_Insulated floor_9.25in cavity w/ 3in CCSPF and min wool</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="4">
@@ -63349,7 +63349,7 @@
 		</Assembly>
 		<Assembly index="12">
 			<IdentNr>11</IdentNr>
-			<Name>LaMora_EW-5_.5in OSB_4in EPS_CMU</Name>
+			<Name>MF_EW-5_.5in OSB_4in EPS_CMU</Name>
 			<Order_Layers>2</Order_Layers>
 			<Grid_Kind>2</Grid_Kind>
 			<Layers count="3">
@@ -63453,7 +63453,7 @@
 	<WindowTypes count="5">
 		<WindowType index="0">
 			<IdentNr>9</IdentNr>
-			<Name>LaMora_YKK_YES 45 XT</Name>
+			<Name>MF_YKK_YES 45 XT</Name>
 			<Uw_Detailed>true</Uw_Detailed>
 			<GlazingFrameDetailed>false</GlazingFrameDetailed>
 			<FrameFactor>0.75</FrameFactor>
@@ -63482,7 +63482,7 @@
 		</WindowType>
 		<WindowType index="1">
 			<IdentNr>10</IdentNr>
-			<Name>LaMora_YKK_YES 45 XT_spandrel</Name>
+			<Name>MF_YKK_YES 45 XT_spandrel</Name>
 			<Uw_Detailed>true</Uw_Detailed>
 			<GlazingFrameDetailed>false</GlazingFrameDetailed>
 			<FrameFactor>0.75</FrameFactor>
@@ -63511,7 +63511,7 @@
 		</WindowType>
 		<WindowType index="2">
 			<IdentNr>11</IdentNr>
-			<Name>LaMora_YKK_YES 35 XT_medium entrance</Name>
+			<Name>MF_YKK_YES 35 XT_medium entrance</Name>
 			<Uw_Detailed>true</Uw_Detailed>
 			<GlazingFrameDetailed>false</GlazingFrameDetailed>
 			<FrameFactor>0.75</FrameFactor>

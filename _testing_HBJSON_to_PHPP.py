@@ -18,9 +18,7 @@ sys.argv = sys.argv[1:]
 # --- Input file Path; optionally provided as first argument
 # -------------------------------------------------------------------------
 if len(sys.argv) < 1:
-    SOURCE_FILE = pathlib.Path(
-        "/Users/em/Dropbox/bldgtyp-00/00_PH_Tools/PHX/sample/hbjson/LEVINE_240106.hbjson"
-    ).resolve()
+    SOURCE_FILE = pathlib.Path("sample", "hbjson", "model.hbjson").resolve()
 else:
     SOURCE_FILE = pathlib.Path(str(sys.argv[0])).resolve()
 

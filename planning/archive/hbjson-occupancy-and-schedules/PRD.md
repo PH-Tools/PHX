@@ -5,7 +5,7 @@
 
 ## Problem
 
-A NON-RESIDENTIAL office project (`2616 {IA} 39 15th St`, 5 floors, 1,456.6 m² iCFA)
+A NON-RESIDENTIAL office project (5 floors, 1,456.6 m² iCFA)
 exported to METr JSON with `Occupant quantity = 0` on every one of its five utilization
 zones, and a single utilization pattern reading `Begin 0 / End 24 / 365 days / Relative
 absence 0`.
@@ -107,8 +107,8 @@ The bug manifests only when a room uses ACH-based ventilation **and** its Spaces
 `_v_sup`/`_v_eta` is set. Survey of all 56 project folders (37 readable):
 
 ```
-2531_Old_Ghost_Road     3/3 ACH-vent rooms   21/21 spaces w/ _v_sup   → not exposed
-2613 Ayers Home         6/6 ACH-vent rooms   22/22 spaces w/ _v_sup   → not exposed
+project A               3/3 ACH-vent rooms   21/21 spaces w/ _v_sup   → not exposed
+project B               6/6 ACH-vent rooms   22/22 spaces w/ _v_sup   → not exposed
 all others              0   ACH-vent rooms                            → not exposed
 
 PROJECTS EXPOSED: 0
@@ -204,7 +204,7 @@ running Set Dwelling / Set Occupancy. Separate issue; see "Adjacent bugs".)*
 
 | model | room fa | Σ space fa | ratio |
 |---|---|---|---|
-| 39 15th St | 1456.61 | 1456.61 | 1.000 |
+| Office project | 1456.61 | 1456.61 | 1.000 |
 | `Multi_Room_Complete` | 48.40 | 21.78 | **0.450** |
 
 - **Option A** — density × space area. A 24.2 m² room at 0.1 ppl/m² (2.42 occupants) with one
@@ -254,27 +254,18 @@ Three results at once: Defect 0 is fixed, the TODO is answered uniformly, and
 # Defects 2 and 3 — the Phius protocol, half-implemented
 
 These are **one protocol**, not two independent judgment calls. The authority is a
-September-October 2021 email thread between Ed May and Al Mitchell (Phius), subject
-*"PHIUS Non-Res Loads, Schedules ?"*, filed in
-[`phius-correspondance-background/`](phius-correspondance-background/).
+September-October 2021 email exchange with Phius staff on non-residential loads and
+schedules. It is private correspondence, kept outside this repository; what it settled:
 
-> **The filenames do not sort chronologically.** Read order is **01 → 03 → 02**:
->
-> | file | date | content |
-> |---|---|---|
-> | `PHIUS NonRes Loads Schedules - 01.pdf` | Sep 24, 2021 | Ed's opening proposal — separate OCC/LGHT/EQUIP patterns, and the `0/24/365` + annual-average-factor conversion |
-> | `PHIUS NonRes Loads Schedules - 03.pdf` | Sep 28, 2021 | Al's reply — simplify to one pattern + EFLH; the `Utilization hours per year` field circled in red |
-> | `PHIUS NonRes Loads Schedules - 02.pdf` | Oct 7, 2021 | Al's confirmation — *"the EFLH overrides the lighting"*; contains the full thread |
->
-> This is the only record of why the lighting pattern references the occupancy pattern rather
-> than having its own. Phase 4's entire justification rests on the Oct 7 line.
+| date | substance |
+|---|---|
+| Sep 24 | Proposal: separate occupancy, lighting and equipment patterns; start and end hours 0 and 24, 365 days, and the annual utilization factor computed from the OpenStudio hourly values, entered as the use factor |
+| Sep 28 | Phius: simplify to one pattern per space for occupancy, and use the **utilization full load hours (EFLH)** for the electrical and lighting loads |
+| Sep 29 | Agreed: build the occupancy pattern, and use the EFLH input for lighting and equipment |
+| Oct 7 | Phius: the **EFLH overrides the lighting** pattern |
 
-| date | who | substance |
-|---|---|---|
-| Sep 24 | Ed → Al | *"set the start / end to 0 and 24 respectively, and 365 days, then calc the annual util factor based on the OpenStudio hourly values, and input that as the use-factor"* |
-| Sep 28 | Al → Ed | *"one pattern for the space covering occupancy, and then use the **utilization full hours, EFLH in LEED speak**, to cover the electrical and lighting loads"* |
-| Sep 29 | Ed → Al | *"makes the occupancy schedule (Utilization Pattern) and then use that EFLH input for the lighting and equipment"* |
-| Oct 7 | Al → Ed | *"the **EFLH overrides the lighting**, which is to our advantage for simplicity"* |
+This is the only record of why the lighting pattern references the occupancy pattern rather
+than having its own. Phase 4's entire justification rests on the Oct 7 reply.
 
 That thread is what `xml_schemas.py:1863-1864` records. `RoomCategory` pointing at the
 occupancy pattern is correct and stays.
@@ -300,8 +291,8 @@ Recoverable values:
 
 | model | schedule | annual mean | implied EFLH |
 |---|---|---|---|
-| 39 15th St | `OfficeSmall BLDG_OCC_SCH` | 0.2867 | — |
-| 39 15th St | `OfficeSmall BLDG_LIGHT_SCH_2013` | 0.3436 | 3,010 |
+| Office project | `OfficeSmall BLDG_OCC_SCH` | 0.2867 | — |
+| Office project | `OfficeSmall BLDG_LIGHT_SCH_2013` | 0.3436 | 3,010 |
 | `Default_Model_Single_Zone` | `Generic Office Lighting` | 0.2917 | 2,555 |
 | `Multi_Room_Complete` | `hbph_sfh_Occupant_Presence` | 0.7208 | — |
 | `Multi_Room_Complete` | `hbph_sfh_Lighting` | 0.0417 | 365 |
@@ -323,7 +314,7 @@ non-res result. The Phius standards library PHX already ships settles it:
 As *absence*, an open office is 100% absent and a public restroom 90% occupied — absurd. As
 *utilization*, every row reads correctly. **PHX's existing mapping is right; no change.**
 
-Cross-check: `from_WUFI/wufi_xml/_ridgeway.xml` (WUFI-authored, 206 spaces) carries
+Cross-check: `from_WUFI/wufi_xml/_multifamily_midrise.xml` (WUFI-authored, 206 spaces) carries
 `7.5-16.5 / 1.0` and `11.2-12.8 / 1.0` — literally `Common Office` and `Central Restroom` from
 this library.
 
@@ -414,7 +405,7 @@ shape, awkward in Grasshopper, cheap as a synthetic unit test.
 |---|---|---|
 | R0 | ACH-based ventilation flow is not divided by 3600 twice | 0.5 ACH / 300 m³ → 150 m³/hr |
 | R0b | Σ Space ventilation flow == the HB-Room total | vs `hb_room_peak_ventilation_airflow_total()` |
-| R1 | Non-res Spaces export `people_per_area × space.floor_area` | 39 15th St → 15.04 / 13.91 / 29.25 / 22.23 / 1.88 (82.3) |
+| R1 | Non-res Spaces export `people_per_area × space.floor_area` | Office project → 15.04 / 13.91 / 29.25 / 22.23 / 1.88 (82.3) |
 | R2 | A Space whose dwelling group states explicit occupancy exports `0.0` | cases 03-06 |
 | R3 | A Space whose group states none derives from the HB load | cases 01, 02 |
 | R4 | The gate evaluates the **dwelling-group total**, not the room | cases 03, 05, 06 — where the answers differ |
@@ -427,7 +418,7 @@ shape, awkward in Grasshopper, cheap as a synthetic unit test.
 | R11 | PH-style → HB-style conversion preserves `annual_utilization_factor` | 0.313927 both ways |
 | R12 | `full_load_lighting_hours` == EFLH, clamped 0-8760 | boundary tests |
 | R13 | PHPP and PPP exports bit-identical | `test_xl_replay` unchanged; `test_to_PPP` green |
-| R14 | WUFI-XML round-trip stable | `_ridgeway` / `_la_mora` |
+| R14 | WUFI-XML round-trip stable | `_multifamily_midrise` / `_multifamily_lowrise` |
 | R15 | Channels A and B never both nonzero for one dwelling | invariant test over all fixtures |
 
 ---
@@ -501,7 +492,7 @@ rather than through the person load.
   category, no re-certification concern.
 - Golden XML/JSON fields will change; WUFI *results* for residential will not.
 - This establishes **safety**, not **efficacy**. That these fields matter on non-residential
-  models rests on the 2021 Phius protocol and on `_ridgeway.xml` carrying real varied values —
+  models rests on the 2021 Phius protocol and on `_multifamily_midrise.xml` carrying real varied values —
   not on this test.
 
 ### Limits of the test

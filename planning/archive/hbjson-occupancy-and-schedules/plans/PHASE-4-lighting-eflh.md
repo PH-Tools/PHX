@@ -30,13 +30,12 @@ Consumed at `to_WUFI_XML/xml_schemas.py:1881` (`<LightingFullLoadHours>`) and
 ## Why this is a plain bug, not a judgment call
 
 `LightingFullLoadHours` is **EFLH** — Equivalent Full Load Hours in LEED/COMNET terms — which is
-by definition `SUM(hourly load fraction)` over the year, i.e. `8760 x mean`. From the 2021 Phius
-thread (`../phius-correspondance-background/`, read order 01 → 03 → 02):
+by definition `SUM(hourly load fraction)` over the year, i.e. `8760 x mean`. From the 2021 email
+exchange with Phius staff (kept privately, outside the repository):
 
-> *"one pattern for the space covering occupancy, and then use the **utilization full hours,
-> EFLH in LEED speak**, to cover the electrical and lighting loads"* — Al Mitchell, Sep 28
->
-> *"the **EFLH overrides the lighting**, which is to our advantage for simplicity"* — Al, Oct 7
+- Sep 28: use one utilization pattern per space for occupancy, and the **utilization full load
+  hours (EFLH)** for the electrical and lighting loads.
+- Oct 7: the **EFLH overrides the lighting** pattern.
 
 Two consequences:
 
@@ -129,7 +128,7 @@ Expected values after Phases 3 + 4:
 
 | model | lighting schedule | mean | EFLH before | EFLH after |
 |---|---|---|---|---|
-| 39 15th St | `OfficeSmall BLDG_LIGHT_SCH_2013` | 0.3436 | 8760 | **3010** |
+| Office project | `OfficeSmall BLDG_LIGHT_SCH_2013` | 0.3436 | 8760 | **3010** |
 | `Default_Model_Single_Zone` | `Generic Office Lighting` | 0.2917 | 8760 | **2555** |
 | `Multi_Room_Complete` | `hbph_sfh_Lighting` | 0.0417 | 8760 | **365** |
 

@@ -180,5 +180,6 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Pholio / from_PHPP private fixtures (client workbooks, never committed)
+# Client files, real project models, correspondence and licensed workbooks; never committed.
+# Each _private/ folder keeps a MANIFEST.md saying what is there.
 _private/

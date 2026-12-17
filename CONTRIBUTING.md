@@ -68,6 +68,32 @@ of the workbook rather than retyping it, and remember there is a separate JSON p
 version and per unit system (`EN_10_6.json`, `EN_10_6IP.json`, `EN_10_4A.json`, …). Adding a
 value to only one of them is the usual way this goes wrong.
 
+### Public repository
+
+Every tracked file is public, and so are commits, pull requests and issues. Keep these out of all of
+them:
+
+- client, owner or project names, project numbers, and street addresses;
+- personal home-folder and Dropbox paths (write `~` or `<repo>` instead) and personal email addresses;
+- results or certification feedback that describe one real project.
+
+Name a case by what it is: "a 10-story multifamily project", "a single-family retrofit". Test
+fixtures are synthetic, or a real model with every name, address and contact field blanked (in
+WUFI XML: the `ProjectData` block, the Variant name and remarks, any embedded project image, and
+names built from the project's name). Real files (client models, certifier correspondence, PHPP
+workbooks) go in a `_private/` folder, which git ignores, with a `MANIFEST.md` saying what each
+file is; a test that needs one skips when it is absent.
+
+CI fails on a home path, a Dropbox path, or an email address that is not on the allow list in
+`.github/scripts/check_public_files.py`. Run the same check before each commit by installing the
+repository's hook once per clone:
+
+```
+git config core.hooksPath .githooks
+```
+
+The check cannot recognise a project name; reviewers flag those (`REVIEW.md`).
+
 ### Tests
 
 `python -m pytest tests/` before opening a PR. This repo runs a **100% coverage floor**
