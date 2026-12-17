@@ -81,6 +81,7 @@ def add_building_from_hb_room(
     _merge_spaces_by_erv: bool = False,
     _tolerance: float = 0.001,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
+    _source_hb_rooms: Sequence[room.Room] = (),
 ) -> None:
     """Create the  PHX-Building with all Components and Zones based on a Honeybee-Room.
 
@@ -116,6 +117,7 @@ def add_building_from_hb_room(
             _lighting_sched_collection=_lighting_sched_collection,
             _merge_spaces_by_erv=_merge_spaces_by_erv,
             _dwelling_occupancy=_dwelling_occupancy,
+            _source_hb_rooms=_source_hb_rooms,
         )
     )
     _variant.building.add_zones(create_building.create_attached_zones_from_hb_room(_hb_room))
@@ -1218,6 +1220,7 @@ def from_hb_room(
         _group_components=_group_components,
         _merge_spaces_by_erv=_merge_spaces_by_erv,
         _tolerance=_tolerance,
+        _source_hb_rooms=_source_hb_rooms,
     )
     # -- Ventilation-Exhaust Equip must come AFTER zones are instantiated, since these
     # -- devices are down at the zone level instead of up at the Variant level.

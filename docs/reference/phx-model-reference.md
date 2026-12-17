@@ -290,14 +290,17 @@ derived occupants from the other Rooms and double-count the same people. PHX dis
 Room's derived total among its Spaces by their share of total PH Space floor area, preserving
 the Room total even when the Spaces do not tile the Honeybee Room.
 
-A non-residential case states its Occupant Quantity on the Building Segment instead:
-honeybee-ph's `BldgSegment.average_occupants`, the 24-hour average (Phius 2024 Certification
-Guidebook 1.4.4.9), read into `PhxZone.average_occupants`. When it is set, `PhxZone.occupant_quantity`
-writes it, rounded half up, to `OccupantQuantityUserDef` and `loadsZ.nOcc` in place of
-`res_occupant_quantity`, and it touches neither channel above: each Room keeps its derived design
-occupancy and the people's internal gains. When it is not set, both writers take
-`res_occupant_quantity` truncated to a whole number, as before. WUFI-Passive holds the value as an
-integer.
+A Phius non-residential case derives its whole-building Occupant Quantity (the 24-hour
+annual average, Phius 2024 Certification Guidebook 1.4.4.9) directly from the source
+Rooms' Honeybee-Energy occupancy programs when `res_occupant_quantity` is 0.
+`from_HBJSON` sums `people_per_area * floor_area * annual_utilization_factor` across the
+Segment's pre-merge Rooms into `PhxZone.non_res_occupant_quantity`. When
+`res_occupant_quantity` is 0, `PhxZone.occupant_quantity` writes that derived average,
+rounded half up, to `OccupantQuantityUserDef` and `loadsZ.nOcc`, while each Space retains
+its peak design occupancy (`NumberOccupants` / `lPersZ[].nOcc`) for internal gains. When
+`res_occupant_quantity > 0` (residential cases or files read from WUFI-Passive XML), both
+writers take `res_occupant_quantity` truncated to a whole number, as before. WUFI-Passive
+holds the value as an integer.
 
 `PhxScheduleLighting.full_load_lighting_hours` is an equivalent-full-load-hours (EFLH) value:
 the schedule's annual operating-window hours multiplied by its relative utilization factor,
