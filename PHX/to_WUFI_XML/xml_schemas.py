@@ -4,6 +4,7 @@
 
 import logging
 import sys
+from dataclasses import dataclass
 from functools import reduce
 from typing import TypeVar
 
@@ -24,7 +25,7 @@ from PHX.model import (
     spaces,
 )
 from PHX.model.enums.foundations import FoundationType
-from PHX.model.enums.hvac import PhxHotWaterPipingInchDiameterType
+from PHX.model.enums.hvac import PhxHotWaterPipingInchDiameterType, PhxSummerBypassMode
 from PHX.model.hvac import _base, renewable_devices
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.schedules import occupancy, ventilation
@@ -108,7 +109,34 @@ def _PhxProject(_wufi_project: project.PhxProject) -> list[xml_writable]:
     ]
 
 
+@dataclass(frozen=True)
+class _VariantSystemsContext:
+    collections: list[hvac.PhxMechanicalSystemCollection]
+    no_summer_bypass: bool = True
+
+
+@dataclass(frozen=True)
+class _SystemCollectionContext:
+    collection: hvac.PhxMechanicalSystemCollection
+    no_summer_bypass: bool = True
+
+
+@dataclass(frozen=True)
+class _VentilatorExportContext:
+    device: hvac.PhxDeviceVentilator
+    no_summer_bypass: bool = True
+
+
+@dataclass(frozen=True)
+class _VentilatorParamsExportContext:
+    params: hvac.PhxDeviceVentilatorParams
+    no_summer_bypass: bool = True
+
+
 def _PhxVariant(_variant: project.PhxVariant) -> list[xml_writable]:
+    no_summer_bypass = (
+        _variant.phius_cert.ph_building_data.summer_ventilation.summer_bypass_mode == PhxSummerBypassMode.ALWAYS
+    )
     return [
         XML_Node("IdentNr", _variant.id_num),
         XML_Node("Name", _variant.name),
@@ -118,20 +146,30 @@ def _PhxVariant(_variant: project.PhxVariant) -> list[xml_writable]:
         XML_Object("Building", _variant.building),
         XML_Object("ClimateLocation", _variant.site),
         XML_Object("PassivehouseData", _variant.phius_cert),
-        XML_Object("HVAC", _variant._mech_collections, _schema_name="_Systems"),
+        XML_Object(
+            "HVAC",
+            _VariantSystemsContext(_variant._mech_collections, no_summer_bypass=no_summer_bypass),
+            _schema_name="_Systems",
+        ),
     ]
 
 
 def _Systems(
-    _collections: list[hvac.PhxMechanicalSystemCollection],
+    _systems_data: list[hvac.PhxMechanicalSystemCollection] | _VariantSystemsContext,
 ) -> list[xml_writable]:
+    if isinstance(_systems_data, _VariantSystemsContext):
+        _collections = _systems_data.collections
+        no_summer_bypass = _systems_data.no_summer_bypass
+    else:
+        _collections = _systems_data
+        no_summer_bypass = True
     return [
         XML_List(
             "Systems",
             [
                 XML_Object(
                     "System",
-                    collection,
+                    _SystemCollectionContext(collection, no_summer_bypass=no_summer_bypass),
                     "index",
                     i,
                     _schema_name="_PhxMechanicalSystemCollection",
@@ -984,7 +1022,13 @@ def _UtilizationPatternVent(
 # -- MECHANICAL DEVICES -------------------------------------------------------
 
 
-def _PhxDeviceVentilator(_d: hvac.PhxDeviceVentilator) -> list[xml_writable]:
+def _PhxDeviceVentilator(_d_or_ctx: hvac.PhxDeviceVentilator | _VentilatorExportContext) -> list[xml_writable]:
+    if isinstance(_d_or_ctx, _VentilatorExportContext):
+        _d = _d_or_ctx.device
+        no_summer_bypass = _d_or_ctx.no_summer_bypass
+    else:
+        _d = _d_or_ctx
+        no_summer_bypass = True
     return [
         XML_Node("Name", _d.display_name),
         XML_Node("IdentNr", _d.id_num),
@@ -1000,11 +1044,23 @@ def _PhxDeviceVentilator(_d: hvac.PhxDeviceVentilator) -> list[xml_writable]:
         XML_Node("IdentNr_OptionalClimate", -1),
         XML_Node("HeatRecovery", _d.params.sensible_heat_recovery),
         XML_Node("MoistureRecovery ", _d.params.latent_heat_recovery),
-        XML_Object("PH_Parameters", _d.params, _schema_name="_DeviceVentilatorPhParams"),
+        XML_Object(
+            "PH_Parameters",
+            _VentilatorParamsExportContext(_d.params, no_summer_bypass=no_summer_bypass),
+            _schema_name="_DeviceVentilatorPhParams",
+        ),
     ]
 
 
-def _DeviceVentilatorPhParams(_p: hvac.PhxDeviceVentilatorParams) -> list[xml_writable]:
+def _DeviceVentilatorPhParams(
+    _p_or_ctx: hvac.PhxDeviceVentilatorParams | _VentilatorParamsExportContext,
+) -> list[xml_writable]:
+    if isinstance(_p_or_ctx, _VentilatorParamsExportContext):
+        _p = _p_or_ctx.params
+        no_summer_bypass = _p_or_ctx.no_summer_bypass
+    else:
+        _p = _p_or_ctx
+        no_summer_bypass = True
     xml_items: list[xml_writable] = [
         XML_Node("Quantity", _p.quantity),
         XML_Node("HumidityRecoveryEfficiency", _p.latent_heat_recovery),
@@ -1013,7 +1069,7 @@ def _DeviceVentilatorPhParams(_p: hvac.PhxDeviceVentilatorParams) -> list[xml_wr
         XML_Node("FrostProtection", _p.frost_protection_reqd),
         XML_Node("TemperatureBelowDefrostUsed", int(_p.temperature_below_defrost_used)),
         XML_Node("InConditionedSpace", _p.in_conditioned_space),
-        XML_Node("NoSummerBypass", not _p.has_summer_bypass),
+        XML_Node("NoSummerBypass", no_summer_bypass),
         # XML_Node("VolumeFlowRateFrom", "unit","m³/h", _p.),
         # XML_Node("VolumeFlowRateTo", "unit","m³/h", _p.),
         # XML_Node("Maximum_VOS", _p.),
@@ -1666,8 +1722,14 @@ def _PhxZoneCoverage(_zc: hvac.PhxZoneCoverage) -> list[xml_writable]:
 
 
 def _PhxMechanicalSystemCollection(
-    _hvac_collection: hvac.PhxMechanicalSystemCollection,
+    _collection_or_ctx: hvac.PhxMechanicalSystemCollection | _SystemCollectionContext,
 ) -> list[xml_writable]:
+    if isinstance(_collection_or_ctx, _SystemCollectionContext):
+        _hvac_collection = _collection_or_ctx.collection
+        no_summer_bypass = _collection_or_ctx.no_summer_bypass
+    else:
+        _hvac_collection = _collection_or_ctx
+        no_summer_bypass = True
     devices = {
         hvac.DeviceType.VENTILATION: "_PhxDeviceVentilator",
         hvac.DeviceType.ELECTRIC: "_PhxDeviceHeaterElec",
@@ -1693,7 +1755,17 @@ def _PhxMechanicalSystemCollection(
         XML_List(
             "Devices",
             [
-                XML_Object("Device", d, "index", i, _schema_name=devices[d.device_type])
+                XML_Object(
+                    "Device",
+                    (
+                        _VentilatorExportContext(d, no_summer_bypass=no_summer_bypass)
+                        if isinstance(d, hvac.PhxDeviceVentilator)
+                        else d
+                    ),
+                    "index",
+                    i,
+                    _schema_name=devices[d.device_type],
+                )
                 for i, d in enumerate(wufi_devices)
             ],
         ),

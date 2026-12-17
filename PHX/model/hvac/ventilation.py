@@ -47,9 +47,6 @@ class PhxDeviceVentilatorParams(_base.PhxMechanicalDeviceParams):
         sys_type (int): PHPP Ventilation!K12 fresh-air system type (1 = Balanced PH ventilation with HR,
             2 = Extract air, 3 = Window ventilation). Mirrors honeybee-ph's
             `PhVentilationSystem.sys_type`. Default: 1 (balanced).
-        has_summer_bypass (bool): Whether the unit has a summer bypass feature. WUFI-Passive and METr store the
-            inverse ("No summer bypass"). Not the summer heat-recovery mode, which is
-            `PhxSummerVentilation.summer_bypass_mode`. Default: True.
     """
 
     _sensible_heat_recovery: float = 0.0
@@ -61,7 +58,6 @@ class PhxDeviceVentilatorParams(_base.PhxMechanicalDeviceParams):
     _subsoil_heat_exchange_efficiency: float | None = None
     _preheated_intake_temperature_c: float | None = None
     _sys_type: int = 1
-    _has_summer_bypass: bool = True
 
     @property
     def sensible_heat_recovery(self) -> float:
@@ -142,15 +138,6 @@ class PhxDeviceVentilatorParams(_base.PhxMechanicalDeviceParams):
         if value is not None:
             self._sys_type = value
 
-    @property
-    def has_summer_bypass(self) -> bool:
-        return self._has_summer_bypass
-
-    @has_summer_bypass.setter
-    def has_summer_bypass(self, value: bool | None) -> None:
-        if value is not None:
-            self._has_summer_bypass = value
-
     @staticmethod
     def _merge_optional_average(value_a: float | None, value_b: float | None) -> float | None:
         if value_a is None:
@@ -186,8 +173,6 @@ class PhxDeviceVentilatorParams(_base.PhxMechanicalDeviceParams):
                 f"({self.sys_type} != {other.sys_type}). Keeping {self.sys_type}."
             )
         new_obj.sys_type = self.sys_type
-        # -- A merged record claims a bypass only when every unit in it has one.
-        new_obj.has_summer_bypass = all([self.has_summer_bypass, other.has_summer_bypass])
         return new_obj
 
 
