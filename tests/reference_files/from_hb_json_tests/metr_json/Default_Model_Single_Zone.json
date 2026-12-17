@@ -30,9 +30,9 @@
     "date": [
       2026,
       12,
-      7,
-      8,
-      10,
+      17,
+      17,
+      22,
       0
     ],
     "wBkg": false
@@ -2481,6 +2481,7 @@
             "vsSp": "NaN",
             "nBedR": 0,
             "lExhVent": [],
+            "typFoundSel": 6,
             "lFoundPH": [],
             "trn4108": 1,
             "dVent4108": 1,

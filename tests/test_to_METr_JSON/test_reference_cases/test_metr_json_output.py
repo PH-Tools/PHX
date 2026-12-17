@@ -114,6 +114,12 @@ def test_metr_json_output_single_zone(to_metr_json_reference_cases) -> None:
     # -- Devices, supportive devices and exhaust ventilators come out in the reference's order
     assert _device_order(parsed) == _device_order(ref)
 
+    # -- Each zone's foundation selector (`typFoundSel`) and foundations (`lFoundPH`) match the reference
+    def _foundations(_d: dict) -> list:
+        return [(z.get("typFoundSel"), z.get("lFoundPH")) for v in _d["lVariant"] for z in v["building"]["lZone"]]
+
+    assert _foundations(parsed) == _foundations(ref)
+
 
 def _device_order(_d: dict) -> list:
     """Return each variant's device (id, name) pairs, supportive devices and exhaust ventilators, in order."""

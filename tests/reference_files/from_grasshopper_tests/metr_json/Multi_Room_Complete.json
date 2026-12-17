@@ -30,9 +30,9 @@
     "date": [
       2026,
       12,
-      7,
-      8,
-      9,
+      17,
+      17,
+      22,
       0
     ],
     "wBkg": false
@@ -5074,137 +5074,185 @@
                 "runTU": 7.625
               }
             ],
+            "typFoundSel": 6,
             "lFoundPH": [
               {
                 "n": "Example_Slab_On_Grade",
-                "posPerIns": 3,
+                "posPerIns": 1,
                 "perInsWD": 0.0,
                 "thickPer": 0.0,
-                "condPer": 0.04,
+                "condPer": 0.0,
                 "flSlabTs": 6,
                 "typFound": 3,
                 "phShiftMG": "NaN",
                 "harmFrac": "NaN",
                 "bmentACH": 0.0,
-                "bmentDepth": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                "bmentDepth": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "hbmentWAG": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "hbmentWAG": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "hcsWAG": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "hcsWAG": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "crowlSVentO": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "crowlSVentO": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "flSArea": {
-                  "sel": 6,
-                  "val": [
-                    20.0
+                  0
+                ],
+                "flSArea": [
+                  [
+                    [
+                      20.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "bmentFlU": {
-                  "sel": 6,
-                  "val": [
-                    0.56522,
-                    null
+                  0
+                ],
+                "bmentFlU": [
+                  [
+                    [
+                      0.56522,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "slabFlU": {
-                  "sel": 6,
-                  "val": [
-                    0.56522,
-                    null
+                  0
+                ],
+                "slabFlU": [
+                  [
+                    [
+                      0.56522,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "ceilCelA": {
-                  "sel": 6,
-                  "val": [
-                    null
+                  0
+                ],
+                "ceilCelA": [
+                  [
+                    [
+                      null,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "ceToUCU": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "ceToUCU": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "bmentWU": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "bmentWU": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "wallUAG": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "wallUAG": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "wallUcsAG": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "wallUcsAG": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "flPer": {
-                  "sel": 6,
-                  "val": [
-                    18.0,
-                    null
+                  0
+                ],
+                "flPer": [
+                  [
+                    [
+                      18.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "bmentVol": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "bmentVol": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "crawlFlU": {
-                  "sel": 6,
-                  "val": [
-                    0.0,
-                    null
+                  0
+                ],
+                "crawlFlU": [
+                  [
+                    [
+                      0.0,
+                      1,
+                      0,
+                      0
+                    ]
                   ],
-                  "iV": 0
-                },
-                "idZrel": 1
+                  0
+                ],
+                "idZrel": -1
               }
             ],
             "trn4108": 1,

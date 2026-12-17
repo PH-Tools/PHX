@@ -25,6 +25,7 @@ from PHX.model import (
     spaces,
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, ZoneType
+from PHX.model.enums.foundations import PerimeterInsulationPosition
 from PHX.model.enums.hvac import (
     DeviceType,
     PhxHotWaterPipingCalcMethod,
@@ -607,6 +608,8 @@ def _PhxBuilding(_b: building.PhxBuilding, _foundations: list[ground.PhxFoundati
     for c in _b.aperture_components:
         all_components.append(_PhxComponentAperture(c, len(all_components)))
 
+    default_slab_u_value = _ground_floor_u_value(_b)
+
     return {
         "OrAzim": 1,
         "orient": 1,
@@ -638,7 +641,7 @@ def _PhxBuilding(_b: building.PhxBuilding, _foundations: list[ground.PhxFoundati
         "dPresB": 50.0,
         "overwrPB": False,
         "lComponent": all_components,
-        "lZone": [_PhxZone(z, _foundations or []) for z in _b.zones],
+        "lZone": [_PhxZone(z, _foundations or [], default_slab_u_value) for z in _b.zones],
         "lObj3D": [],
         "generB": _build_default_generB(),
         "countGenB": 0,
@@ -682,6 +685,10 @@ def _build_default_generB() -> dict:
 # -- COMPONENTS ----------------------------------------------------------------
 
 
+GROUND_FLOOR_RSI = 0.17  # EN ISO 6946 downward heat flow / METr boundCondZ.tResU
+GROUND_FLOOR_RSE = 0.0  # Ground-contact exterior surface resistance (EN ISO 6946)
+
+
 def _component_surface_defaults(
     _face_type_value: int,
     _exposure_ext_value: int,
@@ -696,8 +703,8 @@ def _component_surface_defaults(
     is_ground = _exposure_ext_value == ComponentExposureExterior.GROUND.value
 
     if is_ground and is_floor:
-        rse = 0.0
-        rsi = 0.17
+        rse = GROUND_FLOOR_RSE
+        rsi = GROUND_FLOOR_RSI
         alfa_ci = 2.5
         alfa_ri = 3.382353
         alfa_ce = 99999.0
@@ -993,17 +1000,51 @@ def _zone_calc_params() -> dict:
     }
 
 
-def _sel_val(_value: float | None, _sel: int = 6) -> dict:
-    """Build a standard selection/value object for foundation fields."""
-    return {"sel": _sel, "val": [_value, None], "iV": 0}
+def _ardf_user_defined(_value: float | None) -> list:
+    """Build a METr native ArDF (array data format) entry for a user-defined foundation parameter.
+
+    Format: [[[value, label_idx, suffix_num, readonly_flag]], active_idx], where
+    label_idx=1 is 'User defined' and readonly_flag=0 is editable. Matches what
+    METr's _c3r_.SetArDF(1, ...) produces on load (and leaves untouched when already native).
+    """
+    return [[[_value, 1, 0, 0]], 0]
 
 
-def _PhxFoundation(_f: ground.PhxFoundation, _zone_id: int = -1) -> dict:
+def _ground_floor_u_value(_b: building.PhxBuilding) -> float | None:
+    """Return area-weighted U-value [W/m2K] of the Building's ground-contact floor Components.
+
+    Includes EN ISO 6946 surface resistances (Rsi=0.17, Rse=0.0, matching METr's
+    boundCondZ.tResU) because PhxConstructionOpaque.r_value is material-only.
+    Returns None when no non-shade ground-contact floor Component has positive area
+    and positive assembly resistance.
+    """
+    weighted_u_sum = 0.0
+    total_area = 0.0
+    for component in _b.opaque_components:
+        if component.is_shade or not component.is_below_grade_floor:
+            continue
+        area = component.get_total_net_component_area()
+        r_assembly = component.assembly.r_value
+        if area <= 0.0 or r_assembly <= 0.0:
+            continue
+        u_with_films = 1.0 / (r_assembly + GROUND_FLOOR_RSI + GROUND_FLOOR_RSE)
+        weighted_u_sum += u_with_films * area
+        total_area += area
+    if total_area <= 0.0:
+        return None
+    return round(weighted_u_sum / total_area, 6)
+
+
+def _PhxFoundation(_f: ground.PhxFoundation, _default_slab_u_value: float | None = None) -> dict:
     """Convert a PhxFoundation to a METR JSON foundation dict.
 
     METR uses a 'super-foundation' pattern: all fields are present regardless of
     foundation type. The `typFound` field determines which fields are active.
-    `idZrel` links the foundation to a zone for automatic U-value detection.
+    PHX always writes `idZrel = -1` ('Not related to zone') so METr reads each
+    foundation's parameters from its own `lFoundPH[i]` entry instead of Zone-level
+    fields, matching WUFI-Passive's standalone model, supporting multiple foundations
+    per Zone without collision, and avoiding invalid Zone links on unheated basements
+    or vented crawlspaces.
     """
     # -- Common fields
     d: dict[str, Any] = {
@@ -1017,75 +1058,95 @@ def _PhxFoundation(_f: ground.PhxFoundation, _zone_id: int = -1) -> dict:
         "phShiftMG": NaN,
         "harmFrac": NaN,
         "bmentACH": 0.0,
-        "bmentDepth": _sel_val(0.0),
-        "hbmentWAG": _sel_val(0.0),
-        "hcsWAG": _sel_val(0.0),
-        "crowlSVentO": _sel_val(0.0),
-        "flSArea": {"sel": 6, "val": [None], "iV": 0},
-        "bmentFlU": _sel_val(0.0),
-        "slabFlU": _sel_val(0.0),
-        "ceilCelA": {"sel": 6, "val": [None], "iV": 0},
-        "ceToUCU": _sel_val(0.0),
-        "bmentWU": _sel_val(0.0),
-        "wallUAG": _sel_val(0.0),
-        "wallUcsAG": _sel_val(0.0),
-        "flPer": _sel_val(0.0),
-        "bmentVol": _sel_val(0.0),
-        "crawlFlU": _sel_val(0.0),
+        "bmentDepth": _ardf_user_defined(0.0),
+        "hbmentWAG": _ardf_user_defined(0.0),
+        "hcsWAG": _ardf_user_defined(0.0),
+        "crowlSVentO": _ardf_user_defined(0.0),
+        "flSArea": _ardf_user_defined(None),
+        "bmentFlU": _ardf_user_defined(0.0),
+        "slabFlU": _ardf_user_defined(0.0),
+        "ceilCelA": _ardf_user_defined(None),
+        "ceToUCU": _ardf_user_defined(0.0),
+        "bmentWU": _ardf_user_defined(0.0),
+        "wallUAG": _ardf_user_defined(0.0),
+        "wallUcsAG": _ardf_user_defined(0.0),
+        "flPer": _ardf_user_defined(0.0),
+        "bmentVol": _ardf_user_defined(0.0),
+        "crawlFlU": _ardf_user_defined(0.0),
     }
 
     # -- Type-specific overrides
     if isinstance(_f, ground.PhxHeatedBasement):
-        d["flSArea"] = {"sel": 6, "val": [_f.floor_slab_area_m2], "iV": 0}
-        d["flPer"] = _sel_val(_f.floor_slab_exposed_perimeter_m)
-        d["bmentFlU"] = _sel_val(_f.floor_slab_u_value)
-        d["slabFlU"] = _sel_val(_f.floor_slab_u_value)
-        d["bmentDepth"] = _sel_val(_f.slab_depth_below_grade_m)
-        d["bmentWU"] = _sel_val(_f.basement_wall_u_value)
+        d["flSArea"] = _ardf_user_defined(_f.floor_slab_area_m2)
+        d["flPer"] = _ardf_user_defined(_f.floor_slab_exposed_perimeter_m)
+        d["bmentFlU"] = _ardf_user_defined(_f.floor_slab_u_value)
+        d["slabFlU"] = _ardf_user_defined(_f.floor_slab_u_value)
+        d["bmentDepth"] = _ardf_user_defined(_f.slab_depth_below_grade_m)
+        d["bmentWU"] = _ardf_user_defined(_f.basement_wall_u_value)
 
     elif isinstance(_f, ground.PhxUnHeatedBasement):
-        d["bmentDepth"] = _sel_val(_f.slab_depth_below_grade_m)
-        d["hbmentWAG"] = _sel_val(_f.basement_wall_height_above_grade_m)
-        d["flSArea"] = {"sel": 6, "val": [_f.floor_ceiling_area_m2], "iV": 0}
-        d["bmentFlU"] = _sel_val(_f.floor_slab_u_value)
-        d["ceilCelA"] = {"sel": 6, "val": [_f.floor_ceiling_area_m2], "iV": 0}
-        d["ceToUCU"] = _sel_val(_f.ceiling_u_value)
-        d["bmentWU"] = _sel_val(_f.basement_wall_uValue_below_grade)
-        d["wallUAG"] = _sel_val(_f.basement_wall_uValue_above_grade)
-        d["flPer"] = _sel_val(_f.floor_slab_exposed_perimeter_m)
-        d["bmentVol"] = _sel_val(_f.basement_volume_m3)
-        d["bmentACH"] = _f.basement_ventilation_ach or 0.0
+        d["bmentDepth"] = _ardf_user_defined(_f.slab_depth_below_grade_m)
+        d["hbmentWAG"] = _ardf_user_defined(_f.basement_wall_height_above_grade_m)
+        d["flSArea"] = _ardf_user_defined(_f.floor_ceiling_area_m2)
+        d["bmentFlU"] = _ardf_user_defined(_f.floor_slab_u_value)
+        d["ceilCelA"] = _ardf_user_defined(_f.floor_ceiling_area_m2)
+        d["ceToUCU"] = _ardf_user_defined(_f.ceiling_u_value)
+        d["bmentWU"] = _ardf_user_defined(_f.basement_wall_uValue_below_grade)
+        d["wallUAG"] = _ardf_user_defined(_f.basement_wall_uValue_above_grade)
+        d["flPer"] = _ardf_user_defined(_f.floor_slab_exposed_perimeter_m)
+        d["bmentVol"] = _ardf_user_defined(_f.basement_volume_m3)
+        d["bmentACH"] = 0.0 if _f.basement_ventilation_ach is None else _f.basement_ventilation_ach
 
     elif isinstance(_f, ground.PhxSlabOnGrade):
-        # -- If no user-defined U-value, use sel=2 ("Detect Automatically")
-        if _f.floor_slab_u_value is None:
-            slab_u_sel = 2
-        else:
-            slab_u_sel = 6
-        d["flSArea"] = {"sel": 6, "val": [_f.floor_slab_area_m2], "iV": 0}
-        d["slabFlU"] = _sel_val(_f.floor_slab_u_value, _sel=slab_u_sel)
-        d["bmentFlU"] = _sel_val(_f.floor_slab_u_value, _sel=slab_u_sel)
-        d["flPer"] = _sel_val(_f.floor_slab_exposed_perimeter_m)
-        d["posPerIns"] = _f.perim_insulation_position.value
-        d["perInsWD"] = _f.perim_insulation_width_or_depth_m or 0.0
-        d["thickPer"] = _f.perim_insulation_thickness_m or 0.0
-        d["condPer"] = _f.perim_insulation_conductivity or 0.04
+        slab_u_value = _f.floor_slab_u_value
+        if slab_u_value is None:
+            slab_u_value = _default_slab_u_value
+            if slab_u_value is None:
+                logger.warning(
+                    "Slab-on-grade foundation '%s' has floor_slab_u_value=None and the Variant has "
+                    "no ground-contact floor Components; writing null slab U-value to METr JSON.",
+                    _f.display_name,
+                )
+        d["flSArea"] = _ardf_user_defined(_f.floor_slab_area_m2)
+        d["slabFlU"] = _ardf_user_defined(slab_u_value)
+        d["bmentFlU"] = _ardf_user_defined(slab_u_value)
+        d["flPer"] = _ardf_user_defined(_f.floor_slab_exposed_perimeter_m)
+        per_ins_wd = 0.0 if _f.perim_insulation_width_or_depth_m is None else _f.perim_insulation_width_or_depth_m
+        thick_per = 0.0 if _f.perim_insulation_thickness_m is None else _f.perim_insulation_thickness_m
+        cond_per = 0.04 if _f.perim_insulation_conductivity is None else _f.perim_insulation_conductivity
+        # -- PHX / honeybee-ph default an uninsulated slab to VERTICAL with 0/0/0, but METr
+        # -- rejects condPer=0.0 under HORIZONTAL/VERTICAL ("Below lower range"). When both
+        # -- width/depth and thickness are <= 0, no perimeter insulation is present, so write
+        # -- posPerIns=1 ("Not defined"), which METr accepts cleanly with 0/0/0 (#249).
+        pos_per_ins = (
+            PerimeterInsulationPosition.UNDEFINED.value
+            if per_ins_wd <= 0.0 and thick_per <= 0.0
+            else _f.perim_insulation_position.value
+        )
+        d["posPerIns"] = pos_per_ins
+        d["perInsWD"] = per_ins_wd
+        d["thickPer"] = thick_per
+        d["condPer"] = cond_per
 
     elif isinstance(_f, ground.PhxVentedCrawlspace):
-        d["ceilCelA"] = {"sel": 6, "val": [_f.crawlspace_floor_slab_area_m2], "iV": 0}
-        d["flSArea"] = {"sel": 6, "val": [_f.crawlspace_floor_slab_area_m2], "iV": 0}
-        d["ceToUCU"] = _sel_val(_f.ceiling_above_crawlspace_u_value)
-        d["flPer"] = _sel_val(_f.crawlspace_floor_exposed_perimeter_m)
-        d["hcsWAG"] = _sel_val(_f.crawlspace_wall_height_above_grade_m)
-        d["crawlFlU"] = _sel_val(_f.crawlspace_floor_u_value)
-        d["crowlSVentO"] = _sel_val(_f.crawlspace_vent_opening_are_m2)
-        d["wallUcsAG"] = _sel_val(_f.crawlspace_wall_u_value)
+        d["ceilCelA"] = _ardf_user_defined(_f.crawlspace_floor_slab_area_m2)
+        d["flSArea"] = _ardf_user_defined(_f.crawlspace_floor_slab_area_m2)
+        d["ceToUCU"] = _ardf_user_defined(_f.ceiling_above_crawlspace_u_value)
+        d["flPer"] = _ardf_user_defined(_f.crawlspace_floor_exposed_perimeter_m)
+        d["hcsWAG"] = _ardf_user_defined(_f.crawlspace_wall_height_above_grade_m)
+        d["crawlFlU"] = _ardf_user_defined(_f.crawlspace_floor_u_value)
+        d["crowlSVentO"] = _ardf_user_defined(_f.crawlspace_vent_opening_are_m2)
+        d["wallUcsAG"] = _ardf_user_defined(_f.crawlspace_wall_u_value)
 
-    d["idZrel"] = _zone_id
+    d["idZrel"] = -1
     return d
 
 
-def _PhxZone(_z: building.PhxZone, _foundations: list[ground.PhxFoundation] | None = None) -> dict:
+def _PhxZone(
+    _z: building.PhxZone,
+    _foundations: list[ground.PhxFoundation] | None = None,
+    _default_slab_u_value: float | None = None,
+) -> dict:
     """Convert a PhxZone to a METR JSON zone dict.
 
     The foundations belong to the Variant's heated zone. An attached zone gets an empty list.
@@ -1141,7 +1202,8 @@ def _PhxZone(_z: building.PhxZone, _foundations: list[ground.PhxFoundation] | No
         "vsSp": NaN,
         "nBedR": _z.res_number_bedrooms,
         "lExhVent": [_PhxExhaustVentilator(v) for v in _z.exhaust_ventilator_collection.devices],
-        "lFoundPH": [_PhxFoundation(f, _z.id_num) for f in zone_foundations],
+        "typFoundSel": 6,
+        "lFoundPH": [_PhxFoundation(f, _default_slab_u_value) for f in zone_foundations],
         "trn4108": 1,
         "dVent4108": 1,
         "nVent4108": 1,
