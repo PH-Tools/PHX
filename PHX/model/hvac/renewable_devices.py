@@ -22,7 +22,7 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
         utilization_type (int | None): The kind of off-site array: 1 directly owned off-site,
             2 community, 3 virtual power purchase agreement, 4 renewable energy certificates
             (RECs). Default: None (as above).
-        array_size (float): Total PV array area (m2). Default: 0.0.
+        array_size (float): Total PV array capacity (kW). Default: 0.0.
         photovoltaic_renewable_energy (float): Annual PV generation (kWh/a). Default: 0.0.
         onsite_utilization_factor (float): Fraction of generation used on-site (0.0-1.0).
             Default: 1.0.

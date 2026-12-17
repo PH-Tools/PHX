@@ -52,10 +52,11 @@ def _pv_dicts(_node) -> list[dict]:
     [
         ((2, 2, 3), [2, 2, 3], ["2", "2", "3"]),
         ((1, 1, None), [1, 1, 2], ["1", "1", "1"]),
+        ((1, 2, 4), [1, 2, 4], ["1", "2", "4"]),
         ((None, None, None), [1, 1, 2], ["1", "2", "1"]),
         ("missing", [1, 1, 2], ["1", "2", "1"]),
     ],
-    ids=["all set", "on-site only", "unset", "file without the keys"],
+    ids=["all set", "on-site only", "each value distinct", "unset", "file without the keys"],
 )
 def test_photovoltaic_choices_reach_metr_and_wufi_from_hbjson(hbjson_values, metr, wufi):
     device = PhPhotovoltaicDevice()
