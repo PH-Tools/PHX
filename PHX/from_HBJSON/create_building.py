@@ -319,8 +319,10 @@ def create_components_from_hb_room(
 
 
 def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.PhxZone:
-    """Set the Zone's residential occupancy values from the HB Room's people properties."""
-    # -- Type Aliases
+    """Set the Zone's occupancy values from the HB Room's people properties and its Building Segment."""
+    if room_prop_ph := getattr(_hb_room.properties, "ph", None):
+        zone.average_occupants = room_prop_ph.ph_bldg_segment.average_occupants
+
     try:
         hb_people = get_room_people(_hb_room)
         hbph_people_prop: PeoplePhProperties = hb_people.properties.ph

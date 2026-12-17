@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import math
 import operator
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -48,6 +49,9 @@ class PhxZone:
         weighted_net_floor_area (float): Weighted net floor area (TFA/iCFA) in m2. Default: 0.0.
         clearance_height (float): Interior clear height in meters. Default: 2.5.
         res_occupant_quantity (float): Number of residential occupants. Default: 0.0.
+        average_occupants (Optional[float]): The Building Segment's average number of occupants over 24
+            hours, for a non-residential case (Phius 2024 Certification Guidebook 1.4.4.9). When set, it is
+            the zone's occupant quantity in place of res_occupant_quantity. Default: None.
         res_number_bedrooms (int): Number of bedrooms (residential). Default: 0.
         res_number_dwellings (int): Number of dwelling units (residential). Default: 0.
         specific_heat_capacity (SpecificHeatCapacityType): Thermal mass classification.
@@ -76,6 +80,7 @@ class PhxZone:
     weighted_net_floor_area: float = 0.0
     clearance_height: float = 2.5
     res_occupant_quantity: float = 0.0
+    average_occupants: Optional[float] = None
     res_number_bedrooms: int = 0
     res_number_dwellings: int = 0
     specific_heat_capacity: SpecificHeatCapacityType = SpecificHeatCapacityType.LIGHTWEIGHT
@@ -115,6 +120,17 @@ class PhxZone:
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.ZONES, self.__class__)
+
+    @property
+    def occupant_quantity(self) -> int:
+        """The whole number of occupants WUFI-Passive and METr take for the zone.
+
+        The Segment's average occupants, rounded half up, when set (WUFI-Passive holds a whole
+        number). Otherwise the residential occupant count, truncated as before.
+        """
+        if self.average_occupants is not None:
+            return int(math.floor(self.average_occupants + 0.5))
+        return int(self.res_occupant_quantity)
 
     def add_thermal_bridge(self, _thermal_bridge: PhxComponentThermalBridge) -> None:
         """Add a new PhxComponentThermalBridge to the PhxZone."""
