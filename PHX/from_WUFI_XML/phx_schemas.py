@@ -1730,8 +1730,6 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
         phx_obj.params.preheated_intake_temperature_c = _data.PH_Parameters.PreheatedIntakeTemperature
         # -- Default to 1 (balanced) when the PHX-extension node is absent.
         phx_obj.params.sys_type = _data.PH_Parameters.SystemTypeVentilation or 1
-        # -- An absent node reads as a unit with a bypass, WUFI's unchecked state.
-        phx_obj.params.has_summer_bypass = not _data.PH_Parameters.NoSummerBypass
 
     return phx_obj
 

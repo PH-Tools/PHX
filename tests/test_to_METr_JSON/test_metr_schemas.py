@@ -16,13 +16,14 @@ from PHX.model.constructions import (
     PhxWindowFrameElement,
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
-from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod
+from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod, PhxSummerBypassMode
 from PHX.model.enums.phius_certification import PhiusCertificationProgram
 from PHX.model.hvac import heat_pumps, heating, ventilation
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.identity import identity_scope
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.phx_site import PhxSite
+from PHX.model.project import PhxVariant
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
 from PHX.to_METr_JSON.metr_schemas import (
     NaN,
@@ -38,6 +39,7 @@ from PHX.to_METr_JSON.metr_schemas import (
     _PhxPhiusCertification,
     _PhxProjectData,
     _PhxSite,
+    _PhxVariant,
     _ProcessLoad,
     _UtilizationPattern,
     _zone_loads,
@@ -160,12 +162,29 @@ def test_annual_heat_pump_writes_the_cop_and_ratio_keys_metr_reads(reset_class_c
     assert (result["tHP"], result["aCOPHP"], result["tSysPHP"]) == (3, 2.5, 0.4)
 
 
-@pytest.mark.parametrize("has_summer_bypass", [True, False])
-def test_ventilator_writes_no_summer_bypass(has_summer_bypass):
-    ventilator = ventilation.PhxDeviceVentilator()
-    ventilator.params.has_summer_bypass = has_summer_bypass
+@pytest.mark.parametrize(
+    "mode, expected_no_bypass",
+    [
+        (PhxSummerBypassMode.ALWAYS, True),
+        (PhxSummerBypassMode.NONE, False),
+        (PhxSummerBypassMode.TEMP_CONTROLLED, False),
+        (PhxSummerBypassMode.ENTHALPY_CONTROLLED, False),
+    ],
+)
+def test_ventilator_derives_no_summer_bypass_from_variant_mode(mode, expected_no_bypass):
+    with identity_scope():
+        variant = PhxVariant()
+        variant.phius_cert.ph_building_data.summer_ventilation.summer_bypass_mode = mode
+        vent = ventilation.PhxDeviceVentilator()
+        heater = heating.PhxHeaterElectric()
+        variant.default_mech_collection.add_new_mech_device(vent.identifier, vent)
+        variant.default_mech_collection.add_new_mech_device(heater.identifier, heater)
 
-    assert _PhxMechanicalDevice(ventilator)["noSByP"] is (not has_summer_bypass)
+    result = _PhxVariant(variant)
+    devices = result["HVAC"]["lSystem"][0]["lDevice"]
+    assert devices[0]["noSByP"] is expected_no_bypass
+    assert devices[1]["noSByP"] is True
+    assert _PhxMechanicalDevice(ventilation.PhxDeviceVentilator())["noSByP"] is True
 
 
 def test_zone_coverage_writes_the_metr_key_in_device_order():

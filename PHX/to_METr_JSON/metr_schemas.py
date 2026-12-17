@@ -25,7 +25,12 @@ from PHX.model import (
     spaces,
 )
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, ZoneType
-from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingCalcMethod, PhxHotWaterPipingInchDiameterType
+from PHX.model.enums.hvac import (
+    DeviceType,
+    PhxHotWaterPipingCalcMethod,
+    PhxHotWaterPipingInchDiameterType,
+    PhxSummerBypassMode,
+)
 from PHX.model.hvac import collection as hvac_collection
 from PHX.model.hvac import heat_pumps, heating, renewable_devices
 from PHX.model.hvac import ventilation as hvac_ventilation
@@ -482,6 +487,9 @@ def _build_time_profiles(_p: project.PhxProject) -> dict:
 
 def _PhxVariant(_v: project.PhxVariant) -> dict:
     foundations = _v.phius_cert.ph_building_data.foundations
+    no_summer_bypass = (
+        _v.phius_cert.ph_building_data.summer_ventilation.summer_bypass_mode == PhxSummerBypassMode.ALWAYS
+    )
     return {
         "id": _v.id_num,
         "n": _v.name,
@@ -493,7 +501,7 @@ def _PhxVariant(_v: project.PhxVariant) -> dict:
         "DIN4108": {"selC4108": 1, "reg4108": 2},
         "cliLoc": _PhxSite(_v.site, _v.phius_cert.phius_certification_criteria),
         "building": _PhxBuilding(_v.building, foundations),
-        "HVAC": _Systems(_v._mech_collections),
+        "HVAC": _Systems(_v._mech_collections, no_summer_bypass=no_summer_bypass),
         "res": {
             "cCurv": 0,
             "indexMC": -1,
@@ -1577,14 +1585,16 @@ def _PhxPhiusCertification(_cert: certification.PhxPhiusCertification) -> dict:
 # -- HVAC SYSTEMS --------------------------------------------------------------
 
 
-def _Systems(_collections: list[hvac_collection.PhxMechanicalSystemCollection]) -> dict:
+def _Systems(_collections: list[hvac_collection.PhxMechanicalSystemCollection], no_summer_bypass: bool = True) -> dict:
     """Convert mechanical system collections to METR JSON HVAC dict."""
     return {
-        "lSystem": [_PhxMechanicalSystemCollection(c) for c in _collections],
+        "lSystem": [_PhxMechanicalSystemCollection(c, no_summer_bypass=no_summer_bypass) for c in _collections],
     }
 
 
-def _PhxMechanicalSystemCollection(_c: hvac_collection.PhxMechanicalSystemCollection) -> dict:
+def _PhxMechanicalSystemCollection(
+    _c: hvac_collection.PhxMechanicalSystemCollection, no_summer_bypass: bool = True
+) -> dict:
     """Convert a single PhxMechanicalSystemCollection to METR JSON system dict."""
     zc = _c.zone_coverage
     # -- Combine mechanical devices + renewable devices (PV, etc.)
@@ -1609,7 +1619,7 @@ def _PhxMechanicalSystemCollection(_c: hvac_collection.PhxMechanicalSystemCollec
                 ],
             }
         ],
-        "lDevice": [_PhxMechanicalDevice(d) for d in all_devices],
+        "lDevice": [_PhxMechanicalDevice(d, no_summer_bypass=no_summer_bypass) for d in all_devices],
         "distrib": _build_default_distribution(_c),
         "suppDev": {
             "uVal": False,
@@ -1809,7 +1819,7 @@ def _set_device_coverage(_d, dev: dict) -> None:
     ]
 
 
-def _overlay_ventilation(_d: hvac_ventilation.PhxDeviceVentilator, dev: dict) -> None:
+def _overlay_ventilation(_d: hvac_ventilation.PhxDeviceVentilator, dev: dict, no_summer_bypass: bool = True) -> None:
     """Overlay ventilation-specific fields from a PhxDeviceVentilator."""
     # -- METr has no per-device ventilation coverage: it saves a ventilator's coverage
     # -- as all nulls and links each room to its unit through the room's `idVUnit`.
@@ -1827,7 +1837,7 @@ def _overlay_ventilation(_d: hvac_ventilation.PhxDeviceVentilator, dev: dict) ->
     dev["defrAV"] = p.frost_protection_reqd
     dev["inCondSpV"] = p.in_conditioned_space
     dev["elEfHP"] = p.electric_efficiency
-    dev["noSByP"] = not p.has_summer_bypass
+    dev["noSByP"] = no_summer_bypass
     dev["capV"] = {"PF": 1, "PTVid": [[-1, 1, 17]], "FCid": [-1, -1]}
 
 
@@ -1946,7 +1956,7 @@ def _overlay_heater_user_defined(_d: heating.PhxHeaterUserDefined, dev: dict) ->
     dev["inTEnvUD"] = p.in_conditioned_space
 
 
-def _PhxMechanicalDevice(_d) -> dict:
+def _PhxMechanicalDevice(_d, no_summer_bypass: bool = True) -> dict:
     """Convert a mechanical device to a METR JSON device dict.
 
     METR uses a flat ~131-key 'super-device' structure. Every device has ALL keys
@@ -1979,7 +1989,7 @@ def _PhxMechanicalDevice(_d) -> dict:
 
     # -- Device-type-specific overlays
     if isinstance(_d, hvac_ventilation.PhxDeviceVentilator):
-        _overlay_ventilation(_d, dev)
+        _overlay_ventilation(_d, dev, no_summer_bypass=no_summer_bypass)
     elif isinstance(
         _d,
         (

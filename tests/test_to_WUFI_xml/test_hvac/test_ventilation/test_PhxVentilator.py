@@ -55,7 +55,7 @@ def test_default_PhxRoomVentilation(reset_class_counters):
         "<FrostProtection>true</FrostProtection>",
         "<TemperatureBelowDefrostUsed>-5</TemperatureBelowDefrostUsed>",
         "<InConditionedSpace>true</InConditionedSpace>",
-        "<NoSummerBypass>false</NoSummerBypass>",
+        "<NoSummerBypass>true</NoSummerBypass>",
         "</PH_Parameters>",
         "</Device>",
         "</Devices>",
