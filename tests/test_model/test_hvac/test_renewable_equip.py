@@ -1,9 +1,9 @@
 from PHX.model.hvac import PhxDevicePhotovoltaic, PhxDevicePhotovoltaicParams
 
 
-def test_default_pv_onsite_utilization_type(reset_class_counters):
+def test_default_pv_choices_are_unset(reset_class_counters):
     p1 = PhxDevicePhotovoltaicParams()
-    assert p1.onsite_utilization_type == 2
+    assert (p1.location_type, p1.onsite_utilization_type, p1.utilization_type) == (None, None, None)
 
 
 def test_add_default_PhxDevicePhotovoltaicParams(reset_class_counters):

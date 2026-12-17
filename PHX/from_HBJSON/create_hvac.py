@@ -540,6 +540,9 @@ def build_phx_photovoltaic_device(_hbph_d: PhPhotovoltaicDevice) -> PhxDevicePho
     d.params.photovoltaic_renewable_energy = _hbph_d.photovoltaic_renewable_energy
     d.params.onsite_utilization_factor = _hbph_d.utilization_factor
     d.params.array_size = _hbph_d.array_size
+    d.params.location_type = _hbph_d.location_type
+    d.params.onsite_utilization_type = _hbph_d.onsite_utilization_type
+    d.params.utilization_type = _hbph_d.offsite_utilization_type
     return d
 
 

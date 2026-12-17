@@ -1884,9 +1884,11 @@ def _overlay_photovoltaic(_d: renewable_devices.PhxDevicePhotovoltaic, dev: dict
     """Overlay photovoltaic-specific fields."""
     _set_device_coverage(_d, dev)
     p = _d.params
-    dev["sitePV"] = p.location_type
-    dev["suPV"] = p.utilization_type
-    dev["ouPV"] = p.onsite_utilization_type
+    # -- An unset choice keeps what PHX has always written for HBJSON: on-site, user-defined utilization.
+    # -- The WUFI writer's fallback for the on-site method is different (2), so the model cannot hold one default.
+    dev["sitePV"] = 1 if p.location_type is None else p.location_type
+    dev["suPV"] = 1 if p.onsite_utilization_type is None else p.onsite_utilization_type
+    dev["ouPV"] = 2 if p.utilization_type is None else p.utilization_type
     dev["aSizePV"] = p.array_size or NaN
     dev["renEnPV"] = p.photovoltaic_renewable_energy or NaN
     dev["sUtilPV"] = p.onsite_utilization_factor

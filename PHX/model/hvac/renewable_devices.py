@@ -15,10 +15,14 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
     """Performance parameters for a photovoltaic (PV) system.
 
     Attributes:
-        location_type (int): PV mounting location classification. Default: 1.
-        onsite_utilization_type (int): On-site utilization category. Default: 2.
-        utilization_type (int): Utilization strategy identifier. Default: 1.
-        array_size (float): Total PV array area (m2). Default: 0.0.
+        location_type (int | None): Where the array is: 1 on-site, 2 off-site. Default: None
+            (each exporter writes its own default).
+        onsite_utilization_type (int | None): How the utilization of an on-site array is found:
+            1 user defined, 2 PV utilization calculator. Default: None (as above).
+        utilization_type (int | None): The kind of off-site array: 1 directly owned off-site,
+            2 community, 3 virtual power purchase agreement, 4 renewable energy certificates
+            (RECs). Default: None (as above).
+        array_size (float): Total PV array capacity (kW). Default: 0.0.
         photovoltaic_renewable_energy (float): Annual PV generation (kWh/a). Default: 0.0.
         onsite_utilization_factor (float): Fraction of generation used on-site (0.0-1.0).
             Default: 1.0.
@@ -28,9 +32,9 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
             Default: False.
     """
 
-    _location_type: int = 1
-    _onsite_utilization_type: int = 2
-    _utilization_type: int = 1
+    _location_type: int | None = None
+    _onsite_utilization_type: int | None = None
+    _utilization_type: int | None = None
 
     _array_size: float = 0.0
     _photovoltaic_renewable_energy: float = 0.0
@@ -40,7 +44,7 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
     _in_conditioned_space: bool = False
 
     @property
-    def location_type(self) -> int:
+    def location_type(self) -> int | None:
         return self._location_type
 
     @location_type.setter
@@ -49,7 +53,7 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
             self._location_type = value
 
     @property
-    def onsite_utilization_type(self) -> int:
+    def onsite_utilization_type(self) -> int | None:
         return self._onsite_utilization_type
 
     @onsite_utilization_type.setter
@@ -58,7 +62,7 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
             self._onsite_utilization_type = value
 
     @property
-    def utilization_type(self) -> int:
+    def utilization_type(self) -> int | None:
         return self._utilization_type
 
     @utilization_type.setter
