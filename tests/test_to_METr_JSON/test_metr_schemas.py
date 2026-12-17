@@ -36,6 +36,7 @@ from PHX.to_METr_JSON.metr_schemas import (
     _PhxMechanicalDevice,
     _PhxMechanicalSystemCollection,
     _PhxPhiusCertification,
+    _PhxProjectData,
     _PhxSite,
     _ProcessLoad,
     _UtilizationPattern,
@@ -481,3 +482,19 @@ def test_user_defined_heater_with_no_values_writes_blanks():
     device = _PhxMechanicalDevice(heating.PhxHeaterUserDefined())
 
     assert [device[k] for k in ("perfHG", "pEF", "eCO2")] == [NaN, NaN, NaN]
+
+
+def test_project_data_writes_the_project_name_year_owner_is_client_and_license():
+    data = project.PhxProjectData(project_name="Example Project", owner_is_client=True, year_constructed=1931)
+    data.designer.license_number = "12345"
+
+    projD = _PhxProjectData(data)
+
+    assert projD["pN"] == "Example Project"
+    assert projD["bYCon"] == "1931"
+    assert projD["oIsC"] is True
+    assert projD["rLic"] == "12345"
+
+
+def test_project_data_without_a_name_writes_no_pN():
+    assert "pN" not in _PhxProjectData(project.PhxProjectData())
