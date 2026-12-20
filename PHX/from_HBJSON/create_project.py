@@ -43,6 +43,32 @@ def _segment_is_certified(_hb_room: Room) -> bool | None:
     return getattr(bldg_seg, "is_certified", None)
 
 
+def _resolve_room_certification_map(_hb_rooms: tuple[Room, ...]) -> dict[str, bool | None]:
+    """Resolve Building Segment certification scope once per Segment identifier.
+
+    Raises ValueError if Rooms sharing the same Building Segment identifier carry conflicting
+    `is_certified` flags.
+    """
+    flags_by_segment: dict[str, set[bool | None]] = defaultdict(set)
+    segment_by_room: dict[str, str | None] = {}
+    for rm in _hb_rooms:
+        room_ph = getattr(rm.properties, "ph", None)
+        bldg_seg = getattr(room_ph, "ph_bldg_segment", None) if room_ph is not None else None
+        seg_id = getattr(bldg_seg, "identifier", None) if bldg_seg is not None else None
+        segment_by_room[rm.identifier] = seg_id
+        if seg_id is not None:
+            flags_by_segment[seg_id].add(_segment_is_certified(rm))
+    resolved: dict[str, bool | None] = {}
+    for seg_id, flags in flags_by_segment.items():
+        if len(flags) > 1:
+            raise ValueError(f"Conflicting is_certified flags {sorted(flags, key=str)} on Building Segment '{seg_id}'")
+        resolved[seg_id] = next(iter(flags))
+    return {
+        rm.identifier: (resolved[seg_id] if (seg_id := segment_by_room[rm.identifier]) is not None else None)
+        for rm in _hb_rooms
+    }
+
+
 def sort_hb_rooms_by_bldg_segment(_hb_rooms: tuple[Room]) -> list[list[Room]]:
     """Returns Groups of Honeybee-Rooms broken up by properties.ph.ph_bldg_segment.identifier.
 
@@ -172,7 +198,7 @@ def _convert_hb_model_to_PhxProject(
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model)
     hb_rooms = _hb_model.rooms
     dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(hb_rooms)
-    room_certification_map: dict[str, bool | None] = {rm.identifier: _segment_is_certified(rm) for rm in hb_rooms}
+    room_certification_map = _resolve_room_certification_map(hb_rooms)
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 

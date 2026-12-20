@@ -194,12 +194,17 @@ def ebf_sections(_variant: PhxVariant) -> list[PppSection]:
 # ---------------------------------------------------------------------------
 
 
+def exported_surface_components(_variant: PhxVariant) -> list[PhxComponentOpaque]:
+    """Return the opaque components written to the PPP surface table (excluding inner partitions, capped)."""
+    return [c for c in _variant.building.opaque_components if not c.is_inner_partition][:MAX_SURFACES]
+
+
 def surface_sections(
     _variant: PhxVariant,
     _assembly_map: AssemblyMap,
 ) -> list[PppSection]:
     """Build all surface-related sections (names, dims, assemblies, tilt, orientation, groups)."""
-    components = [c for c in _variant.building.opaque_components if not c.is_inner_partition][:MAX_SURFACES]
+    components = exported_surface_components(_variant)
     n = len(components)
 
     # -- Names (100 rows, text padding)

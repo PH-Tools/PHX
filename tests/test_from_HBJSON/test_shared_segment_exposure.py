@@ -23,15 +23,16 @@ from honeybee_energy_ph.boundarycondition import PhAdditionalZone
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from ladybug_geometry.geometry3d.face import Face3D
-from ladybug_geometry.geometry3d.pointvector import Point3D
+from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from PHX.from_HBJSON import create_building, create_project
 from PHX.from_WUFI_XML.phx_schemas import as_phx_obj
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model import constructions as phx_constructions
-from PHX.model.components import PhxComponentOpaque
+from PHX.model.components import PhxApertureElement, PhxComponentAperture, PhxComponentOpaque
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.model.geometry import PhxPlane, PhxPolygonRectangular, PhxVector, PhxVertix
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import areas_surface, version
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_text
@@ -359,3 +360,136 @@ def test_phpp_and_ppp_defense_in_depth_group_inner_partition_as_18() -> None:
         phpp_version=version.PHPPVersion("10", "0", "IP"),
     )
     assert row.phpp_group_number_int == 18
+
+
+def test_ppp_window_host_ref_uses_filtered_surface_indices() -> None:
+    from PHX.to_PPP.ppp_builder import build_ppp_file
+
+    hb_model = _two_segment_model(True, True)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    variant = phx_proj.variants[0]
+    part = next(c for c in variant.building.opaque_components if c.is_inner_partition)
+    ext = next(c for c in variant.building.opaque_components if not c.is_inner_partition)
+    # Place the inner partition before the exterior window host in sorted display_name order.
+    part.display_name = "AAA_Partition"
+    ext.display_name = "ZZZ_ExtWall"
+
+    ap = PhxComponentAperture(None)
+    ap.display_name = "ExtWin"
+    ap.window_type = phx_constructions.PhxConstructionWindow()
+    ap.window_type.identifier = "wt_1"
+    ap.window_type.display_name = "WT1"
+    ap.window_type.glazing_type_display_name = "GLZ1"
+    ap.window_type.frame_type_display_name = "FRM1"
+    el = PhxApertureElement(ap)
+    el.display_name = "ExtWin_1"
+    el.polygon = _rect_polygon("ExtWin_1", 1.0, 1.0)
+    ap.elements = [el]
+    ext.add_aperture(ap)
+
+    ppp = build_ppp_file(phx_proj)
+    by_name = {sec.name: sec for sec in ppp.sections}
+    names = by_name["Flaechen_Flaecheneingabe_Bauteil_Bezeichnung"].values
+    ext_row = names.index(ext.display_name) + 1
+    assert by_name["Fenster_eingebaut"].values[0] == f"{ext_row}-{ext.display_name}"
+
+
+def _rect_polygon(name: str, width: float, height: float) -> PhxPolygonRectangular:
+    ul = PhxVertix(0, 0, height)
+    ll = PhxVertix(0, 0, 0)
+    lr = PhxVertix(width, 0, 0)
+    ur = PhxVertix(width, 0, height)
+    poly = PhxPolygonRectangular(
+        _display_name=name,
+        _area=width * height,
+        _center=PhxVertix(width / 2.0, 0.0, height / 2.0),
+        normal_vector=PhxVector(0.0, 1.0, 0.0),
+        plane=PhxPlane(PhxVector(0, 1, 0), PhxVertix(0, 0, 0), PhxVector(1, 0, 0), PhxVector(0, 0, 1)),
+    )
+    poly.vertix_upper_left = ul
+    poly.vertix_lower_left = ll
+    poly.vertix_lower_right = lr
+    poly.vertix_upper_right = ur
+    return poly
+
+
+def test_phpp_psi_lengths_exclude_apertures_on_inner_partitions() -> None:
+    from PHX.PHPP.phpp_app import PHPPConnection
+
+    wt = phx_constructions.PhxConstructionWindow()
+    wt.identifier = "wt_shared"
+    wt.frame_left.width = 0.1
+    wt.frame_right.width = 0.1
+    wt.frame_top.width = 0.1
+    wt.frame_bottom.width = 0.1
+
+    def _make_ap(width: float, height: float) -> PhxComponentAperture:
+        ap = PhxComponentAperture(None)
+        ap.window_type = wt
+        el = PhxApertureElement(ap)
+        el.polygon = _rect_polygon("p", width, height)
+        ap.elements = [el]
+        return ap
+
+    hb_model = _two_segment_model(True, True)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    variant = phx_proj.variants[0]
+    ext = next(c for c in variant.building.opaque_components if not c.is_inner_partition)
+    part = next(c for c in variant.building.opaque_components if c.is_inner_partition)
+    ext.add_aperture(_make_ap(2.0, 1.0))
+    part.add_aperture(_make_ap(1.0, 2.0))
+
+    conn = object.__new__(PHPPConnection)
+    weights = conn._collect_window_psi_lengths(phx_proj)[wt.identifier]
+    assert weights["psi_i_left"] == pytest.approx(1.0)
+    assert weights["psi_i_bottom"] == pytest.approx(2.0)
+
+
+def test_conflicting_is_certified_flags_on_same_segment_raise() -> None:
+    const = _wall_construction()
+    seg_a1 = _segment("SegA", True)
+    seg_a2 = _segment("SegA", False)
+    rm_1 = _box_room("RoomA1", 0, 2, 0, 4, 0, 3, seg_a1, const)
+    rm_2 = _box_room("RoomA2", 2, 4, 0, 4, 0, 3, seg_a2, const)
+    hb_model = model.Model("ConflictModel", rooms=[rm_1, rm_2])
+    with pytest.raises(ValueError, match="Conflicting is_certified flags"):
+        create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+
+
+def test_wufi_import_guards_zero_area_n50_only_and_zero_q50() -> None:
+    from types import SimpleNamespace
+
+    from PHX.from_WUFI_XML import phx_schemas
+    from PHX.model.building import PhxBuilding, PhxZone
+
+    comp = PhxComponentOpaque()
+    comp.exposure_interior = 1
+    comp.exposure_exterior = ComponentExposureExterior(1)
+    bldg = PhxBuilding()
+    bldg.add_component(comp)
+    zone = PhxZone()
+    zone.volume_net = 40.0
+    bldg.add_zone(zone)
+
+    base = dict(
+        IdentNr=1,
+        OccupancySettingMethod=1,
+        IndoorTemperature=20.0,
+        OverheatingTemperatureThreshold=25.0,
+        MechanicalRoomTemperature=20.0,
+        NonCombustibleMaterials=False,
+        BuildingWindExposure=1,
+        SummerHRVHumidityRecovery=1,
+        NumberUnits=1,
+        CountStories=1,
+        FoundationInterfaces=[],
+    )
+    data_n50 = SimpleNamespace(**base, EnvelopeAirtightnessCoefficient=None, InfiltrationACH50=0.5)
+    ph_n50 = phx_schemas._PhxPhBuildingData(data_n50, bldg)
+    assert ph_n50.airtightness_n50 == pytest.approx(0.5)
+    assert ph_n50.airtightness_q50 == pytest.approx(0.0)
+
+    data_zero_q50 = SimpleNamespace(**base, EnvelopeAirtightnessCoefficient=0.0, InfiltrationACH50=None)
+    ph_zero = phx_schemas._PhxPhBuildingData(data_zero_q50, bldg)
+    assert ph_zero.airtightness_q50 == pytest.approx(0.0)
+    assert ph_zero.airtightness_n50 == pytest.approx(0.0)

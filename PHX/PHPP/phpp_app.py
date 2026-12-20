@@ -453,35 +453,42 @@ class PHPPConnection:
         lengths_by_construction = {wt.identifier: empty_weights.copy() for wt in phx_project.window_types.values()}
 
         for phx_variant in phx_project.variants:
-            for aperture in phx_variant.building.aperture_components:
-                window_type = aperture.window_type
-                if window_type.identifier not in lengths_by_construction:
-                    lengths_by_construction[window_type.identifier] = empty_weights.copy()
-                weights = lengths_by_construction[window_type.identifier]
-
-                for element in aperture.elements:
-                    if not element.polygon:
+            seen_aperture_ids: set[int] = set()
+            for phx_component in phx_variant.building.opaque_components:
+                if phx_component.is_inner_partition:
+                    continue
+                for aperture in phx_component.apertures:
+                    if id(aperture) in seen_aperture_ids:
                         continue
+                    seen_aperture_ids.add(id(aperture))
+                    window_type = aperture.window_type
+                    if window_type.identifier not in lengths_by_construction:
+                        lengths_by_construction[window_type.identifier] = empty_weights.copy()
+                    weights = lengths_by_construction[window_type.identifier]
 
-                    element_width = element.width
-                    element_height = element.height
-                    horizontal_glazing_edge = max(
-                        0.0,
-                        element_width - window_type.frame_left.width - window_type.frame_right.width,
-                    )
-                    vertical_glazing_edge = max(
-                        0.0,
-                        element_height - window_type.frame_top.width - window_type.frame_bottom.width,
-                    )
+                    for element in aperture.elements:
+                        if not element.polygon:
+                            continue
 
-                    weights["psi_g_left"] += vertical_glazing_edge
-                    weights["psi_g_right"] += vertical_glazing_edge
-                    weights["psi_g_bottom"] += horizontal_glazing_edge
-                    weights["psi_g_top"] += horizontal_glazing_edge
-                    weights["psi_i_left"] += element_height
-                    weights["psi_i_right"] += element_height
-                    weights["psi_i_bottom"] += element_width
-                    weights["psi_i_top"] += element_width
+                        element_width = element.width
+                        element_height = element.height
+                        horizontal_glazing_edge = max(
+                            0.0,
+                            element_width - window_type.frame_left.width - window_type.frame_right.width,
+                        )
+                        vertical_glazing_edge = max(
+                            0.0,
+                            element_height - window_type.frame_top.width - window_type.frame_bottom.width,
+                        )
+
+                        weights["psi_g_left"] += vertical_glazing_edge
+                        weights["psi_g_right"] += vertical_glazing_edge
+                        weights["psi_g_bottom"] += horizontal_glazing_edge
+                        weights["psi_g_top"] += horizontal_glazing_edge
+                        weights["psi_i_left"] += element_height
+                        weights["psi_i_right"] += element_height
+                        weights["psi_i_bottom"] += element_width
+                        weights["psi_i_top"] += element_width
 
         return lengths_by_construction
 

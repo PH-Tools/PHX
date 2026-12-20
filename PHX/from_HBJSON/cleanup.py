@@ -660,7 +660,11 @@ def merge_rooms(
     # -- faces so coplanar faces with differing resolved outer exposures never merge.
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
-        own_certified = _room_segment_is_certified(reference_room)
+        own_certified = (
+            _room_certification_map.get(reference_room.identifier)
+            if _room_certification_map and reference_room.identifier in _room_certification_map
+            else _room_segment_is_certified(reference_room)
+        )
         buckets: dict[bool, list[face.Face]] = {}
         for hb_face in exposed_faces:
             key = _face_is_certified_boundary(hb_face, own_certified, _room_certification_map)

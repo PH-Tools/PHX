@@ -221,8 +221,10 @@ exposure from each Segment's `is_certified` flag (`honeybee_ph.bldg_segment.Bldg
   `PhxComponentOpaque.is_inner_partition` marks these components and excludes them from
   `PhxBuilding.get_total_gross_envelope_area()` as well as PHPP and PPP envelope surfaces.
 - Either Segment is `False` or `None` (legacy default): both Variants export `idEC = -3`
-  (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components totals,
-  Target data / airtightness envelope area, and preserving legacy HBJSON outputs byte-for-byte.
+  (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components totals
+  and Target data / airtightness envelope area, preserving legacy exterior exposure and envelope
+  inclusion. (Multi-Variant exports intentionally update `idIC` / `InnerAttachment` in Variant 2+
+  from the Variant index to `1`, matching the Variant's simulated Zone `id`.)
 - When `_merge_faces=True`, `cleanup.merge_rooms` separates certified-boundary `Surface` faces from
   other faces before `group_hb_faces` so coplanar faces bordering certified and non-certified
   neighbours never merge.

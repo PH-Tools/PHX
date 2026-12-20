@@ -14,6 +14,7 @@ from PHX.to_PPP.ppp_schemas import (
     _frame_dedup_key,
     _glazing_dedup_key,
     ebf_sections,
+    exported_surface_components,
     meta_sections,
     overbuilt_sections,
     shading_sections,
@@ -64,9 +65,9 @@ def _build_frame_map(project: PhxProject) -> FrameMap:
 
 
 def _build_surface_index_map(variant) -> SurfaceIndexMap:
-    """Build {id(component): (1-based row_num, display_name)} for opaque components."""
+    """Build {id(component): (1-based row_num, display_name)} for exported opaque components."""
     result: SurfaceIndexMap = {}
-    for i, comp in enumerate(variant.building.opaque_components):
+    for i, comp in enumerate(exported_surface_components(variant)):
         result[id(comp)] = (i + 1, comp.display_name)
     return result
 

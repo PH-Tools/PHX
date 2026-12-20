@@ -1231,17 +1231,15 @@ def _PhxPhBuildingData(_data: wufi_xml.WufiPH_Building, _phx_building: PhxBuildi
         n50 = m3h / _phx_building.net_volume
 
         phx_obj.airtightness_q50 = _data.EnvelopeAirtightnessCoefficient
-        phx_obj.airtightness_n50 = n50
+        phx_obj.airtightness_n50 = _data.InfiltrationACH50 if _data.InfiltrationACH50 is not None else n50
     elif _data.InfiltrationACH50 is not None:
         # --  If there is an n50 in the XML, use that to set both q50 and n50
+        gross_area = _phx_building.get_total_gross_envelope_area()
         m3h = _data.InfiltrationACH50 * _phx_building.net_volume
-        q50 = m3h / _phx_building.get_total_gross_envelope_area()
+        q50 = m3h / gross_area if gross_area else 0.0
 
         phx_obj.airtightness_q50 = q50
         phx_obj.airtightness_n50 = _data.InfiltrationACH50
-
-    phx_obj.airtightness_q50 = _data.EnvelopeAirtightnessCoefficient or q50
-    phx_obj.airtightness_n50 = _data.InfiltrationACH50 or n50
 
     for foundation_data in _data.FoundationInterfaces or []:
         phx_obj.add_foundation(as_phx_obj(foundation_data, "PhxFoundation"))
