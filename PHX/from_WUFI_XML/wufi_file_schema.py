@@ -833,10 +833,10 @@ class WufiVariant(WufiBaseModel):
         ph_climate = self.ClimateLocation.PH_ClimateLocation
         cert_criteria = self.PassivehouseData.PH_CertificateCriteria
 
-        if not ph_climate.CO2FactorsUserDef:
+        if not ph_climate.PEFactorsUserDef:
             ph_climate.set_standard_pe_factors(cert_criteria)
 
-        if not ph_climate.PEFactorsUserDef:
+        if not ph_climate.CO2FactorsUserDef:
             ph_climate.set_standard_co2_factors(cert_criteria)
 
         return self

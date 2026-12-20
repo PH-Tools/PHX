@@ -93,16 +93,21 @@ PhxEnergyFactorAlias = Union[PhxPEFactor, PhxCO2Factor]
 class PhxSiteEnergyFactors:
     """Collection of primary energy (PE) and CO2 conversion factors for the site.
 
-    Initialized with PHI default PE and CO2 factors for standard fuel types.
+    Initialized with Phius 2021 (USA) default PE and CO2 factors for standard fuel types:
+    - PE factors: ``ELECTRICITY_MIX`` 1.832 per Phius Certification Guidebook v3.2 (§6.2.3);
+      other fuels per Phius CORE and Phius ZERO Final Modeling Protocol v1.1 (p. 3).
+    - CO2 factors: per Phius CORE and Phius ZERO Final Modeling Protocol v1.1 (p. 3;
+      ``WOOD`` 14.66 g/kBtu = 50.0 g/kWh).
+
     The selection field controls whether standard or user-defined factors are used.
 
     Attributes:
         selection_pe_co2_factor (SiteEnergyFactorSelection): Factor dataset source selection.
             Default: USER_DEFINED.
         pe_factors (dict[str, PhxEnergyFactorAlias]): PE factors keyed by fuel name.
-            Default: PHI standard values (populated in __post_init__).
+            Default: Phius 2021 (USA) standard values (populated in __post_init__).
         co2_factors (dict[str, PhxEnergyFactorAlias]): CO2 factors keyed by fuel name.
-            Default: PHI standard values (populated in __post_init__).
+            Default: Phius 2021 (USA) standard values (populated in __post_init__).
     """
 
     selection_pe_co2_factor: SiteEnergyFactorSelection = SiteEnergyFactorSelection.USER_DEFINED
@@ -110,13 +115,15 @@ class PhxSiteEnergyFactors:
     co2_factors: dict[str, PhxEnergyFactorAlias] = field(default_factory=dict)
 
     def __post_init__(self):
+        # -- Phius 2021 (USA): ELECTRICITY_MIX 1.832 per Phius Certification Guidebook v3.2 (§6.2.3);
+        # -- other fuels per Phius CORE and Phius ZERO Final Modeling Protocol v1.1 (p. 3).
         self.pe_factors = {
             "OIL": PhxPEFactor(1.1, "kWh/kWh", "OIL"),
             "NATURAL_GAS": PhxPEFactor(1.1, "kWh/kWh", "NATURAL_GAS"),
             "LPG": PhxPEFactor(1.1, "kWh/kWh", "LPG"),
             "HARD_COAL": PhxPEFactor(1.1, "kWh/kWh", "HARD_COAL"),
             "WOOD": PhxPEFactor(0.2, "kWh/kWh", "WOOD"),
-            "ELECTRICITY_MIX": PhxPEFactor(1.8, "kWh/kWh", "ELECTRICITY_MIX"),
+            "ELECTRICITY_MIX": PhxPEFactor(1.832, "kWh/kWh", "ELECTRICITY_MIX"),
             "ELECTRICITY_PV": PhxPEFactor(0.7, "kWh/kWh", "ELECTRICITY_PV"),
             "HARD_COAL_CGS_70_CHP": PhxPEFactor(0.8, "kWh/kWh", "HARD_COAL_CGS_70_CHP"),
             "HARD_COAL_CGS_35_CHP": PhxPEFactor(1.1, "kWh/kWh", "HARD_COAL_CGS_35_CHP"),
@@ -128,12 +135,14 @@ class PhxSiteEnergyFactors:
             "OIL_CGS_35_CHP": PhxPEFactor(1.1, "kWh/kWh", "OIL_CGS_35_CHP"),
             "OIL_CGS_0_CHP": PhxPEFactor(1.5, "kWh/kWh", "OIL_CGS_0_CHP"),
         }
+        # -- Phius 2021 (USA): per Phius CORE and Phius ZERO Final Modeling Protocol v1.1
+        # -- (p. 3; WOOD 14.66 g/kBtu = 50.0 g/kWh).
         self.co2_factors: dict[str, PhxEnergyFactorAlias] = {
             "OIL": PhxCO2Factor(309.9966, "g/kWh", "OIL"),
             "NATURAL_GAS": PhxCO2Factor(250.0171, "g/kWh", "NATURAL_GAS"),
             "LPG": PhxCO2Factor(270.0102, "g/kWh", "LPG"),
             "HARD_COAL": PhxCO2Factor(439.9864, "g/kWh", "HARD_COAL"),
-            "WOOD": PhxCO2Factor(53.4289, "g/kWh", "WOOD"),
+            "WOOD": PhxCO2Factor(50.0, "g/kWh", "WOOD"),
             "ELECTRICITY_MIX": PhxCO2Factor(680.0068, "g/kWh", "ELECTRICITY_MIX"),
             "ELECTRICITY_PV": PhxCO2Factor(250.0171, "g/kWh", "ELECTRICITY_PV"),
             "HARD_COAL_CGS_70_CHP": PhxCO2Factor(239.9864, "g/kWh", "HARD_COAL_CGS_70_CHP"),
