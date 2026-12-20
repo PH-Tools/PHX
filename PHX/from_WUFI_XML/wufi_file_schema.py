@@ -75,38 +75,36 @@ class WufiBaseModel(BaseModel):
 # -- Climate
 
 
+def _convert_user_def_factor(v: Any, target_unit: str) -> Any:
+    if not isinstance(v, dict):
+        return v
+    # -- Have to do it this way cus' the WUFI file structure is a mess
+    # Input is a dict like: '{'PEF0': Tag(text='1.1', tag='PEF0', attrib={'unit': 'Btu/Btu'})}'
+    input_tag = list(v.values())[-1]
+    input_dict: dict = unpack_xml_tag(input_tag)  # type: ignore
+    raw_value = input_dict["value"]
+    if raw_value is None or str(raw_value).strip() == "":
+        msg = f"Error converting {raw_value} from {input_dict['unit_type']} to {target_unit}"
+        raise Exception(msg)
+    result = convert(raw_value, str(input_dict["unit_type"]), target_unit)
+    if result is None:
+        msg = f"Error converting {raw_value} from {input_dict['unit_type']} to {target_unit}"
+        raise Exception(msg)
+    return float(result)
+
+
 class WufiCO2FactorsUserDef(RootModel[float]):
     @model_validator(mode="before")
     @classmethod
     def unpack_xml_tag_name(cls, v: Any) -> Any:
-        if not isinstance(v, dict):
-            return v
-        # -- Have to do it this way cus' the WUFI file structure is a mess
-        # Input is a dict like: '{'PEF0': Tag(text='1.1', tag='PEF0', attrib={'unit': 'Btu/Btu'})}'
-        input_tag = list(v.values())[-1]
-        input_dict: dict = unpack_xml_tag(input_tag)  # type: ignore
-        result = convert(input_dict["value"], str(input_dict["unit_type"]), "G/KWH")
-        if not result:
-            msg = f"Error converting {input_dict['value']} from {input_dict['unit_type']} to G/KWH"
-            raise Exception(msg)
-        return float(result)
+        return _convert_user_def_factor(v, "G/KWH")
 
 
 class WufiPEFactorsUserDef(RootModel[float]):
     @model_validator(mode="before")
     @classmethod
     def unpack_xml_tag_name(cls, v: Any) -> Any:
-        if not isinstance(v, dict):
-            return v
-        # -- Have to do it this way cus' the WUFI file structure is a mess
-        # Input is a dict like: '{'PEF0': Tag(text='1.1', tag='PEF0', attrib={'unit': 'Btu/Btu'})}'
-        input_tag = list(v.values())[-1]
-        input_dict: dict = unpack_xml_tag(input_tag)  # type: ignore
-        result = convert(input_dict["value"], str(input_dict["unit_type"]), "KWH/KWH")
-        if not result:
-            msg = f"Error converting {input_dict['value']} from {input_dict['unit_type']} to KWH/KWH"
-            raise Exception(msg)
-        return float(result)
+        return _convert_user_def_factor(v, "KWH/KWH")
 
 
 class WufiMonthlyClimateTemp_Item(WufiBaseModel):
