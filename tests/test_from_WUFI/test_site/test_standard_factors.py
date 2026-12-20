@@ -52,10 +52,11 @@ def test_phx_site_energy_factors_defaults_match_published_phius_2021() -> None:
     assert factors.co2_factors["WOOD"].value == 50.0
 
 
-def test_check_source_energy_factors_populates_only_missing_pe_list() -> None:
+@pytest.mark.parametrize("empty_value", [None, []])
+def test_check_source_energy_factors_populates_only_missing_pe_list(empty_value) -> None:
     custom_co2 = [WufiCO2FactorsUserDef.model_construct(root=999.0)]
     ph_climate = WufiPH_ClimateLocation.model_construct(
-        PEFactorsUserDef=None,
+        PEFactorsUserDef=empty_value,
         CO2FactorsUserDef=custom_co2,
     )
     variant = WufiVariant.model_construct(
@@ -74,11 +75,12 @@ def test_check_source_energy_factors_populates_only_missing_pe_list() -> None:
     assert ph_climate.CO2FactorsUserDef[0].root == 999.0
 
 
-def test_check_source_energy_factors_populates_only_missing_co2_list() -> None:
+@pytest.mark.parametrize("empty_value", [None, []])
+def test_check_source_energy_factors_populates_only_missing_co2_list(empty_value) -> None:
     custom_pe = [WufiPEFactorsUserDef.model_construct(root=4.2)]
     ph_climate = WufiPH_ClimateLocation.model_construct(
         PEFactorsUserDef=custom_pe,
-        CO2FactorsUserDef=None,
+        CO2FactorsUserDef=empty_value,
     )
     variant = WufiVariant.model_construct(
         PassivehouseData=WufiPassivehouseData.model_construct(
