@@ -278,8 +278,11 @@ def test_non_certified_segment_omitted_as_variant_with_surface_minus_3_and_shadi
 
 def test_all_non_certified_segments_raise_value_error() -> None:
     hb_model = _two_segment_model(False, False)
+    const_before = hb_model.rooms[0].faces[0].properties.energy.construction.properties.ph.id_num
     with pytest.raises(ValueError, match="no certified Building Segments"):
         create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    # Rejection happens before library preparation, leaving source construction IDs untouched.
+    assert hb_model.rooms[0].faces[0].properties.energy.construction.properties.ph.id_num == const_before
 
     const = _wall_construction()
     single_non_cert = _box_room("OnlyRoom", 0, 4, 0, 4, 0, 3, _segment("OnlySeg", False), const)
@@ -287,6 +290,27 @@ def test_all_non_certified_segments_raise_value_error() -> None:
         create_project.convert_hb_model_to_PhxProject(
             model.Model("SingleNonCert", rooms=[single_non_cert]), _group_components=False
         )
+
+
+@pytest.mark.parametrize("legacy_mode", ["missing", "null"])
+def test_serialized_legacy_hbjson_without_is_certified_defaults_to_certified(legacy_mode: str) -> None:
+    from PHX.from_HBJSON import read_HBJSON_file
+
+    hb_dict = _two_segment_model(True, True).to_dict()
+    bldg_segments = hb_dict["properties"]["ph"]["bldg_segments"]
+    assert len(bldg_segments) == 2
+    for seg_dict in bldg_segments:
+        if legacy_mode == "missing":
+            seg_dict.pop("is_certified", None)
+        else:
+            seg_dict["is_certified"] = None
+
+    loaded_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_dict)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(loaded_model, _group_components=False)
+    assert [v.name for v in phx_proj.variants] == ["SegA", "SegB"]
+    for variant in phx_proj.variants:
+        assert variant.building.get_total_gross_envelope_area() == pytest.approx(68.0)
+        assert sum(1 for c in variant.building.opaque_components if c.is_inner_partition) == 1
 
 
 def test_empty_model_with_no_rooms_returns_zero_variants() -> None:

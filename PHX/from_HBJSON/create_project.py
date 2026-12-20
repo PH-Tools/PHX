@@ -196,20 +196,8 @@ def _convert_hb_model_to_PhxProject(
         * (PhxProject): The new WUFI Project object.
     """
 
-    phx_project = PhxProject()
-    phx_project.project_data = get_project_data_from_hb_model(_hb_model)
-    create_assemblies.build_opaque_assemblies_from_HB_model(phx_project, _hb_model)
-    create_assemblies.build_transparent_assembly_types_from_HB_Model(phx_project, get_hb_apertures(_hb_model))
-    create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model)
     hb_rooms = _hb_model.rooms
-    dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(hb_rooms)
     room_certification_map = _resolve_room_certification_map(hb_rooms)
-
-    # -- TODO: Make all these operations if..else... with flags in the func arguments.
-
-    # -- Merge the rooms together by their Building Segment, Add to the Project
-    # -- then create a new variant from the merged room.
-    # -- try and weld the vertices too in order to reduce load-time.
     room_groups = sort_hb_rooms_by_bldg_segment(hb_rooms)
     certified_room_groups = [
         (group_idx, room_group)
@@ -222,6 +210,18 @@ def _convert_hb_model_to_PhxProject(
             "is_certified=True is required to create a Variant."
         )
 
+    phx_project = PhxProject()
+    phx_project.project_data = get_project_data_from_hb_model(_hb_model)
+    create_assemblies.build_opaque_assemblies_from_HB_model(phx_project, _hb_model)
+    create_assemblies.build_transparent_assembly_types_from_HB_Model(phx_project, get_hb_apertures(_hb_model))
+    create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model)
+    dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(hb_rooms)
+
+    # -- TODO: Make all these operations if..else... with flags in the func arguments.
+
+    # -- Merge the rooms together by their Building Segment, Add to the Project
+    # -- then create a new variant from the merged room.
+    # -- try and weld the vertices too in order to reduce load-time.
     for variant_index, (group_idx, room_group) in enumerate(certified_room_groups, start=1):
         # -- Configure the merge_faces and merge_face_tolerance
         if isinstance(_merge_faces, bool):
