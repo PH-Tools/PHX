@@ -4,9 +4,11 @@
 
 import logging
 import math
+from collections.abc import Iterable
 
 from honeybee import model
 from honeybee.aperture import Aperture
+from honeybee.room import Room
 from honeybee_energy.construction import window, windowshade
 from honeybee_energy.construction.air import AirBoundaryConstruction
 from honeybee_energy.construction.opaque import OpaqueConstruction
@@ -354,14 +356,15 @@ def build_layer_from_hb_material(
     return new_layer
 
 
-def build_opaque_assemblies_from_HB_model(_project: project.PhxProject, _hb_model: model.Model) -> None:
-    """Build Opaque Constructions from Honeybee Faces and add to the PHX-Project.
+def build_opaque_assemblies_from_HB_rooms(_project: project.PhxProject, _hb_rooms: Iterable[Room]) -> None:
+    """Build Opaque Assemblies from Honeybee Rooms' Faces and add them to the PHX-Project.
 
-    Will also align the id_nums of the face's Construction with the Assembly in the Project dict.
+    Will also align the id_nums of each Face's Construction with the Assembly in the Project dict.
 
     Arguments:
     ----------
-        * _hb_model (model.Model): The Honeybee Model to use as the source.
+        * _project (project.PhxProject): The PHX-Project to store the new Assemblies on.
+        * _hb_rooms (Iterable[Room]): The Honeybee Rooms to extract opaque constructions from.
 
     Returns:
     --------
@@ -371,7 +374,7 @@ def build_opaque_assemblies_from_HB_model(_project: project.PhxProject, _hb_mode
         EnergyMaterial(identifier="Air", thickness=0.1, conductivity=1.0, density=100, specific_heat=100)
     ]
 
-    for room in _hb_model.rooms:
+    for room in _hb_rooms:
         for face in room.faces:
             try:
                 face_energy_props = get_face_energy_properties(face)
@@ -400,6 +403,23 @@ def build_opaque_assemblies_from_HB_model(_project: project.PhxProject, _hb_mode
             _phx_assembly = _project.assembly_types[hb_const.identifier]
             hb_const.properties.ph.id_num = _phx_assembly.id_num  # type: ignore
 
+    return None
+
+
+def build_opaque_assemblies_from_HB_model(_project: project.PhxProject, _hb_model: model.Model) -> None:
+    """Build Opaque Constructions from Honeybee Faces and add to the PHX-Project.
+
+    Will also align the id_nums of the face's Construction with the Assembly in the Project dict.
+
+    Arguments:
+    ----------
+        * _hb_model (model.Model): The Honeybee Model to use as the source.
+
+    Returns:
+    --------
+        * None
+    """
+    build_opaque_assemblies_from_HB_rooms(_project, _hb_model.rooms)
     return None
 
 

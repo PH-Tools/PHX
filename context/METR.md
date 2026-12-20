@@ -228,12 +228,16 @@ exposure and Variant emission from each Segment's `is_certified` flag
   `PhxComponentOpaque.is_inner_partition` marks these components and excludes them from
   `PhxBuilding.get_total_gross_envelope_area()` as well as PHPP and PPP envelope surfaces.
 - **Non-certified Segment (`is_certified = False`):** modeled conditioned non-certified neighboring
-  Segment — **omitted as a Variant/Case** (no WUFI/METr Case emitted), so `variant_index` stays
-  sequential (`1, 2, ...`) over certified Variants only. It contributes only:
+  Segment — **omitted as a Variant/Case** (no WUFI/METr Case emitted) and excluded from Project-level
+  libraries (opaque Assemblies, Window Types, Shade Types, Utilization Patterns, and
+  `DwellingOccupancyIndex`), so `variant_index` stays sequential (`1, 2, ...`) over certified
+  Variants only. It contributes only:
   1. Inter-Segment shading (`<OtherSegment> Shading`) onto certified Variants, and
   2. Shared `Surface` faces on touching certified Variants exporting with `idEC = -3`
      (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components
-     totals, Target data envelope area (`A_env`), and airtightness (`q50`).
+     totals, Target data envelope area (`A_env`), and airtightness (`q50` weighting and `n50`).
+  Child Apertures unconditionally inherit their host Component's resolved exterior exposure (`-1`,
+  `-2`, `-3`, `1`, or `2+` for `PhAdditionalZone`).
   If a non-empty Model has zero certified Building Segments (all `is_certified = False`),
   `convert_hb_model_to_PhxProject` raises `ValueError`.
 - **Distinction vs. `PhAdditionalZone`:** `PhAdditionalZone` is a face-level boundary condition for
