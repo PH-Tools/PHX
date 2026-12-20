@@ -602,21 +602,29 @@ def _face_is_certified_boundary(
     """True when a Surface face borders another certified Building Segment."""
     if not isinstance(_hb_face.boundary_condition, Surface):
         return False
-    if _own_certified is not True or not _room_certification_map:
+    own_certified = True if _own_certified is None else bool(_own_certified)
+    if not own_certified or not _room_certification_map:
         return False
     bc_objects = getattr(_hb_face.boundary_condition, "boundary_condition_objects", None)
     if not bc_objects:
         return False
-    return _room_certification_map.get(bc_objects[-1]) is True
+    neighbor_id = bc_objects[-1]
+    if neighbor_id not in _room_certification_map:
+        return False
+    neighbor_certified = _room_certification_map[neighbor_id]
+    return True if neighbor_certified is None else bool(neighbor_certified)
 
 
-def _room_segment_is_certified(_hb_room: room.Room) -> bool | None:
-    """Return the room's Building Segment certification scope flag, or None when unset."""
+def _room_segment_is_certified(_hb_room: room.Room) -> bool:
+    """Return the room's Building Segment certification scope flag, defaulting missing/None to True."""
     room_ph = getattr(_hb_room.properties, "ph", None)
     if room_ph is None:
-        return None
+        return True
     bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
-    return getattr(bldg_seg, "is_certified", None)
+    if bldg_seg is None:
+        return True
+    val = getattr(bldg_seg, "is_certified", True)
+    return True if val is None else bool(val)
 
 
 def merge_rooms(

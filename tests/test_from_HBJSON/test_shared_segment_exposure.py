@@ -153,10 +153,22 @@ def _metr_attachments(metr_dict: dict[str, Any]) -> dict[str, list[tuple[int, in
     }
 
 
-def test_both_certified_export_zone_1_and_exclude_from_envelope_area() -> None:
-    hb_model = _two_segment_model(True, True)
+@pytest.mark.parametrize(
+    ("cert_a", "cert_b"),
+    [
+        (True, True),
+        (None, None),
+        (True, None),
+        (None, True),
+    ],
+)
+def test_both_certified_or_legacy_default_export_zone_1_and_exclude_from_envelope_area(
+    cert_a: bool | None, cert_b: bool | None
+) -> None:
+    hb_model = _two_segment_model(cert_a, cert_b)
     phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
     assert len(phx_proj.variants) == 2
+    assert [v.id_num for v in phx_proj.variants] == [1, 2]
 
     for variant in phx_proj.variants:
         assert [z.id_num for z in variant.building.zones] == [1]
@@ -215,45 +227,168 @@ def get_WUFI_XML_file_as_dict_from_str(xml_text: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize(
-    ("cert_a", "cert_b"),
+    ("cert_a", "cert_b", "expected_variant", "expected_shade"),
     [
-        (True, False),
-        (False, True),
-        (False, False),
-        (None, None),
-        (True, None),
+        (True, False, "SegA", "SegB Shading"),
+        (False, True, "SegB", "SegA Shading"),
+        (None, False, "SegA", "SegB Shading"),
+        (False, None, "SegB", "SegA Shading"),
     ],
 )
-def test_non_certified_or_legacy_exports_surface_minus_3_and_includes_area(
-    cert_a: bool | None, cert_b: bool | None
+def test_non_certified_segment_omitted_as_variant_with_surface_minus_3_and_shading(
+    cert_a: bool | None,
+    cert_b: bool | None,
+    expected_variant: str,
+    expected_shade: str,
 ) -> None:
     hb_model = _two_segment_model(cert_a, cert_b)
     phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
 
-    for variant in phx_proj.variants:
-        assert [z.id_num for z in variant.building.zones] == [1]
-        assert {c.exposure_interior for c in variant.building.opaque_components} == {1}
-        shared = [
-            c for c in variant.building.opaque_components if c.exposure_exterior == ComponentExposureExterior.SURFACE
-        ]
-        assert len(shared) == 1
-        assert shared[0].is_inner_partition is False
-        assert variant.building.get_total_gross_envelope_area() == pytest.approx(80.0)
-        assert variant.building.net_volume == pytest.approx(40.0)
-        q50 = variant.phius_cert.ph_building_data.airtightness_q50
-        assert variant.phius_cert.ph_building_data.airtightness_n50 == pytest.approx(q50 * 80.0 / 40.0)
+    assert len(phx_proj.variants) == 1
+    variant = phx_proj.variants[0]
+    assert variant.name == expected_variant
+    assert variant.id_num == 1
+    assert [z.id_num for z in variant.building.zones] == [1]
+    assert {c.exposure_interior for c in variant.building.opaque_components} == {1}
+
+    shared = [c for c in variant.building.opaque_components if c.exposure_exterior == ComponentExposureExterior.SURFACE]
+    assert len(shared) == 1
+    assert shared[0].is_inner_partition is False
+    assert variant.building.get_total_gross_envelope_area() == pytest.approx(80.0)
+    assert variant.building.net_volume == pytest.approx(40.0)
+    q50 = variant.phius_cert.ph_building_data.airtightness_q50
+    assert variant.phius_cert.ph_building_data.airtightness_n50 == pytest.approx(q50 * 80.0 / 40.0)
+    assert [c.display_name for c in variant.building.shading_components] == [expected_shade]
+    assert variant.building.shading_components[0].exposure_interior == -1
+    assert variant.building.shading_components[0].exposure_exterior == ComponentExposureExterior.EXTERIOR
 
     xml_text = generate_WUFI_XML_from_object(phx_proj)
     metr_dict = json.loads(generate_metr_json_text(phx_proj))
-    for variant in metr_dict["lVariant"]:
-        assert [z["id"] for z in variant["building"]["lZone"]] == [1]
+    assert [v["n"] for v in metr_dict["lVariant"]] == [expected_variant]
+    assert [z["id"] for z in metr_dict["lVariant"][0]["building"]["lZone"]] == [1]
     for attachments in (_wufi_attachments(xml_text), _metr_attachments(metr_dict)):
-        for name, pairs in attachments.items():
-            envelope = [(inner, outer) for inner, outer in pairs if (inner, outer) != (-1, -1)]
-            assert (-1, -1) in pairs, (name, pairs)
-            assert {inner for inner, _outer in envelope} == {1}, (name, pairs)
-            assert (1, -3) in envelope, (name, pairs)
-            assert (1, 1) not in envelope, (name, pairs)
+        assert list(attachments) == [expected_variant]
+        pairs = attachments[expected_variant]
+        envelope = [(inner, outer) for inner, outer in pairs if (inner, outer) != (-1, -1)]
+        assert (-1, -1) in pairs, pairs
+        assert {inner for inner, _outer in envelope} == {1}, pairs
+        assert (1, -3) in envelope, pairs
+        assert (1, 1) not in envelope, pairs
+
+
+def test_all_non_certified_segments_raise_value_error() -> None:
+    hb_model = _two_segment_model(False, False)
+    const_before = hb_model.rooms[0].faces[0].properties.energy.construction.properties.ph.id_num
+    with pytest.raises(ValueError, match="no certified Building Segments"):
+        create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    # Rejection happens before library preparation, leaving source construction IDs untouched.
+    assert hb_model.rooms[0].faces[0].properties.energy.construction.properties.ph.id_num == const_before
+
+    const = _wall_construction()
+    single_non_cert = _box_room("OnlyRoom", 0, 4, 0, 4, 0, 3, _segment("OnlySeg", False), const)
+    with pytest.raises(ValueError, match="no certified Building Segments"):
+        create_project.convert_hb_model_to_PhxProject(
+            model.Model("SingleNonCert", rooms=[single_non_cert]), _group_components=False
+        )
+
+
+@pytest.mark.parametrize("legacy_mode", ["missing", "null"])
+def test_serialized_legacy_hbjson_without_is_certified_defaults_to_certified(legacy_mode: str) -> None:
+    from PHX.from_HBJSON import read_HBJSON_file
+
+    hb_dict = _two_segment_model(True, True).to_dict()
+    bldg_segments = hb_dict["properties"]["ph"]["bldg_segments"]
+    assert len(bldg_segments) == 2
+    for seg_dict in bldg_segments:
+        if legacy_mode == "missing":
+            seg_dict.pop("is_certified", None)
+        else:
+            seg_dict["is_certified"] = None
+
+    loaded_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_dict)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(loaded_model, _group_components=False)
+    assert [v.name for v in phx_proj.variants] == ["SegA", "SegB"]
+    for variant in phx_proj.variants:
+        assert variant.building.get_total_gross_envelope_area() == pytest.approx(68.0)
+        assert sum(1 for c in variant.building.opaque_components if c.is_inner_partition) == 1
+
+
+def test_empty_model_with_no_rooms_returns_zero_variants() -> None:
+    phx_proj = create_project.convert_hb_model_to_PhxProject(model.Model("EmptyModel", rooms=[]))
+    assert phx_proj.variants == []
+
+
+def test_interspersed_non_certified_segments_keep_sequential_variant_ids_and_shading() -> None:
+    const = _wall_construction()
+    rm_retail_w = _box_room("RetailW", 0, 4, 0, 4, 0, 3, _segment("RetailW", False), const)
+    rm_tower_a = _box_room("TowerA", 4, 8, 0, 4, 0, 3, _segment("TowerA", True), const)
+    rm_retail_e = _box_room("RetailE", 8, 12, 0, 4, 0, 3, _segment("RetailE", False), const)
+    rm_tower_b = _box_room("TowerB", 12, 16, 0, 4, 0, 3, _segment("TowerB", True), const)
+    _pair_faces(
+        next(f for f in rm_retail_w.faces if f.identifier == "RetailW_East"),
+        next(f for f in rm_tower_a.faces if f.identifier == "TowerA_West"),
+        const,
+    )
+    _pair_faces(
+        next(f for f in rm_tower_a.faces if f.identifier == "TowerA_East"),
+        next(f for f in rm_retail_e.faces if f.identifier == "RetailE_West"),
+        const,
+    )
+    _pair_faces(
+        next(f for f in rm_retail_e.faces if f.identifier == "RetailE_East"),
+        next(f for f in rm_tower_b.faces if f.identifier == "TowerB_West"),
+        const,
+    )
+
+    hb_model = model.Model("FourSegModel", rooms=[rm_retail_w, rm_tower_a, rm_retail_e, rm_tower_b])
+    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+
+    assert [v.name for v in phx_proj.variants] == ["TowerA", "TowerB"]
+    assert [v.id_num for v in phx_proj.variants] == [1, 2]
+    assert sorted(c.display_name for c in phx_proj.variants[0].building.shading_components) == [
+        "RetailE Shading",
+        "RetailW Shading",
+        "TowerB Shading",
+    ]
+    assert sorted(c.display_name for c in phx_proj.variants[1].building.shading_components) == [
+        "RetailE Shading",
+        "RetailW Shading",
+        "TowerA Shading",
+    ]
+    # Both WUFI XML and METr JSON validate cleanly with sequential Variant IDs.
+    xml_text = generate_WUFI_XML_from_object(phx_proj)
+    metr_dict = json.loads(generate_metr_json_text(phx_proj))
+    assert [v["n"] for v in metr_dict["lVariant"]] == ["TowerA", "TowerB"]
+    assert set(_wufi_attachments(xml_text)) == {"TowerA", "TowerB"}
+
+
+def test_missing_is_certified_attribute_defaults_to_certified() -> None:
+    from types import SimpleNamespace
+
+    from PHX.from_HBJSON import cleanup
+
+    stub_room = SimpleNamespace(
+        identifier="LegacyRoom",
+        properties=SimpleNamespace(ph=SimpleNamespace(id_num=1, ph_bldg_segment=SimpleNamespace(identifier="Seg"))),
+    )
+    assert create_project._segment_is_certified(stub_room) is True  # type: ignore[arg-type]
+    assert cleanup._room_segment_is_certified(stub_room) is True  # type: ignore[arg-type]
+
+    const = _wall_construction()
+    rm_a = _box_room("RoomA", 0, 4, 0, 4, 0, 3, _segment("SegA", True), const)
+    rm_b = _box_room("RoomB", 4, 8, 0, 4, 0, 3, _segment("SegB", True), const)
+    east_a = next(f for f in rm_a.faces if f.identifier == "RoomA_East")
+    west_b = next(f for f in rm_b.faces if f.identifier == "RoomB_West")
+    _pair_faces(east_a, west_b, const)
+    # Direct call with None values in map still normalizes to certified.
+    assert cleanup._face_is_certified_boundary(east_a, None, {"RoomB": None}) is True
+    assert cleanup._face_is_certified_boundary(east_a, None, {"RoomB": False}) is False
+    exposure = create_building._hb_ext_exposure_to_phx_enum(
+        east_a,
+        _hb_room=stub_room,  # type: ignore[arg-type]
+        _room_certification_map={"RoomB": None},
+    )
+    assert exposure == ComponentExposureExterior(1)
 
 
 def test_merge_faces_does_not_merge_certified_and_non_certified_coplanar_boundaries() -> None:
@@ -290,6 +425,7 @@ def test_merge_faces_does_not_merge_certified_and_non_certified_coplanar_boundar
 
     hb_model = model.Model("ThreeSegModel", rooms=[rm_a, rm_b, rm_c])
     phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=True)
+    assert [v.name for v in phx_proj.variants] == ["SegA", "SegB"]
     var_a = next(v for v in phx_proj.variants if v.name == "SegA")
 
     cert_faces = [c for c in var_a.building.opaque_components if c.exposure_exterior.value == 1]
@@ -449,15 +585,32 @@ def test_phpp_psi_lengths_exclude_apertures_on_inner_partitions() -> None:
     assert weights["psi_i_bottom"] == pytest.approx(2.0)
 
 
-def test_conflicting_is_certified_flags_on_same_segment_raise() -> None:
+@pytest.mark.parametrize(("flag_1", "flag_2"), [(True, False), (None, False)])
+def test_conflicting_is_certified_flags_on_same_segment_raise(flag_1: bool | None, flag_2: bool | None) -> None:
     const = _wall_construction()
-    seg_a1 = _segment("SegA", True)
-    seg_a2 = _segment("SegA", False)
+    seg_a1 = _segment("SegA", flag_1)
+    seg_a2 = _segment("SegA", flag_2)
     rm_1 = _box_room("RoomA1", 0, 2, 0, 4, 0, 3, seg_a1, const)
     rm_2 = _box_room("RoomA2", 2, 4, 0, 4, 0, 3, seg_a2, const)
     hb_model = model.Model("ConflictModel", rooms=[rm_1, rm_2])
     with pytest.raises(ValueError, match="Conflicting is_certified flags"):
         create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+
+
+def test_none_and_true_on_same_segment_normalize_without_conflict() -> None:
+    const = _wall_construction()
+    seg_a1 = _segment("SegA", None)
+    seg_a2 = _segment("SegA", True)
+    rm_1 = _box_room("RoomA1", 0, 2, 0, 4, 0, 3, seg_a1, const)
+    rm_2 = _box_room("RoomA2", 2, 4, 0, 4, 0, 3, seg_a2, const)
+    _pair_faces(
+        next(f for f in rm_1.faces if f.identifier == "RoomA1_East"),
+        next(f for f in rm_2.faces if f.identifier == "RoomA2_West"),
+        const,
+    )
+    hb_model = model.Model("NormalizedModel", rooms=[rm_1, rm_2])
+    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    assert [v.name for v in phx_proj.variants] == ["SegA"]
 
 
 def test_wufi_import_guards_zero_area_n50_only_and_zero_q50() -> None:
