@@ -27,7 +27,7 @@ def test_default_PhxDevicePhotovoltaic(reset_class_counters):
     assert d2.id_num == 2
 
 
-def test_add_PhxDevicePhotovoltaic_sums_the_arrays(reset_class_counters):
+def test_add_PhxDevicePhotovoltaic_sums_the_arrays():
     d1 = PhxDevicePhotovoltaic()
     d1.params.photovoltaic_renewable_energy = 1_000
     d1.params.array_size = 10
@@ -43,7 +43,19 @@ def test_add_PhxDevicePhotovoltaic_sums_the_arrays(reset_class_counters):
 
 
 @pytest.mark.parametrize("choice", ["location_type", "onsite_utilization_type", "utilization_type"])
-def test_add_PhxDevicePhotovoltaic_with_different_choices_raises(reset_class_counters, choice):
+@pytest.mark.parametrize(("val1", "val2"), [(1, 2), (None, 1)])
+def test_add_PhxDevicePhotovoltaicParams_with_different_choices_raises(choice, val1, val2):
+    p1 = PhxDevicePhotovoltaicParams()
+    p2 = PhxDevicePhotovoltaicParams()
+    setattr(p1, choice, val1)
+    setattr(p2, choice, val2)
+
+    with pytest.raises(ValueError, match=choice):
+        p1 + p2
+
+
+@pytest.mark.parametrize("choice", ["location_type", "onsite_utilization_type", "utilization_type"])
+def test_add_PhxDevicePhotovoltaic_with_different_choices_raises(choice):
     d1 = PhxDevicePhotovoltaic()
     d2 = PhxDevicePhotovoltaic()
     setattr(d1.params, choice, 1)
@@ -53,7 +65,25 @@ def test_add_PhxDevicePhotovoltaic_with_different_choices_raises(reset_class_cou
         d1 + d2
 
 
-def test_merge_all_devices_merges_pv_devices_that_share_an_identifier(reset_class_counters):
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        (False, False, False),
+        (True, False, True),
+        (False, True, True),
+        (True, True, True),
+    ],
+)
+def test_add_PhxDevicePhotovoltaicParams_preserves_in_conditioned_space(a, b, expected):
+    p1 = PhxDevicePhotovoltaicParams()
+    p1.in_conditioned_space = a
+    p2 = PhxDevicePhotovoltaicParams()
+    p2.in_conditioned_space = b
+
+    assert (p1 + p2).in_conditioned_space is expected
+
+
+def test_merge_all_devices_merges_pv_devices_that_share_an_identifier():
     collection = PhxRenewableDeviceCollection()
     for key, energy in (("pv-a", 1_000), ("pv-b", 2_000)):
         device = PhxDevicePhotovoltaic()

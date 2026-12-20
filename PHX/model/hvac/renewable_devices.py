@@ -125,6 +125,14 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
             self._in_conditioned_space = value
 
     def __add__(self, other: PhxDevicePhotovoltaicParams) -> PhxDevicePhotovoltaicParams:
+        # -- One merged device keeps one set of choices, so two arrays that differ in
+        # -- where they are or how their energy is used cannot become one device.
+        for choice in ("location_type", "onsite_utilization_type", "utilization_type"):
+            if getattr(self, choice) != getattr(other, choice):
+                raise ValueError(
+                    f"Error: Cannot add PV devices with different {choice}: "
+                    f"{getattr(self, choice)} and {getattr(other, choice)}"
+                )
         return PhxDevicePhotovoltaicParams(
             _location_type=self.location_type,
             _onsite_utilization_type=self.onsite_utilization_type,
@@ -134,7 +142,7 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
             _onsite_utilization_factor=(self.onsite_utilization_factor + other.onsite_utilization_factor) / 2,
             _auxiliary_energy=self.auxiliary_energy + other.auxiliary_energy,
             _auxiliary_energy_DHW=self.auxiliary_energy_DHW + other.auxiliary_energy_DHW,
-            in_conditioned_space=self.in_conditioned_space,
+            _in_conditioned_space=any([self.in_conditioned_space, other.in_conditioned_space]),
         )
 
 
@@ -160,14 +168,6 @@ class PhxDevicePhotovoltaic(_base.PhxMechanicalDevice):
             raise ValueError(f"Error: Cannot add {self.system_type.value} to {other.system_type.value}")
         if self.device_type.value != other.device_type.value:
             raise ValueError(f"Error: Cannot add {self.device_type.value} to {other.device_type.value}")
-        # -- One merged device keeps one set of choices, so two arrays that differ in
-        # -- where they are or how their energy is used cannot become one device.
-        for choice in ("location_type", "onsite_utilization_type", "utilization_type"):
-            if getattr(self.params, choice) != getattr(other.params, choice):
-                raise ValueError(
-                    f"Error: Cannot add PV devices with different {choice}: "
-                    f"{getattr(self.params, choice)} and {getattr(other.params, choice)}"
-                )
         return super().__add__(other)
 
 
