@@ -17,6 +17,7 @@ from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_ph_utils import aperture_psi_install
 
 from PHX.from_HBJSON import create_geometry
+from PHX.from_HBJSON._certification_scope import face_is_certified_boundary, room_segment_is_certified
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
 from PHX.from_HBJSON._type_utils import MissingEnergyPropertiesError, get_room_people
 from PHX.from_HBJSON.create_process_loads import (
@@ -91,19 +92,13 @@ def _hb_ext_exposure_to_phx_enum(
             return ComponentExposureExterior.SURFACE
 
     # -- Cross-Segment Surface between two certified Building Segments attaches to own Zone (idEC == idIC).
-    if str(_hb_face.boundary_condition) == "Surface" and _hb_room is not None and _room_certification_map:
+    if _hb_room is not None and face_is_certified_boundary(
+        _hb_face,
+        room_segment_is_certified(_hb_room),
+        _room_certification_map,
+    ):
         room_ph = getattr(_hb_room.properties, "ph", None)
-        bldg_seg = getattr(room_ph, "ph_bldg_segment", None) if room_ph is not None else None
-        raw_own = getattr(bldg_seg, "is_certified", True) if bldg_seg is not None else True
-        own_certified = True if raw_own is None else bool(raw_own)
-        bc_objs = getattr(_hb_face.boundary_condition, "boundary_condition_objects", None)
-        neighbor_id = bc_objs[-1] if bc_objs else None
-        if neighbor_id is not None and neighbor_id in _room_certification_map:
-            raw_neighbor = _room_certification_map[neighbor_id]
-            neighbor_certified = True if raw_neighbor is None else bool(raw_neighbor)
-        else:
-            neighbor_certified = False
-        if own_certified and neighbor_certified and room_ph is not None:
+        if room_ph is not None:
             return ComponentExposureExterior(int(room_ph.id_num))
 
     return mapping[str(_hb_face.boundary_condition)]
@@ -219,8 +214,7 @@ def create_component_from_hb_aperture(
     phx_ap = components.PhxComponentAperture(_host=_host_compo)
     phx_ap.display_name = _hb_aperture.display_name
     phx_ap.exposure_interior = hb_room_prop_ph.id_num
-    if _host_compo.is_inner_partition:
-        phx_ap.exposure_exterior = _host_compo.exposure_exterior
+    phx_ap.exposure_exterior = _host_compo.exposure_exterior
     phx_ap.window_type = _window_type_dict[hb_ap_const.identifier]
     phx_ap.variant_type_name = hb_ap_prop_ph.variant_type
     phx_ap._install_depth = hb_ap_prop_ph.install_depth

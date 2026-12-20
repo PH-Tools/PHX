@@ -2,6 +2,7 @@
 
 """Functions used to create Project elements from the Honeybee-Model"""
 
+from collections.abc import Iterable
 from statistics import mean
 
 from honeybee import model, room
@@ -363,8 +364,16 @@ def build_lighting_schedule_from_hb_room(
     return _create_lighting_schedule_from_hb_style(_hb_room)
 
 
-def _add_default_vent_schedule_to_Rooms(_hb_model: model.Model) -> model.Model:
-    """Add a default ventilation.schedule to the HB Model's Rooms if they have None.
+def _resolve_rooms(_hb_model: model.Model, _hb_rooms: Iterable[room.Room] | None) -> tuple[room.Room, ...]:
+    """Return the Rooms to scan for schedules, defaulting to all Model Rooms."""
+    return tuple(_hb_rooms) if _hb_rooms is not None else _hb_model.rooms
+
+
+def _add_default_vent_schedule_to_Rooms(
+    _hb_model: model.Model,
+    _hb_rooms: Iterable[room.Room] | None = None,
+) -> model.Model:
+    """Add a default ventilation.schedule to the target Rooms if they have None.
 
     Some HB Programs do not have a ventilation.schedule. I *think* this means
     constant operation. So add the constant value (1) default ventilation schedule to the room.
@@ -373,6 +382,8 @@ def _add_default_vent_schedule_to_Rooms(_hb_model: model.Model) -> model.Model:
     ----------
         * _hb_model (model.Model): The Honeybee Model to add the new constant value
             ventilation schedules to.
+        * _hb_rooms (Iterable[room.Room] | None): Optional subset of Rooms to process;
+            defaults to all Rooms on ``_hb_model``.
 
     Returns:
     --------
@@ -382,7 +393,7 @@ def _add_default_vent_schedule_to_Rooms(_hb_model: model.Model) -> model.Model:
     type_limit = schedule_type_limit_by_identifier("Fractional")
     default_ventilation_schedule = hbe_ruleset.ScheduleRuleset.from_constant_value("default_schedule", 1.0, type_limit)
 
-    for hb_room in _hb_model.rooms:
+    for hb_room in _resolve_rooms(_hb_model, _hb_rooms):
         try:
             get_ventilation_schedule(hb_room)
         except MissingEnergyPropertiesError:
@@ -400,7 +411,12 @@ def _add_default_vent_schedule_to_Rooms(_hb_model: model.Model) -> model.Model:
     return _hb_model
 
 
-def add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project: project.PhxProject, _hb_model: model.Model) -> None:
+def add_all_HB_Model_ventilation_schedules_to_PHX_Project(
+    _project: project.PhxProject,
+    _hb_model: model.Model,
+    *,
+    _hb_rooms: Iterable[room.Room] | None = None,
+) -> None:
     """Add all the Room's Ventilation Schedules to the project's Collection.
 
     Arguments:
@@ -409,17 +425,20 @@ def add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project: project.PhxP
             Ventilation Schedules to.
         * _hb_model (model.Model): Then Honeybee Model to build up the
             new Ventilation Schedules from.
+        * _hb_rooms (Iterable[room.Room] | None): Optional subset of Rooms to process;
+            defaults to all Rooms on ``_hb_model``.
 
     Returns:
     --------
         * None
     """
+    rooms = _resolve_rooms(_hb_model, _hb_rooms)
 
     # -- FIRST: Have to clean up the HB-ventilation schedules where they are missing.
-    _hb_model = _add_default_vent_schedule_to_Rooms(_hb_model)
+    _add_default_vent_schedule_to_Rooms(_hb_model, rooms)
 
     # -- NEXT: Build up the new Ventilation Schedules from the Room's data
-    for hb_room in _hb_model.rooms:
+    for hb_room in rooms:
         try:
             vent_schedule = get_ventilation_schedule(hb_room)
             vent_schedule_id = vent_schedule.identifier
@@ -440,7 +459,12 @@ def add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project: project.PhxP
             _project.add_vent_sched_to_collection(new_phx_vent_schedule)
 
 
-def add_all_HB_Model_occupancy_schedules_to_PHX_Project(_project: project.PhxProject, _hb_model: model.Model) -> None:
+def add_all_HB_Model_occupancy_schedules_to_PHX_Project(
+    _project: project.PhxProject,
+    _hb_model: model.Model,
+    *,
+    _hb_rooms: Iterable[room.Room] | None = None,
+) -> None:
     """Add all the Room's Occupancy Schedules to the project's Collection.
 
     Arguments:
@@ -449,12 +473,14 @@ def add_all_HB_Model_occupancy_schedules_to_PHX_Project(_project: project.PhxPro
             Occupancy Schedules to.
         * _hb_model (model.Model): Then Honeybee Model to build up the
             new Occupancy Schedules from.
+        * _hb_rooms (Iterable[room.Room] | None): Optional subset of Rooms to process;
+            defaults to all Rooms on ``_hb_model``.
 
     Returns:
     --------
         * None
     """
-    for hb_room in _hb_model.rooms:
+    for hb_room in _resolve_rooms(_hb_model, _hb_rooms):
         try:
             occ_schedule = get_people_schedule(hb_room)
             occ_schedule_id = occ_schedule.identifier
@@ -473,7 +499,12 @@ def add_all_HB_Model_occupancy_schedules_to_PHX_Project(_project: project.PhxPro
         _project.add_occupancy_sched_to_collection(new_phx_occ_schedule)
 
 
-def add_all_HB_Model_lighting_schedules_to_PHX_Project(_project: project.PhxProject, _hb_model: model.Model) -> None:
+def add_all_HB_Model_lighting_schedules_to_PHX_Project(
+    _project: project.PhxProject,
+    _hb_model: model.Model,
+    *,
+    _hb_rooms: Iterable[room.Room] | None = None,
+) -> None:
     """Add all the Room's Lighting Schedules to the project's Collection.
 
     Arguments:
@@ -487,7 +518,7 @@ def add_all_HB_Model_lighting_schedules_to_PHX_Project(_project: project.PhxProj
     --------
         * None
     """
-    for hb_room in _hb_model.rooms:
+    for hb_room in _resolve_rooms(_hb_model, _hb_rooms):
         try:
             lighting_schedule = get_lighting_schedule(hb_room)
             lighting_schedule_id = lighting_schedule.identifier
@@ -504,7 +535,12 @@ def add_all_HB_Model_lighting_schedules_to_PHX_Project(_project: project.PhxProj
         _project.add_lighting_sched_to_collection(new_phx_lighting_schedule)
 
 
-def add_all_HB_schedules_to_PHX_Project(_project: project.PhxProject, _hb_model: model.Model) -> None:
+def add_all_HB_schedules_to_PHX_Project(
+    _project: project.PhxProject,
+    _hb_model: model.Model,
+    *,
+    _hb_rooms: Iterable[room.Room] | None = None,
+) -> None:
     """Add all the schedules (Ventilation, Occupancy, Lighting) to the PHX Project's Collections.
 
     Arguments:
@@ -513,11 +549,14 @@ def add_all_HB_schedules_to_PHX_Project(_project: project.PhxProject, _hb_model:
             Schedules to.
         * _hb_model (model.Model): Then Honeybee Model to build up the
             new Schedules from.
+        * _hb_rooms (Iterable[room.Room] | None): Optional subset of Rooms to process;
+            defaults to all Rooms on ``_hb_model``.
 
     Returns:
     --------
         * (None)
     """
-    add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project, _hb_model)
-    add_all_HB_Model_occupancy_schedules_to_PHX_Project(_project, _hb_model)
-    add_all_HB_Model_lighting_schedules_to_PHX_Project(_project, _hb_model)
+    rooms = _resolve_rooms(_hb_model, _hb_rooms)
+    add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)
+    add_all_HB_Model_occupancy_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)
+    add_all_HB_Model_lighting_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)

@@ -4,12 +4,11 @@
 
 import hashlib
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 try:  # import the core honeybee dependencies
     from honeybee import face, room
-    from honeybee.boundarycondition import Ground, Outdoors, Surface
     from honeybee.properties import FaceProperties
     from honeybee.typing import clean_ep_string, clean_string
     from honeybee_energy import shw
@@ -44,6 +43,13 @@ except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee_energy_ph:\n\t{e}")
 
 try:
+    from PHX.from_HBJSON._certification_scope import (
+        face_is_certified_boundary,
+        is_envelope_face,
+        is_intra_segment_surface,
+        resolve_room_is_certified,
+        room_segment_is_certified,
+    )
     from PHX.from_HBJSON._type_utils import (
         MissingEnergyPropertiesError,
         get_face_energy_properties,
@@ -140,7 +146,7 @@ def _dup_face(_hb_face: face.Face) -> face.Face:
     return new_face
 
 
-def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: list[str]) -> list[face.Face]:
+def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: Collection[str]) -> list[face.Face]:
     """Return a list of all the thermal-envelope faces for a Honeybee Room.
 
     This will include all the 'Outdoor', 'Ground' and 'Adiabatic' faces.
@@ -153,7 +159,7 @@ def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: list[str]) -
     Arguments:
     ----------
         *_hb_room: (room.Room) The room to get the faces from.
-        * _all_room_ids: List[str] The list of all the room-group (building segment) IDs
+        * _all_room_ids: Collection[str] The room-group (building segment) IDs
 
     Returns:
     --------
@@ -161,14 +167,9 @@ def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: list[str]) -
     """
     exposed_faces: list[face.Face] = []
     for original_face in _hb_room.faces:
-        # -- If it is a Surface exposure, but the face's adjacent zone is NOT part of
-        # -- the room group, it must be exposed to another zone (ie: the floor surface
-        # -- of a residential tower exposed to the commercial zone below). So
-        face_bc = original_face.boundary_condition
-        if isinstance(face_bc, Surface):
-            adjacent_room_name = face_bc.boundary_condition_objects[-1]
-            if adjacent_room_name in _all_room_ids:
-                continue
+        # -- Omit intra-Segment Surface faces; keep cross-Segment Surface faces.
+        if is_intra_segment_surface(original_face, _all_room_ids):
+            continue
 
         # -- Copy the Face, but be sure to set the construction explicitly
         # -- We have to do this to make sure we don't lose any face-constructions
@@ -182,21 +183,34 @@ def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: list[str]) -
     return exposed_faces
 
 
-def _get_room_exposed_face_area(_hb_room: room.Room) -> float:
-    """Returns the total surface area for all the 'exposed' faces (Ground / Outdoors) of a HB-Room
-    For Phius, infiltration-exposed surfaces include all, including 'Ground'
-    unlike for Honeybee where only 'Outdoors' count as 'exposed'
+def _get_room_exposed_face_area(
+    _hb_room: room.Room,
+    _segment_room_ids: Collection[str] = (),
+    _room_certification_map: Mapping[str, bool | None] | None = None,
+) -> float:
+    """Return the gross envelope area of a Room for infiltration area weighting.
+
+    Aligns with ``PhxBuilding.get_total_gross_envelope_area()``: includes ``Outdoors``,
+    ``Ground``, ``Adiabatic``, ``PhAdditionalZone``, and cross-Segment ``Surface`` faces
+    bordering non-certified Segments (``idEC = -3``); excludes intra-Segment ``Surface``
+    faces and cross-Segment certified ``Surface`` inner partitions (``idEC == idIC``).
 
     Arguments:
     ----------
-        *_hb_room: (room.Room) The Honeybee Room to get the surfaces of.
+        * _hb_room (room.Room): The Honeybee Room to measure.
+        * _segment_room_ids (Collection[str]): Room identifiers in the same Building Segment.
+        * _room_certification_map (Mapping[str, bool | None] | None): Resolved Room certification map.
 
     Returns:
     --------
-        * (float) The total surface area.
+        * (float): The total gross envelope surface area for the Room.
     """
-
-    return sum(fc.area for fc in _hb_room.faces if isinstance(fc.boundary_condition, (Outdoors, Ground)))
+    own_certified = resolve_room_is_certified(_hb_room, _room_certification_map)
+    return sum(
+        fc.area
+        for fc in _hb_room.faces
+        if is_envelope_face(fc, _segment_room_ids, own_certified, _room_certification_map)
+    )
 
 
 def merge_occupancies(_hb_rooms: list[room.Room]) -> People:
@@ -268,13 +282,18 @@ def merge_occupancies(_hb_rooms: list[room.Room]) -> People:
     return new_hb_ppl
 
 
-def merge_infiltrations(_hb_rooms: list[room.Room]) -> Infiltration:
+def merge_infiltrations(
+    _hb_rooms: list[room.Room],
+    _room_certification_map: Mapping[str, bool | None] | None = None,
+) -> Infiltration:
     """Returns a new HB-Infiltration-Obj with it's values set from a list of input HB-Rooms.
 
     Arguments:
     ----------
         * _hb_rooms (List[room.Room]): A list of the HB-Rooms to build the merged
             HB-Infiltration object from.
+        * _room_certification_map (Mapping[str, bool | None] | None): Optional resolved
+            Room certification map used to exclude certified cross-Segment inner partitions.
 
     Return:
     -------
@@ -284,16 +303,21 @@ def merge_infiltrations(_hb_rooms: list[room.Room]) -> Infiltration:
     logger.debug(f"Merging Infiltrations from {len(_hb_rooms)} Rooms")
 
     # -- Calculate the total airflow per room, total exposed area per room
+    segment_room_ids = {rm.identifier for rm in _hb_rooms}
     total_m3_s = 0.0
     total_exposed_area = 0.0
     reference_infiltration = None
 
-    for room in _hb_rooms:
+    for rm in _hb_rooms:
         try:
-            room_infiltration = get_room_infiltration(room)
+            room_infiltration = get_room_infiltration(rm)
             if reference_infiltration is None:
                 reference_infiltration = room_infiltration
-            room_infil_exposed_area = _get_room_exposed_face_area(room)
+            room_infil_exposed_area = _get_room_exposed_face_area(
+                rm,
+                _segment_room_ids=segment_room_ids,
+                _room_certification_map=_room_certification_map,
+            )
             room_infil_m3_s = room_infil_exposed_area * room_infiltration.flow_per_exterior_area
 
             total_exposed_area += room_infil_exposed_area
@@ -594,37 +618,8 @@ def _merged_room_identifier(_segment_identifier: str) -> str:
     return f"{cleaned[:91]}_{digest}"
 
 
-def _face_is_certified_boundary(
-    _hb_face: face.Face,
-    _own_certified: bool | None,
-    _room_certification_map: Mapping[str, bool | None] | None,
-) -> bool:
-    """True when a Surface face borders another certified Building Segment."""
-    if not isinstance(_hb_face.boundary_condition, Surface):
-        return False
-    own_certified = True if _own_certified is None else bool(_own_certified)
-    if not own_certified or not _room_certification_map:
-        return False
-    bc_objects = getattr(_hb_face.boundary_condition, "boundary_condition_objects", None)
-    if not bc_objects:
-        return False
-    neighbor_id = bc_objects[-1]
-    if neighbor_id not in _room_certification_map:
-        return False
-    neighbor_certified = _room_certification_map[neighbor_id]
-    return True if neighbor_certified is None else bool(neighbor_certified)
-
-
-def _room_segment_is_certified(_hb_room: room.Room) -> bool:
-    """Return the room's Building Segment certification scope flag, defaulting missing/None to True."""
-    room_ph = getattr(_hb_room.properties, "ph", None)
-    if room_ph is None:
-        return True
-    bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
-    if bldg_seg is None:
-        return True
-    val = getattr(bldg_seg, "is_certified", True)
-    return True if val is None else bool(val)
+_face_is_certified_boundary = face_is_certified_boundary
+_room_segment_is_certified = room_segment_is_certified
 
 
 def merge_rooms(
@@ -654,7 +649,7 @@ def merge_rooms(
 
     # -------------------------------------------------------------------------
     # Collect all the HB-Room names for Surface adjacency checking
-    all_hb_room_identifiers = [rm.identifier for rm in _hb_rooms]
+    all_hb_room_identifiers = {rm.identifier for rm in _hb_rooms}
 
     # -------------------------------------------------------------------------
     # -- Get only the 'exposed' thermal envelope faces to build a new HB-Room with
@@ -668,14 +663,10 @@ def merge_rooms(
     # -- faces so coplanar faces with differing resolved outer exposures never merge.
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
-        own_certified = (
-            _room_certification_map.get(reference_room.identifier)
-            if _room_certification_map and reference_room.identifier in _room_certification_map
-            else _room_segment_is_certified(reference_room)
-        )
+        own_certified = resolve_room_is_certified(reference_room, _room_certification_map)
         buckets: dict[bool, list[face.Face]] = {}
         for hb_face in exposed_faces:
-            key = _face_is_certified_boundary(hb_face, own_certified, _room_certification_map)
+            key = face_is_certified_boundary(hb_face, own_certified, _room_certification_map)
             buckets.setdefault(key, []).append(hb_face)
         merged_faces = []
         for bucket in buckets.values():
@@ -746,7 +737,10 @@ def merge_rooms(
     # -- Merge the hb_rooms' load values
     try:
         new_rm_energy_props = get_room_energy_properties(new_room)
-        new_rm_energy_props.infiltration = merge_infiltrations(_hb_rooms)
+        new_rm_energy_props.infiltration = merge_infiltrations(
+            _hb_rooms,
+            _room_certification_map=_room_certification_map,
+        )
         new_rm_energy_props.people = merge_occupancies(_hb_rooms)
         new_rm_energy_props.electric_equipment = merge_elec_equip(_hb_rooms)
         new_rm_energy_props.lighting = merge_lighting(_hb_rooms)
