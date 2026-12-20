@@ -171,13 +171,18 @@ def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: Collection[s
         if is_intra_segment_surface(original_face, _all_room_ids):
             continue
 
-        # -- Copy the Face, but be sure to set the construction explicitly
-        # -- We have to do this to make sure we don't lose any face-constructions
-        # -- which are being applied by 'Construction Sets'.
+        # -- Copy the Face, and explicitly set both Face and child Aperture constructions
+        # -- so ConstructionSet-inherited constructions are not lost when reparented onto
+        # -- the merged Segment Room.
         dup_face = _dup_face(original_face)
         original_face_prop_e: FaceEnergyProperties = original_face.properties.energy
         dup_face_prop_e: FaceEnergyProperties = dup_face.properties.energy
         dup_face_prop_e.construction = original_face_prop_e.construction
+        for original_ap, dup_ap in zip(original_face.apertures, dup_face.apertures):
+            original_ap_prop_e = getattr(original_ap.properties, "energy", None)
+            dup_ap_prop_e = getattr(dup_ap.properties, "energy", None)
+            if original_ap_prop_e is not None and dup_ap_prop_e is not None:
+                dup_ap_prop_e.construction = original_ap_prop_e.construction
         exposed_faces.append(dup_face)
 
     return exposed_faces
