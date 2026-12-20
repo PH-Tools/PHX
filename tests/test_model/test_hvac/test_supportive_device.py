@@ -34,6 +34,17 @@ def test_add_default_PhxSupportiveDevice(reset_class_counters):
     assert p3.params.in_conditioned_space
 
 
+def test_add_PhxSupportiveDevice_preserves_identifier():
+    d1 = PhxSupportiveDevice()
+    d1.identifier = "one-pump"
+    d2 = PhxSupportiveDevice()
+    d2.identifier = "one-pump"
+
+    merged = d1 + d2
+
+    assert merged.identifier == "one-pump"
+
+
 # ---------------------------------------------------------------------------
 # --- IHG Utilization Factor
 # ---------------------------------------------------------------------------

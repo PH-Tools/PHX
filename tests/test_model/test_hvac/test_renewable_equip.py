@@ -96,3 +96,41 @@ def test_merge_all_devices_merges_pv_devices_that_share_an_identifier():
     pv_devices = collection.pv_devices
     assert len(pv_devices) == 1
     assert pv_devices[0].params.photovoltaic_renewable_energy == 3_000
+
+
+def test_add_PhxDevicePhotovoltaic_preserves_identifier():
+    d1 = PhxDevicePhotovoltaic()
+    d1.identifier = "one-array"
+    d2 = PhxDevicePhotovoltaic()
+    d2.identifier = "one-array"
+
+    merged = d1 + d2
+
+    assert merged.identifier == "one-array"
+
+
+def test_merge_all_devices_preserves_identifier_and_remerges():
+    collection = PhxRenewableDeviceCollection()
+    for key, energy in (("pv-a", 1_000.0), ("pv-b", 2_000.0)):
+        device = PhxDevicePhotovoltaic()
+        device.identifier = "one-array"
+        device.params.photovoltaic_renewable_energy = energy
+        collection.add_new_device(key, device)
+
+    collection.merge_all_devices()
+
+    assert len(collection.pv_devices) == 1
+    merged = collection.pv_devices[0]
+    assert merged.identifier == "one-array"
+    assert collection.get_device_by_key("one-array") is merged
+
+    extra = PhxDevicePhotovoltaic()
+    extra.identifier = "one-array"
+    extra.params.photovoltaic_renewable_energy = 500.0
+    collection.add_new_device("pv-c", extra)
+
+    collection.merge_all_devices()
+
+    assert len(collection.pv_devices) == 1
+    assert collection.pv_devices[0].identifier == "one-array"
+    assert collection.pv_devices[0].params.photovoltaic_renewable_energy == 3_500.0

@@ -263,6 +263,32 @@ def test_merge_homogeneous_Heat_Recirc_supportive_devices(reset_class_counters):
     assert c1.devices[0].identifier == supp_device1.identifier
 
 
+def test_merge_supportive_devices_with_distinct_keys_preserves_identifier_and_remerges():
+    c1 = collection.PhxSupportiveDeviceCollection()
+    for key in ("supp-a", "supp-b"):
+        device = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.OTHER)
+        device.identifier = "one-pump"
+        c1.add_new_device(key, device)
+
+    c1.merge_all_devices()
+
+    assert len(c1.devices) == 1
+    merged = c1.devices[0]
+    assert merged.quantity == 2
+    assert merged.identifier == "one-pump"
+    assert c1.get_device_by_key("one-pump") is merged
+
+    extra = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.OTHER)
+    extra.identifier = "one-pump"
+    c1.add_new_device("supp-c", extra)
+
+    c1.merge_all_devices()
+
+    assert len(c1.devices) == 1
+    assert c1.devices[0].quantity == 3
+    assert c1.devices[0].identifier == "one-pump"
+
+
 # TODO: Finish Mech Collection Tests
 # -- Heating
 

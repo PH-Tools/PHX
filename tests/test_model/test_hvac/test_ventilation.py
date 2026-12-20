@@ -207,3 +207,33 @@ def test_add_user_determined(reset_class_counters):
     o3 = o1 + o2
     assert o3.params.exhaust_flow_rate_m3h == 650
     assert o3.params.annual_runtime_minutes == pytest.approx(46.92307)
+
+
+def test_add_PhxDeviceVentilator_preserves_identifier():
+    d1 = ventilation.PhxDeviceVentilator()
+    d1.identifier = "erv-1"
+    d2 = ventilation.PhxDeviceVentilator()
+    d2.identifier = "erv-1"
+
+    merged = d1 + d2
+
+    assert merged.identifier == "erv-1"
+
+
+@pytest.mark.parametrize(
+    "device_cls",
+    [
+        ventilation.PhxExhaustVentilatorRangeHood,
+        ventilation.PhxExhaustVentilatorDryer,
+        ventilation.PhxExhaustVentilatorUserDefined,
+    ],
+)
+def test_add_exhaust_ventilators_preserve_identifier(device_cls):
+    d1 = device_cls()
+    d1.identifier = "exh-1"
+    d2 = device_cls()
+    d2.identifier = "exh-1"
+
+    merged = d1 + d2
+
+    assert merged.identifier == "exh-1"
