@@ -4,6 +4,7 @@
 
 import hashlib
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 try:  # import the core honeybee dependencies
@@ -593,11 +594,37 @@ def _merged_room_identifier(_segment_identifier: str) -> str:
     return f"{cleaned[:91]}_{digest}"
 
 
+def _face_is_certified_boundary(
+    _hb_face: face.Face,
+    _own_certified: bool | None,
+    _room_certification_map: Mapping[str, bool | None] | None,
+) -> bool:
+    """True when a Surface face borders another certified Building Segment."""
+    if not isinstance(_hb_face.boundary_condition, Surface):
+        return False
+    if _own_certified is not True or not _room_certification_map:
+        return False
+    bc_objects = getattr(_hb_face.boundary_condition, "boundary_condition_objects", None)
+    if not bc_objects:
+        return False
+    return _room_certification_map.get(bc_objects[-1]) is True
+
+
+def _room_segment_is_certified(_hb_room: room.Room) -> bool | None:
+    """Return the room's Building Segment certification scope flag, or None when unset."""
+    room_ph = getattr(_hb_room.properties, "ph", None)
+    if room_ph is None:
+        return None
+    bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
+    return getattr(bldg_seg, "is_certified", None)
+
+
 def merge_rooms(
     _hb_rooms: list[room.Room],
     _tolerance: float,
     _angle_tolerance_degrees: float,
     _merge_faces: bool = False,
+    _room_certification_map: Mapping[str, bool | None] | None = None,
 ) -> room.Room:
     """Merge together a group of Honeybee Rooms into a new single HB Room.
 
@@ -628,19 +655,31 @@ def merge_rooms(
         exposed_faces += _get_thermal_envelope_faces(hb_room, all_hb_room_identifiers)
 
     # -------------------------------------------------------------------------
-    # -- Try and merge the Faces to simplify the geometry
+    # -- Try and merge the Faces to simplify the geometry.
+    # -- Keep certified-boundary Surface faces separate from non-certified / other
+    # -- faces so coplanar faces with differing resolved outer exposures never merge.
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
-        face_groups = face_tools.group_hb_faces(exposed_faces, _tolerance, _angle_tolerance_degrees)
+        own_certified = (
+            _room_certification_map.get(reference_room.identifier)
+            if _room_certification_map and reference_room.identifier in _room_certification_map
+            else _room_segment_is_certified(reference_room)
+        )
+        buckets: dict[bool, list[face.Face]] = {}
+        for hb_face in exposed_faces:
+            key = _face_is_certified_boundary(hb_face, own_certified, _room_certification_map)
+            buckets.setdefault(key, []).append(hb_face)
         merged_faces = []
-        for face_group in face_groups:
-            try:
-                face_energy_props = get_face_energy_properties(face_group[0])
-                const_name = face_energy_props.construction.display_name
-            except MissingEnergyPropertiesError:
-                const_name = "Unknown"
-            logger.debug(f"Merging {len(face_group)} Faces with Construction: {const_name}")
-            merged_faces.extend(merge_hb_faces(face_group, _tolerance, _angle_tolerance_degrees))
+        for bucket in buckets.values():
+            face_groups = face_tools.group_hb_faces(bucket, _tolerance, _angle_tolerance_degrees)
+            for face_group in face_groups:
+                try:
+                    face_energy_props = get_face_energy_properties(face_group[0])
+                    const_name = face_energy_props.construction.display_name
+                except MissingEnergyPropertiesError:
+                    const_name = "Unknown"
+                logger.debug(f"Merging {len(face_group)} Faces with Construction: {const_name}")
+                merged_faces.extend(merge_hb_faces(face_group, _tolerance, _angle_tolerance_degrees))
         exposed_faces = merged_faces
 
     # -------------------------------------------------------------------------

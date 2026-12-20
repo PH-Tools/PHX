@@ -55,7 +55,7 @@ def _fmt(value: float | None) -> str:
 
 def _group_label(component: PhxComponentOpaque) -> str:
     """Return the PPP group label for an opaque component."""
-    if component.exposure_exterior == ComponentExposureExterior.SURFACE:
+    if component.is_inner_partition or component.exposure_exterior == ComponentExposureExterior.SURFACE:
         return "18-Partition Wall to Neighbour"
     elif component.face_type == ComponentFaceType.WALL:
         if component.exposure_exterior == ComponentExposureExterior.EXTERIOR:
@@ -194,12 +194,17 @@ def ebf_sections(_variant: PhxVariant) -> list[PppSection]:
 # ---------------------------------------------------------------------------
 
 
+def exported_surface_components(_variant: PhxVariant) -> list[PhxComponentOpaque]:
+    """Return the opaque components written to the PPP surface table (excluding inner partitions, capped)."""
+    return [c for c in _variant.building.opaque_components if not c.is_inner_partition][:MAX_SURFACES]
+
+
 def surface_sections(
     _variant: PhxVariant,
     _assembly_map: AssemblyMap,
 ) -> list[PppSection]:
     """Build all surface-related sections (names, dims, assemblies, tilt, orientation, groups)."""
-    components = _variant.building.opaque_components[:MAX_SURFACES]
+    components = exported_surface_components(_variant)
     n = len(components)
 
     # -- Names (100 rows, text padding)
@@ -418,6 +423,8 @@ def _collect_window_elements(
     """Collect all aperture elements with their host opaque component."""
     results: list[tuple[PhxApertureElement, PhxComponentOpaque]] = []
     for comp in _variant.building.opaque_components:
+        if comp.is_inner_partition:
+            continue
         for aperture in comp.apertures:
             for element in aperture.elements:
                 results.append((element, comp))

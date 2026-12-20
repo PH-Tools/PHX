@@ -384,6 +384,8 @@ class PHPPConnection:
         areas_by_exposure: dict[int, dict[tuple[ComponentFaceType, ComponentExposureExterior], float]] = {}
         for phx_variant in phx_project.variants:
             for opaque_component in phx_variant.building.opaque_components:
+                if opaque_component.is_inner_partition:
+                    continue
                 exposures = areas_by_exposure.setdefault(opaque_component.assembly.id_num, {})
                 key = (opaque_component.face_type, opaque_component.exposure_exterior)
                 exposures[key] = exposures.get(key, 0.0) + opaque_component.get_total_gross_component_area()
@@ -451,35 +453,42 @@ class PHPPConnection:
         lengths_by_construction = {wt.identifier: empty_weights.copy() for wt in phx_project.window_types.values()}
 
         for phx_variant in phx_project.variants:
-            for aperture in phx_variant.building.aperture_components:
-                window_type = aperture.window_type
-                if window_type.identifier not in lengths_by_construction:
-                    lengths_by_construction[window_type.identifier] = empty_weights.copy()
-                weights = lengths_by_construction[window_type.identifier]
-
-                for element in aperture.elements:
-                    if not element.polygon:
+            seen_aperture_ids: set[int] = set()
+            for phx_component in phx_variant.building.opaque_components:
+                if phx_component.is_inner_partition:
+                    continue
+                for aperture in phx_component.apertures:
+                    if id(aperture) in seen_aperture_ids:
                         continue
+                    seen_aperture_ids.add(id(aperture))
+                    window_type = aperture.window_type
+                    if window_type.identifier not in lengths_by_construction:
+                        lengths_by_construction[window_type.identifier] = empty_weights.copy()
+                    weights = lengths_by_construction[window_type.identifier]
 
-                    element_width = element.width
-                    element_height = element.height
-                    horizontal_glazing_edge = max(
-                        0.0,
-                        element_width - window_type.frame_left.width - window_type.frame_right.width,
-                    )
-                    vertical_glazing_edge = max(
-                        0.0,
-                        element_height - window_type.frame_top.width - window_type.frame_bottom.width,
-                    )
+                    for element in aperture.elements:
+                        if not element.polygon:
+                            continue
 
-                    weights["psi_g_left"] += vertical_glazing_edge
-                    weights["psi_g_right"] += vertical_glazing_edge
-                    weights["psi_g_bottom"] += horizontal_glazing_edge
-                    weights["psi_g_top"] += horizontal_glazing_edge
-                    weights["psi_i_left"] += element_height
-                    weights["psi_i_right"] += element_height
-                    weights["psi_i_bottom"] += element_width
-                    weights["psi_i_top"] += element_width
+                        element_width = element.width
+                        element_height = element.height
+                        horizontal_glazing_edge = max(
+                            0.0,
+                            element_width - window_type.frame_left.width - window_type.frame_right.width,
+                        )
+                        vertical_glazing_edge = max(
+                            0.0,
+                            element_height - window_type.frame_top.width - window_type.frame_bottom.width,
+                        )
+
+                        weights["psi_g_left"] += vertical_glazing_edge
+                        weights["psi_g_right"] += vertical_glazing_edge
+                        weights["psi_g_bottom"] += horizontal_glazing_edge
+                        weights["psi_g_top"] += horizontal_glazing_edge
+                        weights["psi_i_left"] += element_height
+                        weights["psi_i_right"] += element_height
+                        weights["psi_i_bottom"] += element_width
+                        weights["psi_i_top"] += element_width
 
         return lengths_by_construction
 
@@ -552,6 +561,8 @@ class PHPPConnection:
         surfaces: list[areas_surface.SurfaceRow] = []
         for phx_variant in phx_project.variants:
             for opaque_component in phx_variant.building.opaque_components:
+                if opaque_component.is_inner_partition:
+                    continue
                 for phx_polygon in opaque_component.polygons:
                     surfaces.append(
                         areas_surface.SurfaceRow(
@@ -656,6 +667,7 @@ class PHPPConnection:
             phx_aperture.variant_type_name
             for phx_variant in phx_project.variants
             for phx_component in phx_variant.building.opaque_components
+            if not phx_component.is_inner_partition
             for phx_aperture in phx_component.apertures
         ]
         for i, variant_type_name in enumerate(sorted(variant_type_names)):
@@ -668,6 +680,8 @@ class PHPPConnection:
         phpp_windows: list[windows_rows.WindowRow] = []
         for phx_variant in phx_project.variants:
             for phx_component in phx_variant.building.opaque_components:
+                if phx_component.is_inner_partition:
+                    continue
                 for phx_aperture in phx_component.apertures:
                     for ap_element in phx_aperture.elements:
                         ap_polygon = ap_element.polygon
@@ -718,6 +732,8 @@ class PHPPConnection:
         phx_aperture_dict: dict[str, components.PhxApertureElement] = {}
         for phx_variant in phx_project.variants:
             for phx_component in phx_variant.building.opaque_components:
+                if phx_component.is_inner_partition:
+                    continue
                 for phx_aperture in phx_component.apertures:
                     for phx_ap_element in phx_aperture.elements:
                         if phx_ap_element.polygon is None:

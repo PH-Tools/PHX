@@ -34,6 +34,41 @@ class MissingPropertiesError(Exception):
         super().__init__(self.message)
 
 
+def _segment_is_certified(_hb_room: Room) -> bool | None:
+    """Return the Building Segment's certification scope flag, or None when unset."""
+    room_ph = getattr(_hb_room.properties, "ph", None)
+    if room_ph is None:
+        return None
+    bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
+    return getattr(bldg_seg, "is_certified", None)
+
+
+def _resolve_room_certification_map(_hb_rooms: tuple[Room, ...]) -> dict[str, bool | None]:
+    """Resolve Building Segment certification scope once per Segment identifier.
+
+    Raises ValueError if Rooms sharing the same Building Segment identifier carry conflicting
+    `is_certified` flags.
+    """
+    flags_by_segment: dict[str, set[bool | None]] = defaultdict(set)
+    segment_by_room: dict[str, str | None] = {}
+    for rm in _hb_rooms:
+        room_ph = getattr(rm.properties, "ph", None)
+        bldg_seg = getattr(room_ph, "ph_bldg_segment", None) if room_ph is not None else None
+        seg_id = getattr(bldg_seg, "identifier", None) if bldg_seg is not None else None
+        segment_by_room[rm.identifier] = seg_id
+        if seg_id is not None:
+            flags_by_segment[seg_id].add(_segment_is_certified(rm))
+    resolved: dict[str, bool | None] = {}
+    for seg_id, flags in flags_by_segment.items():
+        if len(flags) > 1:
+            raise ValueError(f"Conflicting is_certified flags {sorted(flags, key=str)} on Building Segment '{seg_id}'")
+        resolved[seg_id] = next(iter(flags))
+    return {
+        rm.identifier: (resolved[seg_id] if (seg_id := segment_by_room[rm.identifier]) is not None else None)
+        for rm in _hb_rooms
+    }
+
+
 def sort_hb_rooms_by_bldg_segment(_hb_rooms: tuple[Room]) -> list[list[Room]]:
     """Returns Groups of Honeybee-Rooms broken up by properties.ph.ph_bldg_segment.identifier.
 
@@ -163,6 +198,7 @@ def _convert_hb_model_to_PhxProject(
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model)
     hb_rooms = _hb_model.rooms
     dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(hb_rooms)
+    room_certification_map = _resolve_room_certification_map(hb_rooms)
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 
@@ -178,7 +214,13 @@ def _convert_hb_model_to_PhxProject(
             merge_faces: bool = True
             merge_face_tolerance: float = _merge_faces
 
-        merged_hb_room = cleanup.merge_rooms(room_group, merge_face_tolerance, _hb_model.angle_tolerance, merge_faces)
+        merged_hb_room = cleanup.merge_rooms(
+            room_group,
+            merge_face_tolerance,
+            _hb_model.angle_tolerance,
+            merge_faces,
+            _room_certification_map=room_certification_map,
+        )
 
         with identity_owner_scope(variant_index):
             new_variant = create_variant.from_hb_room(
@@ -194,6 +236,7 @@ def _convert_hb_model_to_PhxProject(
                 _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
                 _tolerance=_hb_model.tolerance,
                 _source_hb_rooms=room_group,
+                _room_certification_map=room_certification_map,
             )
 
             new_variant = cleanup.weld_vertices(new_variant)

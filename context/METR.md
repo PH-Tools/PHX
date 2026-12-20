@@ -209,6 +209,29 @@ v1.98/2.75, [#189](https://github.com/PH-Tools/PHX/issues/189)): 1 Outer wall (d
 - The face-type/exposure mapping is from METr's labels; METr's behaviour per value was checked
   only for 1, 2 and 8.
 
+### Cross-Segment shared boundaries (`idEC` = `1` vs `-3`)
+
+When two Building Segments share a `Surface` face pair, `PHX.from_HBJSON` resolves the exterior
+exposure from each Segment's `is_certified` flag (`honeybee_ph.bldg_segment.BldgSegment.is_certified`):
+
+- Both Segments have `is_certified is True`: both Variants export `idEC = 1` (`OuterAttachment = 1`,
+  matching `idIC = 1` / `Zone 1`). METr excludes components with `idIC == idEC` from Visualized
+  Components totals and Target data envelope area, and WUFI-Passive treats them as inner partitions
+  (excluded from envelope area, airtightness envelope area, annual demand, and peak loads).
+  `PhxComponentOpaque.is_inner_partition` marks these components and excludes them from
+  `PhxBuilding.get_total_gross_envelope_area()` as well as PHPP and PPP envelope surfaces.
+- Either Segment is `False` or `None` (legacy default): both Variants export `idEC = -3`
+  (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components totals
+  and Target data / airtightness envelope area, preserving legacy exterior exposure and envelope
+  inclusion. (Multi-Variant exports intentionally update `idIC` / `InnerAttachment` in Variant 2+
+  from the Variant index to `1`, matching the Variant's simulated Zone `id`.)
+- When `_merge_faces=True`, `cleanup.merge_rooms` separates certified-boundary `Surface` faces from
+  other faces before `group_hb_faces` so coplanar faces bordering certified and non-certified
+  neighbours never merge.
+- `add_building_from_hb_room` aligns `room_ph_prop.id_num` with the Variant's simulated `PhxZone.id_num`
+  (`1` per Variant, matching variant-scoped `IdentityNamespaces.ZONES`) instead of `new_variant.id_num`,
+  so Variant 2+ components reference `idIC = 1` / `InnerAttachment = 1` and match `lZone[0].id = 1`.
+
 ### DHW piping calculation method (`cmpW`)
 
 METr's "Calculation method individual pipes" keeps WUFI's numbering but offers only 1

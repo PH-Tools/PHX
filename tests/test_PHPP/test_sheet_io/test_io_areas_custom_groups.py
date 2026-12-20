@@ -104,7 +104,7 @@ class TestCollectCustomGroups:
 
     def test_floor_zone_n_includes_group_13(self, shape, phpp_v10):
         """Floor over unconditioned zone → group 13 with temp zone 'A'."""
-        zone_exposure = ComponentExposureExterior(1)
+        zone_exposure = ComponentExposureExterior(2)
         surfaces = [
             _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, zone_exposure),
         ]
@@ -134,7 +134,7 @@ class TestCollectCustomGroups:
 
     def test_multiple_custom_groups(self, shape, phpp_v10):
         """Surfaces spanning multiple custom groups → all represented."""
-        zone_exposure = ComponentExposureExterior(1)
+        zone_exposure = ComponentExposureExterior(2)
         surfaces = [
             _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, ComponentExposureExterior.EXTERIOR),
             _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, zone_exposure),
