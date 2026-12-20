@@ -65,12 +65,16 @@ def test_xml_import_preserves_zero_valued_custom_pe_and_co2_factors(tmp_path: Pa
     xml_text = source_xml.read_text(encoding="utf-8")
 
     old_pe = '<PEF5 unit="Btu/Btu">1.8</PEF5>'
-    old_co2 = '<CO2F4 unit="g/kBtu">15.66</CO2F4>'
+    old_co2_zero = '<CO2F4 unit="g/kBtu">15.66</CO2F4>'
+    old_co2_nonzero = '<CO2F0 unit="g/kBtu">90.86</CO2F0>'
     assert old_pe in xml_text
-    assert old_co2 in xml_text
+    assert old_co2_zero in xml_text
+    assert old_co2_nonzero in xml_text
 
-    patched_xml = xml_text.replace(old_pe, '<PEF5 unit="Btu/Btu">0</PEF5>', 1).replace(
-        old_co2, '<CO2F4 unit="g/kBtu">0.0</CO2F4>', 1
+    patched_xml = (
+        xml_text.replace(old_pe, '<PEF5 unit="Btu/Btu">0</PEF5>', 1)
+        .replace(old_co2_zero, '<CO2F4 unit="g/kBtu">0.0</CO2F4>', 1)
+        .replace(old_co2_nonzero, '<CO2F0 unit="g/kBtu">100.0</CO2F0>', 1)
     )
     xml_path = tmp_path / "zero_user_def_factors.xml"
     xml_path.write_text(patched_xml, encoding="utf-8")
@@ -85,5 +89,6 @@ def test_xml_import_preserves_zero_valued_custom_pe_and_co2_factors(tmp_path: Pa
     assert len(factors.co2_factors) == 16
     assert factors.pe_factors["ELECTRICITY_MIX"].value == 0.0
     assert factors.co2_factors["WOOD"].value == 0.0
-    assert factors.pe_factors["OIL"].value == pytest.approx(1.1)
-    assert factors.co2_factors["OIL"].value == pytest.approx(310.027, rel=1e-3)
+    # Non-default custom siblings confirm non-zero user-defined factors are preserved alongside zeros.
+    assert factors.pe_factors["ELECTRICITY_PV"].value == pytest.approx(1.7)
+    assert factors.co2_factors["OIL"].value == pytest.approx(341.214, rel=1e-3)
