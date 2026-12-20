@@ -5,10 +5,14 @@
 import logging
 import operator
 from collections import defaultdict
+from collections.abc import Sequence
 from functools import reduce
 
 try:
     from honeybee import model
+    from honeybee.boundarycondition import Outdoors
+    from honeybee.face import Face
+    from honeybee.room import Room
     from honeybee.shade import Shade
 except ImportError as e:
     raise ImportError(f"\nFailed to import Honeybee:\n\t{e}")
@@ -108,3 +112,62 @@ def add_hb_model_shades_to_variant(
         _var.building.add_components(shade_component)
 
     return None
+
+
+def is_segment_shading_face(_hb_face: Face) -> bool:
+    """Return True if a Honeybee Face is an exterior non-air-boundary face for inter-Segment shading."""
+    return isinstance(_hb_face.boundary_condition, Outdoors) and str(_hb_face.type) != "AirBoundary"
+
+
+def segment_shade_display_name(_hb_room: Room) -> str:
+    """Return the shading component display name for a Room's Building Segment."""
+    bldg_seg = _hb_room.properties.ph.ph_bldg_segment
+    name = (bldg_seg.display_name or "").strip() or str(bldg_seg.identifier)
+    return f"{name} Shading"
+
+
+def add_other_segment_shades_to_variant(
+    _var: project.PhxVariant,
+    _other_room_groups: Sequence[Sequence[Room]],
+    _merge_faces: bool,
+    _tolerance: float,
+    _angle_tolerance_degrees: float,
+) -> None:
+    """Create one opaque shading PhxComponentOpaque per other Building Segment's exterior Faces.
+
+    Includes only Outdoors non-AirBoundary Faces (using unpunched geometry, preserving true
+    geometric holes) and skips Segments with zero qualifying Faces. Kept separate from
+    Model orphaned shades so user-tagged shades never merge into inter-Segment shading.
+    """
+    logger.debug(f"Adding other-Segment shading to PhxVariant: {_var.name}")
+    for other_group in _other_room_groups:
+        if not other_group:
+            continue
+        exterior_faces = [hb_face for rm in other_group for hb_face in rm.faces if is_segment_shading_face(hb_face)]
+        if not exterior_faces:
+            continue
+        shade_name = segment_shade_display_name(other_group[0])
+        if _merge_faces:
+            hb_shades = [
+                Shade(identifier=hb_face.identifier, geometry=hb_face.geometry, is_detached=True)
+                for hb_face in exterior_faces
+            ]
+            for hb_shade in hb_shades:
+                hb_shade.display_name = shade_name
+            face_groups = face_tools.group_hb_faces(hb_shades, _tolerance, _angle_tolerance_degrees)
+            merged_shades: list[Shade] = []
+            for face_group in face_groups:
+                merged_shades += merge_hb_shades(face_group, _tolerance, _angle_tolerance_degrees)
+            polygons = [create_geometry.create_PhxPolygon_from_hb_Face(s) for s in merged_shades]
+        else:
+            polygons = [create_geometry.create_PhxPolygon_from_hb_Face(hb_face) for hb_face in exterior_faces]
+
+        shade_compo = PhxComponentOpaque()
+        shade_compo.display_name = shade_name
+        shade_compo.face_opacity = ComponentFaceOpacity.OPAQUE
+        shade_compo.exposure_exterior = ComponentExposureExterior.EXTERIOR
+        shade_compo.exposure_interior = -1
+        shade_compo.color_interior = ComponentColor.EXT_WALL_INNER
+        shade_compo.color_exterior = ComponentColor.EXT_WALL_INNER
+        shade_compo.add_polygons(polygons)
+        _var.building.add_components(shade_compo)

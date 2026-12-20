@@ -147,34 +147,36 @@ class PhxComponentOpaque(PhxComponentBase):
     @property
     def is_above_grade_wall(self) -> bool:
         """True if this component is a wall exposed to exterior air (above grade)."""
-        if self.face_type != ComponentFaceType.WALL:
+        if self.is_shade or self.face_type != ComponentFaceType.WALL:
             return False
         return self.exposure_exterior == ComponentExposureExterior.EXTERIOR
 
     @property
     def is_below_grade_wall(self) -> bool:
         """True if this component is a wall exposed to ground (below grade)."""
-        if self.face_type != ComponentFaceType.WALL:
+        if self.is_shade or self.face_type != ComponentFaceType.WALL:
             return False
         return self.exposure_exterior == ComponentExposureExterior.GROUND
 
     @property
     def is_above_grade_floor(self) -> bool:
         """True if this component is a floor exposed to exterior air (e.g. cantilever)."""
-        if self.face_type != ComponentFaceType.FLOOR:
+        if self.is_shade or self.face_type != ComponentFaceType.FLOOR:
             return False
         return self.exposure_exterior == ComponentExposureExterior.EXTERIOR
 
     @property
     def is_below_grade_floor(self) -> bool:
         """True if this component is a floor exposed to ground (slab-on-grade or basement)."""
-        if self.face_type != ComponentFaceType.FLOOR:
+        if self.is_shade or self.face_type != ComponentFaceType.FLOOR:
             return False
         return self.exposure_exterior == ComponentExposureExterior.GROUND
 
     @property
     def is_roof(self) -> bool:
         """True if this component is a roof or ceiling surface."""
+        if self.is_shade:
+            return False
         return self.face_type == ComponentFaceType.ROOF_CEILING
 
     @property

@@ -232,6 +232,26 @@ exposure from each Segment's `is_certified` flag (`honeybee_ph.bldg_segment.Bldg
   (`1` per Variant, matching variant-scoped `IdentityNamespaces.ZONES`) instead of `new_variant.id_num`,
   so Variant 2+ components reference `idIC = 1` / `InnerAttachment = 1` and match `lZone[0].id = 1`.
 
+### Inter-Segment shading (`<OtherSegment> Shading`)
+
+When an HBJSON Model has two or more Building Segments, `PHX.from_HBJSON.create_project` adds each
+other Segment's exterior (`Outdoors`, non-`AirBoundary`) Faces to a Variant as one opaque shading
+`PhxComponentOpaque` per qualifying other Segment (`idIC = -1`, `idEC = -1`, `idAssC = -1`), named
+`"<OtherSegment> Shading"` (`create_shades.add_other_segment_shades_to_variant`):
+
+- Includes `Wall`, `RoofCeiling`, and `Floor` Faces (such as overhanging soffits) with an `Outdoors`
+  boundary condition, using unpunched face geometry (preserving true geometric holes without punching
+  window apertures).
+- Excludes each Variant's own Faces as well as `Surface` (internal, shared between Segments, or
+  shared with a third Segment), `Ground`, `Adiabatic`, `PhAdditionalZone`, and `AirBoundary` Faces.
+- Skips any other Segment that has zero qualifying exterior Faces (such as a fully below-grade
+  Segment). Kept separate from `Model.orphaned_shades` so user-tagged shades never merge into
+  inter-Segment shading.
+- Single-Segment Models are unchanged.
+- `PhxComponentOpaque` classification helpers (`is_above_grade_wall`, `is_below_grade_wall`,
+  `is_above_grade_floor`, `is_below_grade_floor`, `is_roof`) return `False` when `is_shade` is `True`,
+  keeping shading components out of wall, roof, envelope-area, and airtightness totals.
+
 ### DHW piping calculation method (`cmpW`)
 
 METr's "Calculation method individual pipes" keeps WUFI's numbering but offers only 1

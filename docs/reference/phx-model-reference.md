@@ -443,7 +443,7 @@ for the file-oriented CLI workflows:
 - `create_hvac.py` — HVAC device conversion
 - `create_schedules.py` — schedule conversion
 - `create_elec_equip.py` — electrical equipment conversion
-- `create_shades.py` — shade device conversion
+- `create_shades.py` — orphaned shade and inter-Segment shading conversion
 - `create_shw_devices.py` — service hot water device conversion
 - `create_foundations.py` — foundation/ground conversion
 - `cleanup.py`, `cleanup_merge_faces.py` — post-conversion cleanup (vertex welding, face merging, component grouping)

@@ -257,8 +257,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
         # -- Check the results
         if len(parent_polygon) != 1:
             # -- Something went wrong, give up.
-            _faces.append(ref_face)
-            return _faces
+            return list(_faces)
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]

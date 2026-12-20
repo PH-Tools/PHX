@@ -187,9 +187,11 @@ def test_both_certified_export_zone_1_and_exclude_from_envelope_area() -> None:
     for attachments in (_wufi_attachments(xml_text), _metr_attachments(metr_dict)):
         assert set(attachments) == {"SegA", "SegB"}
         for name, pairs in attachments.items():
-            assert {inner for inner, _outer in pairs} == {1}, (name, pairs)
-            assert (1, 1) in pairs, (name, pairs)
-            assert (1, -3) not in pairs, (name, pairs)
+            envelope = [(inner, outer) for inner, outer in pairs if (inner, outer) != (-1, -1)]
+            assert (-1, -1) in pairs, (name, pairs)
+            assert {inner for inner, _outer in envelope} == {1}, (name, pairs)
+            assert (1, 1) in envelope, (name, pairs)
+            assert (1, -3) not in envelope, (name, pairs)
 
     # Verify WUFI XML round-trip preserves is_inner_partition and envelope area
     xml_dict = get_WUFI_XML_file_as_dict_from_str(xml_text)
@@ -247,9 +249,11 @@ def test_non_certified_or_legacy_exports_surface_minus_3_and_includes_area(
         assert [z["id"] for z in variant["building"]["lZone"]] == [1]
     for attachments in (_wufi_attachments(xml_text), _metr_attachments(metr_dict)):
         for name, pairs in attachments.items():
-            assert {inner for inner, _outer in pairs} == {1}, (name, pairs)
-            assert (1, -3) in pairs, (name, pairs)
-            assert (1, 1) not in pairs, (name, pairs)
+            envelope = [(inner, outer) for inner, outer in pairs if (inner, outer) != (-1, -1)]
+            assert (-1, -1) in pairs, (name, pairs)
+            assert {inner for inner, _outer in envelope} == {1}, (name, pairs)
+            assert (1, -3) in envelope, (name, pairs)
+            assert (1, 1) not in envelope, (name, pairs)
 
 
 def test_merge_faces_does_not_merge_certified_and_non_certified_coplanar_boundaries() -> None:

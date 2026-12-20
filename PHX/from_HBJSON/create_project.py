@@ -205,7 +205,8 @@ def _convert_hb_model_to_PhxProject(
     # -- Merge the rooms together by their Building Segment, Add to the Project
     # -- then create a new variant from the merged room.
     # -- try and weld the vertices too in order to reduce load-time.
-    for variant_index, room_group in enumerate(sort_hb_rooms_by_bldg_segment(hb_rooms), start=1):
+    room_groups = sort_hb_rooms_by_bldg_segment(hb_rooms)
+    for variant_index, room_group in enumerate(room_groups, start=1):
         # -- Configure the merge_faces and merge_face_tolerance
         if isinstance(_merge_faces, bool):
             merge_faces: bool = _merge_faces
@@ -238,6 +239,20 @@ def _convert_hb_model_to_PhxProject(
                 _source_hb_rooms=room_group,
                 _room_certification_map=room_certification_map,
             )
+
+            if len(room_groups) > 1:
+                other_room_groups = [
+                    other_group
+                    for other_idx, other_group in enumerate(room_groups, start=1)
+                    if other_idx != variant_index
+                ]
+                create_shades.add_other_segment_shades_to_variant(
+                    new_variant,
+                    other_room_groups,
+                    _merge_faces=merge_faces,
+                    _tolerance=_hb_model.tolerance,
+                    _angle_tolerance_degrees=_hb_model.angle_tolerance,
+                )
 
             new_variant = cleanup.weld_vertices(new_variant)
 
