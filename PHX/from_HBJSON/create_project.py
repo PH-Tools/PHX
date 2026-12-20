@@ -34,22 +34,25 @@ class MissingPropertiesError(Exception):
         super().__init__(self.message)
 
 
-def _segment_is_certified(_hb_room: Room) -> bool | None:
-    """Return the Building Segment's certification scope flag, or None when unset."""
+def _segment_is_certified(_hb_room: Room) -> bool:
+    """Return the Building Segment's certification scope flag, defaulting missing/None to True."""
     room_ph = getattr(_hb_room.properties, "ph", None)
     if room_ph is None:
-        return None
+        return True
     bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
-    return getattr(bldg_seg, "is_certified", None)
+    if bldg_seg is None:
+        return True
+    val = getattr(bldg_seg, "is_certified", True)
+    return True if val is None else bool(val)
 
 
-def _resolve_room_certification_map(_hb_rooms: tuple[Room, ...]) -> dict[str, bool | None]:
+def _resolve_room_certification_map(_hb_rooms: tuple[Room, ...]) -> dict[str, bool]:
     """Resolve Building Segment certification scope once per Segment identifier.
 
-    Raises ValueError if Rooms sharing the same Building Segment identifier carry conflicting
-    `is_certified` flags.
+    Missing or ``None`` flags normalize to ``True`` (certified). Raises ValueError if
+    Rooms sharing the same Building Segment identifier disagree after normalization.
     """
-    flags_by_segment: dict[str, set[bool | None]] = defaultdict(set)
+    flags_by_segment: dict[str, set[bool]] = defaultdict(set)
     segment_by_room: dict[str, str | None] = {}
     for rm in _hb_rooms:
         room_ph = getattr(rm.properties, "ph", None)
@@ -58,13 +61,15 @@ def _resolve_room_certification_map(_hb_rooms: tuple[Room, ...]) -> dict[str, bo
         segment_by_room[rm.identifier] = seg_id
         if seg_id is not None:
             flags_by_segment[seg_id].add(_segment_is_certified(rm))
-    resolved: dict[str, bool | None] = {}
+    resolved: dict[str, bool] = {}
     for seg_id, flags in flags_by_segment.items():
         if len(flags) > 1:
             raise ValueError(f"Conflicting is_certified flags {sorted(flags, key=str)} on Building Segment '{seg_id}'")
         resolved[seg_id] = next(iter(flags))
     return {
-        rm.identifier: (resolved[seg_id] if (seg_id := segment_by_room[rm.identifier]) is not None else None)
+        rm.identifier: (
+            resolved[seg_id] if (seg_id := segment_by_room[rm.identifier]) is not None else _segment_is_certified(rm)
+        )
         for rm in _hb_rooms
     }
 
@@ -206,7 +211,18 @@ def _convert_hb_model_to_PhxProject(
     # -- then create a new variant from the merged room.
     # -- try and weld the vertices too in order to reduce load-time.
     room_groups = sort_hb_rooms_by_bldg_segment(hb_rooms)
-    for variant_index, room_group in enumerate(room_groups, start=1):
+    certified_room_groups = [
+        (group_idx, room_group)
+        for group_idx, room_group in enumerate(room_groups)
+        if room_certification_map[room_group[0].identifier]
+    ]
+    if hb_rooms and not certified_room_groups:
+        raise ValueError(
+            "HBJSON model has no certified Building Segments; at least one Segment with "
+            "is_certified=True is required to create a Variant."
+        )
+
+    for variant_index, (group_idx, room_group) in enumerate(certified_room_groups, start=1):
         # -- Configure the merge_faces and merge_face_tolerance
         if isinstance(_merge_faces, bool):
             merge_faces: bool = _merge_faces
@@ -242,9 +258,7 @@ def _convert_hb_model_to_PhxProject(
 
             if len(room_groups) > 1:
                 other_room_groups = [
-                    other_group
-                    for other_idx, other_group in enumerate(room_groups, start=1)
-                    if other_idx != variant_index
+                    other_group for other_idx, other_group in enumerate(room_groups) if other_idx != group_idx
                 ]
                 create_shades.add_other_segment_shades_to_variant(
                     new_variant,

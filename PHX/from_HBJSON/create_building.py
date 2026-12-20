@@ -93,11 +93,17 @@ def _hb_ext_exposure_to_phx_enum(
     # -- Cross-Segment Surface between two certified Building Segments attaches to own Zone (idEC == idIC).
     if str(_hb_face.boundary_condition) == "Surface" and _hb_room is not None and _room_certification_map:
         room_ph = getattr(_hb_room.properties, "ph", None)
-        bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
-        own_certified = getattr(bldg_seg, "is_certified", None)
+        bldg_seg = getattr(room_ph, "ph_bldg_segment", None) if room_ph is not None else None
+        raw_own = getattr(bldg_seg, "is_certified", True) if bldg_seg is not None else True
+        own_certified = True if raw_own is None else bool(raw_own)
         bc_objs = getattr(_hb_face.boundary_condition, "boundary_condition_objects", None)
-        neighbor_certified = _room_certification_map.get(bc_objs[-1]) if bc_objs else None
-        if own_certified is True and neighbor_certified is True and room_ph is not None:
+        neighbor_id = bc_objs[-1] if bc_objs else None
+        if neighbor_id is not None and neighbor_id in _room_certification_map:
+            raw_neighbor = _room_certification_map[neighbor_id]
+            neighbor_certified = True if raw_neighbor is None else bool(raw_neighbor)
+        else:
+            neighbor_certified = False
+        if own_certified and neighbor_certified and room_ph is not None:
             return ComponentExposureExterior(int(room_ph.id_num))
 
     return mapping[str(_hb_face.boundary_condition)]

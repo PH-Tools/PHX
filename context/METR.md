@@ -212,19 +212,34 @@ v1.98/2.75, [#189](https://github.com/PH-Tools/PHX/issues/189)): 1 Outer wall (d
 ### Cross-Segment shared boundaries (`idEC` = `1` vs `-3`)
 
 When two Building Segments share a `Surface` face pair, `PHX.from_HBJSON` resolves the exterior
-exposure from each Segment's `is_certified` flag (`honeybee_ph.bldg_segment.BldgSegment.is_certified`):
+exposure and Variant emission from each Segment's `is_certified` flag
+(`honeybee_ph.bldg_segment.BldgSegment.is_certified`, `honeybee-ph >= 1.33.100`,
+[#257](https://github.com/PH-Tools/PHX/issues/257)):
 
-- Both Segments have `is_certified is True`: both Variants export `idEC = 1` (`OuterAttachment = 1`,
+- **Default / missing / `None` resolves to `True` (certified):** every Building Segment is in
+  certification scope unless explicitly marked `is_certified = False`. **Intentional behavior
+  change:** legacy multi-Segment HBJSON files without `is_certified` (or with `is_certified: null`
+  from `honeybee-ph 1.33.92`) now default to certified (`idEC = 1`) rather than `-3`.
+- **Both Segments certified (`is_certified = True`, default):** both Segments export as
+  Variants/Cases, and their shared `Surface` faces export `idEC = 1` (`OuterAttachment = 1`,
   matching `idIC = 1` / `Zone 1`). METr excludes components with `idIC == idEC` from Visualized
   Components totals and Target data envelope area, and WUFI-Passive treats them as inner partitions
   (excluded from envelope area, airtightness envelope area, annual demand, and peak loads).
   `PhxComponentOpaque.is_inner_partition` marks these components and excludes them from
   `PhxBuilding.get_total_gross_envelope_area()` as well as PHPP and PPP envelope surfaces.
-- Either Segment is `False` or `None` (legacy default): both Variants export `idEC = -3`
-  (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components totals
-  and Target data / airtightness envelope area, preserving legacy exterior exposure and envelope
-  inclusion. (Multi-Variant exports intentionally update `idIC` / `InnerAttachment` in Variant 2+
-  from the Variant index to `1`, matching the Variant's simulated Zone `id`.)
+- **Non-certified Segment (`is_certified = False`):** modeled conditioned non-certified neighboring
+  Segment — **omitted as a Variant/Case** (no WUFI/METr Case emitted), so `variant_index` stays
+  sequential (`1, 2, ...`) over certified Variants only. It contributes only:
+  1. Inter-Segment shading (`<OtherSegment> Shading`) onto certified Variants, and
+  2. Shared `Surface` faces on touching certified Variants exporting with `idEC = -3`
+     (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components
+     totals, Target data envelope area (`A_env`), and airtightness (`q50`).
+  If a non-empty Model has zero certified Building Segments (all `is_certified = False`),
+  `convert_hb_model_to_PhxProject` raises `ValueError`.
+- **Distinction vs. `PhAdditionalZone`:** `PhAdditionalZone` is a face-level boundary condition for
+  unsimulated unconditioned/semi-conditioned adjacent spaces (garage, attic, crawlspace) with a
+  temperature reduction factor (`ZoneType.ATTACHED`, `idEC = 2+`), whereas
+  `BldgSegment.is_certified = False` models a conditioned non-certified neighboring Segment.
 - When `_merge_faces=True`, `cleanup.merge_rooms` separates certified-boundary `Surface` faces from
   other faces before `group_hb_faces` so coplanar faces bordering certified and non-certified
   neighbours never merge.
@@ -235,10 +250,12 @@ exposure from each Segment's `is_certified` flag (`honeybee_ph.bldg_segment.Bldg
 ### Inter-Segment shading (`<OtherSegment> Shading`)
 
 When an HBJSON Model has two or more Building Segments, `PHX.from_HBJSON.create_project` adds each
-other Segment's exterior (`Outdoors`, non-`AirBoundary`) Faces to a Variant as one opaque shading
-`PhxComponentOpaque` per qualifying other Segment (`idIC = -1`, `idEC = -1`, `idAssC = -1`), named
-`"<OtherSegment> Shading"` (`create_shades.add_other_segment_shades_to_variant`):
+other Segment's exterior (`Outdoors`, non-`AirBoundary`) Faces to each exported certified Variant as
+one opaque shading `PhxComponentOpaque` per qualifying other Segment (`idIC = -1`, `idEC = -1`,
+`idAssC = -1`), named `"<OtherSegment> Shading"` (`create_shades.add_other_segment_shades_to_variant`):
 
+- Includes both certified and non-certified (`is_certified = False`) other Segments, even though
+  non-certified Segments emit no Variant/Case of their own.
 - Includes `Wall`, `RoofCeiling`, and `Floor` Faces (such as overhanging soffits) with an `Outdoors`
   boundary condition, using unpunched face geometry (preserving true geometric holes without punching
   window apertures).

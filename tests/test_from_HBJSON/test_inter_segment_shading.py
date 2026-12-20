@@ -495,3 +495,55 @@ def test_sequential_two_segment_conversions_are_identity_isolated() -> None:
     second = _build_and_snapshot()
     assert second[1] == first[1]
     assert _metr_shades(second[0]) == _metr_shades(first[0])
+
+
+@pytest.mark.parametrize("retail_first", [False, True])
+def test_non_certified_segment_omitted_as_variant_but_casts_shading_and_minus_3_exposure(
+    retail_first: bool,
+) -> None:
+    const = _wall_construction()
+    seg_house = _segment("House", True)
+    seg_retail = _segment("Retail", False)
+
+    rm_house = _box_room("HouseRoom", 0, 4, 0, 4, 0, 3, seg_house, const)
+    rm_retail = _box_room("RetailRoom", 4, 8, 0, 4, 0, 3, seg_retail, const)
+    _pair_faces(
+        next(f for f in rm_house.faces if f.identifier == "HouseRoom_East"),
+        next(f for f in rm_retail.faces if f.identifier == "RetailRoom_West"),
+        const,
+    )
+    rooms = [rm_retail, rm_house] if retail_first else [rm_house, rm_retail]
+    hb_model = model.Model("HouseAndNonCertRetail", rooms=rooms)
+
+    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    assert [v.name for v in phx_proj.variants] == ["House"]
+    assert [v.id_num for v in phx_proj.variants] == [1]
+
+    house_var = phx_proj.variants[0]
+    shared = [
+        c for c in house_var.building.opaque_components if c.exposure_exterior == ComponentExposureExterior.SURFACE
+    ]
+    assert len(shared) == 1
+    assert shared[0].is_inner_partition is False
+    # Gross envelope area includes the 12 m2 shared wall to non-certified Retail (2*16 + 4*12 = 80 m2).
+    assert house_var.building.get_total_gross_envelope_area() == pytest.approx(80.0)
+    q50 = house_var.phius_cert.ph_building_data.airtightness_q50
+    assert house_var.phius_cert.ph_building_data.airtightness_n50 == pytest.approx(q50 * 80.0 / 40.0)
+
+    # Retail contributes 4 Outdoors faces: Roof (16) + East/South/North walls (3*12 = 36) = 52 m2.
+    # Ground floor (16) and shared Surface west wall (12) are excluded.
+    assert [c.display_name for c in house_var.building.shading_components] == ["Retail Shading"]
+    retail_shade = house_var.building.shading_components[0]
+    assert retail_shade.exposure_interior == -1
+    assert retail_shade.exposure_exterior == ComponentExposureExterior.EXTERIOR
+    assert retail_shade.assembly_type_id_num == -1
+    assert retail_shade.get_total_gross_component_area() == pytest.approx(52.0)
+
+    xml_shades = _wufi_shades(generate_WUFI_XML_from_object(phx_proj))
+    metr_shades = _metr_shades(json.loads(generate_metr_json_text(phx_proj)))
+    assert xml_shades == {
+        "House": [{"name": "Retail Shading", "inner": -1, "outer": -1, "assembly": -1}],
+    }
+    assert metr_shades == {
+        "House": [{"name": "Retail Shading", "inner": -1, "outer": -1, "assembly": -1, "area": pytest.approx(52.0)}],
+    }
