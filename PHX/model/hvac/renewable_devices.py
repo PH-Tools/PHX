@@ -160,7 +160,15 @@ class PhxDevicePhotovoltaic(_base.PhxMechanicalDevice):
             raise ValueError(f"Error: Cannot add {self.system_type.value} to {other.system_type.value}")
         if self.device_type.value != other.device_type.value:
             raise ValueError(f"Error: Cannot add {self.device_type.value} to {other.device_type.value}")
-        return self + other
+        # -- One merged device keeps one set of choices, so two arrays that differ in
+        # -- where they are or how their energy is used cannot become one device.
+        for choice in ("location_type", "onsite_utilization_type", "utilization_type"):
+            if getattr(self.params, choice) != getattr(other.params, choice):
+                raise ValueError(
+                    f"Error: Cannot add PV devices with different {choice}: "
+                    f"{getattr(self.params, choice)} and {getattr(other.params, choice)}"
+                )
+        return super().__add__(other)
 
 
 AnyRenewableDevice = PhxDevicePhotovoltaic
