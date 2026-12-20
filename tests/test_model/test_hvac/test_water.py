@@ -112,3 +112,14 @@ def test_add_mixed_PhxHotWaterTank(reset_class_counters):
     assert d3.params.storage_capacity == 15
     assert d3.params.room_temp == 1.5
     assert d3.params.water_temp == 6
+
+
+def test_add_PhxHotWaterTank_preserves_identifier():
+    d1 = water.PhxHotWaterTank()
+    d1.identifier = "tank-1"
+    d2 = water.PhxHotWaterTank()
+    d2.identifier = "tank-1"
+
+    merged = d1 + d2
+
+    assert merged.identifier == "tank-1"

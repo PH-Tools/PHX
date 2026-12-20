@@ -238,6 +238,7 @@ class PhxMechanicalDevice:
             raise ValueError("Cannot add devices of different device types.")
 
         obj = self.__class__()
+        obj._identifier = self._identifier
         obj.device_type = self.device_type
         obj.system_type = self.system_type
         obj.display_name = self.display_name
@@ -260,6 +261,7 @@ class PhxMechanicalDevice:
 
         This is used by subclasses during __add__ or __copy__, otherwise fields
         such as 'id_num' or any other init=False fields result in an AttributeError.
+        Preserves 'identifier' / '_identifier' when supplied in kwargs.
         """
         # fetch the constructor's signature
         cls_fields = set(signature(cls).parameters)
@@ -273,7 +275,11 @@ class PhxMechanicalDevice:
                 new_args[name] = val
 
         # use the native ones to create the class ...
-        return cls(**native_args)
+        obj = cls(**native_args)
+        identifier = kwargs.get("identifier") or kwargs.get("_identifier")
+        if identifier:
+            obj._identifier = identifier if isinstance(identifier, uuid.UUID) else str(identifier)
+        return obj
 
     def __str__(self):
         return f"{self.__class__.__name__}()"

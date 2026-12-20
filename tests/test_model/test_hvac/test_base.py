@@ -140,3 +140,37 @@ def test_add_mixed_PhxMechanicalEquipment(reset_class_counters):
     assert mech_equip_4.usage_profile.ventilation
     assert not mech_equip_4.usage_profile.humidification
     assert mech_equip_4.usage_profile.dehumidification
+
+
+def test_add_PhxMechanicalDevice_preserves_identifier():
+    d1 = _base.PhxMechanicalDevice()
+    d2 = _base.PhxMechanicalDevice()
+    default_uuid = d1._identifier
+
+    merged_default = d1 + d2
+    assert merged_default.identifier == d1.identifier
+    assert merged_default._identifier == default_uuid
+
+    d1.identifier = "shared-device"
+    d2.identifier = "shared-device"
+    merged_explicit = d1 + d2
+    assert merged_explicit.identifier == "shared-device"
+
+
+def test_from_kwargs_preserves_identifier():
+    base_uuid = _base.PhxMechanicalDevice()
+    rebuilt_uuid = _base.PhxMechanicalDevice.from_kwargs(**vars(base_uuid))
+    assert rebuilt_uuid.identifier == base_uuid.identifier
+    assert rebuilt_uuid._identifier == base_uuid._identifier
+
+    base_str = _base.PhxMechanicalDevice()
+    base_str.identifier = "named-device"
+    rebuilt_str = _base.PhxMechanicalDevice.from_kwargs(**vars(base_str))
+    assert rebuilt_str.identifier == "named-device"
+
+    rebuilt_explicit = _base.PhxMechanicalDevice.from_kwargs(identifier="explicit-id")
+    assert rebuilt_explicit.identifier == "explicit-id"
+
+    rebuilt_empty = _base.PhxMechanicalDevice.from_kwargs(identifier="")
+    assert rebuilt_empty.identifier
+    assert rebuilt_empty.identifier != "explicit-id"
