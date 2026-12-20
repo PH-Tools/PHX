@@ -242,7 +242,7 @@ Constructions and devices carry both a `uuid.UUID | str` identifier and an integ
 ### `__add__` Merging
 The following model classes support `+` for consolidation (merging coplanar surfaces, combining spaces by ERV, etc.):
 
-- `PhxComponentOpaque` — merge surfaces with same assembly
+- `PhxComponentOpaque` — merge surfaces with same assembly; `is_inner_partition` is `True` when `exposure_interior > 0` and `exposure_exterior.value == exposure_interior` (e.g., cross-Segment `Surface` boundary between two certified Building Segments), excluding it from `PhxBuilding.get_total_gross_envelope_area()` and PHPP/PPP envelope surfaces.
 - `PhxComponentAperture` — merge windows with same type
 - `PhxComponentThermalBridge` — merge TBs with same psi/type (length-weighted psi recalculation)
 - `PhxSpace` — merge spaces by ERV assignment

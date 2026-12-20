@@ -34,6 +34,15 @@ class MissingPropertiesError(Exception):
         super().__init__(self.message)
 
 
+def _segment_is_certified(_hb_room: Room) -> bool | None:
+    """Return the Building Segment's certification scope flag, or None when unset."""
+    room_ph = getattr(_hb_room.properties, "ph", None)
+    if room_ph is None:
+        return None
+    bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
+    return getattr(bldg_seg, "is_certified", None)
+
+
 def sort_hb_rooms_by_bldg_segment(_hb_rooms: tuple[Room]) -> list[list[Room]]:
     """Returns Groups of Honeybee-Rooms broken up by properties.ph.ph_bldg_segment.identifier.
 
@@ -163,6 +172,7 @@ def _convert_hb_model_to_PhxProject(
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model)
     hb_rooms = _hb_model.rooms
     dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(hb_rooms)
+    room_certification_map: dict[str, bool | None] = {rm.identifier: _segment_is_certified(rm) for rm in hb_rooms}
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 
@@ -178,7 +188,13 @@ def _convert_hb_model_to_PhxProject(
             merge_faces: bool = True
             merge_face_tolerance: float = _merge_faces
 
-        merged_hb_room = cleanup.merge_rooms(room_group, merge_face_tolerance, _hb_model.angle_tolerance, merge_faces)
+        merged_hb_room = cleanup.merge_rooms(
+            room_group,
+            merge_face_tolerance,
+            _hb_model.angle_tolerance,
+            merge_faces,
+            _room_certification_map=room_certification_map,
+        )
 
         with identity_owner_scope(variant_index):
             new_variant = create_variant.from_hb_room(
@@ -194,6 +210,7 @@ def _convert_hb_model_to_PhxProject(
                 _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
                 _tolerance=_hb_model.tolerance,
                 _source_hb_rooms=room_group,
+                _room_certification_map=room_certification_map,
             )
 
             new_variant = cleanup.weld_vertices(new_variant)

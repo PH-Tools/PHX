@@ -135,7 +135,7 @@ class TestBugFixNewGroupNumbers:
 
     def test_floor_zone_n_returns_13(self, shape, phpp_v10):
         """Floor over unconditioned zone (e.g. garage) should be custom group 13."""
-        zone_exposure = ComponentExposureExterior(1)  # ZONE_1 via _missing_
+        zone_exposure = ComponentExposureExterior(2)  # ZONE_2 via _missing_
         row = _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, zone_exposure)
         assert row.phpp_group_number == "13-"
 
@@ -146,7 +146,7 @@ class TestBugFixNewGroupNumbers:
 
     def test_wall_zone_n_returns_12(self, shape, phpp_v10):
         """Wall adjacent to unconditioned zone should be custom group 12, not group 9 (ground)."""
-        zone_exposure = ComponentExposureExterior(1)  # ZONE_1
+        zone_exposure = ComponentExposureExterior(2)  # ZONE_2
         row = _surface_row(shape, phpp_v10, ComponentFaceType.WALL, zone_exposure)
         assert row.phpp_group_number == "12-"
 
@@ -191,7 +191,7 @@ class TestGroupNumberInt:
         assert row.phpp_group_number_int == 12
 
     def test_floor_zone_n_returns_13(self, shape, phpp_v10):
-        zone_exposure = ComponentExposureExterior(1)
+        zone_exposure = ComponentExposureExterior(2)
         row = _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, zone_exposure)
         assert row.phpp_group_number_int == 13
 

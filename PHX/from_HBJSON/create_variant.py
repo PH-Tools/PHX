@@ -3,7 +3,7 @@
 """Functions to build PHX-Variant from Honeybee Rooms"""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 logger = logging.getLogger()
 
@@ -82,6 +82,7 @@ def add_building_from_hb_room(
     _tolerance: float = 0.001,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
+    _room_certification_map: Mapping[str, bool | None] | None = None,
 ) -> None:
     """Create the  PHX-Building with all Components and Zones based on a Honeybee-Room.
 
@@ -109,22 +110,30 @@ def add_building_from_hb_room(
     logger.debug(f"Adding PhxBuilding to PhxVariant '{_variant.name}' from HB-Room: {_hb_room.display_name}")
 
     # -- Build up the Zones and add them to the building
-    _variant.building.add_zones(
-        create_building.create_zone_from_hb_room(
-            _hb_room=_hb_room,
-            _vent_sched_collection=_vent_sched_collection,
-            _occ_sched_collection=_occ_sched_collection,
-            _lighting_sched_collection=_lighting_sched_collection,
-            _merge_spaces_by_erv=_merge_spaces_by_erv,
-            _dwelling_occupancy=_dwelling_occupancy,
-            _source_hb_rooms=_source_hb_rooms,
-        )
+    simulated_zone = create_building.create_zone_from_hb_room(
+        _hb_room=_hb_room,
+        _vent_sched_collection=_vent_sched_collection,
+        _occ_sched_collection=_occ_sched_collection,
+        _lighting_sched_collection=_lighting_sched_collection,
+        _merge_spaces_by_erv=_merge_spaces_by_erv,
+        _dwelling_occupancy=_dwelling_occupancy,
+        _source_hb_rooms=_source_hb_rooms,
     )
+    _variant.building.add_zones(simulated_zone)
+    room_ph_prop = getattr(_hb_room.properties, "ph", None)
+    if room_ph_prop is not None:
+        room_ph_prop.id_num = simulated_zone.id_num
     _variant.building.add_zones(create_building.create_attached_zones_from_hb_room(_hb_room))
 
     # -- Add all the Components to the Building
     _variant.building.add_components(
-        create_building.create_components_from_hb_room(_hb_room, _assembly_dict, _window_type_dict, _tolerance)
+        create_building.create_components_from_hb_room(
+            _hb_room,
+            _assembly_dict,
+            _window_type_dict,
+            _tolerance,
+            _room_certification_map=_room_certification_map,
+        )
     )
     if _group_components:
         _variant.building.merge_opaque_components_by_assembly()
@@ -1168,6 +1177,7 @@ def from_hb_room(
     _tolerance: float = 0.001,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
+    _room_certification_map: Mapping[str, bool | None] | None = None,
 ) -> project.PhxVariant:
     """Create a new PHX-Variant based on a single PH/Honeybee Room.
 
@@ -1195,9 +1205,7 @@ def from_hb_room(
 
     new_variant = project.PhxVariant()
 
-    # -- Keep all the ID numbers aligned
-    room_ph_prop: RoomPhProperties = _hb_room.properties.ph
-    room_ph_prop.id_num = new_variant.id_num
+    # -- Keep variant name aligned; simulated Zone id_num is set inside add_building_from_hb_room.
     new_variant.name = _hb_room.display_name
 
     # -- Build the Variant Elements (Dev. note: order matters!!)
@@ -1221,6 +1229,7 @@ def from_hb_room(
         _merge_spaces_by_erv=_merge_spaces_by_erv,
         _tolerance=_tolerance,
         _source_hb_rooms=_source_hb_rooms,
+        _room_certification_map=_room_certification_map,
     )
     # -- Ventilation-Exhaust Equip must come AFTER zones are instantiated, since these
     # -- devices are down at the zone level instead of up at the Variant level.

@@ -3,7 +3,7 @@
 """Functions to create a new PhxBuilding from Honeybee-Rooms"""
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
 
 from honeybee import aperture, face, room
@@ -66,7 +66,11 @@ def _hb_face_type_to_phx_enum(_hb_face: face.Face) -> ComponentFaceType:
     return mapping[str(_hb_face.type)]
 
 
-def _hb_ext_exposure_to_phx_enum(_hb_face: face.Face | aperture.Aperture) -> ComponentExposureExterior:
+def _hb_ext_exposure_to_phx_enum(
+    _hb_face: face.Face | aperture.Aperture,
+    _hb_room: room.Room | None = None,
+    _room_certification_map: Mapping[str, bool | None] | None = None,
+) -> ComponentExposureExterior:
     """Return the PHX exterior exposure enum for a Honeybee Face boundary condition."""
     mapping = {
         "Outdoors": ComponentExposureExterior.EXTERIOR,
@@ -85,6 +89,16 @@ def _hb_ext_exposure_to_phx_enum(_hb_face: face.Face | aperture.Aperture) -> Com
             return ComponentExposureExterior(int(zone_id_num))
         except (TypeError, ValueError):
             return ComponentExposureExterior.SURFACE
+
+    # -- Cross-Segment Surface between two certified Building Segments attaches to own Zone (idEC == idIC).
+    if str(_hb_face.boundary_condition) == "Surface" and _hb_room is not None and _room_certification_map:
+        room_ph = getattr(_hb_room.properties, "ph", None)
+        bldg_seg = getattr(room_ph, "ph_bldg_segment", None)
+        own_certified = getattr(bldg_seg, "is_certified", None)
+        bc_objs = getattr(_hb_face.boundary_condition, "boundary_condition_objects", None)
+        neighbor_certified = _room_certification_map.get(bc_objs[-1]) if bc_objs else None
+        if own_certified is True and neighbor_certified is True and room_ph is not None:
+            return ComponentExposureExterior(int(room_ph.id_num))
 
     return mapping[str(_hb_face.boundary_condition)]
 
@@ -199,6 +213,8 @@ def create_component_from_hb_aperture(
     phx_ap = components.PhxComponentAperture(_host=_host_compo)
     phx_ap.display_name = _hb_aperture.display_name
     phx_ap.exposure_interior = hb_room_prop_ph.id_num
+    if _host_compo.is_inner_partition:
+        phx_ap.exposure_exterior = _host_compo.exposure_exterior
     phx_ap.window_type = _window_type_dict[hb_ap_const.identifier]
     phx_ap.variant_type_name = hb_ap_prop_ph.variant_type
     phx_ap._install_depth = hb_ap_prop_ph.install_depth
@@ -248,6 +264,7 @@ def create_components_from_hb_face(
     _assembly_dict: dict[str, constructions.PhxConstructionOpaque],
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
+    _room_certification_map: Mapping[str, bool | None] | None = None,
 ) -> components.PhxComponentOpaque:
     """Returns a new Opaque Component (and any child components) based on a Honeybee Face,
 
@@ -280,7 +297,9 @@ def create_components_from_hb_face(
 
     opaque_compo.face_type = _hb_face_type_to_phx_enum(_hb_face)
     opaque_compo.face_opacity = _hb_face_opacity_to_phx_enum(_hb_face)
-    opaque_compo.exposure_exterior = _hb_ext_exposure_to_phx_enum(_hb_face)
+    opaque_compo.exposure_exterior = _hb_ext_exposure_to_phx_enum(
+        _hb_face, _hb_room=_hb_room, _room_certification_map=_room_certification_map
+    )
     opaque_compo.exposure_interior = hb_room_prop_ph.id_num
     opaque_compo.color_interior = _hb_int_color_to_phx_enum(_hb_face)
     opaque_compo.color_exterior = _hb_ext_color_to_phx_enum(_hb_face)
@@ -305,6 +324,7 @@ def create_components_from_hb_room(
     _assembly_dict: dict[str, constructions.PhxConstructionOpaque],
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
+    _room_certification_map: Mapping[str, bool | None] | None = None,
 ) -> list[components.PhxComponentOpaque]:
     """Create new Opaque and Transparent PHX-Components based on Honeybee-Room Faces.
 
@@ -319,7 +339,14 @@ def create_components_from_hb_room(
         * (List[components.PhxComponentOpaque]): A list of the new opaque PhxComponents.
     """
     return [
-        create_components_from_hb_face(hb_face, _hb_room, _assembly_dict, _window_type_dict, _tolerance)
+        create_components_from_hb_face(
+            hb_face,
+            _hb_room,
+            _assembly_dict,
+            _window_type_dict,
+            _tolerance,
+            _room_certification_map=_room_certification_map,
+        )
         for hb_face in _hb_room
     ]
 

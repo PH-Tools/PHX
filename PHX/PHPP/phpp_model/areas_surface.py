@@ -50,7 +50,7 @@ class SurfaceRow:
         exposure = self.phx_component.exposure_exterior
         face_type = self.phx_component.face_type
 
-        if exposure == ComponentExposureExterior.SURFACE:
+        if self.phx_component.is_inner_partition or exposure == ComponentExposureExterior.SURFACE:
             return 18
 
         elif face_type == ComponentFaceType.WALL:

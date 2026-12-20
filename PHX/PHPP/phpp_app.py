@@ -384,6 +384,8 @@ class PHPPConnection:
         areas_by_exposure: dict[int, dict[tuple[ComponentFaceType, ComponentExposureExterior], float]] = {}
         for phx_variant in phx_project.variants:
             for opaque_component in phx_variant.building.opaque_components:
+                if opaque_component.is_inner_partition:
+                    continue
                 exposures = areas_by_exposure.setdefault(opaque_component.assembly.id_num, {})
                 key = (opaque_component.face_type, opaque_component.exposure_exterior)
                 exposures[key] = exposures.get(key, 0.0) + opaque_component.get_total_gross_component_area()
@@ -552,6 +554,8 @@ class PHPPConnection:
         surfaces: list[areas_surface.SurfaceRow] = []
         for phx_variant in phx_project.variants:
             for opaque_component in phx_variant.building.opaque_components:
+                if opaque_component.is_inner_partition:
+                    continue
                 for phx_polygon in opaque_component.polygons:
                     surfaces.append(
                         areas_surface.SurfaceRow(
@@ -656,6 +660,7 @@ class PHPPConnection:
             phx_aperture.variant_type_name
             for phx_variant in phx_project.variants
             for phx_component in phx_variant.building.opaque_components
+            if not phx_component.is_inner_partition
             for phx_aperture in phx_component.apertures
         ]
         for i, variant_type_name in enumerate(sorted(variant_type_names)):
@@ -668,6 +673,8 @@ class PHPPConnection:
         phpp_windows: list[windows_rows.WindowRow] = []
         for phx_variant in phx_project.variants:
             for phx_component in phx_variant.building.opaque_components:
+                if phx_component.is_inner_partition:
+                    continue
                 for phx_aperture in phx_component.apertures:
                     for ap_element in phx_aperture.elements:
                         ap_polygon = ap_element.polygon
@@ -718,6 +725,8 @@ class PHPPConnection:
         phx_aperture_dict: dict[str, components.PhxApertureElement] = {}
         for phx_variant in phx_project.variants:
             for phx_component in phx_variant.building.opaque_components:
+                if phx_component.is_inner_partition:
+                    continue
                 for phx_aperture in phx_component.apertures:
                     for phx_ap_element in phx_aperture.elements:
                         if phx_ap_element.polygon is None:

@@ -177,6 +177,11 @@ class PhxComponentOpaque(PhxComponentBase):
         """True if this component is a roof or ceiling surface."""
         return self.face_type == ComponentFaceType.ROOF_CEILING
 
+    @property
+    def is_inner_partition(self) -> bool:
+        """True if this component separates the same thermal zone on both sides (idIC == idEC > 0)."""
+        return self.exposure_interior > 0 and self.exposure_exterior.value == self.exposure_interior
+
     def add_polygons(self, _input: Collection[geometry.PhxPolygon] | geometry.PhxPolygon) -> None:
         """Adds a new Polygon or Polygons to the Component's collection.
 
