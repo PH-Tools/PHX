@@ -255,7 +255,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
         parent_polygon, child_polygons = find_parent_and_child_polygons(merged_polygon2ds)
 
         # -- Check the results
-        if len(parent_polygon) != 1:
+        if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
             # -- Something went wrong, give up.
             return list(_faces)
 

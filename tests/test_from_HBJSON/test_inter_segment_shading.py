@@ -343,6 +343,10 @@ def test_underground_segment_emits_no_empty_shade_and_still_receives_above_grade
         "TowerA Shading",
         "TowerB Shading",
     ]
+    # Shared Surface between Basement and TowerA (16 m2 floor/roof) is absent from TowerB's shading of TowerA.
+    tower_a_on_b = by_name["TowerB"].building.shading_components[0]
+    assert tower_a_on_b.get_total_gross_component_area() == pytest.approx(64.0)
+    assert len(tower_a_on_b.polygons) == 5
 
 
 def test_orphaned_shades_and_inter_segment_shading_stay_separate_even_with_matching_name() -> None:
@@ -384,12 +388,17 @@ def test_merge_faces_merges_touching_and_preserves_disjoint_coplanar_shades() ->
         const,
     )
     hb_model = model.Model("MergeShadeModel", rooms=[rm_a, rm_b1, rm_b2, rm_b3])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=True)
-    var_a = next(v for v in phx_proj.variants if v.name == "SegA")
-    (shade,) = var_a.building.shading_components
+    proj_merged = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=True)
+    proj_unmerged = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=False)
+    (shade_merged,) = next(v for v in proj_merged.variants if v.name == "SegA").building.shading_components
+    (shade_unmerged,) = next(v for v in proj_unmerged.variants if v.name == "SegA").building.shading_components
 
     # Expected SegB Outdoors area: 3 * (Roof 16 + Floor 16 + South 12 + North 12) + West(B1) 12 + East(B2) 12 + West(B3) 12 + East(B3) 12 = 216 m2.
-    assert shade.get_total_gross_component_area() == pytest.approx(216.0)
+    assert shade_merged.get_total_gross_component_area() == pytest.approx(216.0)
+    assert shade_unmerged.get_total_gross_component_area() == pytest.approx(216.0)
+    # Four touching coplanar face pairs (Roof, Floor, South, North of B1+B2) merge: 16 -> 12 polygons.
+    assert len(shade_unmerged.polygons) == 16
+    assert len(shade_merged.polygons) == 12
 
     # Direct unit test of merge_hb_shades fallback for disjoint coplanar shades (no duplicate ref_face).
     s1 = Shade("s1", Face3D([Point3D(0, 0, 0), Point3D(2, 0, 0), Point3D(2, 2, 0), Point3D(0, 2, 0)]), is_detached=True)
@@ -398,6 +407,43 @@ def test_merge_faces_merges_touching_and_preserves_disjoint_coplanar_shades() ->
     merged = cleanup_merge_faces.merge_hb_shades(input_shades, 0.001, 1.0)
     assert [s.identifier for s in merged] == ["s1", "s2"]
     assert len(input_shades) == 2
+
+
+def test_merge_hb_shades_courtyard_with_corner_touching_roof_does_not_subtract_area() -> None:
+    coords = [(0, 0), (2, 0), (4, 0), (0, 2), (4, 2), (0, 4), (2, 4), (4, 4), (6, 6)]
+    shades = [
+        Shade(
+            f"roof_{i}",
+            Face3D([Point3D(x, y, 3), Point3D(x + 2, y, 3), Point3D(x + 2, y + 2, 3), Point3D(x, y + 2, 3)]),
+            is_detached=True,
+        )
+        for i, (x, y) in enumerate(coords)
+    ]
+    ring_only = shades[:8]
+    merged_ring = cleanup_merge_faces.merge_hb_shades(ring_only, 0.001, 1.0)
+    assert len(merged_ring) == 1
+    assert merged_ring[0].area == pytest.approx(32.0)
+
+    merged_with_extra = cleanup_merge_faces.merge_hb_shades(shades, 0.001, 1.0)
+    assert sum(s.area for s in merged_with_extra) == pytest.approx(36.0)
+    assert len(merged_with_extra) == 9
+
+
+def test_merge_faces_explicit_tolerance_applies_to_inter_segment_shading() -> None:
+    const = _wall_construction()
+    seg_a = _segment("SegA", True)
+    seg_b = _segment("SegB", True)
+    rm_a = _box_room("RoomA", 0, 4, 0, 4, 0, 3, seg_a, const)
+    # Two SegB rooms separated by a 5 mm gap, with model tolerance 10 mm and requested merge tolerance 1 mm.
+    rm_b1 = _box_room("RoomB1", 10, 14, 0, 4, 0, 3, seg_b, const)
+    rm_b2 = _box_room("RoomB2", 14.005, 18.005, 0, 4, 0, 3, seg_b, const)
+    hb_model = model.Model("ToleranceModel", rooms=[rm_a, rm_b1, rm_b2], tolerance=0.01)
+
+    proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=0.001)
+    (shade_b,) = next(v for v in proj.variants if v.name == "SegA").building.shading_components
+    # Ground floors excluded; 5 Outdoors faces per SegB room = 10 polygons totaling 2 * (16 + 4*12) = 128 m2.
+    assert len(shade_b.polygons) == 10
+    assert shade_b.get_total_gross_component_area() == pytest.approx(128.0)
 
 
 @pytest.mark.parametrize(

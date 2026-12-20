@@ -250,7 +250,7 @@ def _convert_hb_model_to_PhxProject(
                     new_variant,
                     other_room_groups,
                     _merge_faces=merge_faces,
-                    _tolerance=_hb_model.tolerance,
+                    _tolerance=merge_face_tolerance,
                     _angle_tolerance_degrees=_hb_model.angle_tolerance,
                 )
 
