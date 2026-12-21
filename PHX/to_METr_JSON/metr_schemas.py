@@ -1928,8 +1928,9 @@ def _overlay_heat_pump(_d, dev: dict) -> None:
         dev["tHP"] = 4
         dev["rCOP1HP"] = p.COP_1 or NaN
         dev["rCOP2HP"] = p.COP_2 or NaN
-        dev["aT1HP"] = p.ambient_temp_1 or NaN
-        dev["aT2HP"] = p.ambient_temp_2 or NaN
+        # -- 0 deg C is a rating temperature
+        dev["aT1HP"] = p.ambient_temp_1 if p.ambient_temp_1 is not None else NaN
+        dev["aT2HP"] = p.ambient_temp_2 if p.ambient_temp_2 is not None else NaN
     elif isinstance(_d, heat_pumps.PhxHeatPumpHotWater):
         dev["tHP"] = 5
         dev["aCOP"] = p.annual_COP or NaN
