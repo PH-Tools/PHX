@@ -37,7 +37,8 @@ from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
-SYSTEM_CLASSES = [PhHeatingDirectElectric, PhHeatingFossilBoiler, PhHeatingWoodBoiler, PhHeatingDistrict]
+# -- Class, and the target's device type code
+KINDS = [(PhHeatingDirectElectric, 2), (PhHeatingFossilBoiler, 3), (PhHeatingWoodBoiler, 3), (PhHeatingDistrict, 4)]
 
 
 def _segment(name: str = "Building", is_certified: bool | None = True) -> BldgSegment:
@@ -110,6 +111,11 @@ def _uses(project: PhxProject) -> list[list[tuple[str, float]]]:
     return [sorted(v) for v in wufi]
 
 
+def _metr_devices(project: PhxProject) -> list[dict]:
+    systems = generate_metr_json_dict(project)["lVariant"][0]["HVAC"]["lSystem"]
+    return [d for system in systems for d in system["lDevice"]]
+
+
 @pytest.fixture
 def nothing_built(monkeypatch):
     """Fail the test if conversion gets as far as building a PHX Project."""
@@ -149,12 +155,18 @@ def test_equal_heaters_with_their_own_identifiers_stay_two():
 
 
 @live_and_file
-@pytest.mark.parametrize("system_class", SYSTEM_CLASSES)
-def test_every_type_reaches_the_targets_once(read, system_class):
+@pytest.mark.parametrize("system_class, type_code", KINDS)
+@pytest.mark.parametrize("coverage", [0.7, 0.0])
+def test_every_type_reaches_the_targets_once_at_its_coverage(read, system_class, type_code, coverage):
     rooms = _rooms(5)
-    _serve(rooms, _heater(system_class, coverage=0.7))
+    _serve(rooms, _heater(system_class, coverage=coverage))
 
-    assert _uses(convert_hb_model_to_PhxProject(read(Model("m", rooms)))) == [[("Heater", 0.7)]]
+    project = convert_hb_model_to_PhxProject(read(Model("m", rooms)))
+    (wufi,) = ET.fromstring(generate_WUFI_XML_from_object(project)).iter("Device")
+    (metr,) = _metr_devices(project)
+    assert wufi.findtext("TypeDevice") == str(type_code) and metr["typeDev"] == type_code
+    assert float(str(wufi.findtext("Heating_Parameters/CoverageWithinSystem"))) == metr["cHWCVHD"][0] == coverage
+    assert (wufi.findtext("UsedFor_Heating") == "true") == metr["uHWCVHD"][0] == bool(coverage)
 
 
 @pytest.mark.parametrize(
@@ -176,9 +188,28 @@ def test_a_boilers_fuel_and_efficiency_reach_the_targets(system_class, fuel, phx
     (boiler,) = _heaters(project)
     assert (boiler.params.fuel, getattr(boiler.params, field)) == (phx_fuel, 0.81)
     parameters = ET.fromstring(generate_WUFI_XML_from_object(project)).find(".//Device/PH_Parameters")
-    tag = "BoilerEfficiencyNominalOutput" if field == "effic_at_nominal_load" else None
+    fossil = system_class is PhHeatingFossilBoiler
+    tag = "BoilerEfficiencyNominalOutput" if fossil else "EfficiencyHeatGeneratorConstantOperation"
     assert parameters.findtext("EnergySourceBoilerType") == str(phx_fuel.value)
-    assert parameters.findtext(tag or "EfficiencyHeatGeneratorConstantOperation") == "0.81"
+    assert parameters.findtext(tag) == "0.81"
+    (metr,) = _metr_devices(project)
+    assert (metr["enSB"], metr["effNOB" if fossil else "effcB"]) == (phx_fuel.value, 0.81)
+
+
+@pytest.mark.parametrize(
+    "system_class, fuel, allowed",
+    [
+        (PhHeatingWoodBoiler, fuels.NATURAL_GAS, "WOOD_LOG or WOOD_PELLET"),
+        (PhHeatingFossilBoiler, fuels.WOOD_LOG, "NATURAL_GAS or OIL"),
+        (PhHeatingFossilBoiler, 4, "NATURAL_GAS or OIL"),
+    ],
+)
+def test_a_fuel_the_boiler_does_not_burn_is_refused(system_class, fuel, allowed):
+    rooms = _rooms(1)
+    _serve(rooms, _heater(system_class, fuel=fuel))
+
+    with pytest.raises(ValueError, match=f"Heating System 'Heater'.*must be {allowed}"):
+        convert_hb_model_to_PhxProject(Model("m", rooms))
 
 
 def test_conversion_leaves_the_source_heaters_unchanged():
@@ -262,7 +293,7 @@ def test_two_heaters_under_one_identifier_are_refused(nothing_built, order):
         convert_hb_model_to_PhxProject(Model("m", rooms))
 
 
-@pytest.mark.parametrize("coverage", [60, -0.1, float("nan"), None, "0.6"])
+@pytest.mark.parametrize("coverage", [60, -0.1, float("nan"), None, "0.6", True])
 def test_a_coverage_that_is_not_a_fraction_is_refused(nothing_built, coverage):
     rooms = _rooms(2)
     _serve(rooms, _heater(coverage=coverage))
