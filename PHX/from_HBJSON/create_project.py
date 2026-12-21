@@ -10,7 +10,14 @@ from honeybee.aperture import Aperture
 from honeybee.room import Room
 from honeybee_ph.team import ProjectTeamMember
 
-from PHX.from_HBJSON import cleanup, create_assemblies, create_schedules, create_shades, create_variant
+from PHX.from_HBJSON import (
+    cleanup,
+    create_assemblies,
+    create_building,
+    create_schedules,
+    create_shades,
+    create_variant,
+)
 from PHX.from_HBJSON._certification_scope import (
     CertificationScope,
     resolve_room_certification_map,
@@ -160,6 +167,7 @@ def _convert_hb_model_to_PhxProject(
     )
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model, _hb_rooms=scope.certified_rooms)
     dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(scope.certified_rooms)
+    create_building.check_thermal_bridge_accounting(group for _, group in scope.certified_room_groups)
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 

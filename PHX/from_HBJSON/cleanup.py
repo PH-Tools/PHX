@@ -30,6 +30,7 @@ except ImportError as e:
 try:
     from honeybee_ph.foundations import PhFoundation
     from honeybee_ph.properties.room import RoomPhProperties
+    from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee_ph:\n\t{e}")
 
@@ -704,6 +705,8 @@ def merge_rooms(
     new_rm_prop_ph: RoomPhProperties = new_room.properties.ph
     dup_ph_prop = ref_rm_prop_ph.duplicate(new_rm_prop_ph, include_spaces=False)
     dup_ph_prop._ph_foundations = merge_foundations(_hb_rooms)
+    # -- Every distinct Thermal Bridge on any of the Rooms, not just the reference Room's.
+    dup_ph_prop.thermal_bridges = ThermalBridgeCollection.for_rooms(_hb_rooms)
     new_room._properties._ph = dup_ph_prop
 
     try:
