@@ -164,8 +164,8 @@ def check_conditioning_coverage(_hb_rooms: Sequence[room.Room]) -> None:
         if total > 1 + _COVERAGE_TOLERANCE:
             logger.warning(
                 f"The systems serving Building Segment '{_hb_rooms[0].properties.ph.ph_bldg_segment.display_name}' "
-                f"cover {total:.0%} of its {load} load: "
-                + ", ".join(f"'{name}' {coverage:.0%}" for name, coverage in systems.values())
+                f"cover {total * 100:.4g}% of its {load} load: "
+                + ", ".join(f"'{name}' {coverage * 100:.4g}%" for name, coverage in systems.values())
                 + ". Set each system's coverage so that together they cover 100% or less."
             )
 

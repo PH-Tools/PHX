@@ -45,6 +45,8 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
             device.params_cooling.dehumidification for device in existing if device.params_cooling.dehumidification.used
         ]
 
+        dehumidification_cop = sum(p.annual_COP for p in dehumidification) / max(len(dehumidification), 1)
+
         # ---------------------------------------------------------------------
         # -- Add each of the new cooling systems needed. This runs after the conversion
         # -- has returned, so the new objects must join the project's identity regime
@@ -80,8 +82,6 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
             device.params_cooling.recirculation.annual_COP = target_cop
             device.params_cooling.recirculation.min_coil_temp = min_coil_temp
             if device.params_cooling.dehumidification.used:
-                device.params_cooling.dehumidification.annual_COP = sum(
-                    params.annual_COP for params in dehumidification
-                ) / len(dehumidification)
+                device.params_cooling.dehumidification.annual_COP = dehumidification_cop
 
     return _phx_project

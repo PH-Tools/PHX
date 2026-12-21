@@ -255,8 +255,8 @@ def test_every_cooling_mode_reaches_the_targets_and_only_the_modes_used(read, mo
     project = convert_hb_model_to_PhxProject(read(Model("m", rooms)))
     assert _uses(project) == [[("Heat pump", 1.0, 0.8)]]
     (wufi,) = _cooling_distributions(project)
-    written = {n.tag: n.text for n in wufi if n.text}
-    assert written == {k: v for m in modes for k, v in MODES[m][1].items()}
+    written = sorted((n.tag, n.text) for n in wufi if n.text)
+    assert written == sorted(item for m in modes for item in MODES[m][1].items())
     metr = _metr_systems(project)[0]["distrib"]
     for mode, (_, _, fields) in MODES.items():
         flag = next(iter(fields))
@@ -382,12 +382,16 @@ def test_systems_that_cover_more_than_the_whole_load_are_reported_not_refused(ca
 
 
 def test_systems_that_make_up_the_whole_load_or_less_are_not_reported(caplog):
-    twentieths = [
-        _heat_pump(name=f"HP{i:02}", heating=0.05, cooling=0.01, cooling_modes={"panel": {}}) for i in range(20)
-    ]
-    assert sum([0.05] * 20) > 1  # -- Rounds to just over the whole
+    cooling = {"panel": {}}
+    pumps = [_heat_pump(name=f"HP{c}", heating=c, cooling=c / 2, cooling_modes=cooling) for c in (0.7, 0.2, 0.1 + 1e-9)]
 
-    assert _coverage_warnings(caplog, *twentieths) == []
+    assert _coverage_warnings(caplog, *pumps) == []  # -- 1e-9 over the whole, as fractions may round
+
+
+def test_a_small_overrun_is_reported_with_the_digits_that_explain_it(caplog):
+    (heating,) = _coverage_warnings(caplog, *(_heat_pump(name=n, heating=0.501) for n in ("HP1", "HP2")))
+
+    assert "cover 100.2% of its heating load: 'HP1' 50.1%, 'HP2' 50.1%." in heating
 
 
 # -----------------------------------------------------------------------------
@@ -427,6 +431,23 @@ def test_a_split_heat_pump_that_dehumidifies_gives_every_system_its_values():
 
     tags = ("Dehumidification", "DehumdificationCOP", "UsefullDehumidificationHeatLoss")
     assert [[d.findtext(t) for t in tags] for d in distributions] == [["true", "1.7", "true"]] * 3
+
+
+@pytest.mark.parametrize("cops", [(2.0, 4.0), (4.0, 2.0)])
+def test_the_split_averages_the_dehumidification_cops_once_in_either_order(cops):
+    pumps = [
+        _heat_pump(
+            name=f"HP{i}",
+            cooling=0.5,
+            cooling_modes={"recirculation": {"capacity": 150.0}, "dehumidification": {"annual_COP": cop}},
+        )
+        for i, cop in enumerate(cops)
+    ]
+
+    project = _split(*pumps, _heat_pump(name="Dry", cooling=0.0, cooling_modes={"recirculation": {"capacity": 99.0}}))
+    devices = project.variants[0].mech_collections[0].cooling_devices + project.variants[0].mech_collections[1].devices
+    assert [d.params_cooling.dehumidification.annual_COP for d in devices] == [3.0] * 3
+    assert [d.findtext("DehumdificationCOP") for d in _cooling_distributions(project)] == ["3.0", "3.0"]
 
 
 def test_the_split_leaves_a_heat_pump_that_does_not_recirculate_as_it_is():
