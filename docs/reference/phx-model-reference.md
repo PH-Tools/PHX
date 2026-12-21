@@ -262,7 +262,23 @@ assigned. Positive identifiers resolve against all ventilation devices in the
 Space's `PhxVariant`; the display name is descriptive and never repairs a bad
 reference. Duct identifiers are scoped to their owning
 `PhxMechanicalSystemCollection`, so separate collections may reuse a numeric
-device ID without making their ducts ambiguous.
+device ID without making their ducts ambiguous. Within a collection a duct is
+keyed by its ventilation unit and identifier, so two units may each own a copy
+of one source duct (a reused Honeybee-PH duct, or a WUFI duct assigned to two
+units); a different duct under the same unit and identifier is refused.
+
+From Honeybee-PH, each Variant builds one ventilation device per distinct
+Ventilation System serving its HB Rooms (including HB Rooms without PH Spaces),
+keyed by the system's identifier. A Space gets its device's ID-Number through
+`create_variant.ventilator_id_nums` by its host's system identifier; PHX never
+writes ID-Numbers back onto the Honeybee-PH system. Before conversion PHX
+refuses HVAC objects of different categories sharing an identifier within a
+certified Variant (`create_hvac.check_mechanical_device_keys`: ventilation,
+heating, heat pumps and hot-water tanks and heaters share one device
+namespace), and a Ventilation System with ducts serving HB Rooms in two
+certified Building Segments (`check_ventilation_accounting`: both Variants
+would count its ducts). A system without ducts may serve several certified
+segments; each Variant models it serving its own Spaces.
 
 Call `PhxVariant.ventilation_assignment_issues()` to collect every invalid
 Space and duct reference, or `assert_ventilation_assignments_ready()` to raise
