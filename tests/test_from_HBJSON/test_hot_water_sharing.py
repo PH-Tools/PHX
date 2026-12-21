@@ -415,3 +415,66 @@ def test_tanks_and_heaters_keep_their_source_identifiers():
 
     assert [t.identifier for t in collection.dhw_tank_devices] == [system.tank_1.identifier]
     assert [h.identifier for h in collection.dhw_heating_devices] == [list(system.heaters)[0].identifier]
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 2
+
+
+def test_an_explicit_individual_pipes_length_in_two_certified_segments_is_refused():
+    from honeybee_phhvac.hot_water_piping_method import PhHwPipingMethodIndividualPipes
+
+    system = _system("Central", n_taps=0)
+    system.clear_distribution_piping()
+    system.piping_method = PhHwPipingMethodIndividualPipes(_length_m=12.0)
+
+    with pytest.raises(ValueError, match="'Central'.*counted in both"):
+        convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
+
+
+def test_one_pipe_listed_by_two_systems_in_two_certified_segments_is_refused():
+    first, second = _system("One"), _system("Two")
+    second.clear_distribution_piping()
+    second.add_distribution_piping(list(first.distribution_piping)[0].duplicate())
+    rooms = [_room("A", 0, _segment("SegA")), _room("B", 10, _segment("SegB"))]
+    rooms[0].properties.ph_hvac.set_hot_water_system(first)
+    rooms[1].properties.ph_hvac.set_hot_water_system(second)
+
+    with pytest.raises(ValueError, match="pipe .* two certified Building Segments"):
+        convert_hb_model_to_PhxProject(Model("two", rooms))
+
+
+def test_systems_disagreeing_on_recirculation_hours_are_named(caplog):
+    first = _system("One", recirc_length=2.0)
+    second = _system("Two", recirc_length=2.0)
+    for segment in list(second.recirc_piping)[0].segments:
+        segment.daily_period = 8
+    rooms = _rooms(first, "AB")
+    rooms[1].properties.ph_hvac.set_hot_water_system(second)
+
+    with caplog.at_level(logging.WARNING):
+        collection = _collection(convert_hb_model_to_PhxProject(Model("m", rooms)))
+
+    assert collection._distribution_hw_recirculation_params.daily_recirc_hours == 24
+    assert "'One' (24 hours)" in caplog.text and "'Two' (8 hours)" in caplog.text
+
+
+def test_the_recirculation_temperature_is_written_unrounded():
+    system = _system(recirc_length=2.0)
+    for segment in list(system.recirc_piping)[0].segments:
+        segment.water_temp_c = 55.123456
+
+    collection = _collection(convert_hb_model_to_PhxProject(Model("m", _rooms(system, "A"))))
+
+    assert collection._distribution_hw_recirculation_params.water_temp == pytest.approx(55.123456)
+
+
+def test_a_tank_shared_by_two_systems_is_one_device():
+    first, second = _system("One"), _system("Two")
+    second.tank_1 = first.tank_1.duplicate()
+    rooms = _rooms(first, "AB")
+    rooms[1].properties.ph_hvac.set_hot_water_system(second)
+
+    collection = _collection(convert_hb_model_to_PhxProject(Model("m", rooms)))
+
+    assert len(collection.dhw_tank_devices) == 1

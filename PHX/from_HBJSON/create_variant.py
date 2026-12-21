@@ -1003,7 +1003,8 @@ def add_shw_piping_from_hb_rooms(
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
-    phx_params.water_temp = shw_recirc_temp(phx_recirc_temps)
+    # -- Compared rounded (float sums of equal inputs differ), written as the system's own value.
+    phx_params.water_temp = recirculating[0].recirc_temp if len(phx_recirc_temps) == 1 else shw_recirc_temp(set())
     phx_params.daily_recirc_hours = shw_recirc_hours(phx_recirc_hours)
     _warn_if_systems_disagree(recirculating, "recirc_temp", "C", phx_params.water_temp)
     _warn_if_systems_disagree(recirculating, "recirc_hours", "hours", phx_params.daily_recirc_hours)
