@@ -499,3 +499,23 @@ def test_an_explicit_zero_individual_pipes_length_in_two_certified_segments_is_r
 
     with pytest.raises(ValueError, match="'Central'.*counted in both"):
         convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
+
+
+def test_equal_recirculation_settings_over_different_lengths_agree(caplog):
+    systems = []
+    for name, lengths in (("One", (1.0, 1.1, 4.4)), ("Two", (2.0,))):
+        system = _system(name)
+        for length in lengths:
+            pipe = _pipe(length)
+            pipe.segments[0].water_temp_c = 55.0
+            pipe.segments[0].daily_period = 12.5
+            system.add_recirc_piping(pipe)
+        systems.append(system)
+    rooms = _rooms(systems[0], "AB")
+    rooms[1].properties.ph_hvac.set_hot_water_system(systems[1])
+
+    with caplog.at_level(logging.WARNING):
+        params = _collection(convert_hb_model_to_PhxProject(Model("m", rooms)))._distribution_hw_recirculation_params
+
+    assert params.water_temp == pytest.approx(55.0) and params.daily_recirc_hours == 13
+    assert "disagree on the recirculation" not in caplog.text
