@@ -385,8 +385,11 @@ used at more than one exposure takes the pair covering the largest area and warn
 **Foundations:** the model is WUFI-shaped (perimeter, depths, heights) plus the PHPP 10 `Ground`
 inputs WUFI lacks (`interior_wall_to_heated_area_m2`/`_u_value` on slab, unheated basement and
 crawlspace; `wind_velocity_at_10m_m_s` and `wind_shield_factor` on the crawlspace; none of them
-has a WUFI target). `phpp_app.write_project_ground` writes one foundation per variant into
-`Ground` building section 1, dispatching on the concrete class:
+has a WUFI target). Each Variant gets one `PhxFoundation` per distinct Honeybee-PH Foundation
+on its source HB Rooms (`foundations_for_rooms`, first-use order), carrying the source
+`identifier`. Two different Foundations under one identifier, or one Foundation on HB Rooms of
+two certified segments, are refused before conversion. `phpp_app.write_project_ground` writes
+the project's one foundation into `Ground` building section 1, dispatching on the concrete class:
 
 | PHX | PHPP `Ground` (section 1) |
 |---|---|
@@ -409,10 +412,12 @@ The floor area and U-value (`H18`/`P18`) are formulas reading `Areas`, so the fo
 `floor_slab_area_m2`, ceiling U-values and slab U-value on slab/heated types are WUFI-only. The
 writer refuses a heated basement whose below-grade wall area or U-value is not above zero (PHPP
 flags `Ground!S31`), a bare `PhxFoundation`, a `foundation_type_num` that contradicts the class,
-and more than one foundation per variant: sections 2 and 3 have no `Areas` link, so a second
-foundation would count its floor area twice. `H48` (phase shift) is never written.
+and more than one foundation in the project: sections 2 and 3 have no `Areas` link, so a second
+foundation would count its floor area twice, and a second Variant's would overwrite section 1.
+`check_project_ground` makes that last refusal before anything is written, naming each Variant
+and Foundation identifier. `H48` (phase shift) is never written.
 
-WUFI XML writes the foundations once, under `PH_Building`. METr JSON writes them in `lFoundPH` on
+WUFI XML writes every foundation once, under `PH_Building` (no count limit is enforced). METr JSON writes them in `lFoundPH` on
 the heated zone; an attached zone's `lFoundPH` is empty.
 
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
