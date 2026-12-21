@@ -182,3 +182,13 @@ def test_merge_multiple_thermal_bridges() -> None:
     )
 
     assert thermal_bridge_d.psi_value == 0.01
+
+
+def test_total_length_counts_every_identical_bridge() -> None:
+    bridge = PhxComponentThermalBridge()
+    bridge.length = 3.0
+    assert bridge.total_length == 3.0
+
+    bridge.quantity = 2.5
+    assert bridge.total_length == 7.5
+    assert (bridge + bridge).total_length == 15.0
