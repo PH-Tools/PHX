@@ -90,6 +90,11 @@ def test_shared_pv_array_keeps_source_identity_and_repeated_import_is_idempotent
     assert energy == 1000
 
 
+def _snapshot(collection: PhxSupportiveDeviceCollection | PhxRenewableDeviceCollection) -> dict[str, tuple]:
+    """Each key's device, by its values (not the live objects, which a merge could change in place)."""
+    return {k: (d.identifier, d.display_name, d.quantity, repr(d.params)) for k, d in collection._devices.items()}
+
+
 def _phx_supportive(identifier: str, device_type: PhxSupportiveDeviceType, ihg_usage_profile: int = 1):
     device = PhxSupportiveDevice(device_type=device_type)
     device.identifier = identifier
@@ -113,12 +118,12 @@ def test_merging_two_device_types_under_one_identifier_refuses_or_keeps_both(pum
     collection = PhxSupportiveDeviceCollection()
     for device in (pump, other) if pump_first else (other, pump):
         collection.add_new_device(device.device_type.name, device)
-    before = collection.devices
+    before = _snapshot(collection)
 
     try:
         collection.merge_all_devices()
     except ValueError:
-        assert collection.devices == before
+        assert _snapshot(collection) == before
         return
     if [d.device_type for d in collection.devices] == [PhxSupportiveDeviceType.OTHER]:
         raise KnownV1Failure("The pump was replaced by the other device that shares its identifier.")
@@ -146,8 +151,12 @@ def _renewable_with_a_group_that_cannot_merge() -> PhxRenewableDeviceCollection:
 
 
 @pytest.mark.parametrize(
-    "build, left_over",
-    [(_supportive_with_a_group_that_cannot_merge, 1), (_renewable_with_a_group_that_cannot_merge, 0)],
+    "build, error, left_over",
+    [
+        # -- v1 merges the pumps, puts them back, then fails on the fans
+        (_supportive_with_a_group_that_cannot_merge, "different ihg_usage_profile", [("pump", 2)]),
+        (_renewable_with_a_group_that_cannot_merge, "different location_type", []),
+    ],
     ids=["supportive", "renewable"],
 )
 @pytest.mark.xfail(
@@ -155,13 +164,13 @@ def _renewable_with_a_group_that_cannot_merge() -> PhxRenewableDeviceCollection:
     raises=KnownV1Failure,
     reason="v1: a merge that fails loses the devices it started with (PHX #259, fixed in its own work).",
 )
-def test_a_merge_that_fails_keeps_every_device(build, left_over):
+def test_a_merge_that_fails_keeps_every_device(build, error, left_over):
     collection = build()
-    before = collection.devices
+    before = _snapshot(collection)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=error):
         collection.merge_all_devices()
-    if len(collection.devices) == left_over:
+    if [(d.identifier, d.quantity) for d in collection.devices] == left_over:
         raise KnownV1Failure("The collection was cleared before the merge failed.")
 
-    assert collection.devices == before
+    assert _snapshot(collection) == before
