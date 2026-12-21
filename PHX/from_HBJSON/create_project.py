@@ -164,9 +164,9 @@ def _convert_hb_model_to_PhxProject(
     certified_groups = [group for _, group in scope.certified_room_groups]
 
     # -- Before anything is built (building assigns ID Numbers to the source): every run,
-    # -- Foundation, Ventilation and Hot Water System, PV array, Supportive Device and Exhaust
-    # -- Ventilator on every HB Room, certified or not, must be one consistent definition, as in
-    # -- HBJSON, and each certified Variant must count it once.
+    # -- Foundation, Ventilation, Hot Water and Heating System, PV array, Supportive Device and
+    # -- Exhaust Ventilator on every HB Room, certified or not, must be one consistent definition,
+    # -- as in HBJSON, and each certified Variant must count it once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
@@ -174,8 +174,10 @@ def _convert_hb_model_to_PhxProject(
     _hb_model.properties.ph_hvac.renewable_devices
     _hb_model.properties.ph_hvac.supportive_devices
     _hb_model.properties.ph_hvac.exhaust_vent_devices
+    _hb_model.properties.ph_hvac.heating_systems
     for room_group in certified_groups:
         create_hvac.check_mechanical_device_keys(room_group)
+        create_hvac.check_heating_coverage(room_group)
         create_shw_devices.check_hot_water_children(room_group)
     create_building.check_thermal_bridge_accounting(certified_groups)
     create_foundations.check_foundation_accounting(certified_groups)

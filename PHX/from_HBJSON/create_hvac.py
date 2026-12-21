@@ -115,6 +115,29 @@ def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
                 )
 
 
+def check_heating_coverage(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse a Heating System whose coverage is not a fraction of the building's heating load (0 to 1).
+
+    Coverage is not an amount of energy, so a central heater may serve two certified Building
+    Segments: each Variant applies the fraction to its own heating load.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms of one certified Variant.
+    """
+    for hb_room in _hb_rooms:
+        ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
+        for system in sorted(ph_hvac.heating_systems) if ph_hvac else ():
+            coverage = system.percent_coverage
+            is_number = isinstance(coverage, (int, float)) and not isinstance(coverage, bool)
+            if not is_number or not -1e-6 <= coverage <= 1 + 1e-6:
+                raise ValueError(
+                    f"Heating System '{system.display_name}' ({system.identifier}) on HB Room "
+                    f"'{hb_room.display_name}' covers {coverage!r} of the building's heating load. "
+                    "Its coverage must be a fraction from 0 to 1 (0.6 for 60%)."
+                )
+
+
 def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
     """Refuse a Ventilation System whose ducts would be counted in two certified Variants.
 
