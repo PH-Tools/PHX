@@ -244,7 +244,7 @@ def test_spare_system_reusing_a_duct_of_the_serving_system_owns_its_own_copy():
     )
 
 
-def test_a_system_listing_one_duct_identifier_twice_is_refused():
+def test_a_system_listing_two_different_ducts_under_one_identifier_is_refused():
     first, second, spare = _duct("Supply", 2.0), _duct("Exhaust", 5.0), _ventilation_system("Spare")
     second.identifier = first.identifier
     spare.add_supply_duct_element(first)
@@ -252,5 +252,15 @@ def test_a_system_listing_one_duct_identifier_twice_is_refused():
     mechanical = _room("Mechanical", 10, BldgSegment(), _with_space=False)
     _hvac(mechanical).set_ventilation_system(spare)
 
-    with pytest.raises(Exception, match="lists Duct Elements .* more than once"):
+    with pytest.raises(Exception, match="different Duct Elements under the identifiers"):
         _convert(mechanical)
+
+
+def test_a_duct_listed_twice_on_one_system_is_built_once():
+    duct, spare = _duct("Supply", 2.0), _ventilation_system("Spare")
+    spare.add_supply_duct_element(duct)
+    spare.add_supply_duct_element(duct)
+    mechanical = _room("Mechanical", 10, BldgSegment(), _with_space=False)
+    _hvac(mechanical).set_ventilation_system(spare)
+
+    assert [(d.display_name, d.length_m) for d in _collection(_convert(mechanical)).vent_ducting] == [("Supply", 2.0)]

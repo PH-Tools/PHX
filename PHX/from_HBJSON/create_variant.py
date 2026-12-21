@@ -648,8 +648,12 @@ def add_ventilation_systems_from_hb_rooms(
         mech_collection = _variant.mech_collections[0]
         phx_ventilator = create_hvac.build_phx_ventilator(hbph_vent_sys)
         mech_collection.add_new_mech_device(key, phx_ventilator)
+        # -- A duct listed twice on one system (older files) is that one duct.
+        built: set[str] = set()
         for hbph_duct in [*hbph_vent_sys.supply_ducting, *hbph_vent_sys.exhaust_ducting]:
-            mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
+            if hbph_duct.identifier not in built:
+                built.add(hbph_duct.identifier)
+                mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
 
     return None
 
