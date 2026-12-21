@@ -164,14 +164,15 @@ def _convert_hb_model_to_PhxProject(
     certified_groups = [group for _, group in scope.certified_room_groups]
 
     # -- Before anything is built (building assigns ID Numbers to the source): every run,
-    # -- Foundation, Ventilation and Hot Water System and PV array on every HB Room, certified or
-    # -- not, must be one consistent definition, as in HBJSON, and each certified Variant must
-    # -- count it once.
+    # -- Foundation, Ventilation and Hot Water System, PV array and Supportive Device on every HB
+    # -- Room, certified or not, must be one consistent definition, as in HBJSON, and each certified
+    # -- Variant must count it once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
     _hb_model.properties.ph_hvac.hot_water_systems
     _hb_model.properties.ph_hvac.renewable_devices
+    _hb_model.properties.ph_hvac.supportive_devices
     for room_group in certified_groups:
         create_hvac.check_mechanical_device_keys(room_group)
         create_shw_devices.check_hot_water_children(room_group)
@@ -180,6 +181,7 @@ def _convert_hb_model_to_PhxProject(
     create_hvac.check_ventilation_accounting(certified_groups)
     create_shw_devices.check_hot_water_accounting(certified_groups)
     create_hvac.check_renewable_accounting(certified_groups)
+    create_hvac.check_supportive_accounting(certified_groups)
 
     phx_project = PhxProject()
     phx_project.project_data = get_project_data_from_hb_model(_hb_model)

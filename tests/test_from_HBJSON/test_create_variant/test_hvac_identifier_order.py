@@ -78,10 +78,10 @@ def test_hvac_devices_are_built_in_identifier_order(
         devices.append(device)
 
     room = _room()
-    if _set_attr == "_renewable_devices":
+    if _set_attr in ("_supportive_devices", "_renewable_devices"):
         # -- A read-only set view: serve the devices in reverse identifier order through the getter.
         hvac_class = type(room.properties.ph_hvac)
-        monkeypatch.setattr(hvac_class, "renewable_devices", property(lambda self: tuple(devices)))
+        monkeypatch.setattr(hvac_class, _set_attr.lstrip("_"), property(lambda self: tuple(devices)))
     else:
         setattr(room.properties.ph_hvac, _set_attr, devices)
 

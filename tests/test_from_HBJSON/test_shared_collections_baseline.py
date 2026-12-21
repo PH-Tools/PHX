@@ -21,6 +21,10 @@ from ladybug_geometry.geometry3d.pointvector import Point3D
 
 from PHX.conversion import from_honeybee
 from PHX.from_HBJSON.create_variant import add_renewable_devices_from_hb_room
+from PHX.model.enums.hvac import PhxSupportiveDeviceType
+from PHX.model.hvac.collection import PhxRenewableDeviceCollection, PhxSupportiveDeviceCollection
+from PHX.model.hvac.renewable_devices import PhxDevicePhotovoltaic
+from PHX.model.hvac.supportive_devices import PhxSupportiveDevice
 
 
 class KnownV1Failure(Exception):
@@ -84,3 +88,80 @@ def test_shared_pv_array_keeps_source_identity_and_repeated_import_is_idempotent
 
     assert ids == [array.identifier]
     assert energy == 1000
+
+
+def _phx_supportive(identifier: str, device_type: PhxSupportiveDeviceType, ihg_usage_profile: int = 1):
+    device = PhxSupportiveDevice(device_type=device_type)
+    device.identifier = identifier
+    device.params.ihg_usage_profile = ihg_usage_profile
+    return device
+
+
+@pytest.mark.parametrize("pump_first", [True, False])
+@pytest.mark.xfail(
+    strict=True,
+    raises=KnownV1Failure,
+    reason=(
+        "v1: merging overwrites one device type with another under the same identifier (PHX #267, fixed in its own "
+        "work, outside this refactor). An HB Model never reaches it: two different devices under one identifier are "
+        "refused before conversion (test_supportive_sharing.py)."
+    ),
+)
+def test_merging_two_device_types_under_one_identifier_refuses_or_keeps_both(pump_first):
+    pump = _phx_supportive("shared", PhxSupportiveDeviceType.HEAT_CIRCULATING_PUMP)
+    other = _phx_supportive("shared", PhxSupportiveDeviceType.OTHER)
+    collection = PhxSupportiveDeviceCollection()
+    for device in (pump, other) if pump_first else (other, pump):
+        collection.add_new_device(device.device_type.name, device)
+    before = collection.devices
+
+    try:
+        collection.merge_all_devices()
+    except ValueError:
+        assert collection.devices == before
+        return
+    if [d.device_type for d in collection.devices] == [PhxSupportiveDeviceType.OTHER]:
+        raise KnownV1Failure("The pump was replaced by the other device that shares its identifier.")
+
+    assert len(collection.devices) == 2
+
+
+def _supportive_with_a_group_that_cannot_merge() -> PhxSupportiveDeviceCollection:
+    collection = PhxSupportiveDeviceCollection()
+    for key in ("pump-a", "pump-b"):  # -- This group merges
+        collection.add_new_device(key, _phx_supportive("pump", PhxSupportiveDeviceType.HEAT_CIRCULATING_PUMP))
+    for profile in (1, 2):  # -- This one cannot: its heat gains fall in different seasons
+        collection.add_new_device(f"fan-{profile}", _phx_supportive("fan", PhxSupportiveDeviceType.OTHER, profile))
+    return collection
+
+
+def _renewable_with_a_group_that_cannot_merge() -> PhxRenewableDeviceCollection:
+    collection = PhxRenewableDeviceCollection()
+    for key, identifier, location in (("a", "roof", 1), ("b", "roof", 1), ("c", "mixed", 1), ("d", "mixed", 2)):
+        device = PhxDevicePhotovoltaic()
+        device.identifier = identifier
+        device.params.location_type = location
+        collection.add_new_device(key, device)
+    return collection
+
+
+@pytest.mark.parametrize(
+    "build, left_over",
+    [(_supportive_with_a_group_that_cannot_merge, 1), (_renewable_with_a_group_that_cannot_merge, 0)],
+    ids=["supportive", "renewable"],
+)
+@pytest.mark.xfail(
+    strict=True,
+    raises=KnownV1Failure,
+    reason="v1: a merge that fails loses the devices it started with (PHX #259, fixed in its own work).",
+)
+def test_a_merge_that_fails_keeps_every_device(build, left_over):
+    collection = build()
+    before = collection.devices
+
+    with pytest.raises(ValueError):
+        collection.merge_all_devices()
+    if len(collection.devices) == left_over:
+        raise KnownV1Failure("The collection was cleared before the merge failed.")
+
+    assert collection.devices == before
