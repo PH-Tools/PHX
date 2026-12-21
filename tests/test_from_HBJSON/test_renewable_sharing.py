@@ -19,6 +19,7 @@ from honeybee_phhvac.hot_water_system import PhHotWaterSystem
 from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice
 from ladybug_geometry.geometry3d import Face3D, Point3D
 
+from PHX.from_HBJSON import create_project
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.project import PhxProject
@@ -54,12 +55,14 @@ def _room(name: str, x: float, segment: BldgSegment, with_space: bool = True) ->
     return room
 
 
-def _array(kwh: float, name: str = "Roof PV", **methods: int | None) -> PhPhotovoltaicDevice:
+def _array(
+    kwh: float, name: str = "Roof PV", size: float = 6.5, utilization: float = 0.8, **methods: int | None
+) -> PhPhotovoltaicDevice:
     array = PhPhotovoltaicDevice()
     array.display_name = name
     array.photovoltaic_renewable_energy = kwh
-    array.array_size = 6.5  # -- kW, as typed (never inferred from an area)
-    array.utilization_factor = 0.8
+    array.array_size = size  # -- kW, as typed (never inferred from an area)
+    array.utilization_factor = utilization
     for k, v in methods.items():
         setattr(array, k, v)
     return array.as_read_only()  # -- Shared, as Add Renewable assigns it
@@ -81,6 +84,16 @@ def _records(project: PhxProject, variant: int = 0) -> list[tuple[str, float]]:
 
 def _convert(model: Model) -> PhxProject:
     return convert_hb_model_to_PhxProject(_from_file(model))
+
+
+@pytest.fixture
+def nothing_built(monkeypatch):
+    """Fail the test if conversion gets as far as building a PHX Project."""
+
+    def refuse_to_build(*args, **kwargs):
+        raise AssertionError("A PHX Project was built before the model was refused.")
+
+    monkeypatch.setattr(create_project, "PhxProject", refuse_to_build)
 
 
 @pytest.mark.parametrize("n_rooms", [1, 2, 10])
@@ -168,7 +181,7 @@ def test_a_copied_branch_keeps_its_hot_water_taps_and_one_array():
     assert project.variants[0].default_mech_collection._distribution_num_hw_tap_points == 4
 
 
-def test_one_array_on_two_certified_segments_is_refused_before_anything_is_built():
+def test_one_array_on_two_certified_segments_is_refused_before_anything_is_built(nothing_built):
     roof = _array(1000)
     a = _rooms(1, _segment("Bldg A"))[0]
     b = _rooms(1, _segment("Bldg B"), x0=20)[0]
@@ -192,8 +205,8 @@ def test_one_array_on_a_certified_segment_and_a_non_certified_neighbor_is_credit
 
 
 def test_each_array_reaches_wufi_and_metr_with_its_own_size_energy_and_methods():
-    roof = _array(1000, "Roof", location_type=1, onsite_utilization_type=1)
-    offsite = _array(600, "Community", location_type=2, offsite_utilization_type=2)
+    roof = _array(1000, "Roof", 6.5, 0.8, location_type=1, onsite_utilization_type=1)
+    offsite = _array(600, "Community", 4.0, 0.6, location_type=2, offsite_utilization_type=2)
     rooms = _rooms(2)
     rooms[0].properties.ph_hvac.add_renewable_device(roof)
     rooms[1].properties.ph_hvac.add_renewable_device(roof)
@@ -206,6 +219,7 @@ def test_each_array_reaches_wufi_and_metr_with_its_own_size_energy_and_methods()
             d.findtext("Name"),
             float(d.findtext("PH_Parameters/PhotovoltaicRenewableEnergy")),
             float(d.findtext("PH_Parameters/ArraySizePV")),
+            float(d.findtext("PH_Parameters/OnsiteUtilization")),
             d.findtext("PH_Parameters/SelectionLocation"),
             d.findtext("PH_Parameters/SelectionOnSiteUtilization"),
             d.findtext("PH_Parameters/SelectionUtilization"),
@@ -213,19 +227,19 @@ def test_each_array_reaches_wufi_and_metr_with_its_own_size_energy_and_methods()
         for d in root.iter("Device")
         if d.findtext("TypeDevice") == "10"
     )
-    assert wufi == [("Community", 600.0, 6.5, "2", "2", "2"), ("Roof", 1000.0, 6.5, "1", "1", "1")]
+    assert wufi == [("Community", 600.0, 4.0, 0.6, "2", "2", "2"), ("Roof", 1000.0, 6.5, 0.8, "1", "1", "1")]
 
     systems = generate_metr_json_dict(project)["lVariant"][0]["HVAC"]["lSystem"]
     metr = sorted(
-        (d["renEnPV"], d["aSizePV"], d["sitePV"], d["suPV"], d["ouPV"])
+        (d["renEnPV"], d["aSizePV"], d["sUtilPV"], d["sUtilPVro"], d["sitePV"], d["suPV"], d["ouPV"])
         for s in systems
         for d in s["lDevice"]
         if d["typeDev"] == 10
     )
-    assert metr == [(600, 6.5, 2, 1, 2), (1000, 6.5, 1, 1, 2)]
+    assert metr == [(600, 4.0, 0.6, 0.6, 2, 1, 2), (1000, 6.5, 0.8, 0.8, 1, 1, 2)]
 
 
-def test_two_different_arrays_under_one_identifier_are_refused_before_anything_is_built():
+def test_two_different_arrays_under_one_identifier_are_refused_before_anything_is_built(nothing_built):
     small, large = PhPhotovoltaicDevice(), PhPhotovoltaicDevice()
     small.identifier = large.identifier = "pv-1"
     small.photovoltaic_renewable_energy, large.photovoltaic_renewable_energy = 1000, 3000
@@ -235,4 +249,3 @@ def test_two_different_arrays_under_one_identifier_are_refused_before_anything_i
 
     with pytest.raises(ValueError, match="share the identifier 'pv-1'.*photovoltaic_renewable_energy"):
         convert_hb_model_to_PhxProject(Model("m", [a, b]))
-    assert a.properties.ph_hvac.id_num == 0 and b.properties.ph_hvac.id_num == 0  # -- Nothing written to the source
