@@ -529,7 +529,7 @@ class PhxMechanicalSystemCollection:
     _distribution_piping_trunks: dict[str, hvac.PhxPipeTrunk] = field(default_factory=dict)
     _distribution_piping_recirc: dict[str, hvac.PhxPipeElement] = field(default_factory=dict)
     _distribution_num_hw_tap_points: int = 1
-    _distribution_ducting: dict[str, hvac.PhxDuctElement] = field(default_factory=dict)
+    _distribution_ducting: dict[tuple[int, str], hvac.PhxDuctElement] = field(default_factory=dict)
 
     supportive_devices: PhxSupportiveDeviceCollection = field(default_factory=PhxSupportiveDeviceCollection)
     renewable_devices: PhxRenewableDeviceCollection = field(default_factory=PhxRenewableDeviceCollection)
@@ -841,16 +841,20 @@ class PhxMechanicalSystemCollection:
     def add_vent_ducting(self, _d: hvac.PhxDuctElement) -> None:
         """Add a ventilation duct element to the system.
 
-        Raises ValueError if a different duct already uses the identifier: a duct belongs to
-        one ventilation unit, and one must never silently replace another.
+        A duct belongs to one ventilation unit, so it is keyed by the unit and its identifier:
+        two units may each own a copy of one source duct (a duct reused on two systems, or a
+        WUFI duct assigned to two units). Raises ValueError if a different duct already uses
+        the identifier on the same unit, rather than silently replacing it.
         """
-        existing = self._distribution_ducting.get(_d.identifier)
+        key = (_d.vent_unit_id, _d.identifier)
+        existing = self._distribution_ducting.get(key)
         if existing is not None and existing is not _d:
             raise ValueError(
-                f"Two ventilation ducts share the identifier '{_d.identifier}' ('{existing.display_name}' and "
-                f"'{_d.display_name}'). Give each Duct Element its own identifier."
+                f"Two ventilation ducts on ventilation unit {_d.vent_unit_id} share the identifier "
+                f"'{_d.identifier}' ('{existing.display_name}' and '{_d.display_name}'). Give each Duct "
+                "Element its own identifier."
             )
-        self._distribution_ducting[_d.identifier] = _d
+        self._distribution_ducting[key] = _d
 
     @property
     def vent_ducting(self) -> list[hvac.PhxDuctElement]:

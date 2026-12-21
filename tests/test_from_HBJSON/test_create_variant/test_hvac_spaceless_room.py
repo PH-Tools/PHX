@@ -224,20 +224,24 @@ def test_rooms_reference_only_the_serving_ventilator_in_wufi_and_metr():
     assert re.findall(r'"idVUnit": (\d+)', metr_json) == [str(ids["Serving"])]
 
 
-def test_spare_system_reusing_a_duct_of_the_serving_system_is_refused():
-    # -- Phase 04 (PH-Tools/honeybee_ph#211): a duct belongs to one installation. v1 kept the
-    # -- serving system's copy with a warning; the Model now refuses the shared duct by name.
+def test_spare_system_reusing_a_duct_of_the_serving_system_owns_its_own_copy():
+    # -- Phase 04 (PH-Tools/honeybee_ph#211): ducts are owned by their system, so each
+    # -- ventilation unit keeps its copy of the reused duct (v1 kept one, with a warning).
     segment, shared = BldgSegment(), _duct("Shared")
     serving, spare = _ventilation_system("Serving"), _ventilation_system("Spare")
     serving.add_supply_duct_element(shared)
     spare.add_supply_duct_element(shared)
+    spare.add_exhaust_duct_element(_duct("Own"))
     apartment = _room("Apartment", 0, segment, _with_space=True)
     _hvac(apartment).set_ventilation_system(serving)
     mechanical = _room("Mechanical", 10, segment, _with_space=False)
     _hvac(mechanical).set_ventilation_system(spare)
+    project = _convert(apartment, mechanical)
+    ids = {d.display_name: d.id_num for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)}
 
-    with pytest.raises(Exception, match="Duct Element 'Shared'.*belongs to two Ventilation Systems"):
-        _convert(apartment, mechanical)
+    assert sorted((d.display_name, d.vent_unit_id) for d in _collection(project).vent_ducting) == sorted(
+        [("Shared", ids["Serving"]), ("Shared", ids["Spare"]), ("Own", ids["Spare"])]
+    )
 
 
 def test_a_system_listing_one_duct_identifier_twice_is_refused():

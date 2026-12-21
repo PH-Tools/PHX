@@ -628,10 +628,12 @@ def add_ventilation_systems_from_hb_rooms(
 
     # -- Each distinct system once, by its identifier: those serving the merged Room's PH-Spaces
     # -- (through their hosts), then those on source Rooms with no PH-Spaces, which serve no Space.
-    hbph_vent_systems: dict[str, ventilation.PhVentilationSystem] = {}
-    for ph_hvac in [*_space_host_ph_hvacs(_hb_room), *_other_source_ph_hvacs(_hb_room, _source_hb_rooms)]:
-        if ph_hvac.ventilation_system:
-            hbph_vent_systems.setdefault(ph_hvac.ventilation_system.key, ph_hvac.ventilation_system)
+    # -- Refuses two different systems under one identifier before choosing either.
+    sources = [*_space_host_ph_hvacs(_hb_room), *_other_source_ph_hvacs(_hb_room, _source_hb_rooms)]
+    distinct = ventilation.distinct_ventilation_systems(
+        (f"HB Room '{getattr(getattr(p, 'host', None), 'display_name', '?')}'", p.ventilation_system) for p in sources
+    )
+    hbph_vent_systems = {system.key: system for system in distinct}
 
     # -- Validate the complete source set before adding PHX objects. A later malformed
     # -- system must not leave a partial graph.

@@ -263,3 +263,16 @@ def test_a_refused_conversion_leaves_the_source_model_unchanged():
     with pytest.raises(ValueError, match="ducts would be counted in both"):
         convert_hb_model_to_PhxProject(model)
     assert model.to_dict() == before
+
+
+def test_a_wufi_style_duct_copied_to_two_units_keeps_both():
+    from PHX.model.hvac.ducting import PhxDuctElement
+
+    collection = PhxMechanicalSystemCollection()
+    first, second = PhxDuctElement("D", "Duct", 1), PhxDuctElement("D", "Duct", 2)
+    collection.add_vent_ducting(first)
+    collection.add_vent_ducting(second)
+
+    assert collection.vent_ducting == [first, second]
+    with pytest.raises(ValueError, match="share the identifier 'D'"):
+        collection.add_vent_ducting(PhxDuctElement("D", "Other", 1))
