@@ -15,6 +15,7 @@ from honeybee_ph import phi, phius, site
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_phhvac import hot_water_piping_method as hwpm
+from honeybee_phhvac import ventilation
 from honeybee_phhvac.hot_water_system import PhHotWaterSystem
 from honeybee_phhvac.properties.room import RoomPhHvacProperties
 
@@ -118,6 +119,7 @@ def add_building_from_hb_room(
         _merge_spaces_by_erv=_merge_spaces_by_erv,
         _dwelling_occupancy=_dwelling_occupancy,
         _source_hb_rooms=_source_hb_rooms,
+        _vent_unit_id_nums=ventilator_id_nums(_variant),
     )
     _variant.building.add_zones(simulated_zone)
     room_ph_prop = getattr(_hb_room.properties, "ph", None)
@@ -594,6 +596,19 @@ def _other_source_ph_hvacs(
     return [ph_hvac for rm in rooms if (ph_hvac := getattr(rm.properties, "ph_hvac", None))]
 
 
+def ventilator_id_nums(_variant: project.PhxVariant) -> dict[str, int]:
+    """Return each ventilation device's ID-Number in the Variant, by the identifier of its source system."""
+    id_nums: dict[str, int] = {}
+    for mech_collection in _variant.mech_collections:
+        for key, id_num in mech_collection.ventilator_id_nums_by_key().items():
+            if id_nums.setdefault(key, id_num) != id_num:
+                raise ValueError(
+                    f"Variant '{_variant.name}' has two ventilation devices for the source system '{key}' "
+                    f"(ID-Numbers {id_nums[key]} and {id_num}), so its Spaces' device is ambiguous."
+                )
+    return id_nums
+
+
 def add_ventilation_systems_from_hb_rooms(
     _variant: project.PhxVariant, _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
 ) -> None:
@@ -611,57 +626,34 @@ def add_ventilation_systems_from_hb_rooms(
         * None
     """
 
-    hbph_vent_systems = [p.ventilation_system for p in _space_host_ph_hvacs(_hb_room) if p.ventilation_system]
+    # -- Each distinct system once, by its identifier: those serving the merged Room's PH-Spaces
+    # -- (through their hosts), then those on source Rooms with no PH-Spaces, which serve no Space.
+    # -- Refuses two different systems under one identifier before choosing either.
+    sources = [*_space_host_ph_hvacs(_hb_room), *_other_source_ph_hvacs(_hb_room, _source_hb_rooms)]
+    distinct = ventilation.distinct_ventilation_systems(
+        (f"HB Room '{getattr(getattr(p, 'host', None), 'display_name', '?')}'", p.ventilation_system) for p in sources
+    )
+    hbph_vent_systems = {system.key: system for system in distinct}
 
-    # -- A system on a Room with no PH-Spaces serves no Space. Add each one once, and none
-    # -- a PH-Space host already gave, so a shared system's ducts are not built again.
-    listed_keys = {hbph_vent_sys.key for hbph_vent_sys in hbph_vent_systems}
-    spare_keys: set[str] = set()
-    for ph_hvac in _other_source_ph_hvacs(_hb_room, _source_hb_rooms):
-        hbph_vent_sys = ph_hvac.ventilation_system
-        if hbph_vent_sys and hbph_vent_sys.key not in listed_keys:
-            hbph_vent_systems.append(hbph_vent_sys)
-            listed_keys.add(hbph_vent_sys.key)
-            spare_keys.add(hbph_vent_sys.key)
-
-    # -- Validate the complete source set before adding PHX objects or rewriting
-    # -- source identifiers. A later malformed system must not leave a partial graph.
-    for hbph_vent_sys in hbph_vent_systems:
+    # -- Validate the complete source set before adding PHX objects. A later malformed
+    # -- system must not leave a partial graph.
+    for hbph_vent_sys in hbph_vent_systems.values():
         create_hvac.validate_ventilation_system_source(hbph_vent_sys)
 
-    for hbph_vent_sys in hbph_vent_systems:
-        # ---------------------------------------------------------------------
-        # -- Get or Build the PHX Ventilation Device
-        # -- If the ventilator already exists, just use that one.
-        mech_collection, phx_ventilator = _variant.get_mech_device_by_key(hbph_vent_sys.key)
-        if not phx_ventilator or not mech_collection:
-            # -- otherwise, build a new PH-Ventilator from the HB-hvac, add it to the
-            # -- base mech-system
-            mech_collection = _variant.mech_collections[0]
-            phx_ventilator = create_hvac.build_phx_ventilator(hbph_vent_sys)
-            mech_collection.add_new_mech_device(hbph_vent_sys.key, phx_ventilator)
-
-        # ---------------------------------------------------------------------
-        # -- Re-set the HBPH Ventilator and sys id_num to keep everything aligned
-        hbph_vent_sys.id_num = phx_ventilator.id_num
-        if hbph_vent_sys.ventilation_unit:
-            hbph_vent_sys.ventilation_unit.id_num = phx_ventilator.id_num
-
-        # ---------------------------------------------------------------------
-        # -- Add PHX Distribution Ducting from the HBPH Ducts. Ducts are keyed by identifier,
-        # -- so a system serving no Space never replaces a duct already in the collection.
-        is_spare = hbph_vent_sys.key in spare_keys
-        duct_ids = {duct.identifier for duct in mech_collection.vent_ducting} if is_spare else set()
+    for key, hbph_vent_sys in hbph_vent_systems.items():
+        if _variant.get_mech_device_by_key(key)[1]:
+            continue  # -- Already built for this Variant
+        # -- Build the PHX Ventilator and its ducts. The served PHX Spaces find the device's
+        # -- ID-Number by the system's key (see ventilator_id_nums); the source never changes.
+        mech_collection = _variant.mech_collections[0]
+        phx_ventilator = create_hvac.build_phx_ventilator(hbph_vent_sys)
+        mech_collection.add_new_mech_device(key, phx_ventilator)
+        # -- A duct listed twice on one system (older files) is that one duct.
+        built: set[str] = set()
         for hbph_duct in [*hbph_vent_sys.supply_ducting, *hbph_vent_sys.exhaust_ducting]:
-            if is_spare:
-                if hbph_duct.identifier in duct_ids:
-                    logger.warning(
-                        f"Ventilation system '{hbph_vent_sys.display_name}' serves no Space and reuses duct "
-                        f"'{hbph_duct.display_name}' ({hbph_duct.identifier}); keeping the duct already added."
-                    )
-                    continue
-                duct_ids.add(hbph_duct.identifier)
-            mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
+            if hbph_duct.identifier not in built:
+                built.add(hbph_duct.identifier)
+                mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
 
     return None
 

@@ -529,7 +529,7 @@ class PhxMechanicalSystemCollection:
     _distribution_piping_trunks: dict[str, hvac.PhxPipeTrunk] = field(default_factory=dict)
     _distribution_piping_recirc: dict[str, hvac.PhxPipeElement] = field(default_factory=dict)
     _distribution_num_hw_tap_points: int = 1
-    _distribution_ducting: dict[str, hvac.PhxDuctElement] = field(default_factory=dict)
+    _distribution_ducting: dict[tuple[int, str], hvac.PhxDuctElement] = field(default_factory=dict)
 
     supportive_devices: PhxSupportiveDeviceCollection = field(default_factory=PhxSupportiveDeviceCollection)
     renewable_devices: PhxRenewableDeviceCollection = field(default_factory=PhxRenewableDeviceCollection)
@@ -639,8 +639,24 @@ class PhxMechanicalSystemCollection:
         Returns:
         --------
             * None
+
+        Raises:
+        -------
+            * ValueError: If a different device already uses the key. HVAC systems of every
+                category share this namespace, so one must never silently replace another.
         """
+        existing = self._devices.get(_key)
+        if existing is not None and existing is not _d:
+            raise ValueError(
+                f"Two mechanical devices share the key '{_key}': a {type(existing).__name__} "
+                f"('{existing.display_name}') and a {type(_d).__name__} ('{_d.display_name}'). Each "
+                "Honeybee-PH HVAC system needs its own identifier."
+            )
         self._devices[_key] = _d
+
+    def ventilator_id_nums_by_key(self) -> dict[str, int]:
+        """Return the ID-Number of each ventilation device, by the key of its source system."""
+        return {k: d.id_num for k, d in self._devices.items() if isinstance(d, hvac.PhxDeviceVentilator)}
 
     # -------------------------------------------------------------------------
     #  -- Distribution Piping
@@ -823,8 +839,22 @@ class PhxMechanicalSystemCollection:
     #  -- Distribution Ducting
 
     def add_vent_ducting(self, _d: hvac.PhxDuctElement) -> None:
-        """Add a ventilation duct element to the system."""
-        self._distribution_ducting[_d.identifier] = _d
+        """Add a ventilation duct element to the system.
+
+        A duct belongs to one ventilation unit, so it is keyed by the unit and its identifier:
+        two units may each own a copy of one source duct (a duct reused on two systems, or a
+        WUFI duct assigned to two units). Raises ValueError if a different duct already uses
+        the identifier on the same unit, rather than silently replacing it.
+        """
+        key = (_d.vent_unit_id, _d.identifier)
+        existing = self._distribution_ducting.get(key)
+        if existing is not None and existing is not _d:
+            raise ValueError(
+                f"Two ventilation ducts on ventilation unit {_d.vent_unit_id} share the identifier "
+                f"'{_d.identifier}' ('{existing.display_name}' and '{_d.display_name}'). Give each Duct "
+                "Element its own identifier."
+            )
+        self._distribution_ducting[key] = _d
 
     @property
     def vent_ducting(self) -> list[hvac.PhxDuctElement]:
