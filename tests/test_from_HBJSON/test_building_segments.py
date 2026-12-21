@@ -15,9 +15,16 @@ from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
+from honeybee_ph_standards.sourcefactors.factors import Factor
 from ladybug_geometry.geometry3d import Face3D, Point3D
 
 from PHX.from_HBJSON import create_project
+from tests.test_from_HBJSON.test_create_variant.test_elec_equip_room_count_invariant import (
+    TOTAL_DEMAND,
+    _exported_total,
+    _mf_equipment,
+    _rooms_with_one_shared_device,
+)
 
 
 def _segment(name: str, is_certified: bool = True, identifier: str | None = None) -> BldgSegment:
@@ -160,3 +167,65 @@ def test_dwellings_occupancy_and_process_energy_are_the_same_for_one_two_and_ten
     process_rows = [row for z in zones for row in z.process_loads if row.display_name.endswith(": Kiln")]
     assert len(process_rows) == room_count
     assert sum(row.annual_energy_kwh for row in process_rows) == pytest.approx(12_000.0)
+
+
+@pytest.mark.parametrize("room_count", [1, 2, 10])
+@pytest.mark.parametrize("reload", [False, True])
+def test_a_shared_12000_kwh_equipment_allocation_survives_partition_and_merge(room_count, reload):
+    """The Phius MF builders split one device over the HB Rooms; one segment must export the building total."""
+    segment = _segment("Block")
+    rooms = _rooms_with_one_shared_device(room_count, _mf_equipment("PhCustomAnnualMEL", TOTAL_DEMAND, room_count))
+    for i, room in enumerate(rooms):
+        room.move(Point3D(6 * i, 0, 0) - Point3D())
+        room.properties.ph.ph_bldg_segment = segment
+        room.properties.ph.add_new_space(_space(room, 6 * i, 6 * i + 5))
+    model = Model("M", rooms)
+    if reload:
+        model = Model.from_dict(json.loads(json.dumps(model.to_dict())))
+
+    (variant,) = _convert(model).variants
+    assert _exported_total(variant) == pytest.approx(TOTAL_DEMAND)
+
+
+def _configured(name: str, identifier: str, program: int, latitude: float, pe: float, co2: float) -> BldgSegment:
+    seg = BldgSegment()
+    seg.identifier, seg.display_name = identifier, name
+    seg.phius_certification.certification_program = program
+    seg.site.location.latitude = latitude
+    seg.source_energy_factors.add_factor(Factor("ELECTRICITY", pe, "KWH/KWH"))
+    seg.co2e_factors.add_factor(Factor("ELECTRICITY", co2, "G/KWH"))
+    return seg.as_read_only()
+
+
+@pytest.mark.parametrize("reload", [False, True])
+def test_each_variant_keeps_its_own_certification_site_and_factors(reload):
+    """Two segments with one label: each Variant reads its own settings, in first-use order."""
+    b = _configured("Tower", "t2", program=9, latitude=45.0, pe=1.5, co2=200.0)
+    a = _configured("Tower", "t1", program=10, latitude=40.0, pe=2.5, co2=300.0)
+    model = Model("M", _rooms(b, 1) + _rooms(a, 1, x0=10))
+    if reload:
+        model = Model.from_dict(json.loads(json.dumps(model.to_dict())))
+
+    variants = _convert(model).variants
+    settings = variants[0].phius_cert.phius_certification_settings, variants[1].phius_cert.phius_certification_settings
+    assert [s.phius_building_certification_program.value for s in settings] == [9, 10]
+    assert [v.site.location.latitude for v in variants] == [45.0, 40.0]
+    assert [v.site.energy_factors.pe_factors["ELECTRICITY"].value for v in variants] == [1.5, 2.5]
+    assert [v.site.energy_factors.co2_factors["ELECTRICITY"].value for v in variants] == [200.0, 300.0]
+
+
+def test_copies_with_different_climate_stations_are_refused_in_either_order():
+    """Room order must never pick the climate station (review of PH-Tools/PHX#280)."""
+    shared = BldgSegment()
+    shared.identifier = "Block"
+    copies = []
+    for station in ("Station_A", "Station_B"):
+        seg = shared.duplicate()
+        seg.site.climate.identifier = seg.site.climate.display_name = station
+        copies.append(seg)
+    for order in (copies, copies[::-1]):
+        rooms = [Room.from_box(f"R{i}", 4, 4, 3, origin=Point3D(5 * i, 0, 0)) for i in range(2)]
+        for rm, seg in zip(rooms, order):
+            rm.properties.ph.ph_bldg_segment = seg
+        with pytest.raises(ValueError, match="Two different Building Segments share the identifier 'Block'"):
+            _convert(Model("M", rooms))
