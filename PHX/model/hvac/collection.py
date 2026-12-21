@@ -839,7 +839,17 @@ class PhxMechanicalSystemCollection:
     #  -- Distribution Ducting
 
     def add_vent_ducting(self, _d: hvac.PhxDuctElement) -> None:
-        """Add a ventilation duct element to the system."""
+        """Add a ventilation duct element to the system.
+
+        Raises ValueError if a different duct already uses the identifier: a duct belongs to
+        one ventilation unit, and one must never silently replace another.
+        """
+        existing = self._distribution_ducting.get(_d.identifier)
+        if existing is not None and existing is not _d:
+            raise ValueError(
+                f"Two ventilation ducts share the identifier '{_d.identifier}' ('{existing.display_name}' and "
+                f"'{_d.display_name}'). Give each Duct Element its own identifier."
+            )
         self._distribution_ducting[_d.identifier] = _d
 
     @property

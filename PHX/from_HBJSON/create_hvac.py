@@ -99,7 +99,7 @@ def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
 
     Arguments:
     ----------
-        * _hb_rooms (Iterable[room.Room]): Every HB Room of the Model.
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms of one certified Variant.
     """
     first_use: dict[str, tuple[str, Any, room.Room]] = {}
     for hb_room in _hb_rooms:

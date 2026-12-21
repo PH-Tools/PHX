@@ -210,3 +210,56 @@ def test_a_non_certified_neighbor_may_share_a_system_with_ducts():
 
     assert len(project.variants) == 1
     assert len(project.variants[0].default_mech_collection.vent_ducting) == 2
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- Review round 1
+
+
+def test_two_systems_selecting_one_ventilator_serve_their_own_spaces_with_their_own_ducts():
+    segment = _segment("Building")
+    rooms = [_room(n, 6 * i, segment) for i, n in enumerate("ABCD")]
+    first = _system("V1", n_ducts=1).duplicate()
+    second = _system("V2", n_ducts=2).duplicate()
+    second.ventilation_unit = first.ventilation_unit.duplicate()  # -- The same selected Ventilator
+    second.display_name = "V2"
+    for room, system in zip(rooms, (first, first, second, second)):
+        room.properties.ph_hvac.set_ventilation_system(system)
+    model = Model("m", rooms)
+    assert len(model.properties.ph_hvac.ventilation_systems) == 2
+
+    project = convert_hb_model_to_PhxProject(_from_file(model))
+
+    ventilators = [d for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)]
+    assert len(ventilators) == 2 and len({d.id_num for d in ventilators}) == 2
+    service = _service(project)
+    assert service["A"][1] == service["B"][1] != service["C"][1] == service["D"][1]
+    by_unit = {}
+    for duct in _collection(project).vent_ducting:
+        by_unit.setdefault(duct.vent_unit_id, 0)
+        by_unit[duct.vent_unit_id] += 1
+    assert by_unit == {service["A"][1]: 2, service["C"][1]: 4}
+
+
+def test_a_key_collision_on_a_non_certified_neighbor_does_not_block_conversion():
+    system = _system("ERV")
+    certified = _room("A", 0, _segment("SegA"))
+    neighbor = _room("B", 10, _segment("SegB", is_certified=False))
+    certified.properties.ph_hvac.set_ventilation_system(system)
+    heater = PhHeatingDirectElectric()
+    heater.identifier = system.identifier
+    neighbor.properties.ph_hvac.add_heating_system(heater)
+
+    project = convert_hb_model_to_PhxProject(Model("two", [certified, neighbor]))
+
+    assert len(project.variants) == 1
+
+
+def test_a_refused_conversion_leaves_the_source_model_unchanged():
+    rooms = _two_buildings(n_ducts=1)
+    model = Model("two", rooms)
+    before = model.to_dict()
+
+    with pytest.raises(ValueError, match="ducts would be counted in both"):
+        convert_hb_model_to_PhxProject(model)
+    assert model.to_dict() == before
