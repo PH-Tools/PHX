@@ -57,18 +57,18 @@ def _renewable_device_names(_v: PhxVariant) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "_device_class, _set_attr, _names",
+    "_device_class, _attr, _names",
     [
-        (PhHeatingDirectElectric, "_heating_systems", _mech_device_names),
-        (PhHeatPumpAnnual, "_heat_pump_systems", _mech_device_names),
-        (ExhaustVentUserDefined, "_exhaust_vent_devices", _exhaust_vent_names),
-        (PhSupportiveDevice, "_supportive_devices", _supportive_device_names),
-        (PhPhotovoltaicDevice, "_renewable_devices", _renewable_device_names),
+        (PhHeatingDirectElectric, "heating_systems", _mech_device_names),
+        (PhHeatPumpAnnual, "heat_pump_systems", _mech_device_names),
+        (ExhaustVentUserDefined, "exhaust_vent_devices", _exhaust_vent_names),
+        (PhSupportiveDevice, "supportive_devices", _supportive_device_names),
+        (PhPhotovoltaicDevice, "renewable_devices", _renewable_device_names),
     ],
     ids=["heating", "heat_pump", "exhaust_vent", "supportive", "renewable"],
 )
 def test_hvac_devices_are_built_in_identifier_order(
-    _device_class: type, _set_attr: str, _names: Callable[[PhxVariant], list[str]], monkeypatch
+    _device_class: type, _attr: str, _names: Callable[[PhxVariant], list[str]], monkeypatch
 ) -> None:
     devices = []
     for name in ("B", "A"):
@@ -78,12 +78,9 @@ def test_hvac_devices_are_built_in_identifier_order(
         devices.append(device)
 
     room = _room()
-    if _set_attr in ("_heating_systems", "_exhaust_vent_devices", "_supportive_devices", "_renewable_devices"):
-        # -- A read-only set view: serve the devices in reverse identifier order through the getter.
-        hvac_class = type(room.properties.ph_hvac)
-        monkeypatch.setattr(hvac_class, _set_attr.lstrip("_"), property(lambda self: tuple(devices)))
-    else:
-        setattr(room.properties.ph_hvac, _set_attr, devices)
+    # -- A read-only set view: serve the devices in reverse identifier order through the getter.
+    hvac_class = type(room.properties.ph_hvac)
+    monkeypatch.setattr(hvac_class, _attr, property(lambda self: tuple(devices)))
 
     project = convert_hb_model_to_PhxProject(Model("house", rooms=[room]))
 

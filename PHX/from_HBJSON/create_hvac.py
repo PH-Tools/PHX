@@ -2,6 +2,7 @@
 
 """Functions to create PHX-HVAC objects from Honeybee-Energy-PH HVAC"""
 
+import logging
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import Any, TypeVar
 
@@ -19,7 +20,12 @@ from PHX.model.hvac.heating import AnyPhxHeater, AnyPhxHeaterBoiler
 from PHX.model.hvac.renewable_devices import AnyRenewableDevice, PhxDevicePhotovoltaic
 from PHX.model.hvac.ventilation import AnyPhxVentilation
 
+logger = logging.getLogger(__name__)
+
 T = TypeVar("T", bound=AnyPhxVentilation | AnyPhxHeater | AnyPhxHeatPump)
+
+# -- Fractions that make up a whole may add up to just over 1 (20 x 0.05)
+_COVERAGE_TOLERANCE = 1e-6
 
 
 def _transfer_attributes(_hbeph_obj: _base._PhHVACBase, _phx_obj: T) -> T:
@@ -115,27 +121,53 @@ def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
                 )
 
 
-def check_heating_coverage(_hb_rooms: Iterable[room.Room]) -> None:
-    """Refuse a Heating System whose coverage is not a fraction of the building's heating load (0 to 1).
+def _conditioning_uses(_hb_room: room.Room) -> Iterator[tuple[str, str, _base._PhHVACBase, Any]]:
+    """Yield (load, category, system, coverage) for each heating and cooling use of an HB Room's systems."""
+    ph_hvac = getattr(_hb_room.properties, "ph_hvac", None)
+    if ph_hvac is None:
+        return
+    for heater in sorted(ph_hvac.heating_systems):
+        yield "heating", "Heating System", heater, heater.percent_coverage
+    for heat_pump in sorted(ph_hvac.heat_pump_systems):
+        yield "heating", "Heat Pump System", heat_pump, heat_pump.percent_coverage
+        if hbph_heat_pump_has_cooling(heat_pump):
+            yield "cooling", "Heat Pump System", heat_pump, heat_pump.cooling_params.percent_coverage
 
-    Coverage is not an amount of energy, so a central heater may serve two certified Building
-    Segments: each Variant applies the fraction to its own heating load.
+
+def check_conditioning_coverage(_hb_rooms: Sequence[room.Room]) -> None:
+    """Refuse a Heating or Heat Pump System whose coverage is not a fraction of the building's load (0 to 1).
+
+    Coverage is not an amount of energy, so a central heater or heat pump may serve two certified
+    Building Segments: each Variant applies the fraction to its own heating or cooling load.
+
+    Systems that together cover more than the whole load are reported with a warning, not refused:
+    every system covers 100% until told otherwise, so many working models would stop.
 
     Arguments:
     ----------
-        * _hb_rooms (Iterable[room.Room]): The HB Rooms of one certified Variant.
+        * _hb_rooms (Sequence[room.Room]): The HB Rooms of one certified Variant.
     """
+    uses: dict[str, dict[str, tuple[str, float]]] = {"heating": {}, "cooling": {}}
     for hb_room in _hb_rooms:
-        ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
-        for system in sorted(ph_hvac.heating_systems) if ph_hvac else ():
-            coverage = system.percent_coverage
+        for load, category, system, coverage in _conditioning_uses(hb_room):
             is_number = isinstance(coverage, (int, float)) and not isinstance(coverage, bool)
-            if not is_number or not 0 <= coverage <= 1 + 1e-6:  # -- 20 x 0.05 adds up to just over 1
+            if not is_number or not 0 <= coverage <= 1 + _COVERAGE_TOLERANCE:
                 raise ValueError(
-                    f"Heating System '{system.display_name}' ({system.identifier}) on HB Room "
-                    f"'{hb_room.display_name}' covers {coverage!r} of the building's heating load. "
+                    f"{category} '{system.display_name}' ({system.identifier}) on HB Room "
+                    f"'{hb_room.display_name}' covers {coverage!r} of the building's {load} load. "
                     "Its coverage must be a fraction from 0 to 1 (0.6 for 60%)."
                 )
+            uses[load][system.identifier] = (system.display_name, coverage)
+
+    for load, systems in uses.items():
+        total = sum(coverage for _, coverage in systems.values())
+        if total > 1 + _COVERAGE_TOLERANCE:
+            logger.warning(
+                f"The systems serving Building Segment '{_hb_rooms[0].properties.ph.ph_bldg_segment.display_name}' "
+                f"cover {total:.0%} of its {load} load: "
+                + ", ".join(f"'{name}' {coverage:.0%}" for name, coverage in systems.values())
+                + ". Set each system's coverage so that together they cover 100% or less."
+            )
 
 
 def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
