@@ -68,7 +68,7 @@ def _renewable_device_names(_v: PhxVariant) -> list[str]:
     ids=["heating", "heat_pump", "exhaust_vent", "supportive", "renewable"],
 )
 def test_hvac_devices_are_built_in_identifier_order(
-    _device_class: type, _set_attr: str, _names: Callable[[PhxVariant], list[str]]
+    _device_class: type, _set_attr: str, _names: Callable[[PhxVariant], list[str]], monkeypatch
 ) -> None:
     devices = []
     for name in ("B", "A"):
@@ -78,7 +78,12 @@ def test_hvac_devices_are_built_in_identifier_order(
         devices.append(device)
 
     room = _room()
-    setattr(room.properties.ph_hvac, _set_attr, devices)
+    if _set_attr == "_renewable_devices":
+        # -- A read-only set view: serve the devices in reverse identifier order through the getter.
+        hvac_class = type(room.properties.ph_hvac)
+        monkeypatch.setattr(hvac_class, "renewable_devices", property(lambda self: tuple(devices)))
+    else:
+        setattr(room.properties.ph_hvac, _set_attr, devices)
 
     project = convert_hb_model_to_PhxProject(Model("house", rooms=[room]))
 

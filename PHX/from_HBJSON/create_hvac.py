@@ -148,6 +148,36 @@ def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.
                 )
 
 
+def check_renewable_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse a Renewable Energy Device that two certified Variants would each credit in full.
+
+    Each certified Building Segment becomes one Variant, which gets every Renewable Energy
+    Device (PV array) serving its HB Rooms, with its whole annual generation. An array is one
+    physical installation, so it may serve the HB Rooms of one certified segment only. HB Rooms
+    outside certification (a neighbor) are not counted, so they may share it.
+
+    Arguments:
+    ----------
+        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
+            certified Building Segment.
+    """
+    owners: dict[str, Any] = {}
+    for room_group in _certified_room_groups:
+        segment = room_group[0].properties.ph.ph_bldg_segment
+        for hb_room in room_group:
+            ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
+            for device in sorted(ph_hvac.renewable_devices) if ph_hvac else ():
+                owner = owners.setdefault(device.identifier, segment)
+                if owner.identifier != segment.identifier:
+                    raise ValueError(
+                        f"Renewable Energy Device '{device.display_name}' ({device.identifier}) serves HB Rooms in "
+                        f"two certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
+                        f"'{segment.display_name}' ({segment.identifier}), and each would credit its full generation. "
+                        "Assign the array to the HB Rooms of one certified segment, or give each building its own "
+                        "array with its own share of the generation."
+                    )
+
+
 def validate_ventilation_system_source(_hbeph_vent_sys: ventilation.PhVentilationSystem) -> None:
     """Raise when a source mechanical ventilation system has no real unit."""
     if not _hbeph_vent_sys.ventilation_unit:

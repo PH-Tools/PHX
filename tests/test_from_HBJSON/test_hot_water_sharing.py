@@ -172,11 +172,13 @@ def test_a_v1_file_with_system_copies_under_new_identifiers_counts_four_taps():
     hvac = data["properties"]["ph_hvac"]
     hvac.pop("registry_version")
     hvac.pop("ventilation_systems")
+    hvac.pop("renewable_devices")
     (definition,) = hvac.pop("hot_water_systems")
     for i, rm in enumerate(data["rooms"]):
         rm_hvac = rm["properties"]["ph_hvac"]
         rm_hvac.pop("ventilation_system_id")
         rm_hvac.pop("hot_water_system_id")
+        rm_hvac["renewable_devices"] = rm_hvac.pop("renewable_device_ids")  # -- None here
         rm_hvac["hot_water_system"] = dict(definition, identifier=f"minted-{i}")
 
     collection = _collection(convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(data)))
