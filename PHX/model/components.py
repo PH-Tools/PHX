@@ -898,8 +898,12 @@ class PhxComponentThermalBridge(PhxComponentBase):
 
     @property
     def unique_key(self) -> str:
-        """Returns a unique text key,. Useful for sorting / grouping / merging components."""
-        return f"{self.group_number}-{self.psi_value :.4f}-{self.display_name}-{self.is_interior_pipe}"
+        """Returns a unique text key,. Useful for sorting / grouping / merging components.
+
+        Runs that differ in fRsi never merge: the merged row keeps only one temperature factor.
+        """
+        f_rsi = "None" if self.fRsi_value is None else f"{self.fRsi_value:.4f}"
+        return f"{self.group_number}-{self.psi_value :.4f}-{f_rsi}-{self.display_name}-{self.is_interior_pipe}"
 
     def __add__(self, other: PhxComponentThermalBridge) -> PhxComponentThermalBridge:
         """Merge with another Component into a single new Component.

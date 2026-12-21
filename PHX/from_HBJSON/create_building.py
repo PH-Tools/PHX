@@ -12,8 +12,10 @@ from honeybee_energy.properties.aperture import ApertureEnergyProperties
 from honeybee_energy.properties.face import FaceEnergyProperties
 from honeybee_energy_ph.boundarycondition import PhAdditionalZone
 from honeybee_energy_ph.properties.load.people import PeoplePhProperties
+from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.aperture import AperturePhProperties
 from honeybee_ph.properties.room import RoomPhProperties
+from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_ph_utils import aperture_psi_install
 
 from PHX.from_HBJSON import create_geometry
@@ -537,6 +539,42 @@ def create_zone_from_hb_room(
     return new_zone
 
 
+def check_thermal_bridge_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse a model whose certified Variants would count a Thermal Bridge twice.
+
+    Each certified Building Segment becomes one Variant, which counts the distinct
+    Thermal Bridges of its HB Rooms. Raise ValueError when two certified segments
+    hold the same run, or when an HB Room identifier repeats among certified HB Rooms
+    with Thermal Bridges (two placements of one copy, usually a reused prefix).
+
+    Arguments:
+    ----------
+        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
+            certified Building Segment.
+    """
+    run_owners: dict[str, BldgSegment] = {}
+    room_ids: set[str] = set()
+    for room_group in _certified_room_groups:
+        segment = room_group[0].properties.ph.ph_bldg_segment
+        for hb_room in room_group:
+            if not hb_room.properties.ph.thermal_bridges:
+                continue
+            if hb_room.identifier in room_ids:
+                raise ValueError(
+                    f"The HB Room identifier '{hb_room.identifier}' is used twice among certified HB Rooms "
+                    "with Thermal Bridges. Give each physical copy its own prefix."
+                )
+            room_ids.add(hb_room.identifier)
+        for run_id in ThermalBridgeCollection.for_rooms(room_group):
+            owner = run_owners.setdefault(run_id, segment)
+            if owner.identifier != segment.identifier:
+                raise ValueError(
+                    f"Thermal Bridge '{run_id}' is assigned to HB Rooms in two certified Building Segments, "
+                    f"'{owner.display_name}' and '{segment.display_name}', and would be counted twice. "
+                    "Assign each run to the HB Rooms of one certified segment."
+                )
+
+
 def create_thermal_bridges_from_hb_room(
     _hb_room: room.Room,
 ) -> list[components.PhxComponentThermalBridge]:
@@ -557,7 +595,7 @@ def create_thermal_bridges_from_hb_room(
     # -- Create all the new Thermal Bridges
     phx_thermal_bridges = []
     for thermal_bridge in sorted(
-        hb_room_prop_ph.ph_bldg_segment.thermal_bridges.values(),
+        hb_room_prop_ph.thermal_bridges.values(),
         key=lambda tb: tb.display_name,
     ):
         phx_tb = components.PhxComponentThermalBridge()
