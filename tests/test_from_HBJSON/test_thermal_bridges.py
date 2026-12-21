@@ -112,7 +112,7 @@ def test_repeated_room_identifier_with_thermal_bridges_is_refused():
     room.properties.ph.thermal_bridges = ThermalBridgeCollection([_run("a")])
     copy = room.duplicate()  # -- Coincident copy: same runs, same HB Room identifier
 
-    with pytest.raises(ValueError, match="used twice among certified HB Rooms"):
+    with pytest.raises(ValueError, match="HB Room identifiers must be unique"):
         _convert(Model("M", [room, copy]))
 
 
