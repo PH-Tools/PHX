@@ -60,7 +60,11 @@ def test_shared_hot_water_tap_points_survive_model_duplicate():
 @pytest.mark.xfail(
     strict=True,
     raises=KnownV1Failure,
-    reason="v1: the PHX PV device drops its source ID, so a repeated import doubles it (PHX #266). Fixed in phase 06.",
+    reason=(
+        "v1: the PHX PV device drops its source ID, so a repeated import doubles it (PHX #266). "
+        "PHX #266 is fixed in its own work, outside this refactor; phase 06 left that path unchanged "
+        "(a single conversion is one record: test_renewable_sharing.py)."
+    ),
 )
 def test_shared_pv_array_keeps_source_identity_and_repeated_import_is_idempotent():
     array = PhPhotovoltaicDevice()

@@ -78,7 +78,10 @@ def test_hvac_devices_are_built_in_identifier_order(
         devices.append(device)
 
     room = _room()
-    setattr(room.properties.ph_hvac, _set_attr, devices)
+    if isinstance(getattr(room.properties.ph_hvac, _set_attr), dict):  # -- Renewables are keyed by identifier
+        setattr(room.properties.ph_hvac, _set_attr, {d.identifier: d for d in devices})
+    else:
+        setattr(room.properties.ph_hvac, _set_attr, devices)
 
     project = convert_hb_model_to_PhxProject(Model("house", rooms=[room]))
 
