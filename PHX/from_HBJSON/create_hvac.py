@@ -148,34 +148,59 @@ def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.
                 )
 
 
-def check_renewable_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse a Renewable Energy Device that two certified Variants would each credit in full.
+def _check_devices_serve_one_certified_segment(
+    _certified_room_groups: Iterable[Sequence[room.Room]], _attribute: str, _consequence: str, _remedy: str
+) -> None:
+    """Refuse a device that serves HB Rooms in two certified Building Segments.
 
-    Each certified Building Segment becomes one Variant, which gets every Renewable Energy
-    Device (PV array) serving its HB Rooms, with its whole annual generation. An array is one
-    physical installation, so it may serve the HB Rooms of one certified segment only. HB Rooms
-    outside certification (a neighbor) are not counted, so they may share it.
+    Each certified Building Segment becomes one Variant, which gets every device serving its HB
+    Rooms, with the device's whole annual energy. A device is one physical installation, so it may
+    serve the HB Rooms of one certified segment only. HB Rooms outside certification (a neighbor)
+    are not counted, so they may share it.
 
     Arguments:
     ----------
         * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
+        * _attribute (str): The HB Room 'ph_hvac' attribute holding the devices.
+        * _consequence (str): What each Variant would do with a shared device, for the message.
+        * _remedy (str): How to model it instead, for the message.
     """
     owners: dict[str, Any] = {}
     for room_group in _certified_room_groups:
         segment = room_group[0].properties.ph.ph_bldg_segment
         for hb_room in room_group:
             ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
-            for device in sorted(ph_hvac.renewable_devices) if ph_hvac else ():
+            for device in sorted(getattr(ph_hvac, _attribute)) if ph_hvac else ():
                 owner = owners.setdefault(device.identifier, segment)
                 if owner.identifier != segment.identifier:
                     raise ValueError(
-                        f"Renewable Energy Device '{device.display_name}' ({device.identifier}) serves HB Rooms in "
+                        f"{device.KIND} '{device.display_name}' ({device.identifier}) serves HB Rooms in "
                         f"two certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
-                        f"'{segment.display_name}' ({segment.identifier}), and each would credit its full generation. "
-                        "Assign the array to the HB Rooms of one certified segment, or give each building its own "
-                        "array with its own share of the generation."
+                        f"'{segment.display_name}' ({segment.identifier}), and each would {_consequence}. {_remedy}"
                     )
+
+
+def check_renewable_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse a Renewable Energy Device that two certified Variants would each credit in full."""
+    _check_devices_serve_one_certified_segment(
+        _certified_room_groups,
+        "renewable_devices",
+        "credit its full generation",
+        "Assign the array to the HB Rooms of one certified segment, or give each building its own "
+        "array with its own share of the generation.",
+    )
+
+
+def check_supportive_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse a Supportive Device whose electricity use two certified Variants would each count in full."""
+    _check_devices_serve_one_certified_segment(
+        _certified_room_groups,
+        "supportive_devices",
+        "count its full electricity use",
+        "Assign the device to the HB Rooms of one certified segment, or give each building its own "
+        "device with its own share of the operating hours.",
+    )
 
 
 def validate_ventilation_system_source(_hbeph_vent_sys: ventilation.PhVentilationSystem) -> None:
