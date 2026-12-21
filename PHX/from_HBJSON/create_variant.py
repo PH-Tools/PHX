@@ -118,6 +118,7 @@ def add_building_from_hb_room(
         _merge_spaces_by_erv=_merge_spaces_by_erv,
         _dwelling_occupancy=_dwelling_occupancy,
         _source_hb_rooms=_source_hb_rooms,
+        _vent_unit_id_nums=ventilator_id_nums(_variant),
     )
     _variant.building.add_zones(simulated_zone)
     room_ph_prop = getattr(_hb_room.properties, "ph", None)
@@ -594,6 +595,14 @@ def _other_source_ph_hvacs(
     return [ph_hvac for rm in rooms if (ph_hvac := getattr(rm.properties, "ph_hvac", None))]
 
 
+def ventilator_id_nums(_variant: project.PhxVariant) -> dict[str, int]:
+    """Return each ventilation device's ID-Number in the Variant, by the identifier of its source system."""
+    id_nums: dict[str, int] = {}
+    for mech_collection in _variant.mech_collections:
+        id_nums.update(mech_collection.ventilator_id_nums_by_key())
+    return id_nums
+
+
 def add_ventilation_systems_from_hb_rooms(
     _variant: project.PhxVariant, _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
 ) -> None:
@@ -641,11 +650,8 @@ def add_ventilation_systems_from_hb_rooms(
             phx_ventilator = create_hvac.build_phx_ventilator(hbph_vent_sys)
             mech_collection.add_new_mech_device(hbph_vent_sys.key, phx_ventilator)
 
-        # ---------------------------------------------------------------------
-        # -- Re-set the HBPH Ventilator and sys id_num to keep everything aligned
-        hbph_vent_sys.id_num = phx_ventilator.id_num
-        if hbph_vent_sys.ventilation_unit:
-            hbph_vent_sys.ventilation_unit.id_num = phx_ventilator.id_num
+        # -- The served PHX Spaces find this device's ID-Number by the system's key (see
+        # -- ventilator_id_nums). The source system is never changed.
 
         # ---------------------------------------------------------------------
         # -- Add PHX Distribution Ducting from the HBPH Ducts. Ducts are keyed by identifier,

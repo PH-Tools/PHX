@@ -639,8 +639,24 @@ class PhxMechanicalSystemCollection:
         Returns:
         --------
             * None
+
+        Raises:
+        -------
+            * ValueError: If a different device already uses the key. HVAC systems of every
+                category share this namespace, so one must never silently replace another.
         """
+        existing = self._devices.get(_key)
+        if existing is not None and existing is not _d:
+            raise ValueError(
+                f"Two mechanical devices share the key '{_key}': a {type(existing).__name__} "
+                f"('{existing.display_name}') and a {type(_d).__name__} ('{_d.display_name}'). Each "
+                "Honeybee-PH HVAC system needs its own identifier."
+            )
         self._devices[_key] = _d
+
+    def ventilator_id_nums_by_key(self) -> dict[str, int]:
+        """Return the ID-Number of each ventilation device, by the key of its source system."""
+        return {k: d.id_num for k, d in self._devices.items() if isinstance(d, hvac.PhxDeviceVentilator)}
 
     # -------------------------------------------------------------------------
     #  -- Distribution Piping

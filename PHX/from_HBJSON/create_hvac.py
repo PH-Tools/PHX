@@ -2,9 +2,10 @@
 
 """Functions to create PHX-HVAC objects from Honeybee-Energy-PH HVAC"""
 
-from collections.abc import Callable
-from typing import TypeVar
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from typing import Any, TypeVar
 
+from honeybee import room
 from honeybee_phhvac import _base, ducting, heat_pumps, heating, supportive_device, ventilation
 from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice, PhRenewableEnergyDevice
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
@@ -67,6 +68,84 @@ def _default_ventilator_name(_hr: float, _mr: float) -> str:
         * (str)
     """
     return f"Ventilator: {_hr*100 :0.0f}%-HR, {_mr*100 :0.0f}%-MR"
+
+
+def _mechanical_devices(_hb_room: room.Room) -> Iterator[tuple[str, Any]]:
+    """Yield (category, source object) for each HVAC object of the HB Room that PHX keys by identifier."""
+    ph_hvac = getattr(_hb_room.properties, "ph_hvac", None)
+    if ph_hvac is None:
+        return
+    if ph_hvac.ventilation_system:
+        yield "Ventilation System", ph_hvac.ventilation_system
+    for system in ph_hvac.heating_systems:
+        yield "Heating System", system
+    for system in ph_hvac.heat_pump_systems:
+        yield "Heat Pump System", system
+    if ph_hvac.hot_water_system:
+        for tank in ph_hvac.hot_water_system.tanks:
+            if tank:
+                yield "Hot Water Tank", tank
+        for heater in ph_hvac.hot_water_system.heaters:
+            if heater:
+                yield "Hot Water Heater", heater
+
+
+def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse HVAC objects of different categories that share an identifier.
+
+    PHX stores Ventilation Systems, Heating and Heat Pump Systems, and Hot Water tanks
+    and heaters in one device collection keyed by the source identifier, so one would
+    silently replace the other. Raise ValueError naming both objects and their HB Rooms.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): Every HB Room of the Model.
+    """
+    first_use: dict[str, tuple[str, Any, room.Room]] = {}
+    for hb_room in _hb_rooms:
+        for category, device in _mechanical_devices(hb_room):
+            first = first_use.setdefault(device.identifier, (category, device, hb_room))
+            if first[0] != category:
+                raise ValueError(
+                    f"The {first[0]} '{first[1].display_name}' on HB Room '{first[2].display_name}' and the "
+                    f"{category} '{device.display_name}' on HB Room '{hb_room.display_name}' share the "
+                    f"identifier '{device.identifier}'. PHX keys every mechanical device by its identifier: "
+                    "give each its own."
+                )
+
+
+def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse a Ventilation System whose ducts would be counted in two certified Variants.
+
+    Each certified Building Segment becomes one Variant, which gets every Ventilation
+    System serving its HB Rooms. A system serving two certified segments is a central
+    plant: each Variant models the Ventilator serving only its own PH Spaces' airflow,
+    so the unit itself is shared out by service. Its ducts are one physical installation
+    whose heat losses each Variant would count in full, so a system with ducts may serve
+    the HB Rooms of one certified segment only.
+
+    Arguments:
+    ----------
+        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
+            certified Building Segment.
+    """
+    owners: dict[str, Any] = {}
+    for room_group in _certified_room_groups:
+        segment = room_group[0].properties.ph.ph_bldg_segment
+        for hb_room in room_group:
+            ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
+            system = ph_hvac.ventilation_system if ph_hvac else None
+            if not system or not (system.supply_ducting or system.exhaust_ducting):
+                continue
+            owner = owners.setdefault(system.identifier, segment)
+            if owner.identifier != segment.identifier:
+                raise ValueError(
+                    f"Ventilation System '{system.display_name}' ({system.identifier}) serves HB Rooms in two "
+                    f"certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
+                    f"'{segment.display_name}' ({segment.identifier}), and its ducts would be counted in both. "
+                    "Give each building its own Ventilation System with its own ducts, or serve both "
+                    "segments from a system without ducts."
+                )
 
 
 def validate_ventilation_system_source(_hbeph_vent_sys: ventilation.PhVentilationSystem) -> None:

@@ -465,6 +465,7 @@ def create_zone_from_hb_room(
     _merge_spaces_by_erv: bool = False,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
+    _vent_unit_id_nums: Mapping[str, int] | None = None,
 ) -> building.PhxZone:
     """Create a new PHX-Zone based on a honeybee-Room.
 
@@ -502,6 +503,7 @@ def create_zone_from_hb_room(
         _occ_sched_collection=_occ_sched_collection,
         _lighting_sched_collection=_lighting_sched_collection,
         _dwelling_occupancy=_dwelling_occupancy,
+        _vent_unit_id_nums=_vent_unit_id_nums,
     )
     new_zone.spaces = [_create_space(sp) for sp in sorted_spaces]
 

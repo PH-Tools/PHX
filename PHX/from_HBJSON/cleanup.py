@@ -690,7 +690,10 @@ def merge_rooms(
         check_room_has_spaces(hb_room)
 
         rm_prop_ph: RoomPhProperties = hb_room.properties.ph
-        for existing_space in rm_prop_ph.spaces:
+        for source_space in rm_prop_ph.spaces:
+            # -- A copy that keeps the source HB Room as host (PHX reads its HVAC and program there),
+            # -- so the merge never changes the source Model's Spaces.
+            existing_space = source_space.duplicate()
             # -- Preserve the space host HB-Room's .energy and .ph properties over
             # -- on the space itself. We need to do this cus' the host HB-Room is being
             # -- removed and we want to preserve HVAC and program info for the spaces.
