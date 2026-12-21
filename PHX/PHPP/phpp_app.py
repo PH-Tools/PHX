@@ -629,7 +629,10 @@ class PHPPConnection:
             return None
         if len(pairs := self._ground_foundations(phx_project)) <= 1:
             return None
-        listed = "; ".join(f"Variant '{v.name}': '{f.display_name}' ({f.identifier})" for v, f in pairs)
+        variant_numbers = {id(v): i for i, v in enumerate(phx_project.variants, start=1)}
+        listed = "; ".join(
+            f"Variant {variant_numbers[id(v)]} '{v.name}': '{f.display_name}' ({f.identifier})" for v, f in pairs
+        )
         raise ground_data.GroundExportError(
             f"The PHPP 'Ground' export writes one Foundation (building section 1), but this project has "
             f"{len(pairs)}: {listed}. Export one Variant with one Foundation, or enter "

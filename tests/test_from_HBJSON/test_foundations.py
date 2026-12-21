@@ -107,7 +107,7 @@ def test_one_foundation_claimed_by_two_certified_segments_is_refused():
     slab = _slab().as_read_only()
     for rm in rooms:
         rm.properties.ph.add_foundation(slab)
-    with pytest.raises(ValueError, match="two certified Building Segments, 'A' and 'B'"):
+    with pytest.raises(ValueError, match=r"two certified Building Segments, 'A' \(A\) and 'B' \(B\)"):
         _convert(Model("m", rooms))
 
     # -- A non-certified neighbor is no Variant, so it claims nothing.
@@ -130,6 +130,17 @@ def _all_zero(cls):
     return foundation
 
 
+def _authored(cls):
+    foundation = cls()
+    foundation.identifier = cls.__name__
+    for i, (key, value) in enumerate(sorted(vars(foundation).items())):
+        if isinstance(value, float) or key == "floor_slab_u_value":
+            setattr(foundation, key, 10.25 + i)
+    if isinstance(foundation, foundations.PhSlabOnGrade):
+        foundation.perim_insulation_position = "2-HORIZONTAL"
+    return foundation
+
+
 SUBTYPES = [
     foundations.PhHeatedBasement,
     foundations.PhUnheatedBasement,
@@ -145,7 +156,7 @@ def _source_values(foundation) -> dict:
 
 
 @pytest.mark.parametrize("cls", SUBTYPES)
-@pytest.mark.parametrize("make", [lambda c: c(), _all_zero], ids=["defaults", "zero"])
+@pytest.mark.parametrize("make", [lambda c: c(), _all_zero, _authored], ids=["defaults", "zero", "authored"])
 def test_every_value_reaches_the_phx_foundation_after_units_conversion_and_reload(cls, make):
     source = make(cls)
     source.identifier = "f"
@@ -196,7 +207,7 @@ def test_phpp_refuses_more_than_one_foundation_before_writing_anything():
         if name.startswith(("write_", "activate_")) or name == "calculate":
             setattr(phpp_conn, name, lambda *_, _name=name, **__: calls.append(_name))
 
-    with pytest.raises(GroundExportError, match=r"has 2: Variant '.*': 'Slab slab_1' \(slab_1\); .*\(slab_2\)"):
+    with pytest.raises(GroundExportError, match=r"has 2: Variant 1 '.*': 'Slab slab_1' \(slab_1\); .*\(slab_2\)"):
         hbjson_to_phpp.write_phx_project_to_phpp(phpp_conn, _two_interface_project())
     assert calls == []
 

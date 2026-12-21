@@ -84,7 +84,8 @@ def check_foundation_accounting(_certified_room_groups: Iterable[Sequence[room.R
             if owner.identifier != segment.identifier:
                 raise ValueError(
                     f"Foundation '{foundation.display_name}' ({foundation.identifier}) is attached to HB Rooms in "
-                    f"two certified Building Segments, '{owner.display_name}' and '{segment.display_name}', and "
+                    f"two certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
+                    f"'{segment.display_name}' ({segment.identifier}), and "
                     "would be counted twice. Attach each ground interface to the HB Rooms of one certified "
                     "segment, or give each building its own Foundation."
                 )
