@@ -799,7 +799,7 @@ class PhxComponentThermalBridge(PhxComponentBase):
 
     Attributes:
         identifier (str | None): Unique string identifier. Default: "".
-        quantity (float | None): Number of identical bridges (multiplier). Default: 0.0.
+        quantity (float | None): Number of identical bridges (multiplier). Default: 1.0.
         group_type (ThermalBridgeType | None): Classification category for PH reporting.
             Default: ThermalBridgeType.AMBIENT.
         display_name (str | None): User-facing name. Default: "".
@@ -817,7 +817,7 @@ class PhxComponentThermalBridge(PhxComponentBase):
         super().__init__()
 
         self._identifier: str | None = ""
-        self._quantity: float | None = 0.0
+        self._quantity: float | None = 1.0
         self._group_type: ThermalBridgeType | None = ThermalBridgeType.AMBIENT
         self._display_name: str | None = ""
         self._psi_value: float | None = 0.1
@@ -897,6 +897,11 @@ class PhxComponentThermalBridge(PhxComponentBase):
             self._length = value
 
     @property
+    def total_length(self) -> float:
+        """The length of all the identical bridges together, for targets with no quantity field."""
+        return (self.length or 0.0) * (self.quantity or 0.0)
+
+    @property
     def unique_key(self) -> str:
         """Returns a unique text key,. Useful for sorting / grouping / merging components.
 
@@ -927,13 +932,11 @@ class PhxComponentThermalBridge(PhxComponentBase):
         new_compo.quantity = 1
 
         # -- Calculate the new length
-        _self_total_len = (self.length or 0) * (self.quantity or 0)
-        _other_total_len = (other.length or 0) * (other.quantity or 0)
-        new_compo.length = _self_total_len + _other_total_len
+        new_compo.length = self.total_length + other.total_length
 
         # -- Calculate the new psi value
-        _self_weighted_psi_value = _self_total_len * (self.psi_value or 0.0)
-        _other_weighted_psi_value = _other_total_len * (other.psi_value or 0.0)
+        _self_weighted_psi_value = self.total_length * (self.psi_value or 0.0)
+        _other_weighted_psi_value = other.total_length * (other.psi_value or 0.0)
         _total_weighted_psi_value = _self_weighted_psi_value + _other_weighted_psi_value
         try:
             new_compo.psi_value = _total_weighted_psi_value / new_compo.length

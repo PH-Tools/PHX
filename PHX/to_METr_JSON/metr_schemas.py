@@ -1266,7 +1266,7 @@ def _PhxComponentThermalBridge(_tb: components.PhxComponentThermalBridge) -> dic
     return {
         "n": _tb.display_name,
         "typeTbZ": _tb.group_number * -1,
-        "lengthTbZ": _tb.length,
+        "lengthTbZ": _tb.total_length,
         "psiTbZ": _tb.psi_value,
         "idOptCli": -1,
         "CalculL": {"res": "----", "OK": False, "lExpr": []},

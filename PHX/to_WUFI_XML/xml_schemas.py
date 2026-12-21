@@ -316,7 +316,7 @@ def _PhxThermalBridge(_tb: components.PhxComponentThermalBridge) -> list[xml_wri
     xml_items: list[xml_writable] = [
         XML_Node("Name", _tb.display_name),
         XML_Node("Type", _tb.group_number * -1),
-        XML_Node("Length", _tb.length),
+        XML_Node("Length", _tb.total_length),
         XML_Node("PsiValue", _tb.psi_value),
         XML_Node("IdentNrOptionalClimate", -1),
     ]
