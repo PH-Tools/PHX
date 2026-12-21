@@ -110,8 +110,7 @@ def test_a_run_shared_with_an_uncertified_neighbor_counts_once():
 def test_repeated_room_identifier_with_thermal_bridges_is_refused():
     (room,) = _rooms(_segment("A"), 1)
     room.properties.ph.thermal_bridges = ThermalBridgeCollection([_run("a")])
-    copy = room.duplicate()
-    copy.move(Vector3D(20, 0, 0))
+    copy = room.duplicate()  # -- Coincident copy: same runs, same HB Room identifier
 
     with pytest.raises(ValueError, match="used twice among certified HB Rooms"):
         _convert(Model("M", [room, copy]))
@@ -141,3 +140,27 @@ def test_v1_reference_file_keeps_its_seven_runs():
     project = _convert(hb_model)
 
     assert [len(runs) for runs in _variant_runs(project)] == [7]
+
+
+def test_a_conflicting_run_on_an_uncertified_neighbor_is_refused():
+    rooms = _rooms(_segment("A"), 1) + _rooms(_segment("Neighbor", is_certified=False), 1, x0=20)
+    rooms[0].properties.ph.thermal_bridges = ThermalBridgeCollection([_run("r")])
+    rooms[1].properties.ph.thermal_bridges = rooms[0].properties.ph.thermal_bridges.transformed(
+        "move", Vector3D(20, 0, 0)
+    )
+
+    with pytest.raises(ValueError, match="share the identifier 'r'"):
+        _convert(Model("M", rooms))
+
+
+def test_grouping_keeps_runs_with_different_f_rsi_apart():
+    rooms = _rooms(_segment("A"), 1)
+    low, high = _run("low"), _run("high")
+    low.fRsi_value, high.fRsi_value = 0.62, 0.83
+    low.display_name = high.display_name = "Balcony"
+    rooms[0].properties.ph.thermal_bridges = ThermalBridgeCollection([low, high])
+
+    grouped = _convert(Model("M", rooms), group=True)
+
+    zone_runs = [tb for z in grouped.variants[0].building.zones for tb in z.thermal_bridges]
+    assert sorted(tb.fRsi_value for tb in zone_runs) == [0.62, 0.83]

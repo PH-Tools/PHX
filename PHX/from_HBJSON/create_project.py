@@ -167,6 +167,8 @@ def _convert_hb_model_to_PhxProject(
     )
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model, _hb_rooms=scope.certified_rooms)
     dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(scope.certified_rooms)
+    # -- Every run on every HB Room, certified or not, must be one consistent definition, as in HBJSON.
+    _hb_model.properties.ph.thermal_bridges
     create_building.check_thermal_bridge_accounting(group for _, group in scope.certified_room_groups)
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
