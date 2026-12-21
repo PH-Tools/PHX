@@ -51,9 +51,14 @@ VENTILATED = "ABEF"
 V1_FILE = pathlib.Path(__file__).resolve().parents[1] / "reference_files" / "shared_collections" / "v1_1_33_105.hbjson"
 
 
-def _named(item, identifier: str, **values):
-    item.identifier = identifier
-    item.display_name = identifier
+def identifier_of(name: str) -> str:
+    """Never the name itself, so an export that copied a name into an identifier would be noticed."""
+    return f"id-{name.replace(' ', '-')}"
+
+
+def _named(item, name: str, **values):
+    item.identifier = identifier_of(name)
+    item.display_name = name
     for key, value in values.items():
         assert hasattr(item, key), f"{type(item).__name__}.{key}"
         setattr(item, key, value)
@@ -107,7 +112,7 @@ def _ventilation(name: str) -> PhVentilationSystem:
     ducts = []
     for kind, duct_type in (("supply", 1), ("exhaust", 2)):
         duct = PhDuctElement(f"{name}-{kind}", duct_type)
-        duct.identifier = f"{name}-{kind}"
+        duct.identifier = identifier_of(f"{name}-{kind}")
         segment = PhDuctSegment(_line(3.0))
         segment.identifier = f"{name}-{kind}-segment"
         duct.add_segment(segment)
@@ -163,7 +168,7 @@ def _supportive(name: str, watts: float, khrs: float, quantity: int) -> PhSuppor
 
 def _thermal_bridge(name: str, y: float, quantity: float, f_rsi: float) -> PhThermalBridge:
     line = LineSegment3D(Point3D(0, y, 0), Vector3D(3, 0, 0))
-    run = PhThermalBridge(name, line)
+    run = PhThermalBridge(identifier_of(name), line)
     run.display_name, run.quantity, run.psi_value, run.fRsi_value = name, quantity, 0.10, f_rsi
     return run
 

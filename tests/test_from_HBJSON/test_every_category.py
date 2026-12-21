@@ -23,7 +23,7 @@ from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_PPP.ppp_builder import build_ppp_file
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.conftest import _reset_phx_class_counters
-from tests.test_from_HBJSON._every_category import MEL_KWH, V1_FILE, every_category_model
+from tests.test_from_HBJSON._every_category import MEL_KWH, V1_FILE, every_category_model, identifier_of
 
 EXPECTED = {
     # -- (heating, hot water, cooling) coverage; a ventilator has none
@@ -90,7 +90,9 @@ ROUTES = {
 }
 
 
-def _service(served_by: dict[str, int], ducts: list[tuple[str, int]]) -> dict[str, list[str]]:
+def _service(served_by: dict[str, int], ducts: list[tuple[str, int]], ventilators: list[int]) -> dict[str, list[str]]:
+    assert len(ventilators) == len(set(ventilators))
+    assert {unit for _, unit in ducts} | {unit for unit in served_by.values() if unit} == set(ventilators)
     return {
         space: sorted(n for n, unit in ducts if unit == served_by[space]) for space in served_by if served_by[space]
     }
@@ -101,11 +103,12 @@ def _metr(project: PhxProject) -> dict:
     (zone,), (system,) = variant["building"]["lZone"], variant["HVAC"]["lSystem"]
     devices, distribution = system["lDevice"], system["distrib"]
     ducts = [(d["n"], unit) for d in distribution["lVentDuct"] for unit in d["lassVU"]]
+    ventilators = [d["id"] for d in devices if d["typeDev"] == 1]
     supportive = system["suppDev"]["lSuppDev"]
     return {
         "devices": sorted((d["n"], tuple(c or 0.0 for c in d["cHWCVHD"][:3])) for d in devices),
         "pv": sorted((d["n"], d["aSizePV"], d["renEnPV"]) for d in devices if d["typeDev"] == 10),
-        "service": _service({r["n"]: r["idVUnit"] for r in zone["lRoom"]}, ducts),
+        "service": _service({r["n"]: r["idVUnit"] for r in zone["lRoom"]}, ducts, ventilators),
         "supportive": sorted((d["n"], d["quantity"], d["nEdem"], d["poOper"]) for d in supportive),
         "exhaust": [(d["n"], round(d["ExhVfR"], 6), d["runTU"]) for d in zone["lExhVent"]],
         "pipes": [
@@ -139,11 +142,12 @@ def _wufi(project: PhxProject) -> dict:
 
     pv = ("PH_Parameters/ArraySizePV", "PH_Parameters/PhotovoltaicRenewableEnergy")
     ducts = [(name(d), int(str(unit.text))) for d in root.iter("Duct") for unit in d.iter("IdentNrVentUnit")]
+    ventilators = [int(num(d, "IdentNr")[0]) for d in devices if d.findtext("TypeDevice") == "1"]
     spaces = [r for rooms in root.iter("RoomsVentilation") for r in rooms]
     return {
         "devices": sorted((name(d), coverage(d)) for d in devices),
         "pv": sorted((name(d), *num(d, *pv)) for d in devices if d.findtext("TypeDevice") == "10"),
-        "service": _service({name(r): int(num(r, "IdentNrVentilationUnit")[0]) for r in spaces}, ducts),
+        "service": _service({name(r): int(num(r, "IdentNrVentilationUnit")[0]) for r in spaces}, ducts, ventilators),
         "supportive": sorted(
             (name(d), *num(d, "Quantity", "NormEnergyDemand", "PeriodOperation")) for d in root.iter("SupportiveDevice")
         ),
@@ -237,29 +241,53 @@ def test_importing_every_mechanical_system_again_adds_nothing():
     assert _wufi(project) == EXPECTED
 
 
-def _source_identifiers(variant: PhxVariant) -> set[str]:
+def _source_identifiers(variant: PhxVariant) -> dict[str, list[tuple[str, str]]]:
+    """The (name, identifier) of every PHX object whose source identifier PHX keeps."""
     (zone,) = variant.building.zones
     mech = variant.default_mech_collection
+
+    def of(items) -> list[tuple[str, str]]:
+        return sorted((str(i.display_name), str(i.identifier)) for i in items)
+
+    trunks = list(mech.dhw_distribution_trunks)
+    branches = [b for t in trunks for b in t.branches]
     return {
-        *(str(tb.identifier) for tb in zone.thermal_bridges),
-        *(str(f.identifier) for f in variant.phius_cert.ph_building_data.foundations),
-        *(str(d.identifier) for d in mech.devices),
-        *(str(d.identifier) for d in mech.supportive_devices.devices),
+        "thermal_bridges": of(zone.thermal_bridges),
+        "foundations": of(variant.phius_cert.ph_building_data.foundations),
+        "devices": of(mech.devices),
+        "supportive": of(mech.supportive_devices.devices),
+        "ducts": of(mech.vent_ducting),
+        "pipes": of(trunks + branches + [f for b in branches for f in b.fixtures]),
     }
 
 
 @pytest.mark.parametrize("route", ["live", "file", "v1 file"])
-def test_source_identifiers_reach_the_phx_objects(route):
+def test_source_identifiers_reach_their_own_phx_objects(route):
     """The dryer and the PV arrays are left out: PHX does not copy their identifiers (PHX #266 for PV)."""
     (variant,) = convert_hb_model_to_PhxProject(ROUTES[route](every_category_model())).variants
 
-    # -- A ventilator keeps its own identifier; its system's is what the PH Spaces are matched by
-    expected = {"R1", "R2", "Slab", "Heater", "HP1", "HP2", "HRV", "Tank", "Water heater", "Pump", "Controls"}
-    assert _source_identifiers(variant) >= expected
+    def ids(*names: str) -> list[tuple[str, str]]:
+        return sorted((name, identifier_of(name)) for name in names)
+
+    assert _source_identifiers(variant) == {
+        "thermal_bridges": ids("R1", "R2"),
+        "foundations": ids("Slab"),
+        # -- A ventilator keeps its own identifier; its system's is what the PH Spaces are matched by
+        "devices": ids("Heater", "HP1", "HP2", "HRV", "HRV", "Tank", "Water heater"),
+        "supportive": ids("Pump", "Controls"),
+        "ducts": ids("ERV-1-supply", "ERV-1-exhaust", "ERV-2-supply", "ERV-2-exhaust"),
+        "pipes": ids("Trunk", "Branch", *(f"Fixture-{i}" for i in range(4))),
+    }
 
 
-def test_a_prefixed_copy_of_the_building_doubles_every_installation():
+def _coverage_warnings(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == "PHX.from_HBJSON.create_hvac"]
+
+
+def test_a_prefixed_copy_of_the_building_doubles_every_installation(caplog):
     model = every_category_model()
+    convert_hb_model_to_PhxProject(model)
+    assert _coverage_warnings(caplog) == []  # -- Heating and cooling each add up to 100%
     copied = model.duplicate()
     for room in copied.rooms:
         room.move(Vector3D(0, 50, 0))
@@ -273,3 +301,5 @@ def test_a_prefixed_copy_of_the_building_doubles_every_installation():
     assert sum(kwh for *_, kwh in site["pv"]) == 2 * 1600.0
     for kind in ("devices", "supportive", "exhaust", "pipes"):
         assert len(site[kind]) == 2 * len(EXPECTED[kind]), kind
+    heating, cooling = _coverage_warnings(caplog)  # -- Two of everything, in one Building Segment
+    assert "cover 200% of its heating load" in heating and "cover 200% of its cooling load" in cooling

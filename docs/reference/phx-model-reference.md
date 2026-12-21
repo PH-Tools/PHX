@@ -244,7 +244,7 @@ The following model classes support `+` for consolidation (merging coplanar surf
 
 - `PhxComponentOpaque` — merge surfaces with same assembly; `is_inner_partition` is `True` when `exposure_interior > 0` and `exposure_exterior.value == exposure_interior` (e.g., cross-Segment `Surface` boundary between two certified Building Segments), excluding it from `PhxBuilding.get_total_gross_envelope_area()` and PHPP/PPP envelope surfaces.
 - `PhxComponentAperture` — merge windows with same type
-- `PhxComponentThermalBridge` — merge TBs with the same name, type, psi and fRsi (length-weighted psi recalculation). `total_length` is length × quantity, which WUFI XML and METr JSON write as the length
+- `PhxComponentThermalBridge` — merge TBs with the same name, type, interior-pipe flag, psi and fRsi (both to four decimals; length-weighted psi recalculation). `total_length` is length × quantity, which WUFI XML and METr JSON write as the length
 - `PhxSpace` — merge spaces by ERV assignment
 - `PhxLoadVentilation` — combine airflow values
 - `PhxUsageProfile` — combine coverage percentages
