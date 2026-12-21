@@ -712,7 +712,7 @@ def add_exhaust_vent_devices_from_hb_rooms(
 def add_heating_systems_from_hb_rooms(
     _variant: project.PhxVariant, _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
 ) -> None:
-    """Add a new PHX-Heating SubSystem to the Variant based on the HB-Rooms.
+    """Add each distinct Heating System serving the HB-Rooms to the Variant once, with its own coverage.
 
     Arguments:
     ----------
@@ -727,20 +727,11 @@ def add_heating_systems_from_hb_rooms(
     """
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        heating_systems = sorted(ph_hvac.heating_systems)
-
-        # -- Get or Build the PHX Heating systems
-        for hbph_sys in heating_systems:
-            # -- If the device already exists, just use that one.
-            mech_collection, phx_heating_device = _variant.get_mech_device_by_key(hbph_sys.key)
-
-            # -- otherwise, build a new PHX-Heating-Sys from the HB-hvac
-            if not phx_heating_device or not mech_collection:
-                phx_heating_device = create_hvac.build_phx_heating_sys(hbph_sys)
-                _variant.default_mech_collection.add_new_mech_device(hbph_sys.key, phx_heating_device)  # type: ignore
-
-            # -- Keep the ID-Numbers aligned
-            hbph_sys.id_num = phx_heating_device.id_num
+        for hbph_sys in sorted(ph_hvac.heating_systems):
+            if _variant.get_mech_device_by_key(hbph_sys.key)[1]:
+                continue  # -- Already built for this Variant
+            phx_heating_device = create_hvac.build_phx_heating_sys(hbph_sys)
+            _variant.default_mech_collection.add_new_mech_device(hbph_sys.key, phx_heating_device)
 
     return None
 

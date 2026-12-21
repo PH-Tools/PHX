@@ -12,10 +12,10 @@ from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice, PhRenewableE
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
 from PHX.model import hvac
-from PHX.model.enums.hvac import PhxSupportiveDeviceType, PhxVentDuctType
+from PHX.model.enums.hvac import PhxFuelType, PhxSupportiveDeviceType, PhxVentDuctType
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
-from PHX.model.hvac.heating import AnyPhxHeater
+from PHX.model.hvac.heating import AnyPhxHeater, AnyPhxHeaterBoiler
 from PHX.model.hvac.renewable_devices import AnyRenewableDevice, PhxDevicePhotovoltaic
 from PHX.model.hvac.ventilation import AnyPhxVentilation
 
@@ -112,6 +112,29 @@ def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
                     f"{category} '{device.display_name}' on HB Room '{hb_room.display_name}' share the "
                     f"identifier '{device.identifier}'. PHX keys every mechanical device by its identifier: "
                     "give each its own."
+                )
+
+
+def check_heating_coverage(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse a Heating System whose coverage is not a fraction of the building's heating load (0 to 1).
+
+    Coverage is not an amount of energy, so a central heater may serve two certified Building
+    Segments: each Variant applies the fraction to its own heating load.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms of one certified Variant.
+    """
+    for hb_room in _hb_rooms:
+        ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
+        for system in sorted(ph_hvac.heating_systems) if ph_hvac else ():
+            coverage = system.percent_coverage
+            is_number = isinstance(coverage, (int, float)) and not isinstance(coverage, bool)
+            if not is_number or not 0 <= coverage <= 1 + 1e-6:  # -- 20 x 0.05 adds up to just over 1
+                raise ValueError(
+                    f"Heating System '{system.display_name}' ({system.identifier}) on HB Room "
+                    f"'{hb_room.display_name}' covers {coverage!r} of the building's heating load. "
+                    "Its coverage must be a fraction from 0 to 1 (0.6 for 60%)."
                 )
 
 
@@ -444,12 +467,25 @@ def build_phx_heating_electric(
     return phx_obj
 
 
+def _check_boiler_fuel(
+    _hbeph_heater: heating.PhHeatingSystem, _phx_boiler: AnyPhxHeaterBoiler, *_allowed: PhxFuelType
+) -> None:
+    """Refuse a fuel the boiler type does not burn: the WUFI writer picks a boiler's parameters by its fuel."""
+    if _phx_boiler.params.fuel not in _allowed:
+        raise ValueError(
+            f"Heating System '{_hbeph_heater.display_name}' ({_hbeph_heater.identifier}) is a "
+            f"{_hbeph_heater.heating_type} burning {_phx_boiler.params.fuel.name}. Its fuel must be "
+            f"{' or '.join(fuel.name for fuel in _allowed)}."
+        )
+
+
 def build_phx_heating_fossil_boiler(
     _hbeph_heater: heating.PhHeatingSystem,
 ) -> hvac.PhxHeaterBoilerFossil:
     """Return a new PHX fossil boiler heater from an HBPH heating system."""
     phx_obj = hvac.PhxHeaterBoilerFossil()
     phx_obj = _transfer_attributes(_hbeph_heater, phx_obj)
+    _check_boiler_fuel(_hbeph_heater, phx_obj, PhxFuelType.NATURAL_GAS, PhxFuelType.OIL)
     phx_obj.usage_profile.space_heating_percent = _hbeph_heater.percent_coverage
     return phx_obj
 
@@ -460,6 +496,7 @@ def build_phx_heating_wood_boiler(
     """Return a new PHX wood boiler heater from an HBPH heating system."""
     phx_obj = hvac.PhxHeaterBoilerWood()
     phx_obj = _transfer_attributes(_hbeph_heater, phx_obj)
+    _check_boiler_fuel(_hbeph_heater, phx_obj, PhxFuelType.WOOD_LOG, PhxFuelType.WOOD_PELLET)
     phx_obj.usage_profile.space_heating_percent = _hbeph_heater.percent_coverage
     return phx_obj
 
