@@ -4,7 +4,7 @@
 
 from collections.abc import Iterator
 
-from PHX.model import building, certification, components, hvac, project
+from PHX.model import building, certification, components, ground, hvac, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
@@ -605,43 +605,59 @@ class PHPPConnection:
                 used.add((surface.phpp_group_number_int, letter, desc))
         return used
 
-    def write_project_ground(self, phx_project: project.PhxProject) -> None:
-        """Write the foundation to building section 1 of the PHPP 'Ground' worksheet.
+    def _ground_foundations(
+        self, phx_project: project.PhxProject
+    ) -> list[tuple[project.PhxVariant, ground.PhxFoundation]]:
+        """Return each Variant's Foundations, in order, as (Variant, Foundation) pairs."""
+        return [
+            (variant, foundation)
+            for variant in phx_project.variants
+            if variant.phius_cert.ph_building_data
+            for foundation in variant.phius_cert.ph_building_data.foundations
+        ]
 
-        One foundation per variant: 'Ground!H18' reads the single 'Areas' floor-slab
-        total, so a second foundation written into section 2 would count its floor
-        area twice. Multi-section support needs that 'Areas' total split per foundation.
+    def check_project_ground(self, phx_project: project.PhxProject) -> None:
+        """Refuse, before anything is written, a project whose Foundations the PHPP 'Ground' worksheet cannot hold.
+
+        PHX writes one Foundation, to building section 1: 'Ground!H18' reads the single
+        'Areas' floor-slab total, so a second Foundation in section 2 would count its floor
+        area twice, and a second Variant's Foundation would overwrite the first. Raise
+        GroundExportError naming every Variant and Foundation identifier when the project
+        has more than one Foundation. (easyPH and unmapped layouts write no Foundation.)
+        """
+        if self.easyPh or not self.shape.GROUND.input_block:
+            return None
+        if len(pairs := self._ground_foundations(phx_project)) <= 1:
+            return None
+        listed = "; ".join(f"Variant '{v.name}': '{f.display_name}' ({f.identifier})" for v, f in pairs)
+        raise ground_data.GroundExportError(
+            f"The PHPP 'Ground' export writes one Foundation (building section 1), but this project has "
+            f"{len(pairs)}: {listed}. Export one Variant with one Foundation, or enter "
+            "the other ground interfaces in PHPP by hand."
+        )
+
+    def write_project_ground(self, phx_project: project.PhxProject) -> None:
+        """Write the project's single Foundation to building section 1 of the PHPP 'Ground' worksheet.
+
+        Raises GroundExportError for more than one Foundation (see check_project_ground).
         """
         if self.easyPh:
             return None
-
-        for variant in phx_project.variants:
-            # TODO: How to handle multiple variants?
-
-            if not variant.phius_cert.ph_building_data:
-                continue
-            if not (foundations := variant.phius_cert.ph_building_data.foundations):
-                continue
-
-            if not self.shape.GROUND.input_block:
-                self.xl.output(
-                    f"\nPHPP Ground: the '{self.shape.GROUND.name}' worksheet layout is not mapped for "
-                    f"PHPP {self.version.number_major}.{self.version.number_minor} {self.version.language}. "
-                    f"{len(foundations)} foundation(s) not written.\n"
-                )
-                return None
-
-            if len(foundations) > 1:
-                raise ground_data.GroundExportError(
-                    f"The PHPP 'Ground' export supports one foundation per variant (building section 1), "
-                    f"but variant '{variant.name}' has {len(foundations)}: "
-                    f"{[_.display_name for _ in foundations]}. Merge them into one, or enter the extra "
-                    "building sections in PHPP by hand."
-                )
-
-            self.ground.write_foundation(
-                ground_data.GroundFoundationBlock(self.shape.GROUND, variant.site.ground, foundations[0])
+        if not (pairs := self._ground_foundations(phx_project)):
+            return None
+        if not self.shape.GROUND.input_block:
+            self.xl.output(
+                f"\nPHPP Ground: the '{self.shape.GROUND.name}' worksheet layout is not mapped for "
+                f"PHPP {self.version.number_major}.{self.version.number_minor} {self.version.language}. "
+                f"{len(pairs)} foundation(s) not written.\n"
             )
+            return None
+
+        self.check_project_ground(phx_project)
+        variant, foundation = pairs[0]
+        self.ground.write_foundation(
+            ground_data.GroundFoundationBlock(self.shape.GROUND, variant.site.ground, foundation)
+        )
         return None
 
     def write_project_thermal_bridges(self, phx_project: project.PhxProject) -> None:
