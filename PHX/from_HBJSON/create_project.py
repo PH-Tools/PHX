@@ -18,6 +18,7 @@ from PHX.from_HBJSON import (
     create_hvac,
     create_schedules,
     create_shades,
+    create_shw_devices,
     create_variant,
 )
 from PHX.from_HBJSON._certification_scope import (
@@ -163,16 +164,19 @@ def _convert_hb_model_to_PhxProject(
     certified_groups = [group for _, group in scope.certified_room_groups]
 
     # -- Before anything is built (building assigns ID Numbers to the source): every run,
-    # -- Foundation and Ventilation System on every HB Room, certified or not, must be one
-    # -- consistent definition, as in HBJSON, and each certified Variant must count it once.
+    # -- Foundation, Ventilation and Hot Water System on every HB Room, certified or not, must
+    # -- be one consistent definition, as in HBJSON, and each certified Variant must count it once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
+    _hb_model.properties.ph_hvac.hot_water_systems
     for room_group in certified_groups:
         create_hvac.check_mechanical_device_keys(room_group)
+        create_shw_devices.check_hot_water_children(room_group)
     create_building.check_thermal_bridge_accounting(certified_groups)
     create_foundations.check_foundation_accounting(certified_groups)
     create_hvac.check_ventilation_accounting(certified_groups)
+    create_shw_devices.check_hot_water_accounting(certified_groups)
 
     phx_project = PhxProject()
     phx_project.project_data = get_project_data_from_hb_model(_hb_model)

@@ -4,6 +4,7 @@
 
 import logging
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 logger = logging.getLogger()
 
@@ -16,7 +17,7 @@ from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_phhvac import hot_water_piping_method as hwpm
 from honeybee_phhvac import ventilation
-from honeybee_phhvac.hot_water_system import PhHotWaterSystem
+from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_water_systems
 from honeybee_phhvac.properties.room import RoomPhHvacProperties
 
 from PHX.from_HBJSON import create_building, create_elec_equip, create_foundations, create_hvac
@@ -790,8 +791,8 @@ def add_heat_pump_systems_from_hb_rooms(
 def _hot_water_systems(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()) -> list[PhHotWaterSystem]:
     """Return the Hot Water Systems serving a (merged) Honeybee Room, one per identifier.
 
-    A system shared by several Rooms is a separate copy on each Room after an HBJSON round
-    trip, so systems are matched by identifier, not by object. First-occurrence order.
+    A system shared by several Rooms is one installation, counted once. Two different
+    systems under one identifier are refused before either is chosen. First-occurrence order.
 
     Arguments:
     ----------
@@ -803,11 +804,10 @@ def _hot_water_systems(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room
     --------
         * (list[PhHotWaterSystem]): The unique Hot Water Systems.
     """
-    systems_by_id: dict[str, PhHotWaterSystem] = {}
-    for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        if system := ph_hvac.hot_water_system:
-            systems_by_id.setdefault(system.identifier, system)
-    return list(systems_by_id.values())
+    return distinct_hot_water_systems(
+        (f"HB Room '{getattr(getattr(p, 'host', None), 'display_name', '?')}'", p.hot_water_system)
+        for p in _ph_hvac_sources(_hb_room, _source_hb_rooms)
+    )
 
 
 def add_shw_storage_from_hb_rooms(
@@ -874,22 +874,38 @@ def add_shw_heaters_from_hb_rooms(
 
 def shw_recirc_temp(_recirc_temps: set[float]):
     """Return the DHW recirculation temperature, defaulting to 60.0C if ambiguous."""
-    if len(_recirc_temps) == 0:
-        return 60.0
-    elif len(_recirc_temps) == 1:
-        return _recirc_temps.pop()
-    else:
-        return 60.0
+    if len(_recirc_temps) == 1:
+        return next(iter(_recirc_temps))
+    return 60.0
 
 
 def shw_recirc_hours(_recirc_temps: set[int]) -> int:
     """Return the daily DHW recirculation hours, defaulting to 24 if ambiguous."""
-    if len(_recirc_temps) == 0:
-        return 24
-    elif len(_recirc_temps) == 1:
-        return _recirc_temps.pop()
-    else:
-        return 24
+    if len(_recirc_temps) == 1:
+        return next(iter(_recirc_temps))
+    return 24
+
+
+def _agreed_recirc_value(_hw_systems: list[PhHotWaterSystem], _setting: str) -> Any:
+    """The systems' common recirculation setting, or None when they disagree.
+
+    Values within 1e-6 agree: a weighted average of equal values over different lengths can
+    differ in its last float bit. The first system's own value is returned.
+    """
+    values = [getattr(s, _setting) for s in _hw_systems]
+    if values and max(values) - min(values) <= 1e-6:
+        return values[0]
+    return None
+
+
+def _warn_if_systems_disagree(_hw_systems: list[PhHotWaterSystem], _setting: str, _unit: str, _used: Any) -> None:
+    """Log a warning naming each system's value when systems disagree on a one-per-Variant setting."""
+    if len(_hw_systems) > 1 and _agreed_recirc_value(_hw_systems, _setting) is None:
+        logger.warning(
+            f"Hot water systems disagree on the recirculation {_setting.replace('recirc_', '')}: "
+            + ", ".join(f"'{s.display_name}' ({getattr(s, _setting)} {_unit})" for s in _hw_systems)
+            + f". The target holds one value per Variant: using {_used} {_unit}."
+        )
 
 
 def shw_piping_method(_hw_systems: list[PhHotWaterSystem]) -> hwpm._PhHwPipingMethodBase | None:
@@ -971,8 +987,6 @@ def add_shw_piping_from_hb_rooms(
         * None
     """
     phx_mech_sys = _variant.default_mech_collection
-    phx_recirc_temps: set[float] = set()
-    phx_recirc_hours: set[int] = set()
     hw_systems = _hot_water_systems(_hb_room, _source_hb_rooms)
 
     for hot_water_system in hw_systems:
@@ -984,10 +998,8 @@ def add_shw_piping_from_hb_rooms(
         for recirc_piping_element in hot_water_system.recirc_piping:
             phx_mech_sys.add_recirc_piping(build_phx_pipe_element(recirc_piping_element))
 
-        # -- Get the DHW recirculation parameters
-        if hot_water_system.total_recirc_pipe_length > 0:
-            phx_recirc_temps.add(hot_water_system.recirc_temp)
-            phx_recirc_hours.add(hot_water_system.recirc_hours)
+    # -- Get the DHW recirculation parameters: one per Variant, named when the systems disagree
+    recirculating = [s for s in hw_systems if s.total_recirc_pipe_length > 0]
 
     # -- Set the tap points: the total over the distinct systems
     if hw_systems:
@@ -995,8 +1007,13 @@ def add_shw_piping_from_hb_rooms(
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
-    phx_params.water_temp = shw_recirc_temp(phx_recirc_temps)
-    phx_params.daily_recirc_hours = shw_recirc_hours(phx_recirc_hours)
+    # -- The systems' own value when they agree, else the default (none recirculating included).
+    temp = _agreed_recirc_value(recirculating, "recirc_temp")
+    hours = _agreed_recirc_value(recirculating, "recirc_hours")
+    phx_params.water_temp = shw_recirc_temp(set()) if temp is None else temp
+    phx_params.daily_recirc_hours = shw_recirc_hours(set()) if hours is None else hours
+    _warn_if_systems_disagree(recirculating, "recirc_temp", "C", phx_params.water_temp)
+    _warn_if_systems_disagree(recirculating, "recirc_hours", "hours", phx_params.daily_recirc_hours)
     phx_params.demand_recirc = any(t.demand_recirculation for t in phx_mech_sys.dhw_distribution_trunks)
     if (piping_method := shw_piping_method(hw_systems)) is not None:
         apply_shw_piping_method(phx_params, piping_method)
