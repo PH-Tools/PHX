@@ -82,8 +82,10 @@ def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
 
 def _distribution(_system: PhHotWaterSystem) -> bool:
     """True if the system has drawn piping, tap points or an explicit Individual Pipes length."""
-    explicit_length = getattr(_system.piping_method, "length_m", None)
-    return bool(_system.distribution_piping or _system.recirc_piping or _system.number_tap_points or explicit_length)
+    explicit_length = getattr(_system.piping_method, "length_m", None)  # -- An explicit 0 is a length too
+    return bool(_system.distribution_piping or _system.recirc_piping or _system.number_tap_points) or (
+        explicit_length is not None
+    )
 
 
 def check_hot_water_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:

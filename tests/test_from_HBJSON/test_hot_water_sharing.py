@@ -478,3 +478,24 @@ def test_a_tank_shared_by_two_systems_is_one_device():
     collection = _collection(convert_hb_model_to_PhxProject(Model("m", rooms)))
 
     assert len(collection.dhw_tank_devices) == 1
+
+
+def test_a_recirculation_pipe_listed_by_two_systems_is_refused():
+    first, second = _system("One", recirc_length=2.0), _system("Two")
+    second.add_recirc_piping(list(first.recirc_piping)[0].duplicate())
+    rooms = _rooms(first, "AB")
+    rooms[1].properties.ph_hvac.set_hot_water_system(second)
+
+    with pytest.raises(ValueError, match="listed by Hot Water Systems 'One' and 'Two'"):
+        convert_hb_model_to_PhxProject(Model("m", rooms))
+
+
+def test_an_explicit_zero_individual_pipes_length_in_two_certified_segments_is_refused():
+    from honeybee_phhvac.hot_water_piping_method import PhHwPipingMethodIndividualPipes
+
+    system = _system("Central", n_taps=0)
+    system.clear_distribution_piping()
+    system.piping_method = PhHwPipingMethodIndividualPipes(_length_m=0.0)
+
+    with pytest.raises(ValueError, match="'Central'.*counted in both"):
+        convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
