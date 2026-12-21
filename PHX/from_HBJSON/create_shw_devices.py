@@ -2,7 +2,12 @@
 
 """Functions to create PHX-Service Hot Water objects from Honeybee-PH-HVAC Hot-Water"""
 
+from collections.abc import Iterable, Iterator, Sequence
+from typing import Any
+
+from honeybee import room
 from honeybee_phhvac import hot_water_devices, hot_water_piping
+from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_water_systems
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
 from PHX.model import hvac
@@ -17,6 +22,85 @@ def _lbt_line_to_phx(geom: LineSegment3D) -> PhxLineSegment:
         PhxVertix(geom.p.x, geom.p.y, geom.p.z),
         PhxVertix(geom.p2.x, geom.p2.y, geom.p2.z),
     )
+
+
+# -- Checks -------------------------------------------------------------------
+
+
+def _hot_water_sources(_hb_rooms: Iterable[room.Room]) -> Iterator[tuple[str, PhHotWaterSystem | None]]:
+    """Yield (name for messages, Hot Water System or None) for each HB Room."""
+    for hb_room in _hb_rooms:
+        ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
+        yield f"HB Room '{hb_room.display_name}'", ph_hvac.hot_water_system if ph_hvac else None
+
+
+def _variant_children(_system: PhHotWaterSystem) -> Iterator[tuple[str, Any]]:
+    """Yield (kind, child) for each child PHX keys by its identifier within a Variant."""
+    for tank in _system.tanks:
+        if tank:
+            yield "tank", tank
+    for heater in _system.heaters:
+        yield "heater", heater
+    for trunk in _system.distribution_piping:
+        yield "distribution Trunk", trunk
+    for pipe in _system.recirc_piping:
+        yield "recirculation pipe", pipe
+
+
+def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
+    """Refuse two different tanks, heaters or pipes under one identifier among one Variant's Hot Water Systems.
+
+    A Variant holds one hot water installation: PHX keeps one device per tank or heater
+    identifier and one pipe per Trunk or recirculation pipe identifier, whichever systems
+    list it (a heater shared by two systems is one plant). Two different ones under one
+    identifier would silently become whichever PHX read first.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Sequence[room.Room]): The HB Rooms of one certified Variant.
+    """
+    first: dict[str, tuple[str, Any, PhHotWaterSystem]] = {}
+    for system in distinct_hot_water_systems(_hot_water_sources(_hb_rooms)):
+        for kind, child in _variant_children(system):
+            kind_0, child_0, system_0 = first.setdefault(child.identifier, (kind, child, system))
+            if kind_0 == kind and child_0.to_dict() == child.to_dict():
+                continue
+            raise ValueError(
+                f"The {kind_0} '{child_0.display_name}' of Hot Water System '{system_0.display_name}' and the "
+                f"{kind} '{child.display_name}' of Hot Water System '{system.display_name}' differ but share the "
+                f"identifier '{child.identifier}'. PHX keeps one device or pipe per identifier: give each its own."
+            )
+
+
+def check_hot_water_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse a Hot Water System whose piping or tap points would be counted in two certified Variants.
+
+    Each certified Building Segment becomes one Variant, which gets every Hot Water System
+    serving its HB Rooms. A system with only tanks and heaters (plant) may serve two certified
+    segments: each Variant models that plant serving its own demand. Its distribution and
+    recirculation piping and its tap points are one installation that each Variant would count
+    in full, so a system with any of them may serve the HB Rooms of one certified segment only.
+
+    Arguments:
+    ----------
+        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
+            certified Building Segment.
+    """
+    owners: dict[str, Any] = {}
+    for room_group in _certified_room_groups:
+        segment = room_group[0].properties.ph.ph_bldg_segment
+        for _, system in _hot_water_sources(room_group):
+            if not system or not (system.distribution_piping or system.recirc_piping or system.number_tap_points):
+                continue
+            owner = owners.setdefault(system.identifier, segment)
+            if owner.identifier != segment.identifier:
+                raise ValueError(
+                    f"Hot Water System '{system.display_name}' ({system.identifier}) serves HB Rooms in two "
+                    f"certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
+                    f"'{segment.display_name}' ({segment.identifier}), and its piping and tap points would be "
+                    "counted in both. Give each building its own Hot Water System, or serve both segments from "
+                    "a system with only tanks and heaters."
+                )
 
 
 # -- Storage ------------------------------------------------------------------

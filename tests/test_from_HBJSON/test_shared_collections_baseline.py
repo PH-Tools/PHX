@@ -38,11 +38,7 @@ def _from_file(model: Model) -> Model:
     return Model.from_dict(json.loads(json.dumps(model.to_dict())))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason="v1: Model.duplicate() gives each Room a new Hot Water System ID, so 4 taps become 8. Fixed in phase 05.",
-)
+# -- Phase 05 fixed this (HB #213): no longer a known v1 failure.
 def test_shared_hot_water_tap_points_survive_model_duplicate():
     system = PhHotWaterSystem()
     system.number_tap_points = 4
