@@ -684,11 +684,7 @@ def add_exhaust_vent_devices_from_hb_rooms(
     simulated_zones = [zone for zone in _variant.zones if zone.zone_type == ZoneType.SIMULATED]
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        for hbph_device in sorted(ph_hvac.exhaust_vent_devices):
-            # -- A device with no units installed adds no exhaust.
-            if hbph_device.quantity < 1:
-                continue
-
+        for hbph_device in create_hvac.installed_exhaust_vent_devices(ph_hvac):
             key = hbph_device.key
 
             # -- Get or Build the PHX Exhaust Ventilation Device

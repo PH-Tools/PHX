@@ -14,13 +14,7 @@ import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_ph.bldg_segment import BldgSegment
-from honeybee_phhvac.ventilation import (
-    ExhaustVentDryer,
-    ExhaustVentKitchenHood,
-    ExhaustVentUserDefined,
-    PhVentilationSystem,
-    Ventilator,
-)
+from honeybee_phhvac.ventilation import ExhaustVentDryer, ExhaustVentKitchenHood, ExhaustVentUserDefined
 from ladybug_geometry.geometry3d import Point3D
 
 from PHX.from_HBJSON import create_project
@@ -30,6 +24,7 @@ from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
+from tests.test_from_HBJSON.test_ventilation_sharing import _collection, _service, _six_rooms
 
 # -- Class, target type code, and whether the record's flow is the total of its units.
 KINDS = [(ExhaustVentDryer, 1, False), (ExhaustVentKitchenHood, 2, False), (ExhaustVentUserDefined, 3, True)]
@@ -169,6 +164,15 @@ def test_one_device_on_two_certified_segments_is_refused_before_anything_is_buil
         convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
 
 
+@pytest.mark.parametrize("device_class", [kind[0] for kind in KINDS])
+def test_a_device_of_quantity_zero_may_be_on_two_certified_segments(device_class):
+    rooms = _rooms(1, _segment("Bldg A")) + _rooms(1, _segment("Bldg B"), x0=20)
+    _serve(rooms, _fan(device_class, quantity=0))
+
+    project = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
+    assert len(project.variants) == 2 and _records(project) == []
+
+
 def test_a_neighbor_outside_certification_may_share_a_device_and_it_is_counted_once():
     rooms = _rooms(1, _segment("Bldg A")) + _rooms(1, _segment("Neighbor", is_certified=False), x0=20)
     _serve(rooms, _fan())
@@ -194,17 +198,15 @@ def test_two_device_types_under_one_identifier_are_refused_before_anything_is_bu
         convert_hb_model_to_PhxProject(Model("m", rooms))
 
 
-def test_the_ventilation_system_is_unchanged_by_exhaust_devices():
-    system = PhVentilationSystem()
-    system.identifier, system.display_name, system.ventilation_unit = "erv", "ERV", Ventilator()
-
-    def ventilators(*exhaust):
-        rooms = _rooms(2)
-        for room in rooms:
-            room.properties.ph_hvac.set_ventilation_system(system)
+def test_ventilation_service_is_unchanged_by_exhaust_devices():
+    def service(*exhaust):
+        rooms, _, _ = _six_rooms()  # -- Two systems, on HB Rooms with PH Spaces, without, and unassigned
         _serve(rooms, *exhaust)
-        collection = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms))).variants[0].default_mech_collection
-        return [(k, d.display_name, d.quantity, repr(d.params)) for k, d in collection._devices.items()]
+        project = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
+        devices = _collection(project)._devices.items()
+        return _service(project), [(k, d.display_name, d.quantity, repr(d.params)) for k, d in devices]
 
-    assert len(ventilators()) == 1
-    assert ventilators(*(_fan(kind[0], name) for kind, name in zip(KINDS, "ABC"))) == ventilators()
+    assert service()[0]["A"][0] == "ERV-1"
+    with_exhaust = service(*(_fan(kind[0], name) for kind, name in zip(KINDS, "ABC")))
+    assert [name for name, _ in with_exhaust[0].values()] == [name for name, _ in service()[0].values()]
+    assert [d[1:] for d in with_exhaust[1]] == [d[1:] for d in service()[1]]

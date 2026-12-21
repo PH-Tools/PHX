@@ -204,12 +204,12 @@ def _exhaust_with_a_group_that_cannot_merge() -> PhxExhaustVentilatorCollection:
 
 
 @pytest.mark.parametrize(
-    "build, error, left_over",
+    "build, error_type, error, left_over",
     [
         # -- v1 merges the pumps, puts them back, then fails on the fans
-        (_supportive_with_a_group_that_cannot_merge, "different ihg_usage_profile", [("pump", 2)]),
-        (_renewable_with_a_group_that_cannot_merge, "different location_type", []),
-        (_exhaust_with_a_group_that_cannot_merge, "division by zero", [("hood", 2)]),
+        (_supportive_with_a_group_that_cannot_merge, ValueError, "different ihg_usage_profile", [("pump", 2)]),
+        (_renewable_with_a_group_that_cannot_merge, ValueError, "different location_type", []),
+        (_exhaust_with_a_group_that_cannot_merge, ZeroDivisionError, "division by zero", [("hood", 2)]),
     ],
     ids=["supportive", "renewable", "exhaust"],
 )
@@ -218,11 +218,11 @@ def _exhaust_with_a_group_that_cannot_merge() -> PhxExhaustVentilatorCollection:
     raises=KnownV1Failure,
     reason="v1: a merge that fails loses the devices it started with (PHX #259, fixed in its own work).",
 )
-def test_a_merge_that_fails_keeps_every_device(build, error, left_over):
+def test_a_merge_that_fails_keeps_every_device(build, error_type, error, left_over):
     collection = build()
     before = _snapshot(collection)
 
-    with pytest.raises((ValueError, ZeroDivisionError), match=error):
+    with pytest.raises(error_type, match=error):
         collection.merge_all_devices()
     if [(d.identifier, d.quantity) for d in collection.devices] == left_over:
         raise KnownV1Failure("The collection was cleared before the merge failed.")

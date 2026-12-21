@@ -7,6 +7,7 @@ from typing import Any, TypeVar
 
 from honeybee import room
 from honeybee_phhvac import _base, ducting, heat_pumps, heating, supportive_device, ventilation
+from honeybee_phhvac.properties.room import RoomPhHvacProperties
 from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice, PhRenewableEnergyDevice
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
@@ -149,7 +150,10 @@ def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.
 
 
 def _check_devices_serve_one_certified_segment(
-    _certified_room_groups: Iterable[Sequence[room.Room]], _attribute: str, _consequence: str, _remedy: str
+    _certified_room_groups: Iterable[Sequence[room.Room]],
+    _devices_of: Callable[[RoomPhHvacProperties], Iterable[Any]],
+    _consequence: str,
+    _remedy: str,
 ) -> None:
     """Refuse a device that serves HB Rooms in two certified Building Segments.
 
@@ -162,7 +166,8 @@ def _check_devices_serve_one_certified_segment(
     ----------
         * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
-        * _attribute (str): The HB Room 'ph_hvac' attribute holding the devices.
+        * _devices_of (Callable[[RoomPhHvacProperties], Iterable[Any]]): Gives the devices an HB
+            Room's 'ph_hvac' properties contribute to a Variant.
         * _consequence (str): What each Variant would do with a shared device, for the message.
         * _remedy (str): How to model it instead, for the message.
     """
@@ -171,7 +176,7 @@ def _check_devices_serve_one_certified_segment(
         segment = room_group[0].properties.ph.ph_bldg_segment
         for hb_room in room_group:
             ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
-            for device in sorted(getattr(ph_hvac, _attribute)) if ph_hvac else ():
+            for device in sorted(_devices_of(ph_hvac)) if ph_hvac else ():
                 owner = owners.setdefault(device.identifier, segment)
                 if owner.identifier != segment.identifier:
                     raise ValueError(
@@ -185,7 +190,7 @@ def check_renewable_accounting(_certified_room_groups: Iterable[Sequence[room.Ro
     """Refuse a Renewable Energy Device that two certified Variants would each credit in full."""
     _check_devices_serve_one_certified_segment(
         _certified_room_groups,
-        "renewable_devices",
+        lambda ph_hvac: ph_hvac.renewable_devices,
         "credit its full generation",
         "Assign the array to the HB Rooms of one certified segment, or give each building its own "
         "array with its own share of the generation.",
@@ -196,11 +201,16 @@ def check_supportive_accounting(_certified_room_groups: Iterable[Sequence[room.R
     """Refuse a Supportive Device whose electricity use two certified Variants would each count in full."""
     _check_devices_serve_one_certified_segment(
         _certified_room_groups,
-        "supportive_devices",
+        lambda ph_hvac: ph_hvac.supportive_devices,
         "count its full electricity use",
         "Assign the device to the HB Rooms of one certified segment, or give each building its own "
         "device with its own share of the operating hours.",
     )
+
+
+def installed_exhaust_vent_devices(_ph_hvac: RoomPhHvacProperties) -> list[ventilation._ExhaustVentilatorBase]:
+    """Return an HB Room's Exhaust Ventilators in identifier order, without those of quantity 0 (they add no exhaust)."""
+    return [device for device in sorted(_ph_hvac.exhaust_vent_devices) if device.quantity >= 1]
 
 
 def check_exhaust_vent_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
@@ -212,7 +222,7 @@ def check_exhaust_vent_accounting(_certified_room_groups: Iterable[Sequence[room
     """
     _check_devices_serve_one_certified_segment(
         _certified_room_groups,
-        "exhaust_vent_devices",
+        installed_exhaust_vent_devices,
         "model the whole installation",
         "Assign the device to the HB Rooms of one certified segment, or give each building its own "
         "device with its own quantity and flow.",
