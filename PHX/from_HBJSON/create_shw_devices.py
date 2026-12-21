@@ -51,9 +51,11 @@ def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
     """Refuse two different tanks, heaters or pipes under one identifier among one Variant's Hot Water Systems.
 
     A Variant holds one hot water installation: PHX keeps one device per tank or heater
-    identifier and one pipe per Trunk or recirculation pipe identifier, whichever systems
-    list it (a heater shared by two systems is one plant). Two different ones under one
-    identifier would silently become whichever PHX read first.
+    identifier and one pipe per Trunk or recirculation pipe identifier. Two different ones
+    under one identifier would silently become whichever PHX read first. A tank or heater
+    may serve two systems (shared plant: one device). A Trunk or recirculation pipe belongs
+    to one system, since its fixture pipes are that system's tap points: one listed by two
+    systems would be built once but counted in both systems' taps.
 
     Arguments:
     ----------
@@ -64,7 +66,13 @@ def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
         for kind, child in _variant_children(system):
             kind_0, child_0, system_0 = first.setdefault(child.identifier, (kind, child, system))
             if kind_0 == kind and child_0.to_dict() == child.to_dict():
-                continue
+                if system_0 is system or kind in ("tank", "heater"):
+                    continue
+                raise ValueError(
+                    f"The {kind} '{child.display_name}' ({child.identifier}) is listed by Hot Water Systems "
+                    f"'{system_0.display_name}' and '{system.display_name}'. A pipe belongs to one system, whose "
+                    "taps it serves: give each system its own pipes."
+                )
             raise ValueError(
                 f"The {kind_0} '{child_0.display_name}' of Hot Water System '{system_0.display_name}' and the "
                 f"{kind} '{child.display_name}' of Hot Water System '{system.display_name}' differ but share the "
@@ -120,6 +128,7 @@ def build_phx_hw_tank(_ph_hvac_tank: hot_water_devices.PhHvacHotWaterTank) -> hv
 
     phx_tank = hvac.PhxHotWaterTank()
 
+    phx_tank.identifier = _ph_hvac_tank.identifier  # -- The source's: the same tank on every conversion
     phx_tank.display_name = _ph_hvac_tank.display_name
     phx_tank.quantity = _ph_hvac_tank.quantity
 

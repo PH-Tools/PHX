@@ -166,7 +166,8 @@ def test_a_tank_on_an_hb_room_without_ph_spaces_reaches_the_variant():
     assert collection._distribution_num_hw_tap_points == 4
 
 
-def test_a_v1_file_with_a_system_copy_under_a_new_identifier_counts_four_taps():
+def test_a_v1_file_with_system_copies_under_new_identifiers_counts_four_taps():
+    # -- v1 gave copied HB Rooms new system identifiers with the same pipes: one installation.
     data = json.loads(json.dumps(Model("m", _rooms(_system(), "AB")).to_dict()))
     hvac = data["properties"]["ph_hvac"]
     hvac.pop("registry_version")
@@ -178,7 +179,10 @@ def test_a_v1_file_with_a_system_copy_under_a_new_identifier_counts_four_taps():
         rm_hvac.pop("hot_water_system_id")
         rm_hvac["hot_water_system"] = dict(definition, identifier=f"minted-{i}")
 
-    assert _taps(convert_hbjson_dict_to_hb_model(data)) == 4
+    collection = _collection(convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(data)))
+
+    assert collection._distribution_num_hw_tap_points == 4
+    assert len(collection.dhw_distribution_trunks) == 1
 
 
 # -----------------------------------------------------------------------------
@@ -317,7 +321,8 @@ def test_a_piping_method_reaches_wufi():
     project = convert_hb_model_to_PhxProject(_from_file(Model("m", _rooms(system, "AB"))))
 
     assert _collection(project)._distribution_hw_recirculation_params.calc_method.value == 2
-    assert generate_WUFI_XML_from_object(project)
+    xml = generate_WUFI_XML_from_object(project)
+    assert "<CalculationMethodIndividualPipes>2</CalculationMethodIndividualPipes>" in xml
 
 
 # -----------------------------------------------------------------------------
@@ -357,3 +362,56 @@ def test_a_non_certified_neighbor_may_share_a_system_with_piping():
 
     assert len(project.variants) == 1
     assert _collection(project)._distribution_num_hw_tap_points == 4
+
+
+# -----------------------------------------------------------------------------
+# -- Review round 1
+
+
+def test_a_trunk_listed_by_two_systems_is_refused():
+    first, second = _system("One"), _system("Two")
+    second.clear_distribution_piping()
+    second.add_distribution_piping(list(first.distribution_piping)[0].duplicate())
+    rooms = _rooms(first, "AB")
+    rooms[1].properties.ph_hvac.set_hot_water_system(second)
+
+    with pytest.raises(ValueError, match="listed by Hot Water Systems 'One' and 'Two'"):
+        convert_hb_model_to_PhxProject(Model("m", rooms))
+
+
+@pytest.mark.parametrize("only", ["taps", "recirculation"])
+def test_tap_only_or_recirculation_only_systems_in_two_certified_segments_are_refused(only):
+    system = _system("Central", n_taps=0, recirc_length=2.0 if only == "recirculation" else 0.0)
+    system.clear_distribution_piping()
+    if only == "taps":
+        system.number_tap_points = 4
+
+    with pytest.raises(ValueError, match="'Central'.*counted in both"):
+        convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
+
+
+def test_equal_recirculation_temperatures_from_different_lengths_agree(caplog):
+    systems = []
+    for name, lengths in (("One", (1.1, 2.3)), ("Two", (0.7,))):
+        system = _system(name)
+        for length in lengths:
+            pipe = _pipe(length)
+            pipe.segments[0].water_temp_c = 55.1
+            system.add_recirc_piping(pipe)
+        systems.append(system)
+    rooms = _rooms(systems[0], "AB")
+    rooms[1].properties.ph_hvac.set_hot_water_system(systems[1])
+
+    with caplog.at_level(logging.WARNING):
+        collection = _collection(convert_hb_model_to_PhxProject(Model("m", rooms)))
+
+    assert collection._distribution_hw_recirculation_params.water_temp == pytest.approx(55.1)
+    assert "disagree on the recirculation" not in caplog.text
+
+
+def test_tanks_and_heaters_keep_their_source_identifiers():
+    system = _system()
+    collection = _collection(convert_hb_model_to_PhxProject(Model("m", _rooms(system, "A"))))
+
+    assert [t.identifier for t in collection.dhw_tank_devices] == [system.tank_1.identifier]
+    assert [h.identifier for h in collection.dhw_heating_devices] == [list(system.heaters)[0].identifier]
