@@ -7,6 +7,7 @@ from typing import Any, TypeVar
 
 from honeybee import room
 from honeybee_phhvac import _base, ducting, heat_pumps, heating, supportive_device, ventilation
+from honeybee_phhvac.properties.room import RoomPhHvacProperties
 from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice, PhRenewableEnergyDevice
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
@@ -149,12 +150,15 @@ def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.
 
 
 def _check_devices_serve_one_certified_segment(
-    _certified_room_groups: Iterable[Sequence[room.Room]], _attribute: str, _consequence: str, _remedy: str
+    _certified_room_groups: Iterable[Sequence[room.Room]],
+    _devices_of: Callable[[RoomPhHvacProperties], Iterable[Any]],
+    _consequence: str,
+    _remedy: str,
 ) -> None:
     """Refuse a device that serves HB Rooms in two certified Building Segments.
 
     Each certified Building Segment becomes one Variant, which gets every device serving its HB
-    Rooms, with the device's whole annual energy. A device is one physical installation, so it may
+    Rooms, with the device's whole annual energy or airflow. A device is one physical installation, so it may
     serve the HB Rooms of one certified segment only. HB Rooms outside certification (a neighbor)
     are not counted, so they may share it.
 
@@ -162,7 +166,8 @@ def _check_devices_serve_one_certified_segment(
     ----------
         * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
-        * _attribute (str): The HB Room 'ph_hvac' attribute holding the devices.
+        * _devices_of (Callable[[RoomPhHvacProperties], Iterable[Any]]): Gives the devices an HB
+            Room's 'ph_hvac' properties contribute to a Variant.
         * _consequence (str): What each Variant would do with a shared device, for the message.
         * _remedy (str): How to model it instead, for the message.
     """
@@ -171,7 +176,7 @@ def _check_devices_serve_one_certified_segment(
         segment = room_group[0].properties.ph.ph_bldg_segment
         for hb_room in room_group:
             ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
-            for device in sorted(getattr(ph_hvac, _attribute)) if ph_hvac else ():
+            for device in sorted(_devices_of(ph_hvac)) if ph_hvac else ():
                 owner = owners.setdefault(device.identifier, segment)
                 if owner.identifier != segment.identifier:
                     raise ValueError(
@@ -185,7 +190,7 @@ def check_renewable_accounting(_certified_room_groups: Iterable[Sequence[room.Ro
     """Refuse a Renewable Energy Device that two certified Variants would each credit in full."""
     _check_devices_serve_one_certified_segment(
         _certified_room_groups,
-        "renewable_devices",
+        lambda ph_hvac: ph_hvac.renewable_devices,
         "credit its full generation",
         "Assign the array to the HB Rooms of one certified segment, or give each building its own "
         "array with its own share of the generation.",
@@ -196,10 +201,31 @@ def check_supportive_accounting(_certified_room_groups: Iterable[Sequence[room.R
     """Refuse a Supportive Device whose electricity use two certified Variants would each count in full."""
     _check_devices_serve_one_certified_segment(
         _certified_room_groups,
-        "supportive_devices",
+        lambda ph_hvac: ph_hvac.supportive_devices,
         "count its full electricity use",
         "Assign the device to the HB Rooms of one certified segment, or give each building its own "
         "device with its own share of the operating hours.",
+    )
+
+
+def installed_exhaust_vent_devices(_ph_hvac: RoomPhHvacProperties) -> list[ventilation._ExhaustVentilatorBase]:
+    """Return an HB Room's Exhaust Ventilators in identifier order, without those of quantity 0 (they add no exhaust)."""
+    return [device for device in sorted(_ph_hvac.exhaust_vent_devices) if device.quantity >= 1]
+
+
+def check_exhaust_vent_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+    """Refuse an Exhaust Ventilator that two certified Variants would each model in full.
+
+    The rule is the same for every kind. A user-defined record writes the total flow of the device's
+    units, so two Variants would exhaust it twice. A range hood or dryer record takes its exhaust from
+    the target's usage pattern, but still stands for equipment installed in one building.
+    """
+    _check_devices_serve_one_certified_segment(
+        _certified_room_groups,
+        installed_exhaust_vent_devices,
+        "model the whole installation",
+        "Assign the device to the HB Rooms of one certified segment, or give each building its own "
+        "device with its own quantity and flow.",
     )
 
 
@@ -302,11 +328,12 @@ def build_phx_duct(_hbph_duct: ducting.PhDuctElement, _vent_unit_id: int) -> hva
     return phx_duct
 
 
-def _set_exh_vent_quantity_and_flow(
+def _set_exh_vent_identity_quantity_and_flow(
     _phx_exhaust_vent: hvac.AnyPhxExhaustVent,
     _hbeph_exhaust_vent: ventilation._ExhaustVentilatorBase,
 ) -> None:
-    """Copy the HBPH device count and the flow rate of one unit onto the PHX device."""
+    """Copy the HBPH device's identifier, count and the flow rate of one unit onto the PHX device."""
+    _phx_exhaust_vent.identifier = _hbeph_exhaust_vent.identifier
     _phx_exhaust_vent.quantity = _hbeph_exhaust_vent.quantity
     _phx_exhaust_vent.params.exhaust_flow_rate_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
 
@@ -327,7 +354,7 @@ def build_phx_exh_vent_dryer(
 
     obj = hvac.PhxExhaustVentilatorDryer()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    _set_exh_vent_identity_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
@@ -348,7 +375,7 @@ def build_phx_exh_vent_kitchen_vent(
 
     obj = hvac.PhxExhaustVentilatorRangeHood()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    _set_exh_vent_identity_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
@@ -369,7 +396,7 @@ def build_phx_exh_vent_use_defined(
 
     obj = hvac.PhxExhaustVentilatorUserDefined()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    _set_exh_vent_identity_quantity_and_flow(obj, _hbeph_exhaust_vent)
     # -- A user-defined record's runtime is explicit, so its flow is the total of all its units.
     obj.params.exhaust_flow_rate_m3h = obj.params.exhaust_flow_rate_m3h * _hbeph_exhaust_vent.quantity
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
