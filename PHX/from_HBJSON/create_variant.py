@@ -886,19 +886,24 @@ def shw_recirc_hours(_recirc_temps: set[int]) -> int:
     return 24
 
 
-def _recirc_value(_system: PhHotWaterSystem, _setting: str) -> float:
-    """A system's length-weighted recirculation setting, to 1e-6: a weighted average of equal values
-    over different lengths can differ in its last float bit."""
-    return round(getattr(_system, _setting), 6)
+def _agreed_recirc_value(_hw_systems: list[PhHotWaterSystem], _setting: str) -> Any:
+    """The systems' common recirculation setting, or None when they disagree.
+
+    Values within 1e-6 agree: a weighted average of equal values over different lengths can
+    differ in its last float bit. The first system's own value is returned.
+    """
+    values = [getattr(s, _setting) for s in _hw_systems]
+    if values and max(values) - min(values) <= 1e-6:
+        return values[0]
+    return None
 
 
 def _warn_if_systems_disagree(_hw_systems: list[PhHotWaterSystem], _setting: str, _unit: str, _used: Any) -> None:
     """Log a warning naming each system's value when systems disagree on a one-per-Variant setting."""
-    values = {_recirc_value(s, _setting) for s in _hw_systems}
-    if len(values) > 1:
+    if len(_hw_systems) > 1 and _agreed_recirc_value(_hw_systems, _setting) is None:
         logger.warning(
             f"Hot water systems disagree on the recirculation {_setting.replace('recirc_', '')}: "
-            + ", ".join(f"'{s.display_name}' ({_recirc_value(s, _setting)} {_unit})" for s in _hw_systems)
+            + ", ".join(f"'{s.display_name}' ({getattr(s, _setting)} {_unit})" for s in _hw_systems)
             + f". The target holds one value per Variant: using {_used} {_unit}."
         )
 
@@ -995,8 +1000,6 @@ def add_shw_piping_from_hb_rooms(
 
     # -- Get the DHW recirculation parameters: one per Variant, named when the systems disagree
     recirculating = [s for s in hw_systems if s.total_recirc_pipe_length > 0]
-    phx_recirc_temps = {_recirc_value(s, "recirc_temp") for s in recirculating}
-    phx_recirc_hours = {s.recirc_hours for s in recirculating}
 
     # -- Set the tap points: the total over the distinct systems
     if hw_systems:
@@ -1004,9 +1007,11 @@ def add_shw_piping_from_hb_rooms(
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
-    # -- Written as the systems' own value when they agree.
-    phx_params.water_temp = recirculating[0].recirc_temp if len(phx_recirc_temps) == 1 else shw_recirc_temp(set())
-    phx_params.daily_recirc_hours = shw_recirc_hours(phx_recirc_hours)
+    # -- The systems' own value when they agree, else the default (none recirculating included).
+    temp = _agreed_recirc_value(recirculating, "recirc_temp")
+    hours = _agreed_recirc_value(recirculating, "recirc_hours")
+    phx_params.water_temp = shw_recirc_temp(set()) if temp is None else temp
+    phx_params.daily_recirc_hours = shw_recirc_hours(set()) if hours is None else hours
     _warn_if_systems_disagree(recirculating, "recirc_temp", "C", phx_params.water_temp)
     _warn_if_systems_disagree(recirculating, "recirc_hours", "hours", phx_params.daily_recirc_hours)
     phx_params.demand_recirc = any(t.demand_recirculation for t in phx_mech_sys.dhw_distribution_trunks)
