@@ -44,7 +44,9 @@ def test_default_program_is_phius_2021_core() -> None:
 )
 def test_phius_2024_program_is_read_from_the_building_segment(hbph_program: str, phx_program: str) -> None:
     room = Room.from_box("Room", 4, 4, 3)
-    room.properties.ph.ph_bldg_segment.phius_certification.certification_program = hbph_program
+    segment = room.properties.ph.ph_bldg_segment.duplicate()
+    segment.phius_certification.certification_program = hbph_program
+    room.properties.ph.ph_bldg_segment = segment
 
     variant = PhxVariant()
     add_phius_certification_from_hb_room(variant, room)

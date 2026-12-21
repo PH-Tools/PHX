@@ -593,7 +593,7 @@ def test_conflicting_is_certified_flags_on_same_segment_raise(flag_1: bool | Non
     rm_1 = _box_room("RoomA1", 0, 2, 0, 4, 0, 3, seg_a1, const)
     rm_2 = _box_room("RoomA2", 2, 4, 0, 4, 0, 3, seg_a2, const)
     hb_model = model.Model("ConflictModel", rooms=[rm_1, rm_2])
-    with pytest.raises(ValueError, match="Conflicting is_certified flags"):
+    with pytest.raises(ValueError, match="Two different Building Segments share the identifier 'SegA'"):
         create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
 
 

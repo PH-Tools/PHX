@@ -544,8 +544,8 @@ def check_thermal_bridge_accounting(_certified_room_groups: Iterable[Sequence[ro
 
     Each certified Building Segment becomes one Variant, which counts the distinct
     Thermal Bridges of its HB Rooms. Raise ValueError when two certified segments
-    hold the same run, or when an HB Room identifier repeats among certified HB Rooms
-    with Thermal Bridges (two placements of one copy, usually a reused prefix).
+    hold the same run. (CertificationScope has already refused repeated HB Room
+    identifiers, such as two placements of one copy.)
 
     Arguments:
     ----------
@@ -553,18 +553,8 @@ def check_thermal_bridge_accounting(_certified_room_groups: Iterable[Sequence[ro
             certified Building Segment.
     """
     run_owners: dict[str, BldgSegment] = {}
-    room_ids: set[str] = set()
     for room_group in _certified_room_groups:
         segment = room_group[0].properties.ph.ph_bldg_segment
-        for hb_room in room_group:
-            if not hb_room.properties.ph.thermal_bridges:
-                continue
-            if hb_room.identifier in room_ids:
-                raise ValueError(
-                    f"The HB Room identifier '{hb_room.identifier}' is used twice among certified HB Rooms "
-                    "with Thermal Bridges. Give each physical copy its own prefix."
-                )
-            room_ids.add(hb_room.identifier)
         for run_id in ThermalBridgeCollection.for_rooms(room_group):
             owner = run_owners.setdefault(run_id, segment)
             if owner.identifier != segment.identifier:
