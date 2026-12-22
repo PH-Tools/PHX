@@ -38,6 +38,7 @@ def _snapshot(project: PhxProject) -> str:
             "merge_faces": True,
             "merge_spaces_by_erv": True,
             "merge_exhaust_vent_devices": True,
+            "shade_between_segments": True,
         },
     ],
 )
@@ -73,6 +74,7 @@ def test_from_honeybee_delegates_all_public_options(monkeypatch) -> None:
         merge_faces=0.01,
         merge_spaces_by_erv=True,
         merge_exhaust_vent_devices=True,
+        shade_between_segments=True,
     )
 
     assert actual_project is expected_project
@@ -83,6 +85,7 @@ def test_from_honeybee_delegates_all_public_options(monkeypatch) -> None:
             "_merge_faces": 0.01,
             "_merge_spaces_by_erv": True,
             "_merge_exhaust_vent_devices": True,
+            "_shade_between_segments": True,
         },
     }
 

@@ -232,7 +232,8 @@ exposure and Variant emission from each Segment's `is_certified` flag
   libraries (opaque Assemblies, Window Types, Shade Types, Utilization Patterns, and
   `DwellingOccupancyIndex`), so `variant_index` stays sequential (`1, 2, ...`) over certified
   Variants only. It contributes only:
-  1. Inter-Segment shading (`<OtherSegment> Shading`) onto certified Variants, and
+  1. Inter-Segment shading (`<OtherSegment> Shading`) onto certified Variants, only when
+     `shade_between_segments` is on, and
   2. Shared `Surface` faces on touching certified Variants exporting with `idEC = -3`
      (`"Space with the same inner conditions"`), keeping those Faces in Visualized Components
      totals, Target data envelope area (`A_env`), and airtightness (`q50` weighting and `n50`).
@@ -253,7 +254,9 @@ exposure and Variant emission from each Segment's `is_certified` flag
 
 ### Inter-Segment shading (`<OtherSegment> Shading`)
 
-When an HBJSON Model has two or more Building Segments, `PHX.from_HBJSON.create_project` adds each
+Off by default since 2.0 (on, with no setting, in 1.61.31 to 1.x): PHX cannot tell neighboring parts of
+a site from versions of one building ([#312](https://github.com/PH-Tools/PHX/issues/312)). With
+`shade_between_segments` on, `PHX.from_HBJSON.create_project` adds each
 other Segment's exterior (`Outdoors`, non-`AirBoundary`) Faces to each exported certified Variant as
 one opaque shading `PhxComponentOpaque` per qualifying other Segment (`idIC = -1`, `idEC = -1`,
 `idAssC = -1`), named `"<OtherSegment> Shading"` (`create_shades.add_other_segment_shades_to_variant`):
@@ -268,7 +271,7 @@ one opaque shading `PhxComponentOpaque` per qualifying other Segment (`idIC = -1
 - Skips any other Segment that has zero qualifying exterior Faces (such as a fully below-grade
   Segment). Kept separate from `Model.orphaned_shades` so user-tagged shades never merge into
   inter-Segment shading.
-- Single-Segment Models are unchanged.
+- Single-Segment Models are unchanged by the setting.
 - `PhxComponentOpaque` classification helpers (`is_above_grade_wall`, `is_below_grade_wall`,
   `is_above_grade_floor`, `is_below_grade_floor`, `is_roof`) return `False` when `is_shade` is `True`,
   keeping shading components out of wall, roof, envelope-area, and airtightness totals.

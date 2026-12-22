@@ -114,6 +114,7 @@ def convert_hb_model_to_PhxProject(
     _merge_faces: bool | float = False,
     _merge_spaces_by_erv: bool = False,
     _merge_exhaust_vent_devices: bool = False,
+    _shade_between_segments: bool = False,
 ) -> PhxProject:
     """Build one PHX project in an isolated identity-allocation scope."""
     return build_project_with_identities(
@@ -123,6 +124,7 @@ def convert_hb_model_to_PhxProject(
             _merge_faces=_merge_faces,
             _merge_spaces_by_erv=_merge_spaces_by_erv,
             _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
+            _shade_between_segments=_shade_between_segments,
         )
     )
 
@@ -133,6 +135,7 @@ def _convert_hb_model_to_PhxProject(
     _merge_faces: bool | float,
     _merge_spaces_by_erv: bool,
     _merge_exhaust_vent_devices: bool,
+    _shade_between_segments: bool,
 ) -> PhxProject:
     """Return a complete WUFI Project object with values based on the HB Model
 
@@ -153,6 +156,10 @@ def _convert_hb_model_to_PhxProject(
 
         * _merge_exhaust_vent_devices (bool): default=False. Set to true to have the converter
             merge all the exhaust ventilation devices in the room into a single device in the output zone.
+
+        * _shade_between_segments (bool): default=False. Set to true to add the exterior faces of every
+            other Building Segment, certified or not, to each Variant as shading. Only right when the
+            segments are parts of one site, and not alternative versions of one building.
 
     Returns:
     --------
@@ -228,7 +235,7 @@ def _convert_hb_model_to_PhxProject(
                 _room_certification_map=scope.room_certification_map,
             )
 
-            if len(scope.all_room_groups) > 1:
+            if _shade_between_segments:
                 other_room_groups = [
                     other_group for other_idx, other_group in enumerate(scope.all_room_groups) if other_idx != group_idx
                 ]

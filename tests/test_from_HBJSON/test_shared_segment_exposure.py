@@ -166,7 +166,9 @@ def test_both_certified_or_legacy_default_export_zone_1_and_exclude_from_envelop
     cert_a: bool | None, cert_b: bool | None
 ) -> None:
     hb_model = _two_segment_model(cert_a, cert_b)
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     assert len(phx_proj.variants) == 2
     assert [v.id_num for v in phx_proj.variants] == [1, 2]
 
@@ -242,7 +244,9 @@ def test_non_certified_segment_omitted_as_variant_with_surface_minus_3_and_shadi
     expected_shade: str,
 ) -> None:
     hb_model = _two_segment_model(cert_a, cert_b)
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
 
     assert len(phx_proj.variants) == 1
     variant = phx_proj.variants[0]
@@ -341,7 +345,9 @@ def test_interspersed_non_certified_segments_keep_sequential_variant_ids_and_sha
     )
 
     hb_model = model.Model("FourSegModel", rooms=[rm_retail_w, rm_tower_a, rm_retail_e, rm_tower_b])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
 
     assert [v.name for v in phx_proj.variants] == ["TowerA", "TowerB"]
     assert [v.id_num for v in phx_proj.variants] == [1, 2]
