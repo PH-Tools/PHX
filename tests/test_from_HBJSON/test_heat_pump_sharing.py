@@ -581,11 +581,17 @@ def test_the_split_writes_one_dehumidification_cop_when_only_some_heat_pumps_deh
             cooling_modes={"recirculation": recirculation, "dehumidification": {"annual_COP": 2.0}},
         ),
         _heat_pump(name="Coil", cooling=0.5, cooling_modes={"recirculation": recirculation}),
-        _heat_pump(name="Dryer", cooling=0.25, cooling_modes={"dehumidification": {"annual_COP": 4.0}}),
+        _heat_pump(
+            name="Dryer",
+            cooling=0.25,
+            cooling_modes={"dehumidification": {"annual_COP": 4.0, "useful_heat_loss": True}},
+        ),
     ]
     metr = _metr_systems(_project_of(*pumps))[0]["distrib"]["dcopC"]
 
-    wufi = [float(d.findtext("DehumdificationCOP")) for d in _cooling_distributions(_split(*pumps))]
+    distributions = _cooling_distributions(_split(*pumps))
+    wufi = [float(d.findtext("DehumdificationCOP")) for d in distributions]
+    assert [d.findtext("UsefullDehumidificationHeatLoss") for d in distributions] == ["true", "true"]
     assert metr == pytest.approx(8 / 3)
     assert wufi == [pytest.approx(metr)] * 2
 

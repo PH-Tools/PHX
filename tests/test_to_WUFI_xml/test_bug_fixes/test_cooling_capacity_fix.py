@@ -194,3 +194,27 @@ def test_split_leaves_a_system_with_no_recirculation_cooling_as_it_is() -> None:
 
     assert sorted(d.params_cooling.panel.annual_COP for d in panels.cooling_devices) == [2.0, 4.0]
     assert [d.usage_profile.cooling_percent for d in panels.cooling_devices] == [0.25, 0.25]
+
+
+def test_split_keeps_each_systems_own_dehumidifier() -> None:
+    """The dehumidifiers do not recirculate, so the new system does not dehumidify and they stay as they are."""
+    phx_project = _standalone_project(250.0)
+    phx_variant = phx_project.variants[0]
+    phx_variant.add_mechanical_collection(PhxMechanicalSystemCollection())
+    second_coil = PhxHeatPumpAnnual()
+    second_coil.usage_profile.cooling = True
+    second_coil.params_cooling.recirculation.used = True
+    second_coil.params_cooling.recirculation.capacity = 50.0
+    phx_variant.mech_collections[1].add_new_mech_device(second_coil.identifier, second_coil)
+    for collection, cop in zip(phx_variant.mech_collections, (2.0, 4.0)):
+        dryer = PhxHeatPumpAnnual()
+        dryer.usage_profile.cooling = True
+        dryer.params_cooling.dehumidification.used = True
+        dryer.params_cooling.dehumidification.annual_COP = cop
+        collection.add_new_mech_device(dryer.identifier, dryer)
+
+    split_cooling_into_multiple_systems(phx_project)
+
+    written = [c.combined_cooling_params.dehumidification for c in phx_variant.mech_collections]
+    assert [(d.used, d.annual_COP) for d in written[:2]] == [(True, 2.0), (True, 4.0)]
+    assert [d.used for d in written[2:]] == [False]

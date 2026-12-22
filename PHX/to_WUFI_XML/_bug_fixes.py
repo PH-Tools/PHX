@@ -42,18 +42,20 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
         min_coil_temp = min(12.0, recirculation.min_coil_temp)
 
         # -- The coverages which weight the COPs are about to change, so first give the devices the COP they
-        # -- have together now. Supply-air and panel cooling stay in their own system. Dehumidification is
-        # -- spread over all the systems, so it has one COP in every one of them.
-        dehumidification_COP = PhxCoolingParams.combined(
-            (device.params_cooling, device.usage_profile.cooling_percent)
-            for collection in collections
-            for device in collection.cooling_devices
-        ).dehumidification.annual_COP
+        # -- have together now. Supply-air and panel cooling stay in their own system. If the new systems
+        # -- dehumidify, that is spread over all the systems, so it is the same in every one of them.
+        if dehumidification.used:
+            dehumidification = PhxCoolingParams.combined(
+                (device.params_cooling, device.usage_profile.cooling_percent)
+                for collection in collections
+                for device in collection.cooling_devices
+            ).dehumidification
         for collection in collections:
             before = collection.combined_cooling_params
             for device in collection.cooling_devices:
-                if device.params_cooling.dehumidification.used:
-                    device.params_cooling.dehumidification.annual_COP = dehumidification_COP
+                if dehumidification.used and device.params_cooling.dehumidification.used:
+                    device.params_cooling.dehumidification.annual_COP = dehumidification.annual_COP
+                    device.params_cooling.dehumidification.useful_heat_loss = dehumidification.useful_heat_loss
                 if device.params_cooling.ventilation.used:
                     device.params_cooling.ventilation.annual_COP = before.ventilation.annual_COP
                 if device.params_cooling.panel.used:
@@ -75,7 +77,7 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
                 new_heat_pump.params_cooling.recirculation.single_speed = recirculation.single_speed
                 new_heat_pump.params_cooling.recirculation.flow_rate_variable = recirculation.flow_rate_variable
                 new_heat_pump.params_cooling.dehumidification.used = dehumidification.used
-                new_heat_pump.params_cooling.dehumidification.annual_COP = dehumidification_COP
+                new_heat_pump.params_cooling.dehumidification.annual_COP = dehumidification.annual_COP
                 new_heat_pump.params_cooling.dehumidification.useful_heat_loss = (
                     dehumidification.used and dehumidification.useful_heat_loss
                 )
