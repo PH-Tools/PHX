@@ -417,7 +417,10 @@ def _cooling_values(project: PhxProject) -> dict[str, float]:
         if wufi.findtext(tag) is not None:
             values[name] = float(wufi.findtext(tag))
             assert values[name] == metr[field], name
-    return values | {k: metr[f] for k, f in (("dry_COP", "dcopC"), ("panel_COP", "pcopC")) if metr[f] != "NaN"}
+    # -- WUFI XML writes both of these under one tag, in this order
+    others = {k: metr[f] for k, f in (("dry_COP", "dcopC"), ("panel_COP", "pcopC")) if metr[f] != "NaN"}
+    assert [float(str(n.text)) for n in wufi.findall("DehumdificationCOP")] == list(others.values())
+    return values | others
 
 
 def _project_of(*pumps: PhHeatPumpSystem) -> PhxProject:
@@ -553,6 +556,19 @@ def test_several_heat_pumps_keep_their_total_capacity_and_airflow_through_the_sp
     assert capacities == [pytest.approx(400 / 3)] * 3
     assert sum(float(d.findtext("RecirculationAirVolume")) for d in distributions) == pytest.approx(4000.0)
     assert sum(cooling for _, _, cooling in _uses(project)[0]) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("mode, tag", [("ventilation", "SupplyAirCoolinCOP"), ("panel", "DehumdificationCOP")])
+def test_the_split_keeps_the_cop_of_the_modes_it_does_not_split(mode, tag):
+    def pump(name: str, cooling: float, cop: float) -> PhHeatPumpSystem:
+        return _heat_pump(
+            name=name, cooling=cooling, cooling_modes={"recirculation": {"capacity": 150.0}, mode: {"annual_COP": cop}}
+        )
+
+    project = _split(pump("A", 0.25, 2.0), pump("B", 0.75, 4.0))
+
+    cops = [float(d.findtext(tag)) for d in _cooling_distributions(project) if d.find(tag) is not None]
+    assert cops == [pytest.approx(1 / (0.25 / 2.0 + 0.75 / 4.0))]
 
 
 def test_the_split_leaves_a_heat_pump_that_does_not_recirculate_as_it_is():

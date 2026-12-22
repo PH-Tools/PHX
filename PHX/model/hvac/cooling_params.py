@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import reduce
 from typing import Any, TypeVar, Union
 
 from PHX.model.hvac import _base
@@ -32,14 +33,16 @@ def _combine_COPs(_COPs: Sequence[float], _coverages: Sequence[float]) -> float:
 
 
 def _combine_cooling_mode(_params: Sequence[T], _coverages: Sequence[float]) -> T:
-    """Return one set of parameters for a single cooling mode, from the devices which use that mode.
+    """Return one set of parameters for a single cooling mode, from the devices which use that mode to cool.
 
     Capacity and airflow add up. The COP is weighted by cooling coverage (see `_combine_COPs`). The coil
     temperature is the lowest, and an on/off setting is on if any device has it on.
     """
-    in_use = [(params, coverage) for params, coverage in zip(_params, _coverages) if params.used]
-    if len(in_use) < 2:
-        return in_use[0][0] if in_use else _params[0]
+    in_use = [(params, coverage) for params, coverage in zip(_params, _coverages) if params.used and coverage]
+    if not in_use:
+        return type(_params[0])()
+    if len(in_use) == 1:
+        return in_use[0][0]
 
     params, coverages = zip(*in_use)
     combine_by_field = {
@@ -55,7 +58,8 @@ def _combine_cooling_mode(_params: Sequence[T], _coverages: Sequence[float]) -> 
         for name, combine in combine_by_field.items()
         if hasattr(params[0], name)
     }
-    return replace(params[0], annual_COP=_combine_COPs([p.annual_COP for p in params], coverages), **values)
+    base = reduce(_base.PhxMechanicalDeviceParams.__add__, params)
+    return replace(base, used=True, annual_COP=_combine_COPs([p.annual_COP for p in params], coverages), **values)
 
 
 def _add_cooling_params(self: T, other: T) -> T:

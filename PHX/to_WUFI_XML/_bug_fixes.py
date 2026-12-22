@@ -41,6 +41,16 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
         target_coverage = min(sum(coverages), 1.0) / number_of_systems
         min_coil_temp = min(12.0, recirculation.min_coil_temp)
 
+        # -- The new systems only recirculate and dehumidify. A system's other modes stay where they
+        # -- are, at the COP they have together now: the coverages which weight it are about to change.
+        for collection in phx_variant.mech_collections:
+            before = collection.combined_cooling_params
+            for device in collection.cooling_devices:
+                if device.params_cooling.ventilation.used:
+                    device.params_cooling.ventilation.annual_COP = before.ventilation.annual_COP
+                if device.params_cooling.panel.used:
+                    device.params_cooling.panel.annual_COP = before.panel.annual_COP
+
         # ---------------------------------------------------------------------
         # -- Add each of the new cooling systems needed. This runs after the conversion
         # -- has returned, so the new objects must join the project's identity regime
