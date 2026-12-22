@@ -1,3 +1,5 @@
+from functools import reduce
+
 import pytest
 
 from PHX.model.hvac import PhxDevicePhotovoltaic, PhxDevicePhotovoltaicParams
@@ -134,3 +136,31 @@ def test_merge_all_devices_preserves_identifier_and_remerges():
     assert len(collection.pv_devices) == 1
     assert collection.pv_devices[0].identifier == "one-array"
     assert collection.pv_devices[0].params.photovoltaic_renewable_energy == 3_500.0
+
+
+def _pv_params(energy, factor):
+    params = PhxDevicePhotovoltaicParams()
+    params.photovoltaic_renewable_energy = energy
+    params.onsite_utilization_factor = factor
+    return params
+
+
+def test_add_PhxDevicePhotovoltaicParams_weights_onsite_utilization_by_generation():
+    merged = _pv_params(1_000, 1.0) + _pv_params(3_000, 0.2)
+
+    assert merged.onsite_utilization_factor == pytest.approx(0.4)
+
+
+def test_add_PhxDevicePhotovoltaicParams_averages_onsite_utilization_with_no_generation():
+    merged = _pv_params(0, 1.0) + _pv_params(0, 0.2)
+
+    assert merged.onsite_utilization_factor == pytest.approx(0.6)
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (1, 2, 0)])
+def test_merging_three_pv_arrays_gives_the_same_onsite_utilization_in_any_order(order):
+    arrays = [(1_000, 1.0), (2_000, 0.5), (1_000, 0.2)]
+
+    merged = reduce(lambda p1, p2: p1 + p2, (_pv_params(*arrays[i]) for i in order))
+
+    assert merged.onsite_utilization_factor == pytest.approx(0.55)

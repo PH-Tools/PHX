@@ -133,13 +133,25 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
                     f"Error: Cannot add PV devices with different {choice}: "
                     f"{getattr(self, choice)} and {getattr(other, choice)}"
                 )
+        # -- Weighted by annual generation, so a large array counts for more and
+        # -- merging three or more arrays does not depend on their order
+        energy_self = self.photovoltaic_renewable_energy
+        energy_other = other.photovoltaic_renewable_energy
+        total_energy = energy_self + energy_other
+        if total_energy > 0:
+            onsite_utilization_factor = (
+                energy_self * self.onsite_utilization_factor + energy_other * other.onsite_utilization_factor
+            ) / total_energy
+        else:
+            onsite_utilization_factor = (self.onsite_utilization_factor + other.onsite_utilization_factor) / 2
+
         return PhxDevicePhotovoltaicParams(
             _location_type=self.location_type,
             _onsite_utilization_type=self.onsite_utilization_type,
             _utilization_type=self.utilization_type,
             _array_size=self.array_size + other.array_size,
             _photovoltaic_renewable_energy=self.photovoltaic_renewable_energy + other.photovoltaic_renewable_energy,
-            _onsite_utilization_factor=(self.onsite_utilization_factor + other.onsite_utilization_factor) / 2,
+            _onsite_utilization_factor=onsite_utilization_factor,
             _auxiliary_energy=self.auxiliary_energy + other.auxiliary_energy,
             _auxiliary_energy_DHW=self.auxiliary_energy_DHW + other.auxiliary_energy_DHW,
             _in_conditioned_space=any([self.in_conditioned_space, other.in_conditioned_space]),
