@@ -297,7 +297,7 @@ def test_serialized_legacy_hbjson_without_is_certified_defaults_to_certified(leg
     from PHX.from_HBJSON import read_HBJSON_file
 
     hb_dict = _two_segment_model(True, True).to_dict()
-    bldg_segments = hb_dict["properties"]["ph"]["bldg_segments"]
+    bldg_segments = hb_dict["properties"]["ph"]["building_segments"]
     assert len(bldg_segments) == 2
     for seg_dict in bldg_segments:
         if legacy_mode == "missing":
