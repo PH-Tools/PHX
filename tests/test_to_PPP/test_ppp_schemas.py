@@ -4,7 +4,13 @@
 
 import pytest
 
-from PHX.model.components import PhxApertureElement, PhxComponentAperture, PhxComponentOpaque
+from PHX.model.building import PhxZone
+from PHX.model.components import (
+    PhxApertureElement,
+    PhxComponentAperture,
+    PhxComponentOpaque,
+    PhxComponentThermalBridge,
+)
 from PHX.model.constructions import PhxConstructionWindow
 from PHX.model.project import PhxProject, PhxVariant
 from PHX.to_PPP.ppp_builder import _build_frame_map, _build_glazing_map
@@ -13,6 +19,7 @@ from PHX.to_PPP.ppp_schemas import (
     _pad_num_offset,
     _pad_text,
     overbuilt_sections,
+    thermal_bridge_sections,
     user_component_sections,
     window_sections,
 )
@@ -92,3 +99,31 @@ def test_distinct_frame_psi_values_create_distinct_rows_and_window_references(
         section for section in window_sections(variant, {}, glazing_map, frame_map) if section.name == "Fenster_Rahmen"
     )
     assert window_frame_section.values[:2] == ["01ud-Shared frame", "02ud-Shared frame"]
+
+
+@pytest.mark.parametrize(
+    ("quantity", "expected_count", "expected_length"),
+    [
+        (0, "1", "0.000000"),
+        (2.5, "1", "7.500000"),
+        (3, "3", "3.000000"),
+    ],
+)
+def test_thermal_bridge_quantity_zero_fraction_and_whole(
+    quantity: float,
+    expected_count: str,
+    expected_length: str,
+):
+    variant = PhxVariant()
+    zone = PhxZone()
+    variant.building.add_zone(zone)
+
+    tb = PhxComponentThermalBridge()
+    tb.display_name = "Test bridge"
+    tb.length = 3.0
+    tb.quantity = quantity
+    zone.add_thermal_bridge(tb)
+
+    sections = {section.name: section for section in thermal_bridge_sections(variant)}
+    assert sections["Flaechen_Waermebrueckeneingabe_Anzahl"].values[0] == expected_count
+    assert sections["Flaechen_Waermebrueckeneingabe_Ermittlung_Laenge"].values[0] == expected_length

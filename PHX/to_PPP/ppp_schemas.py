@@ -340,6 +340,17 @@ def surface_sections(
 # ---------------------------------------------------------------------------
 
 
+def _tb_count_and_length(_tb: PhxComponentThermalBridge) -> tuple[str, str]:
+    """Return the (count, length) a thermal bridge is written with. A PPP count is a whole number above 0.
+
+    A bridge with any other quantity is written as one bridge of its total length, so a
+    quantity of 0 adds nothing and 2.5 adds 2.5 x its length.
+    """
+    if _tb.quantity and _tb.quantity > 0 and float(_tb.quantity).is_integer():
+        return str(int(_tb.quantity)), _fmt(_tb.length)
+    return "1", _fmt(_tb.total_length)
+
+
 def thermal_bridge_sections(_variant: PhxVariant) -> list[PppSection]:
     """Build all thermal bridge sections."""
     tbs: list[PhxComponentThermalBridge] = [tb for zone in _variant.building.zones for tb in zone.thermal_bridges][
@@ -348,8 +359,9 @@ def thermal_bridge_sections(_variant: PhxVariant) -> list[PppSection]:
     n = len(tbs)
 
     names = [tb.display_name or "-" for tb in tbs]
-    counts = [str(int(tb.quantity or 1)) for tb in tbs]
-    lengths = [_fmt(tb.length) for tb in tbs]
+    count_and_length = [_tb_count_and_length(tb) for tb in tbs]
+    counts = [count for count, _ in count_and_length]
+    lengths = [length for _, length in count_and_length]
     deductions = [""] * n
     psis = [_fmt(tb.psi_value) for tb in tbs]
     frsis = [_fmt(tb.fRsi_value) for tb in tbs]
