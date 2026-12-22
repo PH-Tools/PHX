@@ -249,11 +249,17 @@ class PhxExhaustVentilatorParams(_base.PhxMechanicalDeviceParams):
         """Return the flow-weighted annual runtime minutes.
 
         ie: Device A (50 mins @ 450 m3/h) + Device B (40 mins @ 200 m3/h) -> 47 mins
+
+        When the combined flow is 0 there are no flow weights to average with, so the
+        unweighted mean of the two runtimes is returned. Params have no quantity: a device
+        that merges zero-flow units weights their runtimes by quantity itself.
         """
         weighted_flow_a = self.annual_runtime_minutes * self.exhaust_flow_rate_m3h
         weighted_flow_b = other.annual_runtime_minutes * other.exhaust_flow_rate_m3h
         total_weighted_flow = weighted_flow_a + weighted_flow_b
         total_flow = self.exhaust_flow_rate_m3h + other.exhaust_flow_rate_m3h
+        if total_flow == 0:
+            return (self.annual_runtime_minutes + other.annual_runtime_minutes) / 2
         weighted_minutes = total_weighted_flow / total_flow
         return weighted_minutes
 
@@ -290,7 +296,8 @@ class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
 
     A merged record sums quantity, and keeps the meaning of its flow: a merged range hood
     or dryer has the average flow of one unit, a merged user-defined record the total flow.
-    Its runtime is the average of the units merged, weighted by their flow.
+    Its runtime is the average of the units merged, weighted by their flow, or by quantity
+    alone when none of them has any flow.
 
     Note that the _count and id_num are implemented here to allow each unique
     type of device to increment the count at the base-class level without affecting
@@ -408,6 +415,10 @@ class PhxExhaustVentilatorUserDefined(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
+        if new_obj.params.exhaust_flow_rate_m3h == 0 and new_obj.quantity:
+            # -- No flow to weight the runtimes by, so weight them by quantity
+            minutes = sum(d.quantity * d.params.annual_runtime_minutes for d in (self, other))
+            new_obj.params.annual_runtime_minutes = minutes / new_obj.quantity
         new_obj.display_name = f"User-Determined ({new_obj.quantity})"
         return new_obj
 

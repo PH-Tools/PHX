@@ -9,6 +9,7 @@ of one unit, since those types take their exhaust from the target's usage patter
 
 import json
 import xml.etree.ElementTree as ET
+from functools import reduce
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,11 @@ from PHX.from_HBJSON import read_HBJSON_file
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
 from PHX.model.hvac.collection import PhxExhaustVentilatorCollection
-from PHX.model.hvac.ventilation import PhxExhaustVentilatorRangeHood
+from PHX.model.hvac.ventilation import (
+    PhxExhaustVentilatorDryer,
+    PhxExhaustVentilatorRangeHood,
+    PhxExhaustVentilatorUserDefined,
+)
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
@@ -161,6 +166,66 @@ def test_writing_exhaust_lines_uses_up_no_device_id_numbers():
     assert line.quantity == 3
     assert [d.quantity for d in collection.devices] == [1, 1, 1]
     assert PhxExhaustVentilatorRangeHood().id_num == collection.devices[-1].id_num + 1
+
+
+@pytest.mark.parametrize("merge", [False, True])
+@pytest.mark.parametrize(
+    "device_class, type_code",
+    [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2), (ExhaustVentUserDefined, 3)],
+)
+def test_zero_flow_devices_with_a_runtime_merge_to_one_zero_flow_record(device_class, type_code, merge, tmp_path):
+    """Two zero-flow devices of one type merge into one record with flow 0 and a defined runtime (PHX#293).
+
+    Range hoods and dryers write one line with merging off as well.
+    """
+    devices = [
+        _exhaust_device(device_class, "fan_a", 1, flow_m3h=0.0, runtime_minutes=30.0),
+        _exhaust_device(device_class, "fan_b", 1, flow_m3h=0.0, runtime_minutes=90.0),
+    ]
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
+
+    phx_devices, wufi, metr = _exhaust_outputs(project)
+
+    # -- No flow to weight the runtimes by, so one line for both units takes their mean (60 min) and flow 0.
+    one_line = merge or device_class is not ExhaustVentUserDefined
+    expected = [(type_code, 0.0, 60.0)] if one_line else [(type_code, 0.0, 30.0), (type_code, 0.0, 90.0)]
+    assert sorted(wufi) == expected
+    assert sorted(metr) == expected
+    assert [d.quantity for d in phx_devices] == ([2] if merge else [1, 1])
+
+
+@pytest.mark.parametrize(
+    "device_class", [PhxExhaustVentilatorRangeHood, PhxExhaustVentilatorDryer, PhxExhaustVentilatorUserDefined]
+)
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (1, 2, 0)])
+def test_merging_zero_flow_devices_weights_the_runtime_by_quantity_in_any_order(device_class, order):
+    devices = []
+    for quantity, runtime in ((1, 30.0), (1, 60.0), (2, 90.0)):
+        device = device_class()
+        device.quantity = quantity
+        device.params.annual_runtime_minutes = runtime
+        devices.append(device)
+
+    merged = reduce(lambda d1, d2: d1 + d2, (devices[i] for i in order))
+
+    assert merged.quantity == 4
+    assert merged.params.exhaust_flow_rate_m3h == 0
+    assert merged.params.annual_runtime_minutes == pytest.approx(67.5)
+
+
+def test_merging_user_defined_flows_that_cancel_keeps_the_total_flow_at_zero():
+    devices = []
+    for quantity, total_flow, runtime in ((2, 180.0, 30.0), (1, -180.0, 90.0)):
+        device = PhxExhaustVentilatorUserDefined()
+        device.quantity = quantity
+        device.params.exhaust_flow_rate_m3h = total_flow
+        device.params.annual_runtime_minutes = runtime
+        devices.append(device)
+
+    merged = devices[0] + devices[1]
+
+    assert merged.params.exhaust_flow_rate_m3h == 0
+    assert merged.params.annual_runtime_minutes == pytest.approx(50.0)
 
 
 @pytest.mark.parametrize("merge", [False, True])
