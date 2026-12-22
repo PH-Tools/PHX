@@ -294,6 +294,9 @@ def merge_infiltrations(
 ) -> Infiltration:
     """Returns a new HB-Infiltration-Obj with it's values set from a list of input HB-Rooms.
 
+    The airflow is weighted by envelope area over every Room. A Room without an
+    infiltration load counts as zero airflow.
+
     Arguments:
     ----------
         * _hb_rooms (List[room.Room]): A list of the HB-Rooms to build the merged
@@ -315,22 +318,23 @@ def merge_infiltrations(
     reference_infiltration = None
 
     for rm in _hb_rooms:
+        # -- Every Room's area counts: the result is multiplied by the whole Segment's envelope area.
+        room_infil_exposed_area = _get_room_exposed_face_area(
+            rm,
+            _segment_room_ids=segment_room_ids,
+            _room_certification_map=_room_certification_map,
+        )
+        total_exposed_area += room_infil_exposed_area
+
         try:
             room_infiltration = get_room_infiltration(rm)
-            if reference_infiltration is None:
-                reference_infiltration = room_infiltration
-            room_infil_exposed_area = _get_room_exposed_face_area(
-                rm,
-                _segment_room_ids=segment_room_ids,
-                _room_certification_map=_room_certification_map,
-            )
-            room_infil_m3_s = room_infil_exposed_area * room_infiltration.flow_per_exterior_area
-
-            total_exposed_area += room_infil_exposed_area
-            total_m3_s += room_infil_m3_s
         except MissingEnergyPropertiesError:
-            # Room has no infiltration defined, skip it
+            # Room has no infiltration defined, so it adds no airflow
             continue
+
+        if reference_infiltration is None:
+            reference_infiltration = room_infiltration
+        total_m3_s += room_infil_exposed_area * room_infiltration.flow_per_exterior_area
 
     # -- If no rooms had infiltration, create a default one
     if reference_infiltration is None:
