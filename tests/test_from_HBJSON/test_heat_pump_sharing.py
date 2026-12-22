@@ -26,6 +26,9 @@ from PHX.from_HBJSON import create_project
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.create_variant import add_heat_pump_systems_from_hb_rooms
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
+from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
+from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
+from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML._bug_fixes import split_cooling_into_multiple_systems
@@ -395,6 +398,98 @@ def test_a_small_overrun_is_reported_with_the_digits_that_explain_it(caplog):
 
 
 # -----------------------------------------------------------------------------
+# -- Several heat pumps which cool: one set of cooling values in WUFI and METr (PHX#299)
+
+
+def _cooling_values(project: PhxProject) -> dict[str, float]:
+    """The project's one cooling distribution, once WUFI XML and METr JSON are seen to agree."""
+    (wufi,) = _cooling_distributions(project)
+    metr = _metr_systems(project)[0]["distrib"]
+    values = {}
+    for name, tag, field in (
+        ("supply_kW", "MaxSupplyAirCoolingPower", "mcpC"),
+        ("supply_COP", "SupplyAirCoolinCOP", "copAC"),
+        ("kW", "MaxRecirculationAirCoolingPower", "mrcpC"),
+        ("m3h", "RecirculationAirVolume", "recfC"),
+        ("coil_C", "MinTempCoolingCoilRecirculatingAir", "crTC"),
+        ("COP", "RecirculationCoolingCOP", "rcopC"),
+    ):
+        if wufi.findtext(tag) is not None:
+            values[name] = float(wufi.findtext(tag))
+            assert values[name] == metr[field], name
+    # -- WUFI XML writes both of these under one tag, in this order
+    others = {k: metr[f] for k, f in (("dry_COP", "dcopC"), ("panel_COP", "pcopC")) if metr[f] != "NaN"}
+    assert [float(str(n.text)) for n in wufi.findall("DehumdificationCOP")] == list(others.values())
+    return values | others
+
+
+def _project_of(*pumps: PhHeatPumpSystem) -> PhxProject:
+    rooms = _rooms(2)
+    _serve(rooms, *pumps)
+    return convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_heat_pumps_which_recirculate_add_capacity_and_airflow_and_weight_cop_by_coverage(order):
+    small = {"capacity": 5.0, "annual_COP": 3.0, "flow_rate_m3_hr": 500.0, "min_coil_temp": 10.0}
+    large = {"capacity": 8.0, "annual_COP": 4.0, "flow_rate_m3_hr": 900.0, "min_coil_temp": 8.0}
+    names = ("A", "B")[::order]
+    project = _project_of(
+        _heat_pump(name=names[0], cooling=0.25, cooling_modes={"recirculation": small}),
+        _heat_pump(name=names[1], cooling=0.75, cooling_modes={"recirculation": large}),
+    )
+
+    assert _cooling_values(project) == pytest.approx(
+        {"kW": 13.0, "m3h": 1400.0, "coil_C": 8.0, "COP": 1 / (0.25 / 3.0 + 0.75 / 4.0)}
+    )
+
+
+def test_a_heat_pump_counts_only_in_the_cooling_modes_it_uses():
+    project = _project_of(
+        _heat_pump(name="Coil", cooling=0.5, cooling_modes={"recirculation": {"capacity": 5.0, "annual_COP": 3.0}}),
+        _heat_pump(name="Panels", cooling=0.3, cooling_modes={"panel": {"annual_COP": 5.0}}),
+        _heat_pump(
+            name="DOAS",
+            cooling=0.2,
+            cooling_modes={
+                "ventilation": {"capacity": 2.0, "annual_COP": 3.5},
+                "dehumidification": {"annual_COP": 1.2},
+            },
+        ),
+        _heat_pump(name="Off", cooling=0.0, cooling_modes={"recirculation": {"capacity": 99.0, "annual_COP": 9.0}}),
+    )
+
+    values = _cooling_values(project)
+    assert {k: values[k] for k in ("supply_kW", "supply_COP", "kW", "COP", "dry_COP", "panel_COP")} == {
+        "supply_kW": 2.0,
+        "supply_COP": 3.5,
+        "kW": 5.0,
+        "COP": 3.0,
+        "dry_COP": 1.2,
+        "panel_COP": 5.0,
+    }
+
+
+def test_two_heat_pumps_keep_their_total_capacity_through_a_wufi_round_trip(tmp_path):
+    """The WUFI import shares the system's total between its heat pumps, so writing it again gives the same total."""
+    modes = {"recirculation": {"capacity": 6.0, "flow_rate_m3_hr": 700.0}, "ventilation": {"capacity": 2.0}}
+    project = _project_of(*(_heat_pump(name=n, cooling=0.5, cooling_modes=modes) for n in "AB"))
+    project.variants[0].building.zones[0].volume_net = 100.0  # -- The import needs one for the airtightness
+    xml_file = tmp_path / "model.xml"
+    xml_file.write_text(generate_WUFI_XML_from_object(project))
+
+    wufi_model = WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(xml_file))
+    imported = convert_WUFI_XML_to_PHX_project(wufi_model)
+
+    recirculation = [d.params_cooling.recirculation for d in imported.variants[0].mech_collections[0].cooling_devices]
+    assert [(p.capacity, p.flow_rate_m3_hr) for p in recirculation] == [(6.0, 700.0)] * 2
+    for source in (project, imported):
+        (d,) = _cooling_distributions(source)
+        tags = ("MaxRecirculationAirCoolingPower", "RecirculationAirVolume", "MaxSupplyAirCoolingPower")
+        assert [float(d.findtext(t)) for t in tags] == [12.0, 1400.0, 4.0]
+
+
+# -----------------------------------------------------------------------------
 # -- 200 kW or more of cooling, split for WUFI-Passive (PHX#106, PHX#235)
 
 
@@ -434,7 +529,7 @@ def test_a_split_heat_pump_that_dehumidifies_gives_every_system_its_values():
 
 
 @pytest.mark.parametrize("cops", [(2.0, 4.0), (4.0, 2.0)])
-def test_the_split_averages_the_dehumidification_cops_once_in_either_order(cops):
+def test_the_split_combines_the_dehumidification_cops_once_in_either_order(cops):
     pumps = [
         _heat_pump(
             name=f"HP{i}",
@@ -446,8 +541,59 @@ def test_the_split_averages_the_dehumidification_cops_once_in_either_order(cops)
 
     project = _split(*pumps, _heat_pump(name="Dry", cooling=0.0, cooling_modes={"recirculation": {"capacity": 99.0}}))
     devices = project.variants[0].mech_collections[0].cooling_devices + project.variants[0].mech_collections[1].devices
-    assert [d.params_cooling.dehumidification.annual_COP for d in devices] == [3.0] * 3
-    assert [d.findtext("DehumdificationCOP") for d in _cooling_distributions(project)] == ["3.0", "3.0"]
+    assert [d.params_cooling.dehumidification.annual_COP for d in devices] == [pytest.approx(8 / 3)] * 3
+    written = [float(d.findtext("DehumdificationCOP")) for d in _cooling_distributions(project)]
+    assert written == [pytest.approx(8 / 3)] * 2  # -- 1 / (0.5 / 2 + 0.5 / 4)
+
+
+def test_several_heat_pumps_keep_their_total_capacity_and_airflow_through_the_split():
+    """Each WUFI system writes the sum of its heat pumps, so none may reach 200 kW and together they lose nothing."""
+    modes = {"recirculation": {"capacity": 100.0, "flow_rate_m3_hr": 1000.0}}
+    project = _split(*(_heat_pump(name=f"HP{i}", cooling=0.25, cooling_modes=modes) for i in range(4)))
+
+    distributions = _cooling_distributions(project)
+    capacities = [float(d.findtext("MaxRecirculationAirCoolingPower")) for d in distributions]
+    assert capacities == [pytest.approx(400 / 3)] * 3
+    assert sum(float(d.findtext("RecirculationAirVolume")) for d in distributions) == pytest.approx(4000.0)
+    assert sum(cooling for _, _, cooling in _uses(project)[0]) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("mode, tag", [("ventilation", "SupplyAirCoolinCOP"), ("panel", "DehumdificationCOP")])
+def test_the_split_keeps_the_cop_of_the_modes_it_does_not_split(mode, tag):
+    def pump(name: str, cooling: float, cop: float) -> PhHeatPumpSystem:
+        return _heat_pump(
+            name=name, cooling=cooling, cooling_modes={"recirculation": {"capacity": 150.0}, mode: {"annual_COP": cop}}
+        )
+
+    project = _split(pump("A", 0.25, 2.0), pump("B", 0.75, 4.0))
+
+    cops = [float(d.findtext(tag)) for d in _cooling_distributions(project) if d.find(tag) is not None]
+    assert cops == [pytest.approx(1 / (0.25 / 2.0 + 0.75 / 4.0))]
+
+
+def test_the_split_writes_one_dehumidification_cop_when_only_some_heat_pumps_dehumidify():
+    """METr is not split, so every WUFI system must show the COP METr has."""
+    recirculation = {"capacity": 150.0}
+    pumps = [
+        _heat_pump(
+            name="Both",
+            cooling=0.25,
+            cooling_modes={"recirculation": recirculation, "dehumidification": {"annual_COP": 2.0}},
+        ),
+        _heat_pump(name="Coil", cooling=0.5, cooling_modes={"recirculation": recirculation}),
+        _heat_pump(
+            name="Dryer",
+            cooling=0.25,
+            cooling_modes={"dehumidification": {"annual_COP": 4.0, "useful_heat_loss": True}},
+        ),
+    ]
+    metr = _metr_systems(_project_of(*pumps))[0]["distrib"]["dcopC"]
+
+    distributions = _cooling_distributions(_split(*pumps))
+    wufi = [float(d.findtext("DehumdificationCOP")) for d in distributions]
+    assert [d.findtext("UsefullDehumidificationHeatLoss") for d in distributions] == ["true", "true"]
+    assert metr == pytest.approx(8 / 3)
+    assert wufi == [pytest.approx(metr)] * 2
 
 
 def test_the_split_leaves_a_heat_pump_that_does_not_recirculate_as_it_is():

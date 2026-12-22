@@ -766,6 +766,7 @@ def build_phx_supportive_device(
 def build_phx_photovoltaic_device(_hbph_d: PhPhotovoltaicDevice) -> PhxDevicePhotovoltaic:
     """Build a new PhxPhotovoltaicDevice Device from a Honeybee-PH Photovoltaic Device."""
     d = PhxDevicePhotovoltaic()
+    d.identifier = _hbph_d.identifier
     d.display_name = _hbph_d.display_name
     d.params.photovoltaic_renewable_energy = _hbph_d.photovoltaic_renewable_energy
     d.params.onsite_utilization_factor = _hbph_d.utilization_factor
