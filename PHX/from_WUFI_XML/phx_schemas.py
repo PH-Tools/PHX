@@ -628,15 +628,15 @@ def _PhxDuctSegment(
     # -- new Line with the same length as the original duct.
     fake_duct_geometry = PhxLineSegment.from_length(_data.DuctLength or 0.0)
 
-    # -- Build the actual segment
+    # -- Build the actual segment. The WUFI schema gives the sizes in mm.
     new_segment = PhxDuctSegment(
         identifier=str(_data.IdentNr),
         display_name=_data.Name or "",
         geometry=fake_duct_geometry,
-        diameter_m=_data.DuctDiameter or 0.0,
-        height_m=_data.DuctShapeHeight or None,
-        width_m=_data.DuctShapeWidth or None,
-        insulation_thickness_m=_data.InsulationThickness or 0.0,
+        diameter_m=(_data.DuctDiameter or 0.0) / 1_000,
+        height_m=_data.DuctShapeHeight / 1_000 if _data.DuctShapeHeight else None,
+        width_m=_data.DuctShapeWidth / 1_000 if _data.DuctShapeWidth else None,
+        insulation_thickness_m=(_data.InsulationThickness or 0.0) / 1_000,
         insulation_conductivity_wmk=_data.ThermalConductivity or 0.0,
         insulation_reflective=_data.IsReflective,
     )
