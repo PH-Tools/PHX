@@ -10,14 +10,15 @@ devices (pumps), and renewable energy devices (PV) within a project.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from copy import copy
 from dataclasses import dataclass, field
 from functools import reduce
-from typing import ClassVar, Union
+from typing import ClassVar, TypeVar, Union
 
 from PHX.model import hvac
 from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingCalcMethod, PhxSupportiveDeviceType
+from PHX.model.hvac.cooling_params import PhxCoolingParams
 from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
 from PHX.model.hvac.heating import AnyPhxHeater
 from PHX.model.hvac.piping import PhxRecirculationParameters
@@ -29,6 +30,7 @@ from PHX.model.hvac.ventilation import (
     PhxExhaustVentilatorDryer,
     PhxExhaustVentilatorRangeHood,
     PhxExhaustVentilatorUserDefined,
+    average_unit_params,
 )
 from PHX.model.hvac.water import AnyWaterTank
 from PHX.model.identity import IdentityNamespaces, allocate_identity
@@ -83,6 +85,21 @@ class PhxZoneCoverage:
 
 
 AnyMechDevice = Union[AnyPhxVentilation, AnyPhxHeater, AnyPhxHeatPump, AnyWaterTank, AnyRenewableDevice]
+
+D = TypeVar("D", bound=hvac.PhxMechanicalDevice)
+
+
+def _key_by_identifier(_devices: Iterable[D]) -> dict[str, D]:
+    """Return merged devices keyed by identifier. Raises ValueError if two of them share one."""
+    keyed: dict[str, D] = {}
+    for device in _devices:
+        other = keyed.setdefault(device.identifier, device)
+        if other is not device:
+            raise ValueError(
+                f"Cannot merge devices: '{other.display_name}' and '{device.display_name}' are different types of "
+                f"device with the same identifier '{device.identifier}'. Give each its own identifier."
+            )
+    return keyed
 
 
 # ------------------------------------------------------------------------------
@@ -190,15 +207,12 @@ class PhxRenewableDeviceCollection:
         return merged_devices
 
     def merge_all_devices(self) -> None:
-        """Merge all the devices in the collection together by identifier."""
-        pv_devices = self.group_devices_by_identifier(self.pv_devices)
+        """Merge all the devices in the collection together by identifier.
 
-        # -- start fresh
-        self.clear_all_devices()
-
-        # -- Merge, and add back the merged devices
-        for device in self.merge_group_of_devices(pv_devices):
-            self.add_new_device(device.identifier, device)
+        If any of them cannot be merged this raises, and the collection keeps the devices it had.
+        """
+        merged = self.merge_group_of_devices(self.group_devices_by_identifier(self.pv_devices))
+        self._devices = _key_by_identifier(merged)
 
     def __iter__(self):
         """Get each device in the PhxRenewableDeviceCollection, one at a time."""
@@ -329,24 +343,20 @@ class PhxSupportiveDeviceCollection:
         return merged_devices
 
     def merge_all_devices(self) -> None:
-        """Merge all the devices in the collection together by identifier."""
-        heat_circulating_pumps = self.group_devices_by_identifier(self.heat_circulating_pumps)
-        dhw_circulating_pumps = self.group_devices_by_identifier(self.dhw_circulating_pumps)
-        dhw_storage_pumps = self.group_devices_by_identifier(self.dhw_storage_pumps)
-        others = self.group_devices_by_identifier(self.other_devices)
+        """Merge all the devices in the collection together by identifier.
 
-        # -- start fresh
-        self.clear_all_devices()
-
-        # -- Merge, and add back the merged devices
-        for device in self.merge_group_of_devices(heat_circulating_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(dhw_circulating_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(dhw_storage_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(others):
-            self.add_new_device(device.identifier, device)
+        If any of them cannot be merged, or two types of device share an identifier, this
+        raises and the collection keeps the devices it had.
+        """
+        merged: list[PhxSupportiveDevice] = []
+        for devices in (
+            self.heat_circulating_pumps,
+            self.dhw_circulating_pumps,
+            self.dhw_storage_pumps,
+            self.other_devices,
+        ):
+            merged += self.merge_group_of_devices(self.group_devices_by_identifier(devices))
+        self._devices = _key_by_identifier(merged)
 
     def __iter__(self):
         """Get each device in the PhxSupportiveDeviceCollection, one at a time."""
@@ -458,28 +468,44 @@ class PhxExhaustVentilatorCollection:
             return
         self._devices[_key] = _d
 
-    def merge_all_devices(self):
-        """Merge all the devices in the collection together by type."""
-        # -- Keep a copy of the devices the collection started with
-        kitchen_hood_devices = copy(self.kitchen_hood_devices)
-        dryer_devices = copy(self.dryer_devices)
-        user_determined_devices = copy(self.user_determined_devices)
+    @property
+    def export_devices(self) -> list[AnyPhxExhaustVent]:
+        """The devices as WUFI-Passive and METr need them: at most one range hood and one dryer.
 
-        # -- start fresh
-        self.clear_all_devices()
+        Each line of these two types accounts for the full annual use of the building's cooking or
+        dryers, so a second line counts it again (Phius 2024 1.4.4.10, Phius 2021 6.7.4). The one line
+        has the average flow of a unit. User-defined devices have their own runtime, so each keeps its line.
+        """
+        lines: dict[str | int, list[AnyPhxExhaustVent]] = defaultdict(list)
+        for i, device in enumerate(self.devices):
+            if isinstance(device, PhxExhaustVentilatorRangeHood):
+                lines["Kitchen Hoods"].append(device)
+            elif isinstance(device, PhxExhaustVentilatorDryer):
+                lines["Dryers"].append(device)
+            else:
+                lines[i].append(device)
 
-        # -- Add back the merged devices
-        if kitchen_hood_devices:
-            kitchen_hood = reduce(lambda d1, d2: d1 + d2, kitchen_hood_devices)
-            self.add_new_ventilator(kitchen_hood.identifier, kitchen_hood)
+        export_devices = []
+        for name, devices in lines.items():
+            device = devices[0]
+            if len(devices) > 1:
+                # -- A copy, not a new device: writing an export must not use up device ID numbers
+                device = copy(device)
+                device.params = average_unit_params(devices, device.params)
+                device.quantity = sum(d.quantity for d in devices)
+                device.display_name = f"{name} ({device.quantity})"
+            export_devices.append(device)
+        return export_devices
 
-        if dryer_devices:
-            dryer = reduce(lambda d1, d2: d1 + d2, dryer_devices)
-            self.add_new_ventilator(dryer.identifier, dryer)
+    def merge_all_devices(self) -> None:
+        """Merge all the devices in the collection together by type.
 
-        if user_determined_devices:
-            ud_devices = reduce(lambda d1, d2: d1 + d2, user_determined_devices)
-            self.add_new_ventilator(ud_devices.identifier, ud_devices)
+        If any of them cannot be merged, or two merged types share an identifier, this
+        raises and the collection keeps the devices it had.
+        """
+        by_type = (self.kitchen_hood_devices, self.dryer_devices, self.user_determined_devices)
+        merged = [reduce(lambda d1, d2: d1 + d2, devices) for devices in by_type if devices]
+        self._devices = _key_by_identifier(merged)
 
     def __iter__(self):
         """Get each device in the PhxExhaustVentilatorCollection, one at a time."""
@@ -529,7 +555,7 @@ class PhxMechanicalSystemCollection:
     _distribution_piping_trunks: dict[str, hvac.PhxPipeTrunk] = field(default_factory=dict)
     _distribution_piping_recirc: dict[str, hvac.PhxPipeElement] = field(default_factory=dict)
     _distribution_num_hw_tap_points: int = 1
-    _distribution_ducting: dict[str, hvac.PhxDuctElement] = field(default_factory=dict)
+    _distribution_ducting: dict[tuple[int, str], hvac.PhxDuctElement] = field(default_factory=dict)
 
     supportive_devices: PhxSupportiveDeviceCollection = field(default_factory=PhxSupportiveDeviceCollection)
     renewable_devices: PhxRenewableDeviceCollection = field(default_factory=PhxRenewableDeviceCollection)
@@ -591,6 +617,13 @@ class PhxMechanicalSystemCollection:
         """Returns a list of all the Cooling devices (heat pumps) in the collection."""
         return [d for d in self.heat_pump_devices if d.usage_profile.cooling]
 
+    @property
+    def combined_cooling_params(self) -> PhxCoolingParams:
+        """The cooling parameters of all the cooling devices together, as WUFI-Passive and METr store them."""
+        return PhxCoolingParams.combined(
+            (d.params_cooling, d.usage_profile.cooling_percent) for d in self.cooling_devices
+        )
+
     def device_in_collection(self, _device_key) -> bool:
         """Return True if the a Mech device with the matching key is already in the collection."""
         return _device_key in self._devices
@@ -639,8 +672,24 @@ class PhxMechanicalSystemCollection:
         Returns:
         --------
             * None
+
+        Raises:
+        -------
+            * ValueError: If a different device already uses the key. HVAC systems of every
+                category share this namespace, so one must never silently replace another.
         """
+        existing = self._devices.get(_key)
+        if existing is not None and existing is not _d:
+            raise ValueError(
+                f"Two mechanical devices share the key '{_key}': a {type(existing).__name__} "
+                f"('{existing.display_name}') and a {type(_d).__name__} ('{_d.display_name}'). Each "
+                "Honeybee-PH HVAC system needs its own identifier."
+            )
         self._devices[_key] = _d
+
+    def ventilator_id_nums_by_key(self) -> dict[str, int]:
+        """Return the ID-Number of each ventilation device, by the key of its source system."""
+        return {k: d.id_num for k, d in self._devices.items() if isinstance(d, hvac.PhxDeviceVentilator)}
 
     # -------------------------------------------------------------------------
     #  -- Distribution Piping
@@ -823,8 +872,22 @@ class PhxMechanicalSystemCollection:
     #  -- Distribution Ducting
 
     def add_vent_ducting(self, _d: hvac.PhxDuctElement) -> None:
-        """Add a ventilation duct element to the system."""
-        self._distribution_ducting[_d.identifier] = _d
+        """Add a ventilation duct element to the system.
+
+        A duct belongs to one ventilation unit, so it is keyed by the unit and its identifier:
+        two units may each own a copy of one source duct (a duct reused on two systems, or a
+        WUFI duct assigned to two units). Raises ValueError if a different duct already uses
+        the identifier on the same unit, rather than silently replacing it.
+        """
+        key = (_d.vent_unit_id, _d.identifier)
+        existing = self._distribution_ducting.get(key)
+        if existing is not None and existing is not _d:
+            raise ValueError(
+                f"Two ventilation ducts on ventilation unit {_d.vent_unit_id} share the identifier "
+                f"'{_d.identifier}' ('{existing.display_name}' and '{_d.display_name}'). Give each Duct "
+                "Element its own identifier."
+            )
+        self._distribution_ducting[key] = _d
 
     @property
     def vent_ducting(self) -> list[hvac.PhxDuctElement]:

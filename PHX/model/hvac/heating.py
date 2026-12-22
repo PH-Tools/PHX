@@ -227,7 +227,10 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
 
     @fuel.setter
     def fuel(self, _in):
-        self._fuel = PhxFuelType(_in)
+        try:
+            self._fuel = PhxFuelType[_in]
+        except KeyError:
+            self._fuel = PhxFuelType(_in)
 
 
 @dataclass

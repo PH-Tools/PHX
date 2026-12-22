@@ -2,22 +2,30 @@
 
 """Functions to create PHX-HVAC objects from Honeybee-Energy-PH HVAC"""
 
-from collections.abc import Callable
-from typing import TypeVar
+import logging
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from typing import Any, TypeVar
 
+from honeybee import room
 from honeybee_phhvac import _base, ducting, heat_pumps, heating, supportive_device, ventilation
+from honeybee_phhvac.properties.room import RoomPhHvacProperties
 from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice, PhRenewableEnergyDevice
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
 from PHX.model import hvac
-from PHX.model.enums.hvac import PhxSupportiveDeviceType, PhxVentDuctType
+from PHX.model.enums.hvac import PhxFuelType, PhxSupportiveDeviceType, PhxVentDuctType
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
-from PHX.model.hvac.heating import AnyPhxHeater
+from PHX.model.hvac.heating import AnyPhxHeater, AnyPhxHeaterBoiler
 from PHX.model.hvac.renewable_devices import AnyRenewableDevice, PhxDevicePhotovoltaic
 from PHX.model.hvac.ventilation import AnyPhxVentilation
 
+logger = logging.getLogger(__name__)
+
 T = TypeVar("T", bound=AnyPhxVentilation | AnyPhxHeater | AnyPhxHeatPump)
+
+# -- Fractions that make up a whole may add up to just over 1 (20 x 0.05)
+_COVERAGE_TOLERANCE = 1e-6
 
 
 def _transfer_attributes(_hbeph_obj: _base._PhHVACBase, _phx_obj: T) -> T:
@@ -69,12 +77,110 @@ def _default_ventilator_name(_hr: float, _mr: float) -> str:
     return f"Ventilator: {_hr*100 :0.0f}%-HR, {_mr*100 :0.0f}%-MR"
 
 
+def _mechanical_devices(_hb_room: room.Room) -> Iterator[tuple[str, Any]]:
+    """Yield (category, source object) for each HVAC object of the HB Room that PHX keys by identifier."""
+    ph_hvac = getattr(_hb_room.properties, "ph_hvac", None)
+    if ph_hvac is None:
+        return
+    if ph_hvac.ventilation_system:
+        yield "Ventilation System", ph_hvac.ventilation_system
+    for system in ph_hvac.heating_systems:
+        yield "Heating System", system
+    for system in ph_hvac.heat_pump_systems:
+        yield "Heat Pump System", system
+    if ph_hvac.hot_water_system:
+        for tank in ph_hvac.hot_water_system.tanks:
+            if tank:
+                yield "Hot Water Tank", tank
+        for heater in ph_hvac.hot_water_system.heaters:
+            if heater:
+                yield "Hot Water Heater", heater
+
+
+def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse HVAC objects of different categories that share an identifier.
+
+    PHX stores Ventilation Systems, Heating and Heat Pump Systems, and Hot Water tanks
+    and heaters in one device collection keyed by the source identifier, so one would
+    silently replace the other. Raise ValueError naming both objects and their HB Rooms.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms of one certified Variant.
+    """
+    first_use: dict[str, tuple[str, Any, room.Room]] = {}
+    for hb_room in _hb_rooms:
+        for category, device in _mechanical_devices(hb_room):
+            first = first_use.setdefault(device.identifier, (category, device, hb_room))
+            if first[0] != category:
+                raise ValueError(
+                    f"The {first[0]} '{first[1].display_name}' on HB Room '{first[2].display_name}' and the "
+                    f"{category} '{device.display_name}' on HB Room '{hb_room.display_name}' share the "
+                    f"identifier '{device.identifier}'. PHX keys every mechanical device by its identifier: "
+                    "give each its own."
+                )
+
+
+def _conditioning_uses(_hb_room: room.Room) -> Iterator[tuple[str, str, _base._PhHVACBase, Any]]:
+    """Yield (load, category, system, coverage) for each heating and cooling use of an HB Room's systems."""
+    ph_hvac = getattr(_hb_room.properties, "ph_hvac", None)
+    if ph_hvac is None:
+        return
+    for heater in sorted(ph_hvac.heating_systems):
+        yield "heating", "Heating System", heater, heater.percent_coverage
+    for heat_pump in sorted(ph_hvac.heat_pump_systems):
+        yield "heating", "Heat Pump System", heat_pump, heat_pump.percent_coverage
+        if hbph_heat_pump_has_cooling(heat_pump):
+            yield "cooling", "Heat Pump System", heat_pump, heat_pump.cooling_params.percent_coverage
+
+
+def check_conditioning_coverage(_hb_rooms: Sequence[room.Room]) -> None:
+    """Refuse a Heating or Heat Pump System whose coverage is not a fraction of the building's load (0 to 1).
+
+    Coverage is not an amount of energy, so a central heater or heat pump may serve two certified
+    Building Segments: each Variant applies the fraction to its own heating or cooling load.
+
+    Systems that together cover more than the whole load are reported with a warning, not refused:
+    every system covers 100% until told otherwise, so many working models would stop.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Sequence[room.Room]): The HB Rooms of one certified Variant.
+    """
+    uses: dict[str, dict[str, tuple[str, float]]] = {"heating": {}, "cooling": {}}
+    for hb_room in _hb_rooms:
+        for load, category, system, coverage in _conditioning_uses(hb_room):
+            is_number = isinstance(coverage, (int, float)) and not isinstance(coverage, bool)
+            if not is_number or not 0 <= coverage <= 1 + _COVERAGE_TOLERANCE:
+                raise ValueError(
+                    f"{category} '{system.display_name}' ({system.identifier}) on HB Room "
+                    f"'{hb_room.display_name}' covers {coverage!r} of the building's {load} load. "
+                    "Its coverage must be a fraction from 0 to 1 (0.6 for 60%)."
+                )
+            uses[load][system.identifier] = (system.display_name, coverage)
+
+    for load, systems in uses.items():
+        total = sum(coverage for _, coverage in systems.values())
+        if total > 1 + _COVERAGE_TOLERANCE:
+            logger.warning(
+                f"The systems serving Building Segment '{_hb_rooms[0].properties.ph.ph_bldg_segment.display_name}' "
+                f"cover {total * 100:.4g}% of its {load} load: "
+                + ", ".join(f"'{name}' {coverage * 100:.4g}%" for name, coverage in systems.values())
+                + ". Set each system's coverage so that together they cover 100% or less."
+            )
+
+
+def installed_exhaust_vent_devices(_ph_hvac: RoomPhHvacProperties) -> list[ventilation._ExhaustVentilatorBase]:
+    """Return an HB Room's Exhaust Ventilators in identifier order, without those of quantity 0 (they add no exhaust)."""
+    return [device for device in sorted(_ph_hvac.exhaust_vent_devices) if device.quantity >= 1]
+
+
 def validate_ventilation_system_source(_hbeph_vent_sys: ventilation.PhVentilationSystem) -> None:
     """Raise when a source mechanical ventilation system has no real unit."""
     if not _hbeph_vent_sys.ventilation_unit:
         raise ValueError(
-            "Cannot convert honeybee-ph ventilation system {!r}: ventilation_unit is required "
-            "for a mechanical system.".format(_hbeph_vent_sys.display_name)
+            f"Cannot convert honeybee-ph ventilation system {_hbeph_vent_sys.display_name!r}: ventilation_unit is required "
+            "for a mechanical system."
         )
 
 
@@ -168,11 +274,12 @@ def build_phx_duct(_hbph_duct: ducting.PhDuctElement, _vent_unit_id: int) -> hva
     return phx_duct
 
 
-def _set_exh_vent_quantity_and_flow(
+def _set_exh_vent_identity_quantity_and_flow(
     _phx_exhaust_vent: hvac.AnyPhxExhaustVent,
     _hbeph_exhaust_vent: ventilation._ExhaustVentilatorBase,
 ) -> None:
-    """Copy the HBPH device count and the flow rate of one unit onto the PHX device."""
+    """Copy the HBPH device's identifier, count and the flow rate of one unit onto the PHX device."""
+    _phx_exhaust_vent.identifier = _hbeph_exhaust_vent.identifier
     _phx_exhaust_vent.quantity = _hbeph_exhaust_vent.quantity
     _phx_exhaust_vent.params.exhaust_flow_rate_m3h = _hbeph_exhaust_vent.exhaust_flow_rate_m3s * 60 * 60
 
@@ -193,7 +300,7 @@ def build_phx_exh_vent_dryer(
 
     obj = hvac.PhxExhaustVentilatorDryer()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    _set_exh_vent_identity_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
@@ -214,7 +321,7 @@ def build_phx_exh_vent_kitchen_vent(
 
     obj = hvac.PhxExhaustVentilatorRangeHood()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    _set_exh_vent_identity_quantity_and_flow(obj, _hbeph_exhaust_vent)
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
     return obj
 
@@ -235,7 +342,7 @@ def build_phx_exh_vent_use_defined(
 
     obj = hvac.PhxExhaustVentilatorUserDefined()
     obj.display_name = _hbeph_exhaust_vent.display_name
-    _set_exh_vent_quantity_and_flow(obj, _hbeph_exhaust_vent)
+    _set_exh_vent_identity_quantity_and_flow(obj, _hbeph_exhaust_vent)
     # -- A user-defined record's runtime is explicit, so its flow is the total of all its units.
     obj.params.exhaust_flow_rate_m3h = obj.params.exhaust_flow_rate_m3h * _hbeph_exhaust_vent.quantity
     obj.params.annual_runtime_minutes = _hbeph_exhaust_vent.annual_runtime_minutes
@@ -283,12 +390,25 @@ def build_phx_heating_electric(
     return phx_obj
 
 
+def _check_boiler_fuel(
+    _hbeph_heater: heating.PhHeatingSystem, _phx_boiler: AnyPhxHeaterBoiler, *_allowed: PhxFuelType
+) -> None:
+    """Refuse a fuel the boiler type does not burn: the WUFI writer picks a boiler's parameters by its fuel."""
+    if _phx_boiler.params.fuel not in _allowed:
+        raise ValueError(
+            f"Heating System '{_hbeph_heater.display_name}' ({_hbeph_heater.identifier}) is a "
+            f"{_hbeph_heater.heating_type} burning {_phx_boiler.params.fuel.name}. Its fuel must be "
+            f"{' or '.join(fuel.name for fuel in _allowed)}."
+        )
+
+
 def build_phx_heating_fossil_boiler(
     _hbeph_heater: heating.PhHeatingSystem,
 ) -> hvac.PhxHeaterBoilerFossil:
     """Return a new PHX fossil boiler heater from an HBPH heating system."""
     phx_obj = hvac.PhxHeaterBoilerFossil()
     phx_obj = _transfer_attributes(_hbeph_heater, phx_obj)
+    _check_boiler_fuel(_hbeph_heater, phx_obj, PhxFuelType.NATURAL_GAS, PhxFuelType.OIL)
     phx_obj.usage_profile.space_heating_percent = _hbeph_heater.percent_coverage
     return phx_obj
 
@@ -299,6 +419,7 @@ def build_phx_heating_wood_boiler(
     """Return a new PHX wood boiler heater from an HBPH heating system."""
     phx_obj = hvac.PhxHeaterBoilerWood()
     phx_obj = _transfer_attributes(_hbeph_heater, phx_obj)
+    _check_boiler_fuel(_hbeph_heater, phx_obj, PhxFuelType.WOOD_LOG, PhxFuelType.WOOD_PELLET)
     phx_obj.usage_profile.space_heating_percent = _hbeph_heater.percent_coverage
     return phx_obj
 
@@ -536,6 +657,7 @@ def build_phx_supportive_device(
 def build_phx_photovoltaic_device(_hbph_d: PhPhotovoltaicDevice) -> PhxDevicePhotovoltaic:
     """Build a new PhxPhotovoltaicDevice Device from a Honeybee-PH Photovoltaic Device."""
     d = PhxDevicePhotovoltaic()
+    d.identifier = _hbph_d.identifier
     d.display_name = _hbph_d.display_name
     d.params.photovoltaic_renewable_energy = _hbph_d.photovoltaic_renewable_energy
     d.params.onsite_utilization_factor = _hbph_d.utilization_factor

@@ -166,7 +166,9 @@ def test_both_certified_or_legacy_default_export_zone_1_and_exclude_from_envelop
     cert_a: bool | None, cert_b: bool | None
 ) -> None:
     hb_model = _two_segment_model(cert_a, cert_b)
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     assert len(phx_proj.variants) == 2
     assert [v.id_num for v in phx_proj.variants] == [1, 2]
 
@@ -242,7 +244,9 @@ def test_non_certified_segment_omitted_as_variant_with_surface_minus_3_and_shadi
     expected_shade: str,
 ) -> None:
     hb_model = _two_segment_model(cert_a, cert_b)
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
 
     assert len(phx_proj.variants) == 1
     variant = phx_proj.variants[0]
@@ -297,7 +301,7 @@ def test_serialized_legacy_hbjson_without_is_certified_defaults_to_certified(leg
     from PHX.from_HBJSON import read_HBJSON_file
 
     hb_dict = _two_segment_model(True, True).to_dict()
-    bldg_segments = hb_dict["properties"]["ph"]["bldg_segments"]
+    bldg_segments = hb_dict["properties"]["ph"]["building_segments"]
     assert len(bldg_segments) == 2
     for seg_dict in bldg_segments:
         if legacy_mode == "missing":
@@ -341,7 +345,9 @@ def test_interspersed_non_certified_segments_keep_sequential_variant_ids_and_sha
     )
 
     hb_model = model.Model("FourSegModel", rooms=[rm_retail_w, rm_tower_a, rm_retail_e, rm_tower_b])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
 
     assert [v.name for v in phx_proj.variants] == ["TowerA", "TowerB"]
     assert [v.id_num for v in phx_proj.variants] == [1, 2]
@@ -593,7 +599,7 @@ def test_conflicting_is_certified_flags_on_same_segment_raise(flag_1: bool | Non
     rm_1 = _box_room("RoomA1", 0, 2, 0, 4, 0, 3, seg_a1, const)
     rm_2 = _box_room("RoomA2", 2, 4, 0, 4, 0, 3, seg_a2, const)
     hb_model = model.Model("ConflictModel", rooms=[rm_1, rm_2])
-    with pytest.raises(ValueError, match="Conflicting is_certified flags"):
+    with pytest.raises(ValueError, match="Two different Building Segments share the identifier 'SegA'"):
         create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
 
 
