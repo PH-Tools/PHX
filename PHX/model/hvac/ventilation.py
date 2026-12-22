@@ -248,11 +248,17 @@ class PhxExhaustVentilatorParams(_base.PhxMechanicalDeviceParams):
         """Return the flow-weighted annual runtime minutes.
 
         ie: Device A (50 mins @ 450 m3/h) + Device B (40 mins @ 200 m3/h) -> 47 mins
+
+        When the combined flow is 0 there are no flow weights to average with, so the
+        unweighted mean of the two runtimes is returned. This keeps zero-flow records
+        mergeable instead of dividing by zero.
         """
         weighted_flow_a = self.annual_runtime_minutes * self.exhaust_flow_rate_m3h
         weighted_flow_b = other.annual_runtime_minutes * other.exhaust_flow_rate_m3h
         total_weighted_flow = weighted_flow_a + weighted_flow_b
         total_flow = self.exhaust_flow_rate_m3h + other.exhaust_flow_rate_m3h
+        if total_flow == 0:
+            return (self.annual_runtime_minutes + other.annual_runtime_minutes) / 2
         weighted_minutes = total_weighted_flow / total_flow
         return weighted_minutes
 
@@ -288,7 +294,7 @@ class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
       `params.annual_runtime_minutes` of each unit.
 
     A merged record sums flow and quantity, and its runtime is the flow-weighted
-    average of the records merged.
+    average of the records merged (or the unweighted mean when the combined flow is 0).
 
     Note that the _count and id_num are implemented here to allow each unique
     type of device to increment the count at the base-class level without affecting
