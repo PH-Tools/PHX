@@ -41,7 +41,10 @@ def _items_counted_in_full(_hb_rooms: Sequence[room.Room]) -> Iterator[tuple[str
         if system := ph_hvac.hot_water_system:
             tanks = [tank for tank in system.tanks if tank]
             for part in [*tanks, *system.distribution_piping, *system.recirc_piping]:
-                yield "Hot Water Systems (tanks and pipes)", system, part.identifier
+                yield "Hot Water Systems", system, part.identifier
+            # -- Tap points and a pipe length may also be typed in, with nothing drawn
+            if system.number_tap_points or getattr(system.piping_method, "length_m", None) is not None:
+                yield "Hot Water Systems", system, system.identifier
         for kind, devices in (
             ("Renewable Energy Devices", sorted(ph_hvac.renewable_devices)),
             ("Supportive Devices", sorted(ph_hvac.supportive_devices)),

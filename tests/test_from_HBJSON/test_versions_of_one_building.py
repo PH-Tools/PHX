@@ -19,8 +19,10 @@ from honeybee.room import Room
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
+from honeybee_phhvac.hot_water_piping_method import PhHwPipingMethodIndividualPipes
+from honeybee_phhvac.hot_water_system import PhHotWaterSystem
 from honeybee_phhvac.properties.room import RoomPhHvacProperties
-from ladybug_geometry.geometry3d import Vector3D
+from ladybug_geometry.geometry3d import Point3D, Vector3D
 
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.project import PhxProject
@@ -203,7 +205,7 @@ def test_one_warning_names_what_several_cases_count(caplog):
         "that has them: Thermal Bridges 'R1', 'R2'; Foundations 'Slab'; "
         "Ventilation Systems (ducts) 'ERV-1', 'ERV-2', 'ERV-1 Best'; "
         "Renewable Energy Devices 'P1', 'P2'; Supportive Devices 'Controls', 'Pump'; Exhaust Ventilators 'Dryer'; "
-        "Hot Water Systems (tanks and pipes) 'DHW'. This is right for alternative versions of one building. If the segments are parts "
+        "Hot Water Systems 'DHW'. This is right for alternative versions of one building. If the segments are parts "
         "of one building, assign each item to the HB Rooms of one segment only."
     )
 
@@ -242,7 +244,25 @@ def test_an_edited_copy_of_a_system_is_named_with_the_system_it_came_from(caplog
 
     (warning,) = _sharing_warnings(caplog)
     names = [("'DHW'", "'DHW edited'")[i] for i in order]
-    assert f"Hot Water Systems (tanks and pipes) {', '.join(names)}. This is" in warning
+    assert f"Hot Water Systems {', '.join(names)}. This is" in warning
+
+
+@pytest.mark.parametrize("typed", [{"number_tap_points": 4}, {"piping_method": PhHwPipingMethodIndividualPipes(12.0)}])
+def test_typed_taps_and_pipe_lengths_are_named_and_an_empty_system_is_not(caplog, typed):
+    rooms = [Room.from_box(name, 4, 4, 3, origin=Point3D(10 * i, 0, 0)) for i, name in enumerate("AB")]
+    system = PhHotWaterSystem()
+    for room in rooms:
+        room.properties.ph_hvac.set_hot_water_system(system.as_read_only())
+    convert_hb_model_to_PhxProject(Model("empty", rooms))
+    assert _sharing_warnings(caplog) == []
+
+    system = system.duplicate()
+    for name, value in typed.items():
+        setattr(system, name, value)
+    for room in rooms:
+        room.properties.ph_hvac.set_hot_water_system(system.as_read_only())
+    convert_hb_model_to_PhxProject(Model("typed", rooms))
+    assert len(_sharing_warnings(caplog)) == 1
 
 
 def test_no_warning_for_one_case_or_for_a_share_of_the_load(caplog):

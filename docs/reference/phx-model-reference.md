@@ -287,7 +287,7 @@ them counts twice. PHX cannot tell which, so assigning items to the right HB
 Rooms is up to the user. One warning per conversion
 (`_items_in_several_variants.warn_of_items_in_several_variants`) names the
 Thermal Bridges, Foundations, Ventilation Systems (for their ducts), Hot Water
-Systems (for their tanks and pipes), Renewable Energy Devices, Supportive Devices and Exhaust Ventilators which several
+Systems (for their tanks, pipes and tap points), Renewable Energy Devices, Supportive Devices and Exhaust Ventilators which several
 Variants count. Heating and Heat Pump Systems are not named, since each Variant
 applies their coverage to its own load, nor is a Ventilation System without ducts,
 which serves each Variant's own Spaces. HB Rooms outside certification are not
