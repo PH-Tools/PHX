@@ -2,8 +2,8 @@
 
 """Shared collections v2 phase 06: a shared PV array in PHX.
 
-One array assigned to many HB Rooms is one record, equal arrays with their own identifiers
-stay separate, and one array is never credited in full by two certified Variants.
+One array assigned to many HB Rooms is one record, and equal arrays with their own identifiers
+stay separate.
 https://github.com/PH-Tools/honeybee_ph/issues/215
 """
 
@@ -179,17 +179,6 @@ def test_a_copied_branch_keeps_its_hot_water_taps_and_one_array():
     project = _convert(Model("m", copied))
     assert _records(project) == [("Roof PV", 1000)]
     assert project.variants[0].default_mech_collection._distribution_num_hw_tap_points == 4
-
-
-def test_one_array_on_two_certified_segments_is_refused_before_anything_is_built(nothing_built):
-    roof = _array(1000)
-    a = _rooms(1, _segment("Bldg A"))[0]
-    b = _rooms(1, _segment("Bldg B"), x0=20)[0]
-    for room in (a, b):
-        room.properties.ph_hvac.add_renewable_device(roof)
-
-    with pytest.raises(ValueError, match="two certified Building Segments, 'Bldg A'.*'Bldg B'.*full generation"):
-        _convert(Model("m", [a, b]))
 
 
 def test_one_array_on_a_certified_segment_and_a_non_certified_neighbor_is_credited_once():

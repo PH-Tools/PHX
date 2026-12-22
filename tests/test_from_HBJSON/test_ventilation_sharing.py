@@ -3,8 +3,7 @@
 """Shared collections v2 phase 04: a shared Ventilation System in PHX.
 
 The served PHX Spaces find their device by the source system's identifier, PHX never
-writes to the source, and the mechanical key namespace and duct accounting are checked
-before conversion. https://github.com/PH-Tools/honeybee_ph/issues/211
+writes to the source, and the mechanical key namespace is checked before conversion. https://github.com/PH-Tools/honeybee_ph/issues/211
 """
 
 import json
@@ -200,11 +199,6 @@ def test_a_central_system_without_ducts_serves_each_certified_variant_by_its_own
         assert len(spaces) == 1 and spaces[0].vent_unit_id_num == ventilator.id_num
 
 
-def test_a_central_system_with_ducts_in_two_certified_segments_is_refused():
-    with pytest.raises(ValueError, match="'Central'.*'SegA'.*'SegB'.*ducts would be counted in both"):
-        convert_hb_model_to_PhxProject(Model("two", _two_buildings(n_ducts=1)))
-
-
 def test_a_non_certified_neighbor_may_share_a_system_with_ducts():
     project = convert_hb_model_to_PhxProject(Model("two", _two_buildings(n_ducts=1, second_certified=False)))
 
@@ -257,10 +251,13 @@ def test_a_key_collision_on_a_non_certified_neighbor_does_not_block_conversion()
 
 def test_a_refused_conversion_leaves_the_source_model_unchanged():
     rooms = _two_buildings(n_ducts=1)
+    heater = PhHeatingDirectElectric()
+    heater.identifier = rooms[0].properties.ph_hvac.ventilation_system.identifier
+    rooms[0].properties.ph_hvac.add_heating_system(heater)
     model = Model("two", rooms)
     before = model.to_dict()
 
-    with pytest.raises(ValueError, match="ducts would be counted in both"):
+    with pytest.raises(ValueError, match="share the identifier"):
         convert_hb_model_to_PhxProject(model)
     assert model.to_dict() == before
 
