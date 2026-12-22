@@ -1,10 +1,7 @@
-"""v1 failures that shared collections v2 must fix, recorded before any change.
+"""v1 failures that shared collections v2 fixed, first recorded before any change.
 
-Each test raises ``KnownV1Failure`` only when it observes the exact v1 defect,
-then asserts the intended v2 behavior. The marker ``xfail(strict=True,
-raises=KnownV1Failure)`` names the phase that owns the fix. Any other failure
-fails the run, and when the phase lands the test passes, strict xfail fails
-the run, and the phase removes the marker.
+Each was a strict xfail until its fix landed: the shared Hot Water System in phase 05
+(HB #213), and the three PHX defects (#266, #267, #259) before the 2.0 release.
 
 Umbrella: https://github.com/PH-Tools/honeybee_ph/issues/199
 """
@@ -21,7 +18,7 @@ from ladybug_geometry.geometry3d.pointvector import Point3D
 
 from PHX.conversion import from_honeybee
 from PHX.from_HBJSON.create_variant import add_renewable_devices_from_hb_room
-from PHX.model.enums.hvac import PhxSupportiveDeviceType
+from PHX.model.enums.hvac import PhxExhaustVentType, PhxSupportiveDeviceType
 from PHX.model.hvac.collection import (
     PhxExhaustVentilatorCollection,
     PhxRenewableDeviceCollection,
@@ -30,10 +27,6 @@ from PHX.model.hvac.collection import (
 from PHX.model.hvac.renewable_devices import PhxDevicePhotovoltaic
 from PHX.model.hvac.supportive_devices import PhxSupportiveDevice
 from PHX.model.hvac.ventilation import PhxExhaustVentilatorDryer, PhxExhaustVentilatorRangeHood
-
-
-class KnownV1Failure(Exception):
-    """The test observed the documented v1 defect, and nothing else."""
 
 
 def _two_rooms_one_segment() -> list[Room]:
@@ -47,7 +40,6 @@ def _from_file(model: Model) -> Model:
     return Model.from_dict(json.loads(json.dumps(model.to_dict())))
 
 
-# -- Phase 05 fixed this (HB #213): no longer a known v1 failure.
 def test_shared_hot_water_tap_points_survive_model_duplicate():
     system = PhHotWaterSystem()
     system.number_tap_points = 4
@@ -60,21 +52,10 @@ def test_shared_hot_water_tap_points_survive_model_duplicate():
         from_honeybee(_from_file(source)).variants[0].default_mech_collection._distribution_num_hw_tap_points
         for source in (model, model.duplicate())
     ]
-    if taps == [4, 8]:
-        raise KnownV1Failure("The duplicate counts the shared system once per HB Room.")
 
     assert taps == [4, 4]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason=(
-        "v1: the PHX PV device drops its source ID, so a repeated import doubles it (PHX #266). "
-        "PHX #266 is fixed in its own work, outside this refactor; phase 06 left that path unchanged "
-        "(a single conversion is one record: test_renewable_sharing.py)."
-    ),
-)
 def test_shared_pv_array_keeps_source_identity_and_repeated_import_is_idempotent():
     array = PhPhotovoltaicDevice()
     array.photovoltaic_renewable_energy = 1000
@@ -88,8 +69,6 @@ def test_shared_pv_array_keeps_source_identity_and_repeated_import_is_idempotent
     devices = variant.default_mech_collection.renewable_devices.devices
     ids = [d.identifier for d in devices]
     energy = sum(d.params.photovoltaic_renewable_energy for d in devices)
-    if array.identifier not in ids and len(devices) == 2 and energy == 2000:
-        raise KnownV1Failure("The array lost its source ID and the second import added it again.")
 
     assert ids == [array.identifier]
     assert energy == 1000
@@ -110,16 +89,8 @@ def _phx_supportive(identifier: str, device_type: PhxSupportiveDeviceType, ihg_u
 
 
 @pytest.mark.parametrize("pump_first", [True, False])
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason=(
-        "v1: merging overwrites one device type with another under the same identifier (PHX #267, fixed in its own "
-        "work, outside this refactor). An HB Model never reaches it: two different devices under one identifier are "
-        "refused before conversion (test_supportive_sharing.py)."
-    ),
-)
-def test_merging_two_device_types_under_one_identifier_refuses_or_keeps_both(pump_first):
+def test_merging_two_device_types_under_one_identifier_is_refused_and_keeps_both(pump_first):
+    """An HB Model never reaches this: the conflict is refused before conversion (test_supportive_sharing.py)."""
     pump = _phx_supportive("shared", PhxSupportiveDeviceType.HEAT_CIRCULATING_PUMP)
     other = _phx_supportive("shared", PhxSupportiveDeviceType.OTHER)
     collection = PhxSupportiveDeviceCollection()
@@ -127,36 +98,23 @@ def test_merging_two_device_types_under_one_identifier_refuses_or_keeps_both(pum
         collection.add_new_device(device.device_type.name, device)
     before = _snapshot(collection)
 
-    try:
+    with pytest.raises(ValueError, match="different types of device with the same identifier 'shared'"):
         collection.merge_all_devices()
-    except ValueError:
-        assert _snapshot(collection) == before
-        return
-    if [d.device_type for d in collection.devices] == [PhxSupportiveDeviceType.OTHER]:
-        raise KnownV1Failure("The pump was replaced by the other device that shares its identifier.")
 
-    assert len(collection.devices) == 2
+    assert _snapshot(collection) == before
 
 
-def _phx_exhaust(device_class: type, identifier: str, flow_m3h: float = 100.0):
+def _phx_exhaust(device_class: type, identifier: str):
     device = device_class()
     device.identifier = identifier
-    device.params.exhaust_flow_rate_m3h = flow_m3h
+    device.params.exhaust_flow_rate_m3h = 100.0
     device.params.annual_runtime_minutes = 60.0
     return device
 
 
 @pytest.mark.parametrize("hood_first", [True, False])
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason=(
-        "v1: merging overwrites a range hood with a dryer under the same identifier (PHX #267, fixed in its own work, "
-        "outside this refactor). An HB Model never reaches it: two different devices under one identifier are refused "
-        "before conversion (test_exhaust_sharing.py)."
-    ),
-)
-def test_merging_a_hood_and_a_dryer_under_one_identifier_refuses_or_keeps_both(hood_first):
+def test_merging_a_hood_and_a_dryer_under_one_identifier_is_refused_and_keeps_both(hood_first):
+    """An HB Model never reaches this: the conflict is refused before conversion (test_exhaust_sharing.py)."""
     hood = _phx_exhaust(PhxExhaustVentilatorRangeHood, "shared")
     dryer = _phx_exhaust(PhxExhaustVentilatorDryer, "shared")
     collection = PhxExhaustVentilatorCollection()
@@ -164,15 +122,10 @@ def test_merging_a_hood_and_a_dryer_under_one_identifier_refuses_or_keeps_both(h
         collection.add_new_ventilator(type(device).__name__, device)
     before = _snapshot(collection)
 
-    try:
+    with pytest.raises(ValueError, match="different types of device with the same identifier 'shared'"):
         collection.merge_all_devices()
-    except ValueError:
-        assert _snapshot(collection) == before
-        return
-    if [type(d) for d in collection.devices] == [PhxExhaustVentilatorDryer]:
-        raise KnownV1Failure("The hood was replaced by the dryer that shares its identifier.")
 
-    assert len(collection.devices) == 2
+    assert _snapshot(collection) == before
 
 
 def _supportive_with_a_group_that_cannot_merge() -> PhxSupportiveDeviceCollection:
@@ -198,33 +151,27 @@ def _exhaust_with_a_group_that_cannot_merge() -> PhxExhaustVentilatorCollection:
     collection = PhxExhaustVentilatorCollection()
     for key in ("hood-a", "hood-b"):  # -- This group merges
         collection.add_new_ventilator(key, _phx_exhaust(PhxExhaustVentilatorRangeHood, "hood"))
-    for key in ("dryer-a", "dryer-b"):  # -- This one cannot: no flow to weight the runtimes by
-        collection.add_new_ventilator(key, _phx_exhaust(PhxExhaustVentilatorDryer, "dryer", 0.0))
+    for key in ("dryer-a", "dryer-b"):
+        collection.add_new_ventilator(key, _phx_exhaust(PhxExhaustVentilatorDryer, "dryer"))
+    # -- This one cannot: the second dryer's params say it is a hood
+    collection.devices[-1].params.exhaust_type = PhxExhaustVentType.KITCHEN_HOOD
     return collection
 
 
 @pytest.mark.parametrize(
-    "build, error_type, error, left_over",
+    "build, error_type, error",
     [
-        # -- v1 merges the pumps, puts them back, then fails on the fans
-        (_supportive_with_a_group_that_cannot_merge, ValueError, "different ihg_usage_profile", [("pump", 2)]),
-        (_renewable_with_a_group_that_cannot_merge, ValueError, "different location_type", []),
-        (_exhaust_with_a_group_that_cannot_merge, ZeroDivisionError, "division by zero", [("hood", 2)]),
+        (_supportive_with_a_group_that_cannot_merge, ValueError, "different ihg_usage_profile"),
+        (_renewable_with_a_group_that_cannot_merge, ValueError, "different location_type"),
+        (_exhaust_with_a_group_that_cannot_merge, Exception, "Cannot combine PHX Exhaust Ventilation Device"),
     ],
     ids=["supportive", "renewable", "exhaust"],
 )
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason="v1: a merge that fails loses the devices it started with (PHX #259, fixed in its own work).",
-)
-def test_a_merge_that_fails_keeps_every_device(build, error_type, error, left_over):
+def test_a_merge_that_fails_keeps_every_device(build, error_type, error):
     collection = build()
     before = _snapshot(collection)
 
     with pytest.raises(error_type, match=error):
         collection.merge_all_devices()
-    if [(d.identifier, d.quantity) for d in collection.devices] == left_over:
-        raise KnownV1Failure("The collection was cleared before the merge failed.")
 
     assert _snapshot(collection) == before

@@ -95,12 +95,15 @@ def test_cooling_capacity_fix_540KW_makes_3_systems() -> None:
 def test_cooling_capacity_fix_300KW_with_2_mech_systems() -> None:
     phx_project = split_cooling_into_multiple_systems(_standalone_project(150.0, 150.0))
 
-    # -- 2 existing devices + 1 new system, and the 300 KW is spread over all three
+    # -- 1 existing system + 1 new one, 150 KW each. The two existing devices share their system's part.
     assert len(phx_project.variants[0].mech_collections) == 2
     assert len(phx_project.variants[0].mech_collections[0].heat_pump_devices) == 2
     assert len(phx_project.variants[0].mech_collections[1].heat_pump_devices) == 1
-    for device in _cooling_devices(phx_project.variants[0]):
-        assert device.params_cooling.recirculation.capacity == 100.0
+    assert [d.params_cooling.recirculation.capacity for d in _cooling_devices(phx_project.variants[0])] == [
+        75.0,
+        75.0,
+        150.0,
+    ]
 
 
 # -----------------------------------------------------------------------------
@@ -155,14 +158,14 @@ def test_split_conserves_total_cooling_capacity(capacities: tuple[float, ...]) -
 
 
 @pytest.mark.parametrize("capacities", _SPLIT_CASES)
-def test_split_leaves_every_device_below_the_wufi_limit(capacities: tuple[float, ...]) -> None:
+def test_split_leaves_every_system_below_the_wufi_limit(capacities: tuple[float, ...]) -> None:
     """The whole point of the split: WUFI-Passive v3.x rejects a system over 200 KW."""
     phx_project = _standalone_project(*capacities)
 
     split_cooling_into_multiple_systems(phx_project)
 
-    for device in _cooling_devices(phx_project.variants[0]):
-        assert device.params_cooling.recirculation.capacity <= 200.0
+    for collection in phx_project.variants[0].mech_collections:
+        assert collection.combined_cooling_params.recirculation.capacity <= 200.0
 
 
 @pytest.mark.parametrize("capacities", _SPLIT_CASES)

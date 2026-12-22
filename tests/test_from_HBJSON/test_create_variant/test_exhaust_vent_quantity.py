@@ -101,6 +101,21 @@ def test_mixed_quantity_user_defined_total_exhaust_volume(merge, tmp_path):
     assert sorted(metr) == expected
 
 
+@pytest.mark.parametrize("device_class, type_code", [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2)])
+def test_merged_hoods_or_dryers_write_the_average_flow_of_one_unit(device_class, type_code, tmp_path):
+    """One line per built-in type, at the average flow of a unit (Phius 2024 1.4.4.10, Phius 2021 6.7.4; PHX#224)."""
+    devices = [
+        _exhaust_device(device_class, "a", 3, flow_m3h=100.0, runtime_minutes=60.0),
+        _exhaust_device(device_class, "b", 1, flow_m3h=200.0, runtime_minutes=60.0),
+    ]
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge=True)
+
+    phx_devices, wufi, metr = _exhaust_outputs(project)
+
+    assert [d.quantity for d in phx_devices] == [4]
+    assert wufi == metr == [(type_code, 125.0, 60.0)]
+
+
 @pytest.mark.parametrize("merge", [False, True])
 @pytest.mark.parametrize("device_class", [ExhaustVentKitchenHood, ExhaustVentDryer, ExhaustVentUserDefined])
 def test_zero_quantity_exhaust_devices_are_left_out(device_class, merge, tmp_path):

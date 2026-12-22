@@ -10,14 +10,15 @@ devices (pumps), and renewable energy devices (PV) within a project.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from copy import copy
 from dataclasses import dataclass, field
 from functools import reduce
-from typing import ClassVar, Union
+from typing import ClassVar, TypeVar, Union
 
 from PHX.model import hvac
 from PHX.model.enums.hvac import DeviceType, PhxHotWaterPipingCalcMethod, PhxSupportiveDeviceType
+from PHX.model.hvac.cooling_params import PhxCoolingParams
 from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
 from PHX.model.hvac.heating import AnyPhxHeater
 from PHX.model.hvac.piping import PhxRecirculationParameters
@@ -83,6 +84,21 @@ class PhxZoneCoverage:
 
 
 AnyMechDevice = Union[AnyPhxVentilation, AnyPhxHeater, AnyPhxHeatPump, AnyWaterTank, AnyRenewableDevice]
+
+D = TypeVar("D", bound=hvac.PhxMechanicalDevice)
+
+
+def _key_by_identifier(_devices: Iterable[D]) -> dict[str, D]:
+    """Return merged devices keyed by identifier. Raises ValueError if two of them share one."""
+    keyed: dict[str, D] = {}
+    for device in _devices:
+        other = keyed.setdefault(device.identifier, device)
+        if other is not device:
+            raise ValueError(
+                f"Cannot merge devices: '{other.display_name}' and '{device.display_name}' are different types of "
+                f"device with the same identifier '{device.identifier}'. Give each its own identifier."
+            )
+    return keyed
 
 
 # ------------------------------------------------------------------------------
@@ -190,15 +206,12 @@ class PhxRenewableDeviceCollection:
         return merged_devices
 
     def merge_all_devices(self) -> None:
-        """Merge all the devices in the collection together by identifier."""
-        pv_devices = self.group_devices_by_identifier(self.pv_devices)
+        """Merge all the devices in the collection together by identifier.
 
-        # -- start fresh
-        self.clear_all_devices()
-
-        # -- Merge, and add back the merged devices
-        for device in self.merge_group_of_devices(pv_devices):
-            self.add_new_device(device.identifier, device)
+        If any of them cannot be merged this raises, and the collection keeps the devices it had.
+        """
+        merged = self.merge_group_of_devices(self.group_devices_by_identifier(self.pv_devices))
+        self._devices = _key_by_identifier(merged)
 
     def __iter__(self):
         """Get each device in the PhxRenewableDeviceCollection, one at a time."""
@@ -329,24 +342,20 @@ class PhxSupportiveDeviceCollection:
         return merged_devices
 
     def merge_all_devices(self) -> None:
-        """Merge all the devices in the collection together by identifier."""
-        heat_circulating_pumps = self.group_devices_by_identifier(self.heat_circulating_pumps)
-        dhw_circulating_pumps = self.group_devices_by_identifier(self.dhw_circulating_pumps)
-        dhw_storage_pumps = self.group_devices_by_identifier(self.dhw_storage_pumps)
-        others = self.group_devices_by_identifier(self.other_devices)
+        """Merge all the devices in the collection together by identifier.
 
-        # -- start fresh
-        self.clear_all_devices()
-
-        # -- Merge, and add back the merged devices
-        for device in self.merge_group_of_devices(heat_circulating_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(dhw_circulating_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(dhw_storage_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(others):
-            self.add_new_device(device.identifier, device)
+        If any of them cannot be merged, or two types of device share an identifier, this
+        raises and the collection keeps the devices it had.
+        """
+        merged: list[PhxSupportiveDevice] = []
+        for devices in (
+            self.heat_circulating_pumps,
+            self.dhw_circulating_pumps,
+            self.dhw_storage_pumps,
+            self.other_devices,
+        ):
+            merged += self.merge_group_of_devices(self.group_devices_by_identifier(devices))
+        self._devices = _key_by_identifier(merged)
 
     def __iter__(self):
         """Get each device in the PhxSupportiveDeviceCollection, one at a time."""
@@ -458,28 +467,15 @@ class PhxExhaustVentilatorCollection:
             return
         self._devices[_key] = _d
 
-    def merge_all_devices(self):
-        """Merge all the devices in the collection together by type."""
-        # -- Keep a copy of the devices the collection started with
-        kitchen_hood_devices = copy(self.kitchen_hood_devices)
-        dryer_devices = copy(self.dryer_devices)
-        user_determined_devices = copy(self.user_determined_devices)
+    def merge_all_devices(self) -> None:
+        """Merge all the devices in the collection together by type.
 
-        # -- start fresh
-        self.clear_all_devices()
-
-        # -- Add back the merged devices
-        if kitchen_hood_devices:
-            kitchen_hood = reduce(lambda d1, d2: d1 + d2, kitchen_hood_devices)
-            self.add_new_ventilator(kitchen_hood.identifier, kitchen_hood)
-
-        if dryer_devices:
-            dryer = reduce(lambda d1, d2: d1 + d2, dryer_devices)
-            self.add_new_ventilator(dryer.identifier, dryer)
-
-        if user_determined_devices:
-            ud_devices = reduce(lambda d1, d2: d1 + d2, user_determined_devices)
-            self.add_new_ventilator(ud_devices.identifier, ud_devices)
+        If any of them cannot be merged, or two merged types share an identifier, this
+        raises and the collection keeps the devices it had.
+        """
+        by_type = (self.kitchen_hood_devices, self.dryer_devices, self.user_determined_devices)
+        merged = [reduce(lambda d1, d2: d1 + d2, devices) for devices in by_type if devices]
+        self._devices = _key_by_identifier(merged)
 
     def __iter__(self):
         """Get each device in the PhxExhaustVentilatorCollection, one at a time."""
@@ -590,6 +586,13 @@ class PhxMechanicalSystemCollection:
     def cooling_devices(self) -> list[hvac.PhxHeatPumpDevice]:
         """Returns a list of all the Cooling devices (heat pumps) in the collection."""
         return [d for d in self.heat_pump_devices if d.usage_profile.cooling]
+
+    @property
+    def combined_cooling_params(self) -> PhxCoolingParams:
+        """The cooling parameters of all the cooling devices together, as WUFI-Passive and METr store them."""
+        return PhxCoolingParams.combined(
+            (d.params_cooling, d.usage_profile.cooling_percent) for d in self.cooling_devices
+        )
 
     def device_in_collection(self, _device_key) -> bool:
         """Return True if the a Mech device with the matching key is already in the collection."""

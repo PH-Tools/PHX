@@ -670,7 +670,7 @@ def _PhxCoolingVentilationParams(
     phx_obj.used = _data.CoolingViaVentilationAir or False
     phx_obj.single_speed = _data.SupplyAirCoolingOnOff or False
     phx_obj.min_coil_temp = _data.MinTemperatureCoolingCoilSupplyAir or 0.0
-    phx_obj.capacity = _data.MaxSupplyAirCoolingPower or 0.0 / number_phx_cooling_devices
+    phx_obj.capacity = (_data.MaxSupplyAirCoolingPower or 0.0) / number_phx_cooling_devices
     phx_obj.annual_COP = _data.SupplyAirCoolinCOP or 0.0
 
     return phx_obj
@@ -684,9 +684,9 @@ def _PhxCoolingRecirculationParams(
     phx_obj.used = _data.CoolingViaRecirculation or False
     phx_obj.single_speed = _data.RecirculatingAirOnOff or False
     phx_obj.min_coil_temp = _data.MinTempCoolingCoilRecirculatingAir or 0.0
-    phx_obj.capacity = _data.MaxRecirculationAirCoolingPower or 0.0 / number_phx_cooling_devices
+    phx_obj.capacity = (_data.MaxRecirculationAirCoolingPower or 0.0) / number_phx_cooling_devices
     phx_obj.annual_COP = _data.RecirculationCoolingCOP or 0.0
-    phx_obj.flow_rate_m3_hr = _data.RecirculationAirVolume or 0.0 / number_phx_cooling_devices
+    phx_obj.flow_rate_m3_hr = (_data.RecirculationAirVolume or 0.0) / number_phx_cooling_devices
     phx_obj.flow_rate_variable = _data.ControlledRecirculationVolumeFlow
 
     return phx_obj

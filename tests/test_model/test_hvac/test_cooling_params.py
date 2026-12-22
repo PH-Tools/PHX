@@ -1,3 +1,5 @@
+import pytest
+
 from PHX.model.hvac import cooling_params
 
 # -- Ventilation Cooling ------------------------------------------------------
@@ -26,12 +28,14 @@ def test_default_PhxCoolingVentilationParams(reset_class_counters):
 
 def test_add_PhxCoolingVentilationParams(reset_class_counters):
     p1 = cooling_params.PhxCoolingVentilationParams(
+        used=True,
         single_speed=True,
         min_coil_temp=20,
         capacity=20,
         annual_COP=6,
     )
     p2 = cooling_params.PhxCoolingVentilationParams(
+        used=True,
         single_speed=False,
         min_coil_temp=10,
         capacity=10,
@@ -49,10 +53,10 @@ def test_add_PhxCoolingVentilationParams(reset_class_counters):
 
     # -- Class-specific attrs
     assert p3.single_speed
-    assert p3.min_coil_temp == 15
-    assert p3.capacity == 15
-    assert p3.annual_COP == 5
-    assert p3.total_system_perf_ratio == 0.2
+    assert p3.min_coil_temp == 10
+    assert p3.capacity == 30
+    assert p3.annual_COP == pytest.approx(4.8)  # -- 2 / (1/6 + 1/4)
+    assert p3.total_system_perf_ratio == pytest.approx(1 / 4.8)
 
 
 # -- Recirculation Cooling ------------------------------------------------------
@@ -83,6 +87,7 @@ def test_default_PhxCoolingRecirculationParams(reset_class_counters):
 
 def test_add_PhxCoolingRecirculationParams(reset_class_counters):
     p1 = cooling_params.PhxCoolingRecirculationParams(
+        used=True,
         single_speed=True,
         min_coil_temp=20,
         capacity=20,
@@ -91,6 +96,7 @@ def test_add_PhxCoolingRecirculationParams(reset_class_counters):
         flow_rate_variable=True,
     )
     p2 = cooling_params.PhxCoolingRecirculationParams(
+        used=True,
         single_speed=False,
         min_coil_temp=10,
         capacity=10,
@@ -110,11 +116,11 @@ def test_add_PhxCoolingRecirculationParams(reset_class_counters):
 
     # -- Class-specific attrs
     assert p3.single_speed
-    assert p3.min_coil_temp == 15
-    assert p3.capacity == 15
-    assert p3.annual_COP == 5
-    assert p3.total_system_perf_ratio == 0.2
-    assert p3.flow_rate_m3_hr == 75
+    assert p3.min_coil_temp == 10
+    assert p3.capacity == 30
+    assert p3.annual_COP == pytest.approx(4.8)  # -- 2 / (1/6 + 1/4)
+    assert p3.total_system_perf_ratio == pytest.approx(1 / 4.8)
+    assert p3.flow_rate_m3_hr == 150
     assert p3.flow_rate_variable
 
 
@@ -141,8 +147,8 @@ def test_default_PhxCoolingDehumidificationParams(reset_class_counters):
 
 
 def test_add_PhxCoolingDehumidificationParams(reset_class_counters):
-    p1 = cooling_params.PhxCoolingDehumidificationParams(annual_COP=6, useful_heat_loss=False)
-    p2 = cooling_params.PhxCoolingDehumidificationParams(annual_COP=4, useful_heat_loss=True)
+    p1 = cooling_params.PhxCoolingDehumidificationParams(used=True, annual_COP=6, useful_heat_loss=False)
+    p2 = cooling_params.PhxCoolingDehumidificationParams(used=True, annual_COP=4, useful_heat_loss=True)
 
     p3 = p1 + p2
     assert p3 != p2 != p1
@@ -154,8 +160,8 @@ def test_add_PhxCoolingDehumidificationParams(reset_class_counters):
     assert p3.in_conditioned_space == p1.in_conditioned_space
 
     # -- Class-specific attrs
-    assert p3.annual_COP == 5
-    assert p3.total_system_perf_ratio == 0.2
+    assert p3.annual_COP == pytest.approx(4.8)  # -- 2 / (1/6 + 1/4)
+    assert p3.total_system_perf_ratio == pytest.approx(1 / 4.8)
     assert p3.useful_heat_loss
 
 
@@ -181,8 +187,8 @@ def test_default_PhxCoolingPanelParams(reset_class_counters):
 
 
 def test_add_PhxCoolingPanelParams(reset_class_counters):
-    p1 = cooling_params.PhxCoolingPanelParams(annual_COP=6)
-    p2 = cooling_params.PhxCoolingPanelParams(annual_COP=4)
+    p1 = cooling_params.PhxCoolingPanelParams(used=True, annual_COP=6)
+    p2 = cooling_params.PhxCoolingPanelParams(used=True, annual_COP=4)
 
     p3 = p1 + p2
     assert p3 != p2 != p1
@@ -194,5 +200,37 @@ def test_add_PhxCoolingPanelParams(reset_class_counters):
     assert p3.in_conditioned_space == p1.in_conditioned_space
 
     # -- Class-specific attrs
-    assert p3.annual_COP == 5
-    assert p3.total_system_perf_ratio == 0.2
+    assert p3.annual_COP == pytest.approx(4.8)  # -- 2 / (1/6 + 1/4)
+    assert p3.total_system_perf_ratio == pytest.approx(1 / 4.8)
+
+
+# -- Several devices together -------------------------------------------------
+
+
+def test_combined_params_use_the_electricity_of_the_separate_devices():
+    """The combined COP gives the electricity of each device serving its own share of the cooling."""
+    devices = []
+    for coverage, capacity, cop in ((0.2, 3.0, 2.0), (0.3, 5.0, 3.0), (0.5, 9.0, 5.0)):
+        params = cooling_params.PhxCoolingParams()
+        params.recirculation = cooling_params.PhxCoolingRecirculationParams(
+            used=True, capacity=capacity, annual_COP=cop, flow_rate_m3_hr=capacity * 100
+        )
+        params.panel = cooling_params.PhxCoolingPanelParams(used=True, annual_COP=cop)
+        devices.append((params, coverage))
+
+    for order in (devices, devices[::-1]):
+        combined = cooling_params.PhxCoolingParams.combined(order)
+        assert (combined.recirculation.capacity, combined.recirculation.flow_rate_m3_hr) == (17.0, 1700.0)
+        for mode in (combined.recirculation, combined.panel):
+            assert 1 / mode.annual_COP == pytest.approx(0.2 / 2.0 + 0.3 / 3.0 + 0.5 / 5.0)
+        assert not combined.ventilation.used and not combined.dehumidification.used
+    assert [p.recirculation.capacity for p, _ in devices] == [3.0, 5.0, 9.0]  # -- The devices are not changed
+
+
+def test_combined_params_of_no_devices_use_no_mode():
+    assert cooling_params.PhxCoolingParams.combined([]) == cooling_params.PhxCoolingParams()
+
+
+def test_a_COP_of_zero_combines_without_dividing_by_zero():
+    zero, four = (cooling_params.PhxCoolingPanelParams(used=True, annual_COP=cop) for cop in (0.0, 4.0))
+    assert (zero + four).annual_COP == 0.0

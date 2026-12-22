@@ -8,10 +8,63 @@ ventilation, recirculation, dehumidification, and radiant panel.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Union
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any, TypeVar, Union
 
 from PHX.model.hvac import _base
+
+# -- Combining several devices ------------------------------------------------
+
+T = TypeVar("T", bound="AnyPhxCoolingParamsType")
+
+
+def _combine_COPs(_COPs: Sequence[float], _coverages: Sequence[float]) -> float:
+    """Return the COP at which one device uses the electricity of several, each serving its share of the cooling.
+
+    ie: 50% of the cooling at COP 3 + 50% at COP 4 -> 1 / (0.5 / 3 + 0.5 / 4) = 3.43
+    """
+    if len(set(_COPs)) == 1:
+        return _COPs[0]
+    if not all(_COPs):
+        return 0.0  # -- A COP of 0 is unlimited electricity, whatever the others are
+    return sum(_coverages) / sum(coverage / cop for coverage, cop in zip(_coverages, _COPs))
+
+
+def _combine_cooling_mode(_params: Sequence[T], _coverages: Sequence[float]) -> T:
+    """Return one set of parameters for a single cooling mode, from the devices which use that mode.
+
+    Capacity and airflow add up. The COP is weighted by cooling coverage (see `_combine_COPs`). The coil
+    temperature is the lowest, and an on/off setting is on if any device has it on.
+    """
+    in_use = [(params, coverage) for params, coverage in zip(_params, _coverages) if params.used]
+    if len(in_use) < 2:
+        return in_use[0][0] if in_use else _params[0]
+
+    params, coverages = zip(*in_use)
+    combine_by_field = {
+        "capacity": sum,
+        "flow_rate_m3_hr": sum,
+        "min_coil_temp": min,
+        "single_speed": any,
+        "flow_rate_variable": any,
+        "useful_heat_loss": any,
+    }
+    values: dict[str, Any] = {
+        name: combine([getattr(p, name) for p in params])
+        for name, combine in combine_by_field.items()
+        if hasattr(params[0], name)
+    }
+    return replace(params[0], annual_COP=_combine_COPs([p.annual_COP for p in params], coverages), **values)
+
+
+def _add_cooling_params(self: T, other: T) -> T:
+    """Combine two devices' parameters, each covering the same share of the cooling.
+
+    Use `PhxCoolingParams.combined` for more than two devices, or for different coverages.
+    """
+    return _combine_cooling_mode([self, other], [1.0, 1.0]) if other else self
+
 
 # -- Cooling Parameter Types --------------------------------------------------
 
@@ -39,18 +92,7 @@ class PhxCoolingVentilationParams(_base.PhxMechanicalDeviceParams):
         """Reciprocal of annual COP (kW-input / kW-cooling)."""
         return 1 / self.annual_COP
 
-    def __add__(self, other: PhxCoolingVentilationParams) -> PhxCoolingVentilationParams:
-        if not other:
-            return self
-
-        base = super().__add__(other)
-        new_obj = self.__class__(**vars(base))
-        new_obj.used = any([self.used, other.used])
-        new_obj.single_speed = any([self.single_speed, other.single_speed])
-        new_obj.min_coil_temp = (self.min_coil_temp + other.min_coil_temp) / 2
-        new_obj.capacity = (self.capacity + other.capacity) / 2
-        new_obj.annual_COP = (self.annual_COP + other.annual_COP) / 2
-        return new_obj
+    __add__ = _add_cooling_params
 
 
 @dataclass
@@ -80,20 +122,7 @@ class PhxCoolingRecirculationParams(_base.PhxMechanicalDeviceParams):
         """Reciprocal of annual COP (kW-input / kW-cooling)."""
         return 1 / self.annual_COP
 
-    def __add__(self, other: PhxCoolingRecirculationParams) -> PhxCoolingRecirculationParams:
-        if not other:
-            return self
-
-        base = super().__add__(other)
-        new_obj = self.__class__(**vars(base))
-        new_obj.used = any([self.used, other.used])
-        new_obj.single_speed = any([self.single_speed, other.single_speed])
-        new_obj.min_coil_temp = (self.min_coil_temp + other.min_coil_temp) / 2
-        new_obj.flow_rate_m3_hr = (self.flow_rate_m3_hr + other.flow_rate_m3_hr) / 2
-        new_obj.capacity = (self.capacity + other.capacity) / 2
-        new_obj.flow_rate_variable = any([self.flow_rate_variable, other.flow_rate_variable])
-        new_obj.annual_COP = (self.annual_COP + other.annual_COP) / 2
-        return new_obj
+    __add__ = _add_cooling_params
 
 
 @dataclass
@@ -115,16 +144,7 @@ class PhxCoolingDehumidificationParams(_base.PhxMechanicalDeviceParams):
         """Reciprocal of annual COP (kW-input / kW-cooling)."""
         return 1 / self.annual_COP
 
-    def __add__(self, other: PhxCoolingDehumidificationParams) -> PhxCoolingDehumidificationParams:
-        if not other:
-            return self
-
-        base = super().__add__(other)
-        new_obj = self.__class__(**vars(base))
-        new_obj.used = any([self.used, other.used])
-        new_obj.useful_heat_loss = any([self.useful_heat_loss, other.useful_heat_loss])
-        new_obj.annual_COP = (self.annual_COP + other.annual_COP) / 2
-        return new_obj
+    __add__ = _add_cooling_params
 
 
 @dataclass
@@ -144,15 +164,7 @@ class PhxCoolingPanelParams(_base.PhxMechanicalDeviceParams):
         """Reciprocal of annual COP (kW-input / kW-cooling)."""
         return 1 / self.annual_COP
 
-    def __add__(self, other: PhxCoolingPanelParams) -> PhxCoolingPanelParams:
-        if not other:
-            return self
-
-        base = super().__add__(other)
-        new_obj = self.__class__(**vars(base))
-        new_obj.used = any([self.used, other.used])
-        new_obj.annual_COP = (self.annual_COP + other.annual_COP) / 2
-        return new_obj
+    __add__ = _add_cooling_params
 
 
 AnyPhxCoolingParamsType = Union[
@@ -186,3 +198,30 @@ class PhxCoolingParams:
 
     def __bool__(self) -> bool:
         return any([self.ventilation, self.recirculation, self.dehumidification, self.panel])
+
+    @classmethod
+    def combined(cls, _devices: Iterable[tuple[PhxCoolingParams, float]]) -> PhxCoolingParams:
+        """Return the parameters of several devices as one, mode by mode. Only devices which use a mode count in it.
+
+        WUFI-Passive and METr hold one set of cooling values per mechanical system, not per device.
+
+        Arguments:
+        ----------
+            * _devices (Iterable[tuple[PhxCoolingParams, float]]): Each device's cooling
+                parameters, and the fraction of the cooling demand it covers.
+
+        Returns:
+        --------
+            * (PhxCoolingParams): With no mode in use if there are no devices.
+        """
+        devices = list(_devices)
+        if not devices:
+            return cls()
+
+        coverages = [coverage for _, coverage in devices]
+        return cls(
+            ventilation=_combine_cooling_mode([p.ventilation for p, _ in devices], coverages),
+            recirculation=_combine_cooling_mode([p.recirculation for p, _ in devices], coverages),
+            dehumidification=_combine_cooling_mode([p.dehumidification for p, _ in devices], coverages),
+            panel=_combine_cooling_mode([p.panel for p, _ in devices], coverages),
+        )
