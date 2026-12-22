@@ -318,9 +318,7 @@ class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
 def average_unit_params(
     _devices: Sequence[PhxExhaustVentilatorBase], _params: PhxExhaustVentilatorParams
 ) -> PhxExhaustVentilatorParams:
-    """Return the params with the flow and runtime of the average unit of several exhaust devices.
-
-    Each device's flow must be the flow of one unit, as for range hoods and dryers, or 0.
+    """Return the params with the flow and runtime of the average unit of several range hoods or dryers.
 
     The runtime is weighted by flow, or by quantity alone when none of them has any flow.
     """
@@ -417,8 +415,10 @@ class PhxExhaustVentilatorUserDefined(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
-        if new_obj.params.exhaust_flow_rate_m3h == 0:
-            new_obj.params = average_unit_params([self, other], new_obj.params)
+        if new_obj.params.exhaust_flow_rate_m3h == 0 and new_obj.quantity:
+            # -- No flow to weight the runtimes by, so weight them by quantity
+            minutes = sum(d.quantity * d.params.annual_runtime_minutes for d in (self, other))
+            new_obj.params.annual_runtime_minutes = minutes / new_obj.quantity
         new_obj.display_name = f"User-Determined ({new_obj.quantity})"
         return new_obj
 

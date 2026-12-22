@@ -213,6 +213,21 @@ def test_merging_zero_flow_devices_weights_the_runtime_by_quantity_in_any_order(
     assert merged.params.annual_runtime_minutes == pytest.approx(67.5)
 
 
+def test_merging_user_defined_flows_that_cancel_keeps_the_total_flow_at_zero():
+    devices = []
+    for quantity, total_flow, runtime in ((2, 180.0, 30.0), (1, -180.0, 90.0)):
+        device = PhxExhaustVentilatorUserDefined()
+        device.quantity = quantity
+        device.params.exhaust_flow_rate_m3h = total_flow
+        device.params.annual_runtime_minutes = runtime
+        devices.append(device)
+
+    merged = devices[0] + devices[1]
+
+    assert merged.params.exhaust_flow_rate_m3h == 0
+    assert merged.params.annual_runtime_minutes == pytest.approx(50.0)
+
+
 @pytest.mark.parametrize("merge", [False, True])
 @pytest.mark.parametrize("quantity", [1, 3])
 @pytest.mark.parametrize("device_class", [ExhaustVentKitchenHood, ExhaustVentUserDefined])
