@@ -2,6 +2,7 @@
 
 """Valid 'types' for Mech Equipment Options."""
 
+import re
 from enum import Enum
 
 
@@ -28,6 +29,55 @@ class PhxFuelType(Enum):
     # OIL_CGS_70_PHC = 'OIL_CGS_70_PHC'
     # OIL_CGS_35_PHC = 'OIL_CGS_35_PHC'
     # OIL_HS_0_PHC = 'OIL_HS_0_PHC'
+
+
+# -- The names a fuel goes by in Honeybee-PH and in the Grasshopper fuel options, normalized.
+_FUEL_LABELS = {
+    "natural_gas": PhxFuelType.NATURAL_GAS,
+    "gas": PhxFuelType.NATURAL_GAS,
+    "oil": PhxFuelType.OIL,
+    "wood_log": PhxFuelType.WOOD_LOG,
+    "wood_logs": PhxFuelType.WOOD_LOG,
+    "log": PhxFuelType.WOOD_LOG,
+    "logs": PhxFuelType.WOOD_LOG,
+    "wood_pellet": PhxFuelType.WOOD_PELLET,
+    "wood_pellets": PhxFuelType.WOOD_PELLET,
+    "pellet": PhxFuelType.WOOD_PELLET,
+    "pellets": PhxFuelType.WOOD_PELLET,
+}
+
+
+def fuel_type_from_input(_input: PhxFuelType | str | int) -> PhxFuelType:
+    """Return the PhxFuelType for a boiler's fuel input.
+
+    Arguments:
+    ----------
+        * _input (PhxFuelType | str | int): The enum member, its name ("NATURAL_GAS"), its
+            number (1 or "1"), or an option text ("1-Natural-Gas", "2-Oil"). Case does not
+            matter, and spaces, hyphens and underscores are alike.
+
+    Returns:
+    --------
+        * (PhxFuelType): The fuel.
+
+    Raises:
+    -------
+        * ValueError: The input is not a fuel, or its number and its name are different fuels.
+    """
+    if isinstance(_input, PhxFuelType):
+        return _input
+
+    number, label = re.fullmatch(r"(\d*)(.*)", re.sub(r"[\s_-]+", "_", str(_input).strip()).lower()).groups()
+    label = label.strip("_")
+    fuels = {fuel.value: fuel for fuel in PhxFuelType}
+    found = {fuels.get(int(number))} if number else set()
+    if label:
+        found.add(_FUEL_LABELS.get(label))
+    if len(found) == 1 and None not in found:
+        return found.pop()
+
+    options = ", ".join(f"'{fuel.value}-{fuel.name}'" for fuel in PhxFuelType)
+    raise ValueError(f"'{_input}' is not a boiler fuel. Use one of: {options}, or its number or name alone.")
 
 
 class SystemType(Enum):
