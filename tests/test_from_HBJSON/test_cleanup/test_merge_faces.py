@@ -68,17 +68,36 @@ def test_gross_envelope_area_does_not_depend_on_room_order(lower_first: bool):
     assert project.variants[0].get_total_gross_envelope_area() == pytest.approx(160.0)
 
 
-def test_explicit_merge_tolerance_applies_to_orphaned_shades():
+def test_wall_narrower_than_the_tolerance_does_not_remove_its_neighbor():
+    faces = [_wall("wide", 0, 3.995, 0, 3), _wall("narrow", 3.995, 4, 0, 3)]
+
+    merged = merge_hb_faces(faces, 0.01, 1.0)
+
+    assert sum(f.area for f in merged) == pytest.approx(12.0)
+
+
+def _merged_canopy(_x_ranges: list[tuple[float, float]], _model_tolerance: float, _merge_tolerance: float):
+    """Return the shading component made from 2 m deep shades with one name."""
     room = _box_room("Room", 0, 4, 0, 4, 0, 3, BldgSegment(), _wall_construction())
-    # -- Two shades 5 mm apart: closer than the 10 mm model tolerance, farther than the 1 mm merge tolerance.
     shades = []
-    for i, x in enumerate((10.0, 12.005)):
-        points = [Point3D(x, 0, 0), Point3D(x + 2, 0, 0), Point3D(x + 2, 2, 0), Point3D(x, 2, 0)]
+    for i, (x0, x1) in enumerate(_x_ranges):
+        points = [Point3D(x0, 0, 0), Point3D(x1, 0, 0), Point3D(x1, 2, 0), Point3D(x0, 2, 0)]
         shades.append(Shade(f"shade_{i}", Face3D(points), is_detached=True))
         shades[-1].display_name = "Canopy"
-    hb_model = Model("Test", rooms=[room], orphaned_shades=shades, tolerance=0.01)
-
-    project = convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=0.001)
-
+    hb_model = Model("Test", rooms=[room], orphaned_shades=shades, tolerance=_model_tolerance)
+    project = convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=_merge_tolerance)
     (component,) = project.variants[0].building.shading_components
-    assert len(component.polygons) == 2
+    return component
+
+
+def test_explicit_merge_tolerance_applies_to_orphaned_shades():
+    # -- The shades are 5 mm apart: closer than the model tolerance, farther than the merge tolerance.
+    canopy = _merged_canopy([(10, 12), (12.005, 14.005)], _model_tolerance=0.01, _merge_tolerance=0.001)
+
+    assert len(canopy.polygons) == 2
+
+
+def test_shade_narrower_than_the_merge_tolerance_is_kept():
+    canopy = _merged_canopy([(10, 12), (12, 12.005)], _model_tolerance=0.001, _merge_tolerance=0.01)
+
+    assert canopy.get_total_gross_component_area() == pytest.approx(4.01)
