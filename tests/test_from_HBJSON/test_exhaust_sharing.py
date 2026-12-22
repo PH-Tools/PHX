@@ -127,8 +127,9 @@ def test_three_devices_with_their_own_identifiers_stay_three_devices(device_clas
     project = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
     assert sorted(d.identifier for d in _phx_devices(project)) == ["id-A", "id-B", "id-C"]
     # -- Hoods and dryers are written as one line per type, whose usage the target already sets for the building
-    written = [(type_, flow, runtime) for _, type_, flow, runtime in _records(project)]
-    assert written == [(type_code, 100.0, 60.0)] * (3 if total_flow else 1)
+    one_line = {1: ["Dryers (3)"], 2: ["Kitchen Hoods (3)"]}
+    names = one_line.get(type_code, ["A", "B", "C"])
+    assert _records(project) == [(name, type_code, 100.0, 60.0) for name in names]
 
 
 def test_a_second_import_of_the_same_hb_rooms_adds_nothing():

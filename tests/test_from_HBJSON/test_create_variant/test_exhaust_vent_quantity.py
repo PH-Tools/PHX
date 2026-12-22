@@ -19,6 +19,8 @@ from honeybee_phhvac.ventilation import ExhaustVentDryer, ExhaustVentKitchenHood
 from PHX.from_HBJSON import read_HBJSON_file
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
+from PHX.model.hvac.collection import PhxExhaustVentilatorCollection
+from PHX.model.hvac.ventilation import PhxExhaustVentilatorRangeHood
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
@@ -138,27 +140,27 @@ def test_zero_quantity_exhaust_devices_are_left_out(device_class, merge, tmp_pat
     assert _exhaust_outputs(project) == ([], [], [])
 
 
-@pytest.mark.parametrize("merge", [False, True])
-@pytest.mark.parametrize(
-    "device_class, type_code",
-    [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2), (ExhaustVentUserDefined, 3)],
-)
-def test_zero_flow_devices_with_a_runtime_merge_to_one_zero_flow_record(device_class, type_code, merge, tmp_path):
-    """Two zero-flow devices of one type merge into one record with flow 0 and a defined runtime (PHX#293)."""
-    devices = [
-        _exhaust_device(device_class, "fan_a", 1, flow_m3h=0.0, runtime_minutes=30.0),
-        _exhaust_device(device_class, "fan_b", 1, flow_m3h=0.0, runtime_minutes=90.0),
-    ]
-    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
+@pytest.mark.parametrize("device_class, type_code", [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2)])
+@pytest.mark.parametrize("runtimes", [(30.0, 60.0, 90.0), (90.0, 60.0, 30.0)])
+def test_hoods_or_dryers_with_no_flow_still_write_one_line(device_class, type_code, runtimes, tmp_path):
+    devices = [_exhaust_device(device_class, f"fan_{i}", 1, 0.0, runtime) for i, runtime in enumerate(runtimes)]
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path)
 
-    phx_devices, wufi, metr = _exhaust_outputs(project)
+    _, wufi, metr = _exhaust_outputs(project)
 
-    # -- No flow to weight the runtimes by, so a merged record takes the unweighted mean (60 min) and flow 0.
-    one_line = merge or device_class is not ExhaustVentUserDefined
-    expected = [(type_code, 0.0, 60.0)] if one_line else [(type_code, 0.0, 30.0), (type_code, 0.0, 90.0)]
-    assert sorted(wufi) == expected
-    assert sorted(metr) == expected
-    assert [d.quantity for d in phx_devices] == ([2] if merge else [1, 1])
+    assert wufi == metr == [(type_code, 0.0, 60.0)]
+
+
+def test_writing_exhaust_lines_uses_up_no_device_id_numbers():
+    collection = PhxExhaustVentilatorCollection()
+    for i in range(3):
+        collection.add_new_ventilator(str(i), PhxExhaustVentilatorRangeHood())
+
+    (line,) = collection.export_devices
+
+    assert line.quantity == 3
+    assert [d.quantity for d in collection.devices] == [1, 1, 1]
+    assert PhxExhaustVentilatorRangeHood().id_num == collection.devices[-1].id_num + 1
 
 
 @pytest.mark.parametrize("merge", [False, True])
