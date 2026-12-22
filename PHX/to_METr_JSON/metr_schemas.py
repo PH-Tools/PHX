@@ -2171,9 +2171,7 @@ def _PhxDuctElement(_d) -> dict:
 
 
 def _build_cooling_distribution(_c: hvac_collection.PhxMechanicalSystemCollection) -> dict:
-    """Build cooling distribution fields from heat pump cooling params."""
-    cooling_devices = [d for d in _c.heat_pump_devices if d.usage_profile.cooling]
-
+    """Build cooling distribution fields from the combined cooling params of all the heat pumps which cool."""
     # -- Defaults
     d: dict[str, Any] = {
         "ventC": False,
@@ -2198,37 +2196,32 @@ def _build_cooling_distribution(_c: hvac_collection.PhxMechanicalSystemCollectio
         "eerC": NaN,
     }
 
-    if not cooling_devices:
-        return d
+    pc = _c.combined_cooling_params
 
-    # -- Combine cooling params from all cooling-capable heat pumps
-    for hp in cooling_devices:
-        pc = hp.params_cooling
+    if pc.ventilation.used:
+        d["ventC"] = True
+        d["sassC"] = pc.ventilation.single_speed
+        d["mcpC"] = pc.ventilation.capacity
+        d["cTC"] = pc.ventilation.min_coil_temp
+        d["copAC"] = pc.ventilation.annual_COP
 
-        if pc.ventilation.used:
-            d["ventC"] = True
-            d["sassC"] = pc.ventilation.single_speed
-            d["mcpC"] = pc.ventilation.capacity
-            d["cTC"] = pc.ventilation.min_coil_temp
-            d["copAC"] = pc.ventilation.annual_COP
+    if pc.recirculation.used:
+        d["recC"] = True
+        d["rassC"] = pc.recirculation.single_speed
+        d["mrcpC"] = pc.recirculation.capacity
+        d["crTC"] = pc.recirculation.min_coil_temp
+        d["rcopC"] = pc.recirculation.annual_COP
+        d["recfC"] = pc.recirculation.flow_rate_m3_hr
+        d["crdC"] = pc.recirculation.flow_rate_variable
 
-        if pc.recirculation.used:
-            d["recC"] = True
-            d["rassC"] = pc.recirculation.single_speed
-            d["mrcpC"] = pc.recirculation.capacity
-            d["crTC"] = pc.recirculation.min_coil_temp
-            d["rcopC"] = pc.recirculation.annual_COP
-            d["recfC"] = pc.recirculation.flow_rate_m3_hr
-            d["crdC"] = pc.recirculation.flow_rate_variable
+    if pc.dehumidification.used:
+        d["dehumC"] = True
+        d["udhlC"] = pc.dehumidification.useful_heat_loss
+        d["dcopC"] = pc.dehumidification.annual_COP
 
-        if pc.dehumidification.used:
-            d["dehumC"] = True
-            d["udhlC"] = pc.dehumidification.useful_heat_loss
-            d["dcopC"] = pc.dehumidification.annual_COP
-
-        if pc.panel.used:
-            d["panelC"] = True
-            d["pcopC"] = pc.panel.annual_COP
+    if pc.panel.used:
+        d["panelC"] = True
+        d["pcopC"] = pc.panel.annual_COP
 
     return d
 

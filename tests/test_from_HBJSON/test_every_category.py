@@ -230,7 +230,6 @@ def test_conversion_changes_nothing_in_the_source_model():
 
 
 def test_importing_every_mechanical_system_again_adds_nothing():
-    """PV is left out: a second import of an array still adds it again (PHX #266, a known failure)."""
     model = every_category_model()
     project = convert_hb_model_to_PhxProject(model)
     (variant,) = project.variants
@@ -243,6 +242,7 @@ def test_importing_every_mechanical_system_again_adds_nothing():
         create_variant.add_shw_heaters_from_hb_rooms,
         create_variant.add_shw_piping_from_hb_rooms,
         create_variant.add_supportive_devices_from_hb_room,
+        create_variant.add_renewable_devices_from_hb_room,
     ]
     for add in importers:
         add(variant, model.rooms[0], _source_hb_rooms=model.rooms)
@@ -266,6 +266,8 @@ def _source_identifiers(variant: PhxVariant) -> dict[str, list[tuple[str, str]]]
         "foundations": of(variant.phius_cert.ph_building_data.foundations),
         "devices": of(mech.devices),
         "supportive": of(mech.supportive_devices.devices),
+        "pv": of(mech.renewable_devices.devices),
+        "exhaust": of(zone.exhaust_ventilator_collection.devices),
         "ducts": of(mech.vent_ducting),
         "pipes": of(trunks + branches + [f for b in branches for f in b.fixtures]),
     }
@@ -273,7 +275,6 @@ def _source_identifiers(variant: PhxVariant) -> dict[str, list[tuple[str, str]]]
 
 @pytest.mark.parametrize("route", ["live", "file", "v1 file"])
 def test_source_identifiers_reach_their_own_phx_objects(route):
-    """The dryer and the PV arrays are left out: PHX does not copy their identifiers (PHX #266 for PV)."""
     (variant,) = convert_hb_model_to_PhxProject(ROUTES[route](every_category_model())).variants
 
     def ids(*names: str) -> list[tuple[str, str]]:
@@ -285,6 +286,8 @@ def test_source_identifiers_reach_their_own_phx_objects(route):
         # -- A ventilator keeps its own identifier; its system's is what the PH Spaces are matched by
         "devices": ids("Heater", "HP1", "HP2", "HRV", "HRV", "Tank", "Water heater"),
         "supportive": ids("Pump", "Controls"),
+        "pv": ids("P1", "P2"),
+        "exhaust": ids("Dryer"),
         "ducts": ids("ERV-1-supply", "ERV-1-exhaust", "ERV-2-supply", "ERV-2-exhaust"),
         "pipes": ids("Trunk", "Branch", *(f"Fixture-{i}" for i in range(4))),
     }
