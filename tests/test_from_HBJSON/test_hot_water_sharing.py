@@ -170,7 +170,7 @@ def test_a_v1_file_with_system_copies_under_new_identifiers_counts_four_taps():
     # -- v1 gave copied HB Rooms new system identifiers with the same pipes: one installation.
     data = json.loads(json.dumps(Model("m", _rooms(_system(), "AB")).to_dict()))
     hvac = data["properties"]["ph_hvac"]
-    hvac.pop("registry_version")
+    hvac.pop("format_version")
     hvac.pop("ventilation_systems")
     hvac.pop("renewable_devices")
     hvac.pop("supportive_devices")
