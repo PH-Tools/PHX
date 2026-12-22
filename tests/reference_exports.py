@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
@@ -46,6 +47,9 @@ METR_JSON_CASES = [
     ),
 ]
 
+# -- A decimal number as the WUFI XML holds it. Whole numbers, ids and counts compare exactly.
+DECIMAL = re.compile(r"-?\d+\.\d+(e[+-]?\d+)?")
+
 # -- Every export is dated, so the reference files hold this date instead of the day they were written.
 FIXED_DATE = datetime(2026, 1, 1)
 
@@ -72,7 +76,7 @@ def wufi_xml_text(_hbjson_file: Path) -> str:
 def metr_json_text(_hbjson_file: Path) -> str:
     """Return the dated-to-`FIXED_DATE` METr JSON export of an HBJSON file."""
     with mock.patch.object(metr_schemas, "datetime", _FixedDatetime):
-        return json.dumps(metr_builder.generate_metr_json_dict(_project(_hbjson_file)), indent=2)
+        return metr_builder.generate_metr_json_text(_project(_hbjson_file))
 
 
 def flatten_xml(_text: str) -> dict[str, str]:
@@ -80,11 +84,14 @@ def flatten_xml(_text: str) -> dict[str, str]:
     values: dict[str, str] = {}
 
     def _walk(_element: ET.Element, _path: str) -> None:
-        values[_path] = (_element.text or "").strip()
+        text = _element.text or ""
+        values[_path] = text.strip() if len(_element) else text  # -- Drop only the indentation
         for name, value in _element.attrib.items():
             values[f"{_path}@{name}"] = value
         for i, child in enumerate(_element):
             _walk(child, f"{_path}/{i}:{child.tag}")
+            if child.tail and child.tail.strip():
+                values[f"{_path}/{i}:{child.tag}+tail"] = child.tail.strip()
 
     root = ET.fromstring(_text)
     _walk(root, root.tag)
@@ -97,11 +104,11 @@ def flatten_json(_text: str) -> dict[str, Any]:
 
     def _walk(_node: Any, _path: str) -> None:
         if isinstance(_node, dict):
-            values[_path] = f"dict of {len(_node)}"
+            values[_path] = (dict, len(_node))
             for key, value in _node.items():
                 _walk(value, f"{_path}.{key}")
         elif isinstance(_node, list):
-            values[_path] = f"list of {len(_node)}"
+            values[_path] = (list, len(_node))
             for i, value in enumerate(_node):
                 _walk(value, f"{_path}[{i}]")
         else:
@@ -112,18 +119,18 @@ def flatten_json(_text: str) -> dict[str, Any]:
 
 
 def _same(_a: Any, _b: Any) -> bool:
-    """Compare two values: exactly, or as decimals within rounding (the last digits differ by platform)."""
+    """Compare two values: exactly, or decimals within rounding (the last digits differ by platform)."""
     if type(_a) is not type(_b):
         return False
     if _a == _b:
         return True
-    try:
-        a, b = float(_a), float(_b)
-    except (TypeError, ValueError):
+    if isinstance(_a, str) and DECIMAL.fullmatch(_a) and DECIMAL.fullmatch(_b):
+        _a, _b = float(_a), float(_b)
+    if not isinstance(_a, float):
         return False
-    if math.isnan(a) or math.isnan(b):
-        return math.isnan(a) and math.isnan(b)
-    return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    if math.isnan(_a) or math.isnan(_b):
+        return math.isnan(_a) and math.isnan(_b)
+    return math.isclose(_a, _b, rel_tol=1e-9, abs_tol=1e-9)
 
 
 def assert_same_document(_actual: dict[str, Any], _expected: dict[str, Any], _reference_file: Path) -> None:

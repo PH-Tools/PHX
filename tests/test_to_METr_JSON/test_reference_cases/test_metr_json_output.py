@@ -25,8 +25,12 @@ def test_metr_json_output(hbjson_file, metr_json_file) -> None:
 
 
 @pytest.mark.parametrize("hbjson_file, metr_json_file", METR_JSON_CASES, ids=lambda _path: _path.stem)
-def test_metr_json_assemblies_reference_exported_materials(hbjson_file, metr_json_file) -> None:
+def test_metr_json_holds_geometry_and_the_materials_its_assemblies_use(hbjson_file, metr_json_file) -> None:
+    """Checked apart from the reference file, which is rewritten from the same export."""
     metr = json.loads(metr_json_text(hbjson_file))
+    assert metr["lVariant"]
+    for variant in metr["lVariant"]:
+        assert variant["geom"]["lIDXYZ"] and variant["geom"]["lPoly"]
     material_ids = {m["id"] for m in metr["lMaterial"]}
     assert material_ids
     assert {layer["idMat"] for a in metr["lAssembly"] for layer in a["lLayer"]} <= material_ids
