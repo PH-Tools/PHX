@@ -3,6 +3,7 @@
 """Valid 'types' for Mech Equipment Options."""
 
 import re
+from collections.abc import Mapping
 from enum import Enum
 
 
@@ -47,7 +48,9 @@ _FUEL_LABELS = {
 }
 
 
-def fuel_type_from_input(_input: PhxFuelType | str | int) -> PhxFuelType:
+def fuel_type_from_input(
+    _input: PhxFuelType | str | int, _numbers: Mapping[int, PhxFuelType] | None = None
+) -> PhxFuelType:
     """Return the PhxFuelType for a boiler's fuel input.
 
     Arguments:
@@ -55,6 +58,8 @@ def fuel_type_from_input(_input: PhxFuelType | str | int) -> PhxFuelType:
         * _input (PhxFuelType | str | int): The enum member, its name ("NATURAL_GAS"), its
             number (1 or "1"), or an option text ("1-Natural-Gas", "2-Oil"). Case does not
             matter, and spaces, hyphens and underscores are alike.
+        * _numbers (Mapping[int, PhxFuelType] | None): The fuels to choose from, by the numbers
+            they go by. Default: every PhxFuelType by its own value.
 
     Returns:
     --------
@@ -64,19 +69,18 @@ def fuel_type_from_input(_input: PhxFuelType | str | int) -> PhxFuelType:
     -------
         * ValueError: The input is not a fuel, or its number and its name are different fuels.
     """
+    fuels = _numbers or {fuel.value: fuel for fuel in PhxFuelType}
     if isinstance(_input, PhxFuelType):
-        return _input
-
+        _input = _input.name
     number, label = re.fullmatch(r"(\d*)(.*)", re.sub(r"[\s_-]+", "_", str(_input).strip()).lower()).groups()
     label = label.strip("_")
-    fuels = {fuel.value: fuel for fuel in PhxFuelType}
     found = {fuels.get(int(number))} if number else set()
     if label:
         found.add(_FUEL_LABELS.get(label))
-    if len(found) == 1 and None not in found:
+    if len(found) == 1 and found <= set(fuels.values()):
         return found.pop()
 
-    options = ", ".join(f"'{fuel.value}-{fuel.name}'" for fuel in PhxFuelType)
+    options = ", ".join(f"'{number}-{fuel.name}'" for number, fuel in fuels.items())
     raise ValueError(f"'{_input}' is not a boiler fuel. Use one of: {options}, or its number or name alone.")
 
 
