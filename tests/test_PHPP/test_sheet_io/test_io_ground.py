@@ -109,8 +109,17 @@ def test_no_foundation_writes_nothing():
 def test_more_than_one_foundation_is_refused():
     _, phpp_conn, _ = _phpp_connection()
 
-    with pytest.raises(GroundExportError, match="one foundation per variant"):
+    with pytest.raises(GroundExportError, match="writes one Foundation"):
         phpp_conn.write_project_ground(_project(_slab(), ground.PhxHeatedBasement()))
+
+
+def test_two_variants_each_with_a_foundation_are_refused():
+    _, phpp_conn, _ = _phpp_connection()
+    project = _project(_slab())
+    project.variants.append(_project(ground.PhxHeatedBasement()).variants[0])
+
+    with pytest.raises(GroundExportError, match="writes one Foundation"):
+        phpp_conn.write_project_ground(project)
 
 
 def test_unmapped_layout_warns_and_writes_nothing():

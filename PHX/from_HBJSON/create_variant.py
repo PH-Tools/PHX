@@ -4,6 +4,7 @@
 
 import logging
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 logger = logging.getLogger()
 
@@ -15,7 +16,8 @@ from honeybee_ph import phi, phius, site
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_phhvac import hot_water_piping_method as hwpm
-from honeybee_phhvac.hot_water_system import PhHotWaterSystem
+from honeybee_phhvac import ventilation
+from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_water_systems
 from honeybee_phhvac.properties.room import RoomPhHvacProperties
 
 from PHX.from_HBJSON import create_building, create_elec_equip, create_foundations, create_hvac
@@ -118,6 +120,7 @@ def add_building_from_hb_room(
         _merge_spaces_by_erv=_merge_spaces_by_erv,
         _dwelling_occupancy=_dwelling_occupancy,
         _source_hb_rooms=_source_hb_rooms,
+        _vent_unit_id_nums=ventilator_id_nums(_variant),
     )
     _variant.building.add_zones(simulated_zone)
     room_ph_prop = getattr(_hb_room.properties, "ph", None)
@@ -594,6 +597,19 @@ def _other_source_ph_hvacs(
     return [ph_hvac for rm in rooms if (ph_hvac := getattr(rm.properties, "ph_hvac", None))]
 
 
+def ventilator_id_nums(_variant: project.PhxVariant) -> dict[str, int]:
+    """Return each ventilation device's ID-Number in the Variant, by the identifier of its source system."""
+    id_nums: dict[str, int] = {}
+    for mech_collection in _variant.mech_collections:
+        for key, id_num in mech_collection.ventilator_id_nums_by_key().items():
+            if id_nums.setdefault(key, id_num) != id_num:
+                raise ValueError(
+                    f"Variant '{_variant.name}' has two ventilation devices for the source system '{key}' "
+                    f"(ID-Numbers {id_nums[key]} and {id_num}), so its Spaces' device is ambiguous."
+                )
+    return id_nums
+
+
 def add_ventilation_systems_from_hb_rooms(
     _variant: project.PhxVariant, _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
 ) -> None:
@@ -611,57 +627,34 @@ def add_ventilation_systems_from_hb_rooms(
         * None
     """
 
-    hbph_vent_systems = [p.ventilation_system for p in _space_host_ph_hvacs(_hb_room) if p.ventilation_system]
+    # -- Each distinct system once, by its identifier: those serving the merged Room's PH-Spaces
+    # -- (through their hosts), then those on source Rooms with no PH-Spaces, which serve no Space.
+    # -- Refuses two different systems under one identifier before choosing either.
+    sources = [*_space_host_ph_hvacs(_hb_room), *_other_source_ph_hvacs(_hb_room, _source_hb_rooms)]
+    distinct = ventilation.distinct_ventilation_systems(
+        (f"HB Room '{getattr(getattr(p, 'host', None), 'display_name', '?')}'", p.ventilation_system) for p in sources
+    )
+    hbph_vent_systems = {system.key: system for system in distinct}
 
-    # -- A system on a Room with no PH-Spaces serves no Space. Add each one once, and none
-    # -- a PH-Space host already gave, so a shared system's ducts are not built again.
-    listed_keys = {hbph_vent_sys.key for hbph_vent_sys in hbph_vent_systems}
-    spare_keys: set[str] = set()
-    for ph_hvac in _other_source_ph_hvacs(_hb_room, _source_hb_rooms):
-        hbph_vent_sys = ph_hvac.ventilation_system
-        if hbph_vent_sys and hbph_vent_sys.key not in listed_keys:
-            hbph_vent_systems.append(hbph_vent_sys)
-            listed_keys.add(hbph_vent_sys.key)
-            spare_keys.add(hbph_vent_sys.key)
-
-    # -- Validate the complete source set before adding PHX objects or rewriting
-    # -- source identifiers. A later malformed system must not leave a partial graph.
-    for hbph_vent_sys in hbph_vent_systems:
+    # -- Validate the complete source set before adding PHX objects. A later malformed
+    # -- system must not leave a partial graph.
+    for hbph_vent_sys in hbph_vent_systems.values():
         create_hvac.validate_ventilation_system_source(hbph_vent_sys)
 
-    for hbph_vent_sys in hbph_vent_systems:
-        # ---------------------------------------------------------------------
-        # -- Get or Build the PHX Ventilation Device
-        # -- If the ventilator already exists, just use that one.
-        mech_collection, phx_ventilator = _variant.get_mech_device_by_key(hbph_vent_sys.key)
-        if not phx_ventilator or not mech_collection:
-            # -- otherwise, build a new PH-Ventilator from the HB-hvac, add it to the
-            # -- base mech-system
-            mech_collection = _variant.mech_collections[0]
-            phx_ventilator = create_hvac.build_phx_ventilator(hbph_vent_sys)
-            mech_collection.add_new_mech_device(hbph_vent_sys.key, phx_ventilator)
-
-        # ---------------------------------------------------------------------
-        # -- Re-set the HBPH Ventilator and sys id_num to keep everything aligned
-        hbph_vent_sys.id_num = phx_ventilator.id_num
-        if hbph_vent_sys.ventilation_unit:
-            hbph_vent_sys.ventilation_unit.id_num = phx_ventilator.id_num
-
-        # ---------------------------------------------------------------------
-        # -- Add PHX Distribution Ducting from the HBPH Ducts. Ducts are keyed by identifier,
-        # -- so a system serving no Space never replaces a duct already in the collection.
-        is_spare = hbph_vent_sys.key in spare_keys
-        duct_ids = {duct.identifier for duct in mech_collection.vent_ducting} if is_spare else set()
+    for key, hbph_vent_sys in hbph_vent_systems.items():
+        if _variant.get_mech_device_by_key(key)[1]:
+            continue  # -- Already built for this Variant
+        # -- Build the PHX Ventilator and its ducts. The served PHX Spaces find the device's
+        # -- ID-Number by the system's key (see ventilator_id_nums); the source never changes.
+        mech_collection = _variant.mech_collections[0]
+        phx_ventilator = create_hvac.build_phx_ventilator(hbph_vent_sys)
+        mech_collection.add_new_mech_device(key, phx_ventilator)
+        # -- A duct listed twice on one system (older files) is that one duct.
+        built: set[str] = set()
         for hbph_duct in [*hbph_vent_sys.supply_ducting, *hbph_vent_sys.exhaust_ducting]:
-            if is_spare:
-                if hbph_duct.identifier in duct_ids:
-                    logger.warning(
-                        f"Ventilation system '{hbph_vent_sys.display_name}' serves no Space and reuses duct "
-                        f"'{hbph_duct.display_name}' ({hbph_duct.identifier}); keeping the duct already added."
-                    )
-                    continue
-                duct_ids.add(hbph_duct.identifier)
-            mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
+            if hbph_duct.identifier not in built:
+                built.add(hbph_duct.identifier)
+                mech_collection.add_vent_ducting(create_hvac.build_phx_duct(hbph_duct, phx_ventilator.id_num))
 
     return None
 
@@ -691,11 +684,7 @@ def add_exhaust_vent_devices_from_hb_rooms(
     simulated_zones = [zone for zone in _variant.zones if zone.zone_type == ZoneType.SIMULATED]
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        for hbph_device in sorted(ph_hvac.exhaust_vent_devices):
-            # -- A device with no units installed adds no exhaust.
-            if hbph_device.quantity < 1:
-                continue
-
+        for hbph_device in create_hvac.installed_exhaust_vent_devices(ph_hvac):
             key = hbph_device.key
 
             # -- Get or Build the PHX Exhaust Ventilation Device
@@ -723,7 +712,7 @@ def add_exhaust_vent_devices_from_hb_rooms(
 def add_heating_systems_from_hb_rooms(
     _variant: project.PhxVariant, _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
 ) -> None:
-    """Add a new PHX-Heating SubSystem to the Variant based on the HB-Rooms.
+    """Add each distinct Heating System serving the HB-Rooms to the Variant once, with its own coverage.
 
     Arguments:
     ----------
@@ -738,20 +727,11 @@ def add_heating_systems_from_hb_rooms(
     """
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        heating_systems = sorted(ph_hvac.heating_systems)
-
-        # -- Get or Build the PHX Heating systems
-        for hbph_sys in heating_systems:
-            # -- If the device already exists, just use that one.
-            mech_collection, phx_heating_device = _variant.get_mech_device_by_key(hbph_sys.key)
-
-            # -- otherwise, build a new PHX-Heating-Sys from the HB-hvac
-            if not phx_heating_device or not mech_collection:
-                phx_heating_device = create_hvac.build_phx_heating_sys(hbph_sys)
-                _variant.default_mech_collection.add_new_mech_device(hbph_sys.key, phx_heating_device)  # type: ignore
-
-            # -- Keep the ID-Numbers aligned
-            hbph_sys.id_num = phx_heating_device.id_num
+        for hbph_sys in sorted(ph_hvac.heating_systems):
+            if _variant.get_mech_device_by_key(hbph_sys.key)[1]:
+                continue  # -- Already built for this Variant
+            phx_heating_device = create_hvac.build_phx_heating_sys(hbph_sys)
+            _variant.default_mech_collection.add_new_mech_device(hbph_sys.key, phx_heating_device)
 
     return None
 
@@ -759,7 +739,7 @@ def add_heating_systems_from_hb_rooms(
 def add_heat_pump_systems_from_hb_rooms(
     _variant: project.PhxVariant, _hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()
 ) -> None:
-    """Add new PHX-Heat-Pump SubSystem to the Variant based on the HB-Rooms.
+    """Add each distinct Heat Pump System serving the HB-Rooms to the Variant once, with its own heating and cooling coverage.
 
     Arguments:
     ----------
@@ -774,20 +754,11 @@ def add_heat_pump_systems_from_hb_rooms(
     """
 
     for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        heat_pump_systems = sorted(ph_hvac.heat_pump_systems)
-
-        # -- Get or Build the PHX-Cooling systems
-        for hbph_sys in heat_pump_systems:
-            # -- If the system already exists, just use that one.
-            mech_collection, phx_heat_pump_device = _variant.get_mech_device_by_key(hbph_sys.key)
-
-            # -- otherwise, build a new PHX-Heat-Pump-System from the HB-hvac
-            if not phx_heat_pump_device or not mech_collection:
-                phx_heat_pump_device = create_hvac.build_phx_heat_pump_sys(hbph_sys)
-                _variant.default_mech_collection.add_new_mech_device(hbph_sys.key, phx_heat_pump_device)  # type: ignore
-
-            # -- Keep the ID-Numbers aligned
-            hbph_sys.id_num = phx_heat_pump_device.id_num
+        for hbph_sys in sorted(ph_hvac.heat_pump_systems):
+            if _variant.get_mech_device_by_key(hbph_sys.key)[1]:
+                continue  # -- Already built for this Variant
+            phx_heat_pump_device = create_hvac.build_phx_heat_pump_sys(hbph_sys)
+            _variant.default_mech_collection.add_new_mech_device(hbph_sys.key, phx_heat_pump_device)
 
     return None
 
@@ -798,8 +769,8 @@ def add_heat_pump_systems_from_hb_rooms(
 def _hot_water_systems(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()) -> list[PhHotWaterSystem]:
     """Return the Hot Water Systems serving a (merged) Honeybee Room, one per identifier.
 
-    A system shared by several Rooms is a separate copy on each Room after an HBJSON round
-    trip, so systems are matched by identifier, not by object. First-occurrence order.
+    A system shared by several Rooms is one installation, counted once. Two different
+    systems under one identifier are refused before either is chosen. First-occurrence order.
 
     Arguments:
     ----------
@@ -811,11 +782,10 @@ def _hot_water_systems(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room
     --------
         * (list[PhHotWaterSystem]): The unique Hot Water Systems.
     """
-    systems_by_id: dict[str, PhHotWaterSystem] = {}
-    for ph_hvac in _ph_hvac_sources(_hb_room, _source_hb_rooms):
-        if system := ph_hvac.hot_water_system:
-            systems_by_id.setdefault(system.identifier, system)
-    return list(systems_by_id.values())
+    return distinct_hot_water_systems(
+        (f"HB Room '{getattr(getattr(p, 'host', None), 'display_name', '?')}'", p.hot_water_system)
+        for p in _ph_hvac_sources(_hb_room, _source_hb_rooms)
+    )
 
 
 def add_shw_storage_from_hb_rooms(
@@ -882,22 +852,38 @@ def add_shw_heaters_from_hb_rooms(
 
 def shw_recirc_temp(_recirc_temps: set[float]):
     """Return the DHW recirculation temperature, defaulting to 60.0C if ambiguous."""
-    if len(_recirc_temps) == 0:
-        return 60.0
-    elif len(_recirc_temps) == 1:
-        return _recirc_temps.pop()
-    else:
-        return 60.0
+    if len(_recirc_temps) == 1:
+        return next(iter(_recirc_temps))
+    return 60.0
 
 
 def shw_recirc_hours(_recirc_temps: set[int]) -> int:
     """Return the daily DHW recirculation hours, defaulting to 24 if ambiguous."""
-    if len(_recirc_temps) == 0:
-        return 24
-    elif len(_recirc_temps) == 1:
-        return _recirc_temps.pop()
-    else:
-        return 24
+    if len(_recirc_temps) == 1:
+        return next(iter(_recirc_temps))
+    return 24
+
+
+def _agreed_recirc_value(_hw_systems: list[PhHotWaterSystem], _setting: str) -> Any:
+    """The systems' common recirculation setting, or None when they disagree.
+
+    Values within 1e-6 agree: a weighted average of equal values over different lengths can
+    differ in its last float bit. The first system's own value is returned.
+    """
+    values = [getattr(s, _setting) for s in _hw_systems]
+    if values and max(values) - min(values) <= 1e-6:
+        return values[0]
+    return None
+
+
+def _warn_if_systems_disagree(_hw_systems: list[PhHotWaterSystem], _setting: str, _unit: str, _used: Any) -> None:
+    """Log a warning naming each system's value when systems disagree on a one-per-Variant setting."""
+    if len(_hw_systems) > 1 and _agreed_recirc_value(_hw_systems, _setting) is None:
+        logger.warning(
+            f"Hot water systems disagree on the recirculation {_setting.replace('recirc_', '')}: "
+            + ", ".join(f"'{s.display_name}' ({getattr(s, _setting)} {_unit})" for s in _hw_systems)
+            + f". The target holds one value per Variant: using {_used} {_unit}."
+        )
 
 
 def shw_piping_method(_hw_systems: list[PhHotWaterSystem]) -> hwpm._PhHwPipingMethodBase | None:
@@ -979,8 +965,6 @@ def add_shw_piping_from_hb_rooms(
         * None
     """
     phx_mech_sys = _variant.default_mech_collection
-    phx_recirc_temps: set[float] = set()
-    phx_recirc_hours: set[int] = set()
     hw_systems = _hot_water_systems(_hb_room, _source_hb_rooms)
 
     for hot_water_system in hw_systems:
@@ -992,10 +976,8 @@ def add_shw_piping_from_hb_rooms(
         for recirc_piping_element in hot_water_system.recirc_piping:
             phx_mech_sys.add_recirc_piping(build_phx_pipe_element(recirc_piping_element))
 
-        # -- Get the DHW recirculation parameters
-        if hot_water_system.total_recirc_pipe_length > 0:
-            phx_recirc_temps.add(hot_water_system.recirc_temp)
-            phx_recirc_hours.add(hot_water_system.recirc_hours)
+    # -- Get the DHW recirculation parameters: one per Variant, named when the systems disagree
+    recirculating = [s for s in hw_systems if s.total_recirc_pipe_length > 0]
 
     # -- Set the tap points: the total over the distinct systems
     if hw_systems:
@@ -1003,8 +985,13 @@ def add_shw_piping_from_hb_rooms(
 
     # -- Set the Recirc parameters
     phx_params = phx_mech_sys._distribution_hw_recirculation_params
-    phx_params.water_temp = shw_recirc_temp(phx_recirc_temps)
-    phx_params.daily_recirc_hours = shw_recirc_hours(phx_recirc_hours)
+    # -- The systems' own value when they agree, else the default (none recirculating included).
+    temp = _agreed_recirc_value(recirculating, "recirc_temp")
+    hours = _agreed_recirc_value(recirculating, "recirc_hours")
+    phx_params.water_temp = shw_recirc_temp(set()) if temp is None else temp
+    phx_params.daily_recirc_hours = shw_recirc_hours(set()) if hours is None else hours
+    _warn_if_systems_disagree(recirculating, "recirc_temp", "C", phx_params.water_temp)
+    _warn_if_systems_disagree(recirculating, "recirc_hours", "hours", phx_params.daily_recirc_hours)
     phx_params.demand_recirc = any(t.demand_recirculation for t in phx_mech_sys.dhw_distribution_trunks)
     if (piping_method := shw_piping_method(hw_systems)) is not None:
         apply_shw_piping_method(phx_params, piping_method)

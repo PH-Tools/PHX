@@ -28,8 +28,9 @@ except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee_energy:\n\t{e}")
 
 try:
-    from honeybee_ph.foundations import PhFoundation
+    from honeybee_ph.foundations import foundations_for_rooms
     from honeybee_ph.properties.room import RoomPhProperties
+    from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee_ph:\n\t{e}")
 
@@ -571,42 +572,6 @@ def check_room_has_spaces(_hb_room: room.Room) -> None:
         pass
 
 
-def merge_foundations(_hb_rooms: list[room.Room]) -> dict[str, PhFoundation]:
-    """Return unique PH foundations from a list of HB Rooms, grouped by identifier.
-
-    WUFI-Passive only supports up to 3 foundation types per building segment.
-    Logs a warning if more than 3 are found.
-
-    Arguments:
-    ----------
-        * _hb_rooms (list[room.Room]): The HB Rooms to collect foundations from.
-
-    Returns:
-    --------
-        * (dict[str, PhFoundation]): Unique foundations keyed by identifier.
-    """
-
-    # -- Group by Identifier
-    foundation_groups = {}
-    for rm in _hb_rooms:
-        room_prop_ph: RoomPhProperties = rm.properties.ph
-        foundations = room_prop_ph.ph_foundations
-        for foundation in foundations:
-            foundation_groups[foundation.identifier] = foundation
-
-    # -- Warn if more than 3 of them
-    if len(foundation_groups) > 3:
-        room_prop_ph: RoomPhProperties = _hb_rooms[0].properties.ph
-        name = room_prop_ph.ph_bldg_segment.display_name
-        (
-            f"\tWarning: WUFI-Passive only allows 3 Foundation types. "
-            f" {len(foundation_groups)} found on the Building Segment '"
-            f"{name}'?"
-        )
-
-    return foundation_groups
-
-
 def _merged_room_identifier(_segment_identifier: str) -> str:
     """Return a valid, deterministic Honeybee Room identifier for a Building Segment.
 
@@ -701,9 +666,11 @@ def merge_rooms(
     # -- properties.energy to match the 'reference' room to start with, but leave
     # -- off the PH-Spaces so they don't get duplicated
     ref_rm_prop_ph: RoomPhProperties = reference_room.properties.ph
-    new_rm_prop_ph: RoomPhProperties = new_room.properties.ph
-    dup_ph_prop = ref_rm_prop_ph.duplicate(new_rm_prop_ph, include_spaces=False)
-    dup_ph_prop._ph_foundations = merge_foundations(_hb_rooms)
+    dup_ph_prop = ref_rm_prop_ph.duplicate(new_room, include_spaces=False)
+    # -- Every distinct Foundation on any of the Rooms, once. Raises if two differ under one identifier.
+    dup_ph_prop.ph_foundations = foundations_for_rooms(_hb_rooms)
+    # -- Every distinct Thermal Bridge on any of the Rooms, not just the reference Room's.
+    dup_ph_prop.thermal_bridges = ThermalBridgeCollection.for_rooms(_hb_rooms)
     new_room._properties._ph = dup_ph_prop
 
     try:
@@ -723,7 +690,10 @@ def merge_rooms(
         check_room_has_spaces(hb_room)
 
         rm_prop_ph: RoomPhProperties = hb_room.properties.ph
-        for existing_space in rm_prop_ph.spaces:
+        for source_space in rm_prop_ph.spaces:
+            # -- A copy that keeps the source HB Room as host (PHX reads its HVAC and program there),
+            # -- so the merge never changes the source Model's Spaces.
+            existing_space = source_space.duplicate()
             # -- Preserve the space host HB-Room's .energy and .ph properties over
             # -- on the space itself. We need to do this cus' the host HB-Room is being
             # -- removed and we want to preserve HVAC and program info for the spaces.

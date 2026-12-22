@@ -6,6 +6,7 @@ import json
 import logging
 import re
 
+import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_ph.bldg_segment import BldgSegment
@@ -223,7 +224,9 @@ def test_rooms_reference_only_the_serving_ventilator_in_wufi_and_metr():
     assert re.findall(r'"idVUnit": (\d+)', metr_json) == [str(ids["Serving"])]
 
 
-def test_spare_system_reusing_a_duct_identifier_leaves_the_duct_on_the_serving_system(caplog):
+def test_spare_system_reusing_a_duct_of_the_serving_system_owns_its_own_copy():
+    # -- Phase 04 (PH-Tools/honeybee_ph#211): ducts are owned by their system, so each
+    # -- ventilation unit keeps its copy of the reused duct (v1 kept one, with a warning).
     segment, shared = BldgSegment(), _duct("Shared")
     serving, spare = _ventilation_system("Serving"), _ventilation_system("Spare")
     serving.add_supply_duct_element(shared)
@@ -233,26 +236,31 @@ def test_spare_system_reusing_a_duct_identifier_leaves_the_duct_on_the_serving_s
     _hvac(apartment).set_ventilation_system(serving)
     mechanical = _room("Mechanical", 10, segment, _with_space=False)
     _hvac(mechanical).set_ventilation_system(spare)
-    with caplog.at_level(logging.WARNING):
-        project = _convert(apartment, mechanical)
+    project = _convert(apartment, mechanical)
     ids = {d.display_name: d.id_num for d in _collection(project).devices if isinstance(d, PhxDeviceVentilator)}
 
-    assert {d.display_name: d.vent_unit_id for d in _collection(project).vent_ducting} == {
-        "Shared": ids["Serving"],
-        "Own": ids["Spare"],
-    }
-    assert "reuses duct 'Shared'" in caplog.text
+    assert sorted((d.display_name, d.vent_unit_id) for d in _collection(project).vent_ducting) == sorted(
+        [("Shared", ids["Serving"]), ("Shared", ids["Spare"]), ("Own", ids["Spare"])]
+    )
 
 
-def test_spare_system_reusing_one_duct_identifier_twice_keeps_the_first(caplog):
+def test_a_system_listing_two_different_ducts_under_one_identifier_is_refused():
     first, second, spare = _duct("Supply", 2.0), _duct("Exhaust", 5.0), _ventilation_system("Spare")
     second.identifier = first.identifier
     spare.add_supply_duct_element(first)
     spare.add_exhaust_duct_element(second)
     mechanical = _room("Mechanical", 10, BldgSegment(), _with_space=False)
     _hvac(mechanical).set_ventilation_system(spare)
-    with caplog.at_level(logging.WARNING):
-        project = _convert(mechanical)
 
-    assert [(d.display_name, d.length_m) for d in _collection(project).vent_ducting] == [("Supply", 2.0)]
-    assert "reuses duct 'Exhaust'" in caplog.text
+    with pytest.raises(Exception, match="different Duct Elements under the identifiers"):
+        _convert(mechanical)
+
+
+def test_a_duct_listed_twice_on_one_system_is_built_once():
+    duct, spare = _duct("Supply", 2.0), _ventilation_system("Spare")
+    spare.add_supply_duct_element(duct)
+    spare.add_supply_duct_element(duct)
+    mechanical = _room("Mechanical", 10, BldgSegment(), _with_space=False)
+    _hvac(mechanical).set_ventilation_system(spare)
+
+    assert [(d.display_name, d.length_m) for d in _collection(_convert(mechanical)).vent_ducting] == [("Supply", 2.0)]

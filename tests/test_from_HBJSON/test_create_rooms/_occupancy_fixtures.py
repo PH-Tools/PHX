@@ -10,6 +10,7 @@ from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import program_type_by_identifier
 from honeybee_energy_ph.properties.load.people import PhDwellings
+from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from ladybug_geometry.geometry3d import Point3D
 
@@ -92,6 +93,7 @@ def build_rooms(
     INVARIANT MIRRORED FROM honeybee_grasshopper_ph
     ``set_res_occupancy.set_people_per_m2()``:
 
+    * every room is in one Building Segment, as a dwelling's rooms are;
     * rooms sharing a ``dwelling`` tag share one ``PhDwellings`` instance;
     * every room in a tagged group carries the same ``people_per_area``::
 
@@ -111,9 +113,11 @@ def build_rooms(
 
     rooms: list[Room] = []
     dwelling_objects: dict[str, PhDwellings] = {}
+    segment = BldgSegment()
     for index, spec in enumerate(specs):
         side_length = sqrt(spec.floor_area_m2)
         hb_room = Room.from_box(spec.name, side_length, side_length, 3.0, origin=Point3D(index * 20, 0, 0))
+        hb_room.properties.ph.ph_bldg_segment = segment
         hb_room.properties.energy.program_type = program_type_by_identifier("Generic Office Program")
         hb_room.properties.energy.people = hb_room.properties.energy.people.duplicate()
 

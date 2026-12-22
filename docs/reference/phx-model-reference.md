@@ -244,7 +244,7 @@ The following model classes support `+` for consolidation (merging coplanar surf
 
 - `PhxComponentOpaque` — merge surfaces with same assembly; `is_inner_partition` is `True` when `exposure_interior > 0` and `exposure_exterior.value == exposure_interior` (e.g., cross-Segment `Surface` boundary between two certified Building Segments), excluding it from `PhxBuilding.get_total_gross_envelope_area()` and PHPP/PPP envelope surfaces.
 - `PhxComponentAperture` — merge windows with same type
-- `PhxComponentThermalBridge` — merge TBs with same psi/type (length-weighted psi recalculation)
+- `PhxComponentThermalBridge` — merge TBs with the same name, type, interior-pipe flag, psi and fRsi (both to four decimals; length-weighted psi recalculation). `total_length` is length × quantity, which WUFI XML and METr JSON write as the length
 - `PhxSpace` — merge spaces by ERV assignment
 - `PhxLoadVentilation` — combine airflow values
 - `PhxUsageProfile` — combine coverage percentages
@@ -262,7 +262,41 @@ assigned. Positive identifiers resolve against all ventilation devices in the
 Space's `PhxVariant`; the display name is descriptive and never repairs a bad
 reference. Duct identifiers are scoped to their owning
 `PhxMechanicalSystemCollection`, so separate collections may reuse a numeric
-device ID without making their ducts ambiguous.
+device ID without making their ducts ambiguous. Within a collection a duct is
+keyed by its ventilation unit and identifier, so two units may each own a copy
+of one source duct (a reused Honeybee-PH duct, or a WUFI duct assigned to two
+units); a different duct under the same unit and identifier is refused.
+
+From Honeybee-PH, each Variant builds one ventilation device per distinct
+Ventilation System serving its HB Rooms (including HB Rooms without PH Spaces),
+keyed by the system's identifier. A Space gets its device's ID-Number through
+`create_variant.ventilator_id_nums` by its host's system identifier; PHX never
+writes ID-Numbers back onto the Honeybee-PH system. Before conversion PHX
+refuses HVAC objects of different categories sharing an identifier within a
+certified Variant (`create_hvac.check_mechanical_device_keys`: ventilation,
+heating, heat pumps and hot-water tanks and heaters share one device
+namespace).
+
+#### Items on several certified Building Segments
+
+Every certified Building Segment becomes one Variant (a case in WUFI-Passive and
+METr), and each Variant counts every item on its own HB Rooms once and in full,
+whatever the other Variants count. Segments may be alternative versions of one
+building, where that is right, or parts of one building, where an item on two of
+them counts twice. PHX cannot tell which, so assigning items to the right HB
+Rooms is up to the user. One warning per conversion
+(`_items_in_several_variants.warn_of_items_in_several_variants`) names the
+Thermal Bridges, Foundations, Ventilation Systems (for their ducts), Hot Water
+Systems (for their tanks, pipes and tap points), Renewable Energy Devices, Supportive Devices and Exhaust Ventilators which several
+Variants count. Heating and Heat Pump Systems are not named, since each Variant
+applies their coverage to its own load, nor is a Ventilation System without ducts,
+which serves each Variant's own Spaces. HB Rooms outside certification are not
+counted.
+
+PHX makes no shading between segments on its own. `shade_between_segments` adds the
+exterior faces of every other segment, certified or not, to each Variant, which is right
+for parts of one site and wrong for versions of one building. The Honeybee
+model's orphaned shades reach every Variant, as always.
 
 Call `PhxVariant.ventilation_assignment_issues()` to collect every invalid
 Space and duct reference, or `assert_ventilation_assignments_ready()` to raise
@@ -281,7 +315,7 @@ HBJSON occupancy reaches WUFI XML and METr JSON through two independent channels
 | Explicit Passive House occupancy | `PhxZone.res_occupant_quantity` | `OccupantQuantityUserDef` | `loadsZ.nOcc` |
 | Derived Honeybee People load | `PhxSpace.occupancy.load.people_per_m2` / `peak_occupancy` | `LoadPerson/NumberOccupants` | `loadsZ.lPersZ[].nOcc` |
 
-The channels are mutually exclusive per dwelling group. If any pre-merge Honeybee Room in a
+The channels are mutually exclusive per dwelling group of one Building Segment. If any pre-merge Honeybee Room in a
 dwelling group carries explicit PH occupancy, PHX suppresses the derived Space occupancy for
 every Room in that group. Otherwise it derives occupants from the Honeybee People load. An
 untagged Room is a group of one. The gate is group-level because the upstream *Set Occupancy*
@@ -324,7 +358,7 @@ DHW piping uses a three-level hierarchy: `PhxPipeTrunk` → `PhxPipeBranch` → 
 
 One `PhxRecirculationParameters` per variant holds the piping calculation method (`calc_method`, 1 to 4) and its inputs. `from_HBJSON` reads it from honeybee-ph's `PhHotWaterSystem.piping_method`: hot water systems with no method are ignored, and systems that disagree log a warning and keep the default, the floor method (4). Under Simplified Individual Pipes (1), `dhw_individual_pipes_length_m` is the explicit length or else `dhw_distribution_source_to_tap_length_m` (trunk + branch + twig per tap, times the trunk `multiplier`), and `dhw_individual_pipes_diameter_mm` is the nominal diameter plus 1/8 in (3.175 mm). Both writers use these two properties. `demand_recirc` is the distribution's own value: `from_HBJSON` turns it on when any trunk has demand recirculation and otherwise off, `from_WUFI_XML` keeps the saved value, and both writers write it as it is.
 
-`from_HBJSON` reads a Building Segment's HVAC (ventilation, heating, heat pumps, exhaust, supportive and renewable devices, and hot water systems) from the host Room of each PH-Space and from every other Room in the segment, so a Room with no PH-Spaces still contributes. Systems and devices found more than once count once, by key or identifier. honeybee-ph keeps a Room's heating and heat-pump systems and its exhaust, supportive and renewable devices in sets, so `from_HBJSON` reads each Room's in identifier order; otherwise their order and ID numbers in every export would follow Python's hash seed. A ventilator on such a Room serves no Space (`PhxVariant.ventilation_device_ids_serving_spaces()`): METr and WUFI write it with no rooms, PHPP leaves it and its ducts out with a warning, and it does not make an unassigned Space's airflow an export error. For hot water, a system shared by several Rooms (or its copy after an HBJSON round trip) counts once, in first-occurrence order. The tap point count is the total over the distinct systems. Only systems with recirculation piping of positive length set the recirculation temperature and hours; when they disagree, or none has any, the defaults apply (60 °C, 24 h). An exhaust device's quantity is kept on the PHX record. WUFI-Passive and METr have no quantity on an exhaust record, so a user-defined record writes the total flow of its units (3 fans at 100 m³/h write 300 m³/h) at the per-unit runtime, while an unmerged range hood or dryer writes the flow of one unit, since those types take their exhaust from the target's usage pattern (Phius 2024 §1.4.4.10). Merging still sums hood and dryer flow ([#224](https://github.com/PH-Tools/PHX/issues/224)). A device with quantity 0 is left out.
+`from_HBJSON` reads a Building Segment's HVAC (ventilation, heating, heat pumps, exhaust, supportive and renewable devices, and hot water systems) from the host Room of each PH-Space and from every other Room in the segment, so a Room with no PH-Spaces still contributes. Systems and devices found more than once count once, by key or identifier. honeybee-ph keeps a Room's heating and heat-pump systems and its exhaust, supportive and renewable devices in sets, so `from_HBJSON` reads each Room's in identifier order; otherwise their order and ID numbers in every export would follow Python's hash seed. A ventilator on such a Room serves no Space (`PhxVariant.ventilation_device_ids_serving_spaces()`): METr and WUFI write it with no rooms, PHPP leaves it and its ducts out with a warning, and it does not make an unassigned Space's airflow an export error. For hot water, a system shared by several Rooms counts once, by identifier, in first-occurrence order; two different systems under one identifier are refused. The tap point count is the total over the distinct systems (an explicit 0 is kept). Only systems with recirculation piping of positive length set the recirculation temperature and hours; when they disagree a warning names each system's value and the defaults apply (60 °C, 24 h), as they do when none has any. Before conversion `create_shw_devices.check_hot_water_children` refuses two different tanks, heaters, Trunks or recirculation pipes under one identifier within a certified Variant (one identifier is one device or pipe, whichever systems list it, so a heater shared by two systems is one device). PHX never writes to the Honeybee-PH system. A Heating System (direct electric, boiler or district heat) shared by several Rooms is one device per Variant, keyed by and keeping its Honeybee-PH identifier, with its own coverage: six Rooms on a 60% heater still give one heating use at 60%. A Heat Pump System is likewise one device per Variant, with its own heating coverage and, when any cooling mode is used, its own cooling coverage and cooling parameters. WUFI-Passive and METr hold one set of cooling values per mechanical system, so both writers use `PhxMechanicalSystemCollection.combined_cooling_params`: for each mode, over the heat pumps that use it, capacity and airflow add up, the COP is the one that uses the same electricity as the separate units (1 / Σ(share / COP), each share being the unit's cooling coverage over the total), and the coil temperature is the lowest. `create_hvac.check_conditioning_coverage` refuses a heating or cooling coverage outside 0 to 1, and warns, without refusing, when the systems of a Variant together cover more than 100% of its heating or cooling load. `check_mechanical_device_keys` refuses a heater or heat pump that shares an identifier with another mechanical device (Ventilation System, Heating System, Heat Pump System, hot water tank or heater). A PV array shared by several Rooms is one record per Variant, with its own size, generation and method choices; equal arrays with their own identifiers are separate records. The record keeps the array's Honeybee-PH identifier, so importing the same Room twice adds nothing. A Supportive Device shared by several Rooms is likewise one record per Variant, keyed by its Honeybee-PH identifier, with its own quantity, power, hours, location and heat-gain profile; importing the same Room twice adds nothing, and devices with their own identifiers are never combined. An Exhaust Ventilator (dryer, range hood or user-defined) shared by several Rooms is one record on each simulated Zone, keyed by and keeping its Honeybee-PH identifier; devices with their own identifiers stay separate PHX devices unless `merge_exhaust_vent_devices` is on. Both writers use `PhxExhaustVentilatorCollection.export_devices`, which gives at most one range hood line and one dryer line per zone whatever that option is, since each such line already accounts for the full annual use (Phius 2024 §1.4.4.10, Phius 2021 §6.7.4). In an export the option therefore only decides whether user-defined devices share one line. An exhaust device's quantity is kept on the PHX record. WUFI-Passive and METr have no quantity on an exhaust record, so a user-defined record writes the total flow of its units (3 fans at 100 m³/h write 300 m³/h) at the per-unit runtime, while an unmerged range hood or dryer writes the flow of one unit, since those types take their exhaust from the target's usage pattern (Phius 2024 §1.4.4.10). Merging keeps those meanings: merged hoods or dryers write the average flow of one unit (each record weighted by its quantity), and merged user-defined records the total. `merge_all_devices` on the exhaust, supportive and renewable collections replaces the collection only once every group has merged: a merge that fails, or two device types under one identifier, raises and leaves the collection as it was. A device with quantity 0 is left out.
 
 ### `unique_key` Property
 Classes that may be grouped by construction or type expose a `unique_key` property. Components with the same `unique_key` can be merged via `__add__`. For example, `PhxComponentOpaque` instances sharing the same assembly identifier have the same `unique_key` and can be combined into a single component.
@@ -385,8 +419,10 @@ used at more than one exposure takes the pair covering the largest area and warn
 **Foundations:** the model is WUFI-shaped (perimeter, depths, heights) plus the PHPP 10 `Ground`
 inputs WUFI lacks (`interior_wall_to_heated_area_m2`/`_u_value` on slab, unheated basement and
 crawlspace; `wind_velocity_at_10m_m_s` and `wind_shield_factor` on the crawlspace; none of them
-has a WUFI target). `phpp_app.write_project_ground` writes one foundation per variant into
-`Ground` building section 1, dispatching on the concrete class:
+has a WUFI target). Each Variant gets one `PhxFoundation` per distinct Honeybee-PH Foundation
+on its source HB Rooms (`foundations_for_rooms`, first-use order), carrying the source
+`identifier`. Two different Foundations under one identifier are refused before conversion. `phpp_app.write_project_ground` writes
+the project's one foundation into `Ground` building section 1, dispatching on the concrete class:
 
 | PHX | PHPP `Ground` (section 1) |
 |---|---|
@@ -409,10 +445,12 @@ The floor area and U-value (`H18`/`P18`) are formulas reading `Areas`, so the fo
 `floor_slab_area_m2`, ceiling U-values and slab U-value on slab/heated types are WUFI-only. The
 writer refuses a heated basement whose below-grade wall area or U-value is not above zero (PHPP
 flags `Ground!S31`), a bare `PhxFoundation`, a `foundation_type_num` that contradicts the class,
-and more than one foundation per variant: sections 2 and 3 have no `Areas` link, so a second
-foundation would count its floor area twice. `H48` (phase shift) is never written.
+and more than one foundation in the project: sections 2 and 3 have no `Areas` link, so a second
+foundation would count its floor area twice, and a second Variant's would overwrite section 1.
+`check_project_ground` makes that last refusal before anything is written, naming each Variant
+and Foundation identifier. `H48` (phase shift) is never written.
 
-WUFI XML writes the foundations once, under `PH_Building`. METr JSON writes them in `lFoundPH` on
+WUFI XML writes every foundation once, under `PH_Building` (no count limit is enforced). METr JSON writes them in `lFoundPH` on
 the heated zone; an attached zone's `lFoundPH` is empty.
 
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
@@ -443,7 +481,7 @@ for the file-oriented CLI workflows:
 - `create_hvac.py` — HVAC device conversion
 - `create_schedules.py` — schedule conversion
 - `create_elec_equip.py` — electrical equipment conversion
-- `create_shades.py` — orphaned shade and inter-Segment shading conversion
+- `create_shades.py` — orphaned shade and optional inter-Segment shading conversion
 - `create_shw_devices.py` — service hot water device conversion
 - `create_foundations.py` — foundation/ground conversion
 - `cleanup.py`, `cleanup_merge_faces.py` — post-conversion cleanup (vertex welding, face merging, component grouping)

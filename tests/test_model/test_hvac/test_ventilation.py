@@ -169,7 +169,7 @@ def test_add_range_hoods(reset_class_counters):
     o2.params.exhaust_flow_rate_m3h = 450
 
     o3 = o1 + o2
-    assert o3.params.exhaust_flow_rate_m3h == 750
+    assert o3.params.exhaust_flow_rate_m3h == 375  # -- One unit's average flow, not the total (PHX#224)
 
 
 def test_dryer(reset_class_counters):
@@ -186,7 +186,25 @@ def test_add_dryers(reset_class_counters):
     o2.params.exhaust_flow_rate_m3h = 450
 
     o3 = o1 + o2
-    assert o3.params.exhaust_flow_rate_m3h == 750
+    assert o3.params.exhaust_flow_rate_m3h == 375  # -- One unit's average flow, not the total (PHX#224)
+
+
+@pytest.mark.parametrize(
+    "device_class", [ventilation.PhxExhaustVentilatorRangeHood, ventilation.PhxExhaustVentilatorDryer]
+)
+def test_adding_hoods_or_dryers_averages_every_unit_whatever_the_order(device_class, reset_class_counters):
+    def device(quantity, flow, minutes):
+        d = device_class()
+        d.quantity = quantity
+        d.params.exhaust_flow_rate_m3h = flow
+        d.params.annual_runtime_minutes = minutes
+        return d
+
+    a, b, c = device(3, 100.0, 60.0), device(1, 200.0, 30.0), device(2, 350.0, 10.0)
+    for merged in (a + b + c, c + (b + a)):
+        assert merged.quantity == 6
+        assert merged.params.exhaust_flow_rate_m3h == pytest.approx(1200.0 / 6)
+        assert merged.params.annual_runtime_minutes == pytest.approx((300 * 60 + 200 * 30 + 700 * 10) / 1200)
 
 
 def test_user_determined(reset_class_counters):
