@@ -8,6 +8,7 @@ ventilators (range hoods, dryers, user-defined).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Union
 
@@ -306,23 +307,22 @@ class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
         self.id_num = allocate_identity(IdentityNamespaces.EXHAUST_DEVICES, PhxExhaustVentilatorBase)
         self.quantity = 1
 
-    def _average_unit_params(
-        self, other: PhxExhaustVentilatorBase, _summed: PhxExhaustVentilatorParams
-    ) -> PhxExhaustVentilatorParams:
-        """Return the summed params of two range hoods or dryers with the flow and runtime of their average unit."""
-        total_flow = 0.0
-        total_volume = 0.0
-        for device in (self, other):
-            flow = device.params.exhaust_flow_rate_m3h * device.quantity
-            total_flow += flow
-            total_volume += flow * device.params.annual_runtime_minutes
 
-        average_minutes = total_volume / total_flow if total_flow else _summed.annual_runtime_minutes
-        return replace(
-            _summed,
-            _exhaust_flow_rate_m3h=total_flow / (self.quantity + other.quantity),
-            _annual_runtime_minutes=average_minutes,
-        )
+def average_unit_params(
+    _devices: Sequence[PhxExhaustVentilatorBase], _params: PhxExhaustVentilatorParams
+) -> PhxExhaustVentilatorParams:
+    """Return the params with the flow and runtime of the average unit of several range hoods or dryers.
+
+    The runtime is weighted by flow, or by quantity alone when none of them has any flow.
+    """
+    units = [(d.quantity, d.params.exhaust_flow_rate_m3h, d.params.annual_runtime_minutes) for d in _devices]
+    total_quantity = sum(quantity for quantity, _, _ in units)
+    total_flow = sum(quantity * flow for quantity, flow, _ in units)
+    if total_flow:
+        minutes = sum(quantity * flow * minutes for quantity, flow, minutes in units) / total_flow
+    else:
+        minutes = sum(quantity * minutes for quantity, _, minutes in units) / total_quantity
+    return replace(_params, _exhaust_flow_rate_m3h=total_flow / total_quantity, _annual_runtime_minutes=minutes)
 
 
 @dataclass
@@ -347,7 +347,7 @@ class PhxExhaustVentilatorRangeHood(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
-        new_obj.params = self._average_unit_params(other, new_obj.params)
+        new_obj.params = average_unit_params([self, other], new_obj.params)
         new_obj.display_name = f"Kitchen Hoods ({new_obj.quantity})"
 
         return new_obj
@@ -378,7 +378,7 @@ class PhxExhaustVentilatorDryer(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
-        new_obj.params = self._average_unit_params(other, new_obj.params)
+        new_obj.params = average_unit_params([self, other], new_obj.params)
         new_obj.display_name = f"Dryers ({new_obj.quantity})"
         return new_obj
 

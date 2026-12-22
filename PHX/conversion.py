@@ -140,8 +140,9 @@ def from_honeybee(
         * merge_spaces_by_erv (bool): Merge spaces served by the same ERV.
             Default: False.
 
-        * merge_exhaust_vent_devices (bool): Merge exhaust ventilation devices
-            within each output zone. Default: False.
+        * merge_exhaust_vent_devices (bool): Merge the user-defined exhaust devices
+            within each output zone into one, too. Range hoods and dryers are always written
+            as one line per type. Default: False.
 
         * shade_between_segments (bool): Add the exterior faces of every other Building
             Segment, certified or not, to each Variant as shading. Only right when the

@@ -118,14 +118,18 @@ def test_one_device_is_one_record_on_one_or_five_hb_rooms(device_class, type_cod
 
 
 @pytest.mark.parametrize("device_class, type_code, total_flow", KINDS)
-def test_three_devices_with_their_own_identifiers_are_three_records(device_class, type_code, total_flow):
+def test_three_devices_with_their_own_identifiers_stay_three_devices(device_class, type_code, total_flow):
     rooms = _rooms(3)
     fans = [_fan(device_class, name) for name in "ABC"]
     _serve(rooms[:1], *fans)
     _serve(rooms[1:], fans[0])
 
     project = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
-    assert _records(project) == [(name, type_code, 100.0, 60.0) for name in "ABC"]
+    assert sorted(d.identifier for d in _phx_devices(project)) == ["id-A", "id-B", "id-C"]
+    # -- Hoods and dryers are written as one line per type, whose usage the target already sets for the building
+    one_line = {1: ["Dryers (3)"], 2: ["Kitchen Hoods (3)"]}
+    names = one_line.get(type_code, ["A", "B", "C"])
+    assert _records(project) == [(name, type_code, 100.0, 60.0) for name in names]
 
 
 def test_a_second_import_of_the_same_hb_rooms_adds_nothing():

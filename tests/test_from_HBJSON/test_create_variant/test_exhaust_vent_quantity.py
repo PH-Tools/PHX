@@ -19,6 +19,8 @@ from honeybee_phhvac.ventilation import ExhaustVentDryer, ExhaustVentKitchenHood
 from PHX.from_HBJSON import read_HBJSON_file
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
+from PHX.model.hvac.collection import PhxExhaustVentilatorCollection
+from PHX.model.hvac.ventilation import PhxExhaustVentilatorRangeHood
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
@@ -101,19 +103,32 @@ def test_mixed_quantity_user_defined_total_exhaust_volume(merge, tmp_path):
     assert sorted(metr) == expected
 
 
+@pytest.mark.parametrize("merge", [False, True])
 @pytest.mark.parametrize("device_class, type_code", [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2)])
-def test_merged_hoods_or_dryers_write_the_average_flow_of_one_unit(device_class, type_code, tmp_path):
+def test_several_hoods_or_dryers_write_one_line_at_the_average_flow_of_a_unit(device_class, type_code, merge, tmp_path):
     """One line per built-in type, at the average flow of a unit (Phius 2024 1.4.4.10, Phius 2021 6.7.4; PHX#224)."""
     devices = [
         _exhaust_device(device_class, "a", 3, flow_m3h=100.0, runtime_minutes=60.0),
         _exhaust_device(device_class, "b", 1, flow_m3h=200.0, runtime_minutes=60.0),
     ]
-    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge=True)
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
 
-    phx_devices, wufi, metr = _exhaust_outputs(project)
+    for _ in range(2):  # -- Writing does not change the PHX devices
+        phx_devices, wufi, metr = _exhaust_outputs(project)
+        assert sorted(d.quantity for d in phx_devices) == ([4] if merge else [1, 3])
+        assert wufi == metr == [(type_code, 125.0, 60.0)]
 
-    assert [d.quantity for d in phx_devices] == [4]
-    assert wufi == metr == [(type_code, 125.0, 60.0)]
+
+@pytest.mark.parametrize("merge", [False, True])
+def test_only_the_user_defined_lines_follow_the_merge_option(merge, tmp_path):
+    classes = (ExhaustVentKitchenHood, ExhaustVentDryer, ExhaustVentUserDefined)
+    devices = [_exhaust_device(c, f"{c.__name__}_{i}", 1, 100.0 * i, 60.0) for c in classes for i in (1, 3)]
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
+
+    _, wufi, metr = _exhaust_outputs(project)
+
+    fans = [(3, 400.0, 60.0)] if merge else [(3, 100.0, 60.0), (3, 300.0, 60.0)]
+    assert sorted(wufi) == sorted(metr) == [(1, 200.0, 60.0), (2, 200.0, 60.0), *fans]
 
 
 @pytest.mark.parametrize("merge", [False, True])
@@ -123,6 +138,29 @@ def test_zero_quantity_exhaust_devices_are_left_out(device_class, merge, tmp_pat
     project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
 
     assert _exhaust_outputs(project) == ([], [], [])
+
+
+@pytest.mark.parametrize("device_class, type_code", [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2)])
+@pytest.mark.parametrize("runtimes", [(30.0, 60.0, 90.0), (90.0, 60.0, 30.0)])
+def test_hoods_or_dryers_with_no_flow_still_write_one_line(device_class, type_code, runtimes, tmp_path):
+    devices = [_exhaust_device(device_class, f"fan_{i}", 1, 0.0, runtime) for i, runtime in enumerate(runtimes)]
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path)
+
+    _, wufi, metr = _exhaust_outputs(project)
+
+    assert wufi == metr == [(type_code, 0.0, 60.0)]
+
+
+def test_writing_exhaust_lines_uses_up_no_device_id_numbers():
+    collection = PhxExhaustVentilatorCollection()
+    for i in range(3):
+        collection.add_new_ventilator(str(i), PhxExhaustVentilatorRangeHood())
+
+    (line,) = collection.export_devices
+
+    assert line.quantity == 3
+    assert [d.quantity for d in collection.devices] == [1, 1, 1]
+    assert PhxExhaustVentilatorRangeHood().id_num == collection.devices[-1].id_num + 1
 
 
 @pytest.mark.parametrize("merge", [False, True])

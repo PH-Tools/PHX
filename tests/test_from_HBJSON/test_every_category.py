@@ -312,7 +312,8 @@ def test_a_prefixed_copy_of_the_building_doubles_every_installation(caplog):
     assert site["foundations"] == EXPECTED["foundations"]
     assert sum(length * psi for _, length, psi in site["thermal_bridges"]) == pytest.approx(2 * 1.2)
     assert sum(kwh for *_, kwh in site["pv"]) == 2 * 1600.0
-    for kind in ("devices", "supportive", "exhaust", "pipes"):
+    for kind in ("devices", "supportive", "pipes"):
         assert len(site[kind]) == 2 * len(EXPECTED[kind]), kind
+    assert site["exhaust"] == [("Dryers (2)", 180.0, 600.0)]  # -- One dryer line, at the flow of one dryer
     heating, cooling = _coverage_warnings(caplog)  # -- Two of everything, in one Building Segment
     assert "cover 200% of its heating load" in heating and "cover 200% of its cooling load" in cooling

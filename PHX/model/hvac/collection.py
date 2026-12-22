@@ -30,6 +30,7 @@ from PHX.model.hvac.ventilation import (
     PhxExhaustVentilatorDryer,
     PhxExhaustVentilatorRangeHood,
     PhxExhaustVentilatorUserDefined,
+    average_unit_params,
 )
 from PHX.model.hvac.water import AnyWaterTank
 from PHX.model.identity import IdentityNamespaces, allocate_identity
@@ -466,6 +467,35 @@ class PhxExhaustVentilatorCollection:
         if not _d:
             return
         self._devices[_key] = _d
+
+    @property
+    def export_devices(self) -> list[AnyPhxExhaustVent]:
+        """The devices as WUFI-Passive and METr need them: at most one range hood and one dryer.
+
+        Each line of these two types accounts for the full annual use of the building's cooking or
+        dryers, so a second line counts it again (Phius 2024 1.4.4.10, Phius 2021 6.7.4). The one line
+        has the average flow of a unit. User-defined devices have their own runtime, so each keeps its line.
+        """
+        lines: dict[str | int, list[AnyPhxExhaustVent]] = defaultdict(list)
+        for i, device in enumerate(self.devices):
+            if isinstance(device, PhxExhaustVentilatorRangeHood):
+                lines["Kitchen Hoods"].append(device)
+            elif isinstance(device, PhxExhaustVentilatorDryer):
+                lines["Dryers"].append(device)
+            else:
+                lines[i].append(device)
+
+        export_devices = []
+        for name, devices in lines.items():
+            device = devices[0]
+            if len(devices) > 1:
+                # -- A copy, not a new device: writing an export must not use up device ID numbers
+                device = copy(device)
+                device.params = average_unit_params(devices, device.params)
+                device.quantity = sum(d.quantity for d in devices)
+                device.display_name = f"{name} ({device.quantity})"
+            export_devices.append(device)
+        return export_devices
 
     def merge_all_devices(self) -> None:
         """Merge all the devices in the collection together by type.
