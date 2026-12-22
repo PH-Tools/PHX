@@ -28,6 +28,7 @@ phx_project = from_honeybee(
     merge_faces=False,            # True | False | float (custom tolerance)
     merge_spaces_by_erv=False,    # Merge spaces served by the same ERV
     merge_exhaust_vent_devices=False,
+    shade_between_segments=False,  # Shade each Variant with the other Building Segments
 )
 ```
 
@@ -36,7 +37,8 @@ phx_project = from_honeybee(
 
 When honeybee-ph is not importable, `from_honeybee` builds a bare PHX model instead (see
 `docs/dev/architecture.md`). There `group_components` applies, `merge_faces` is ignored with a
-warning, and `merge_spaces_by_erv` and `merge_exhaust_vent_devices` have nothing to act on.
+warning, and `merge_spaces_by_erv`, `merge_exhaust_vent_devices` and `shade_between_segments` have
+nothing to act on.
 
 File-oriented entry points prepend the HBJSON reading step:
 
@@ -52,12 +54,12 @@ phx_project = from_honeybee(hb_model)
 
 Each CLI entry point wires up these parameters differently:
 
-| Entry point | `_group_components` | `_merge_faces` | `_merge_spaces_by_erv` | `_merge_exhaust_vent_devices` |
-|---|---|---|---|---|
-| `hbjson_to_wufi_xml.py` | CLI arg | CLI arg | CLI arg | CLI arg |
-| `hbjson_to_metr_json.py` | CLI arg | CLI arg | CLI arg | CLI arg |
-| `hbjson_to_phpp.py` | `True` (hardcoded) | `False` (default) | `False` (default) | `False` (default) |
-| `hbjson_to_ppp.py` | `False` (hardcoded) | `False` (hardcoded) | `True` (hardcoded) | `False` (hardcoded) |
+| Entry point | `_group_components` | `_merge_faces` | `_merge_spaces_by_erv` | `_merge_exhaust_vent_devices` | `_shade_between_segments` |
+|---|---|---|---|---|---|
+| `hbjson_to_wufi_xml.py` | CLI arg | CLI arg | CLI arg | CLI arg | CLI arg (optional) |
+| `hbjson_to_metr_json.py` | CLI arg | CLI arg | CLI arg | CLI arg | CLI arg (optional) |
+| `hbjson_to_phpp.py` | `True` (hardcoded) | `False` (default) | `False` (default) | `False` (default) | `False` (default) |
+| `hbjson_to_ppp.py` | `False` (hardcoded) | `False` (hardcoded) | `True` (hardcoded) | `False` (hardcoded) | `False` (default) |
 
 Then each exporter serializes the `PhxProject` to its target format.
 
@@ -156,7 +158,7 @@ means `8760 * mean(hourly lighting values)` reproduces the source schedule's ann
 
 5. **File writer** (`xml_txt_to_file.py`): `write_XML_text_file(_file_address, _xml_text, _write_copy=True)` writes UTF-8 XML. When `_write_copy=True` (default), also writes a timestamped copy (`{stem}_{M}_{D}_{h}_{m}_{s}{ext}`). On `PermissionError` (e.g., file locked by WUFI), writes only the timestamped copy.
 
-6. **Bug fixes** (`_bug_fixes.py`): `split_cooling_into_multiple_systems()` works around a WUFI-Passive v3.x limitation where a single cooling device cannot exceed 200 kW. If total heat-pump cooling capacity exceeds 200 kW, it splits across multiple mechanical system collections. This runs in the WUFI XML CLI entry point *after* the common pipeline and *before* XML generation.
+6. **Bug fixes** (`_bug_fixes.py`): `split_cooling_into_multiple_systems()` works around a WUFI-Passive v3.x limitation where a single cooling device cannot exceed 200 kW. If a variant's total recirculation cooling capacity is 200 kW or more, it splits across multiple mechanical system collections of equal size. Together they keep the total capacity, airflow and cooling coverage (up to 100%), and dehumidify only if the original heat pumps do. Heat pumps with no recirculation cooling are left as they are. This runs in the WUFI XML CLI entry point *after* the common pipeline and *before* XML generation.
 
 ### Usage
 

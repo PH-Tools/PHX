@@ -1210,7 +1210,7 @@ def _PhxZone(
         "vsAmex": NaN,
         "vsSp": NaN,
         "nBedR": _z.res_number_bedrooms,
-        "lExhVent": [_PhxExhaustVentilator(v) for v in _z.exhaust_ventilator_collection.devices],
+        "lExhVent": [_PhxExhaustVentilator(v) for v in _z.exhaust_ventilator_collection.export_devices],
         "typFoundSel": 6,
         "lFoundPH": [_PhxFoundation(f, _default_slab_u_value) for f in zone_foundations],
         "trn4108": 1,
@@ -1266,7 +1266,7 @@ def _PhxComponentThermalBridge(_tb: components.PhxComponentThermalBridge) -> dic
     return {
         "n": _tb.display_name,
         "typeTbZ": _tb.group_number * -1,
-        "lengthTbZ": _tb.length,
+        "lengthTbZ": _tb.total_length,
         "psiTbZ": _tb.psi_value,
         "idOptCli": -1,
         "CalculL": {"res": "----", "OK": False, "lExpr": []},
@@ -1928,8 +1928,9 @@ def _overlay_heat_pump(_d, dev: dict) -> None:
         dev["tHP"] = 4
         dev["rCOP1HP"] = p.COP_1 or NaN
         dev["rCOP2HP"] = p.COP_2 or NaN
-        dev["aT1HP"] = p.ambient_temp_1 or NaN
-        dev["aT2HP"] = p.ambient_temp_2 or NaN
+        # -- 0 deg C is a rating temperature
+        dev["aT1HP"] = p.ambient_temp_1 if p.ambient_temp_1 is not None else NaN
+        dev["aT2HP"] = p.ambient_temp_2 if p.ambient_temp_2 is not None else NaN
     elif isinstance(_d, heat_pumps.PhxHeatPumpHotWater):
         dev["tHP"] = 5
         dev["aCOP"] = p.annual_COP or NaN
@@ -2170,9 +2171,7 @@ def _PhxDuctElement(_d) -> dict:
 
 
 def _build_cooling_distribution(_c: hvac_collection.PhxMechanicalSystemCollection) -> dict:
-    """Build cooling distribution fields from heat pump cooling params."""
-    cooling_devices = [d for d in _c.heat_pump_devices if d.usage_profile.cooling]
-
+    """Build cooling distribution fields from the combined cooling params of all the heat pumps which cool."""
     # -- Defaults
     d: dict[str, Any] = {
         "ventC": False,
@@ -2197,37 +2196,32 @@ def _build_cooling_distribution(_c: hvac_collection.PhxMechanicalSystemCollectio
         "eerC": NaN,
     }
 
-    if not cooling_devices:
-        return d
+    pc = _c.combined_cooling_params
 
-    # -- Combine cooling params from all cooling-capable heat pumps
-    for hp in cooling_devices:
-        pc = hp.params_cooling
+    if pc.ventilation.used:
+        d["ventC"] = True
+        d["sassC"] = pc.ventilation.single_speed
+        d["mcpC"] = pc.ventilation.capacity
+        d["cTC"] = pc.ventilation.min_coil_temp
+        d["copAC"] = pc.ventilation.annual_COP
 
-        if pc.ventilation.used:
-            d["ventC"] = True
-            d["sassC"] = pc.ventilation.single_speed
-            d["mcpC"] = pc.ventilation.capacity
-            d["cTC"] = pc.ventilation.min_coil_temp
-            d["copAC"] = pc.ventilation.annual_COP
+    if pc.recirculation.used:
+        d["recC"] = True
+        d["rassC"] = pc.recirculation.single_speed
+        d["mrcpC"] = pc.recirculation.capacity
+        d["crTC"] = pc.recirculation.min_coil_temp
+        d["rcopC"] = pc.recirculation.annual_COP
+        d["recfC"] = pc.recirculation.flow_rate_m3_hr
+        d["crdC"] = pc.recirculation.flow_rate_variable
 
-        if pc.recirculation.used:
-            d["recC"] = True
-            d["rassC"] = pc.recirculation.single_speed
-            d["mrcpC"] = pc.recirculation.capacity
-            d["crTC"] = pc.recirculation.min_coil_temp
-            d["rcopC"] = pc.recirculation.annual_COP
-            d["recfC"] = pc.recirculation.flow_rate_m3_hr
-            d["crdC"] = pc.recirculation.flow_rate_variable
+    if pc.dehumidification.used:
+        d["dehumC"] = True
+        d["udhlC"] = pc.dehumidification.useful_heat_loss
+        d["dcopC"] = pc.dehumidification.annual_COP
 
-        if pc.dehumidification.used:
-            d["dehumC"] = True
-            d["udhlC"] = pc.dehumidification.useful_heat_loss
-            d["dcopC"] = pc.dehumidification.annual_COP
-
-        if pc.panel.used:
-            d["panelC"] = True
-            d["pcopC"] = pc.panel.annual_COP
+    if pc.panel.used:
+        d["panelC"] = True
+        d["pcopC"] = pc.panel.annual_COP
 
     return d
 

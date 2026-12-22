@@ -1,6 +1,7 @@
 import pytest
 
 from PHX.model.building import PhxZone
+from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.heat_pumps import PhxHeatPumpAnnual, PhxHeatPumpDevice
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_identities
@@ -95,12 +96,15 @@ def test_cooling_capacity_fix_540KW_makes_3_systems() -> None:
 def test_cooling_capacity_fix_300KW_with_2_mech_systems() -> None:
     phx_project = split_cooling_into_multiple_systems(_standalone_project(150.0, 150.0))
 
-    # -- 2 existing devices + 1 new system, and the 300 KW is spread over all three
+    # -- 1 existing system + 1 new one, 150 KW each. The two existing devices share their system's part.
     assert len(phx_project.variants[0].mech_collections) == 2
     assert len(phx_project.variants[0].mech_collections[0].heat_pump_devices) == 2
     assert len(phx_project.variants[0].mech_collections[1].heat_pump_devices) == 1
-    for device in _cooling_devices(phx_project.variants[0]):
-        assert device.params_cooling.recirculation.capacity == 100.0
+    assert [d.params_cooling.recirculation.capacity for d in _cooling_devices(phx_project.variants[0])] == [
+        75.0,
+        75.0,
+        150.0,
+    ]
 
 
 # -----------------------------------------------------------------------------
@@ -155,14 +159,14 @@ def test_split_conserves_total_cooling_capacity(capacities: tuple[float, ...]) -
 
 
 @pytest.mark.parametrize("capacities", _SPLIT_CASES)
-def test_split_leaves_every_device_below_the_wufi_limit(capacities: tuple[float, ...]) -> None:
+def test_split_leaves_every_system_below_the_wufi_limit(capacities: tuple[float, ...]) -> None:
     """The whole point of the split: WUFI-Passive v3.x rejects a system over 200 KW."""
     phx_project = _standalone_project(*capacities)
 
     split_cooling_into_multiple_systems(phx_project)
 
-    for device in _cooling_devices(phx_project.variants[0]):
-        assert device.params_cooling.recirculation.capacity <= 200.0
+    for collection in phx_project.variants[0].mech_collections:
+        assert collection.combined_cooling_params.recirculation.capacity <= 200.0
 
 
 @pytest.mark.parametrize("capacities", _SPLIT_CASES)
@@ -173,3 +177,44 @@ def test_split_covers_exactly_all_of_the_cooling_load(capacities: tuple[float, .
 
     coverage = sum(d.usage_profile.cooling_percent for d in _cooling_devices(phx_project.variants[0]))
     assert coverage == pytest.approx(1.0)
+
+
+def test_split_leaves_a_system_with_no_recirculation_cooling_as_it_is() -> None:
+    phx_project = _standalone_project(300.0)
+    panels = PhxMechanicalSystemCollection()
+    for cop in (2.0, 4.0):
+        panel = PhxHeatPumpAnnual()
+        panel.usage_profile.cooling_percent = 0.25
+        panel.params_cooling.panel.used = True
+        panel.params_cooling.panel.annual_COP = cop
+        panels.add_new_mech_device(panel.identifier, panel)
+    phx_project.variants[0].add_mechanical_collection(panels)
+
+    split_cooling_into_multiple_systems(phx_project)
+
+    assert sorted(d.params_cooling.panel.annual_COP for d in panels.cooling_devices) == [2.0, 4.0]
+    assert [d.usage_profile.cooling_percent for d in panels.cooling_devices] == [0.25, 0.25]
+
+
+def test_split_keeps_each_systems_own_dehumidifier() -> None:
+    """The dehumidifiers do not recirculate, so the new system does not dehumidify and they stay as they are."""
+    phx_project = _standalone_project(250.0)
+    phx_variant = phx_project.variants[0]
+    phx_variant.add_mechanical_collection(PhxMechanicalSystemCollection())
+    second_coil = PhxHeatPumpAnnual()
+    second_coil.usage_profile.cooling = True
+    second_coil.params_cooling.recirculation.used = True
+    second_coil.params_cooling.recirculation.capacity = 50.0
+    phx_variant.mech_collections[1].add_new_mech_device(second_coil.identifier, second_coil)
+    for collection, cop in zip(phx_variant.mech_collections, (2.0, 4.0)):
+        dryer = PhxHeatPumpAnnual()
+        dryer.usage_profile.cooling = True
+        dryer.params_cooling.dehumidification.used = True
+        dryer.params_cooling.dehumidification.annual_COP = cop
+        collection.add_new_mech_device(dryer.identifier, dryer)
+
+    split_cooling_into_multiple_systems(phx_project)
+
+    written = [c.combined_cooling_params.dehumidification for c in phx_variant.mech_collections]
+    assert [(d.used, d.annual_COP) for d in written[:2]] == [(True, 2.0), (True, 4.0)]
+    assert [d.used for d in written[2:]] == [False]

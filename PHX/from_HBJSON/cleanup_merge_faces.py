@@ -119,19 +119,19 @@ def find_parent_and_child_polygons(
 
     # Compare each surface with all other surfaces
     for i, _polygon in enumerate(_polygons):
-        is_inside_any = False
+        contains_any = False
 
         for j, other_polygon in enumerate(_polygons):
             if i == j:
                 continue
 
             if _polygon.is_polygon_inside(other_polygon):
-                is_inside_any = True
+                contains_any = True
                 break
 
-        # If the surface is inside any other surface, add it to child_surfaces
-        # Otherwise, it is a parent surface
-        if is_inside_any:
+        # `a.is_polygon_inside(b)` is True when b is inside a. So a surface which contains
+        # any other surface is a parent, and the rest are possible children.
+        if contains_any:
             parent_polygon.append(_polygon)
         else:
             child_polygons.append(_polygon)
@@ -178,6 +178,9 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     # -------------------------------------------------------------------------
     # -- Merge the HB-Faces' Polygons together
     merged_polygon2ds = polygon2d_tools.merge_lbt_face_polygons(face3Ds(_faces), _tolerance)
+    if not merged_polygon2ds:
+        # -- The union can come back empty when a face is narrower than the tolerance.
+        return list(_faces)
 
     # -------------------------------------------------------------------------
     # -- Create new LBT-Face3D, and HB-Faces from the Polygon2Ds
@@ -195,10 +198,9 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
         parent_polygon, child_polygons = find_parent_and_child_polygons(merged_polygon2ds)
 
         # -- Check the results
-        if len(parent_polygon) != 1:
-            # -- Something went wrong, give up.
-            _faces.append(ref_face)
-            return _faces
+        if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
+            # -- The faces do not make one face, with or without holes. Leave them as they are.
+            return list(_faces)
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]
@@ -238,6 +240,9 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
     # -------------------------------------------------------------------------
     # -- Merge the HB-Face's Polygons together
     merged_polygon2ds = polygon2d_tools.merge_lbt_face_polygons(face3Ds(_faces), _tolerance)
+    if not merged_polygon2ds:
+        # -- The union can come back empty when a shade is narrower than the tolerance.
+        return list(_faces)
 
     # -------------------------------------------------------------------------
     # -- Create new LBT-Face3D, and HB-Faces from the Polygon2Ds

@@ -55,7 +55,9 @@ def _converted_zones(_non_residential: bool):
     hb_model = load_hb_model(NON_RES_FIXTURE)
     for hb_room in hb_model.rooms:
         if _non_residential:
-            hb_room.properties.ph.ph_bldg_segment.phius_certification.building_category_type = 2
+            segment = hb_room.properties.ph.ph_bldg_segment.duplicate()  # -- Read-only on the HB Room
+            segment.phius_certification.building_category_type = 2
+            hb_room.properties.ph.ph_bldg_segment = segment
         # -- A real-watt Process carrying PH Equipment, as the residential components build them.
         process = Process(f"{hb_room.identifier}_MEL", 100.0, _constant("MEL_Schedule", 1.0), "Electricity")
         process.display_name = "MEL"
@@ -99,8 +101,9 @@ def test_fixed_interval_full_load_hours_use_every_timestep_on_a_8760_hour_year(s
 def test_merged_rooms_keep_one_row_and_one_schedule_per_source_room():
     """Rooms merged into one zone each keep their own equipment schedule (the merge keeps only one)."""
     hb_model = load_hb_model(NON_RES_FIXTURE)
-    segment = hb_model.rooms[0].properties.ph.ph_bldg_segment
+    segment = hb_model.rooms[0].properties.ph.ph_bldg_segment.duplicate()
     segment.phius_certification.building_category_type = 2
+    segment = segment.as_read_only()
     for i, hb_room in enumerate(hb_model.rooms, start=1):
         hb_room.properties.ph.ph_bldg_segment = segment
         hb_room.properties.energy.electric_equipment = ElectricEquipment(

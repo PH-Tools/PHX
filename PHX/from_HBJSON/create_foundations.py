@@ -33,6 +33,7 @@ def create_phx_foundation_from_hbph(
         "PhFoundation": ground.PhxFoundation,
     }
     new_phx_foundation = phx_foundation_type_map[_hbph_foundation.__class__.__name__]()
+    new_phx_foundation.identifier = _hbph_foundation.identifier
     new_phx_foundation.display_name = _hbph_foundation.display_name
     new_phx_foundation.foundation_type_num = FoundationType(_hbph_foundation.foundation_type.number)
 
@@ -40,6 +41,8 @@ def create_phx_foundation_from_hbph(
     for attr_name in vars(_hbph_foundation):
         if str(attr_name).startswith("_"):
             attr_name = attr_name[1:]
+        if attr_name in ("identifier", "display_name", "user_data", "foundation_type"):
+            continue  # -- Set above, or not part of a PHX Foundation
 
         try:
             # try and set any Enums by number first...

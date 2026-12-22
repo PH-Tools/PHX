@@ -4,14 +4,14 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from honeybee.boundarycondition import Surface
 from honeybee.face import Face
 from honeybee.room import Room
-from honeybee_ph.properties.room import RoomPhProperties
+from honeybee_ph.bldg_segment import group_hb_rooms_by_bldg_segment
 
 
 def normalize_is_certified(_value: bool | None) -> bool:
@@ -75,6 +75,9 @@ def resolve_room_certification_map(_hb_rooms: Sequence[Room]) -> dict[str, bool]
 def sort_hb_rooms_by_bldg_segment(_hb_rooms: Sequence[Room]) -> list[list[Room]]:
     """Return groups of Honeybee Rooms partitioned by ``properties.ph.ph_bldg_segment.identifier``.
 
+    Groups follow the order the Rooms first use each segment. Raises ``ValueError`` if two
+    different Building Segments share an identifier, before either one is chosen.
+
     Arguments:
     ----------
         * _hb_rooms (Sequence[Room]): The Honeybee Rooms to sort into Building Segment groups.
@@ -83,11 +86,22 @@ def sort_hb_rooms_by_bldg_segment(_hb_rooms: Sequence[Room]) -> list[list[Room]]
     --------
         * (list[list[Room]]): Groups of Honeybee Rooms, one list per Building Segment.
     """
-    rooms_by_segment: dict[str, list[Room]] = defaultdict(list)
-    for room in _hb_rooms:
-        hb_room_prop_ph: RoomPhProperties = room.properties.ph
-        rooms_by_segment[hb_room_prop_ph.ph_bldg_segment.identifier].append(room)
-    return list(rooms_by_segment.values())
+    return [rooms for _, rooms in group_hb_rooms_by_bldg_segment(_hb_rooms)]
+
+
+def check_unique_room_identifiers(_hb_rooms: Sequence[Room]) -> None:
+    """Raise ``ValueError`` if two Honeybee Rooms share an identifier.
+
+    Certification scope, Surface boundaries and Thermal Bridge ownership are all keyed by the
+    HB Room identifier, so a repeated one would let one Room silently stand in for the other.
+    """
+    repeated = sorted(room_id for room_id, count in Counter(rm.identifier for rm in _hb_rooms).items() if count > 1)
+    if repeated:
+        raise ValueError(
+            "HB Room identifiers must be unique, but these are used more than once: {}. Copies of an HB Room "
+            "need their own identifier: give each copy a prefix (HB Move or Room.add_prefix), or feed each HB "
+            "Room to Bldg Segment only once.".format(", ".join(f"'{rid}'" for rid in repeated))
+        )
 
 
 def _surface_neighbor_room_id(_hb_face: Face) -> str | None:
@@ -157,9 +171,19 @@ class CertificationScope:
 
     @classmethod
     def from_hb_rooms(cls, _hb_rooms: Sequence[Room]) -> CertificationScope:
-        """Validate certification flags across all Rooms and partition certified vs. non-certified Segments."""
-        room_certification_map = resolve_room_certification_map(_hb_rooms)
-        all_room_groups = sort_hb_rooms_by_bldg_segment(_hb_rooms)
+        """Validate the Rooms and their Building Segments, then partition certified vs. non-certified Segments.
+
+        Refuses repeated HB Room identifiers and two different Building Segments under one
+        identifier before building the map, so no Room or segment copy silently wins.
+        """
+        check_unique_room_identifiers(_hb_rooms)
+        segment_groups = group_hb_rooms_by_bldg_segment(_hb_rooms)
+        all_room_groups = [rooms for _, rooms in segment_groups]
+        room_certification_map = {
+            rm.identifier: normalize_is_certified(segment.is_certified)
+            for segment, rooms in segment_groups
+            for rm in rooms
+        }
         certified_room_groups = [
             (group_idx, room_group)
             for group_idx, room_group in enumerate(all_room_groups)

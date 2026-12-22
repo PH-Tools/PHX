@@ -8,7 +8,8 @@ ventilators (range hoods, dryers, user-defined).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 from typing import ClassVar, Union
 
 from PHX.model.enums.hvac import DeviceType, PhxExhaustVentType, SystemType
@@ -250,8 +251,8 @@ class PhxExhaustVentilatorParams(_base.PhxMechanicalDeviceParams):
         ie: Device A (50 mins @ 450 m3/h) + Device B (40 mins @ 200 m3/h) -> 47 mins
 
         When the combined flow is 0 there are no flow weights to average with, so the
-        unweighted mean of the two runtimes is returned. This keeps zero-flow records
-        mergeable instead of dividing by zero.
+        unweighted mean of the two runtimes is returned. Params have no quantity: a device
+        that merges zero-flow units weights their runtimes by quantity itself.
         """
         weighted_flow_a = self.annual_runtime_minutes * self.exhaust_flow_rate_m3h
         weighted_flow_b = other.annual_runtime_minutes * other.exhaust_flow_rate_m3h
@@ -293,8 +294,10 @@ class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
     - User-defined: the total flow of all units, run for the explicit
       `params.annual_runtime_minutes` of each unit.
 
-    A merged record sums flow and quantity, and its runtime is the flow-weighted
-    average of the records merged (or the unweighted mean when the combined flow is 0).
+    A merged record sums quantity, and keeps the meaning of its flow: a merged range hood
+    or dryer has the average flow of one unit, a merged user-defined record the total flow.
+    Its runtime is the average of the units merged, weighted by their flow, or by quantity
+    alone when none of them has any flow.
 
     Note that the _count and id_num are implemented here to allow each unique
     type of device to increment the count at the base-class level without affecting
@@ -310,6 +313,25 @@ class PhxExhaustVentilatorBase(_base.PhxMechanicalDevice):
         super().__post_init__()
         self.id_num = allocate_identity(IdentityNamespaces.EXHAUST_DEVICES, PhxExhaustVentilatorBase)
         self.quantity = 1
+
+
+def average_unit_params(
+    _devices: Sequence[PhxExhaustVentilatorBase], _params: PhxExhaustVentilatorParams
+) -> PhxExhaustVentilatorParams:
+    """Return the params with the flow and runtime of the average unit of several exhaust devices.
+
+    Each device's flow must be the flow of one unit, as for range hoods and dryers, or 0.
+
+    The runtime is weighted by flow, or by quantity alone when none of them has any flow.
+    """
+    units = [(d.quantity, d.params.exhaust_flow_rate_m3h, d.params.annual_runtime_minutes) for d in _devices]
+    total_quantity = sum(quantity for quantity, _, _ in units)
+    total_flow = sum(quantity * flow for quantity, flow, _ in units)
+    if total_flow:
+        minutes = sum(quantity * flow * minutes for quantity, flow, minutes in units) / total_flow
+    else:
+        minutes = sum(quantity * minutes for quantity, _, minutes in units) / total_quantity
+    return replace(_params, _exhaust_flow_rate_m3h=total_flow / total_quantity, _annual_runtime_minutes=minutes)
 
 
 @dataclass
@@ -334,6 +356,7 @@ class PhxExhaustVentilatorRangeHood(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
+        new_obj.params = average_unit_params([self, other], new_obj.params)
         new_obj.display_name = f"Kitchen Hoods ({new_obj.quantity})"
 
         return new_obj
@@ -364,6 +387,7 @@ class PhxExhaustVentilatorDryer(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
+        new_obj.params = average_unit_params([self, other], new_obj.params)
         new_obj.display_name = f"Dryers ({new_obj.quantity})"
         return new_obj
 
@@ -393,6 +417,8 @@ class PhxExhaustVentilatorUserDefined(PhxExhaustVentilatorBase):
         base = super().__add__(other)
         new_obj = self.__class__.from_kwargs(**vars(base))
         new_obj.quantity = self.quantity + other.quantity
+        if new_obj.params.exhaust_flow_rate_m3h == 0:
+            new_obj.params = average_unit_params([self, other], new_obj.params)
         new_obj.display_name = f"User-Determined ({new_obj.quantity})"
         return new_obj
 

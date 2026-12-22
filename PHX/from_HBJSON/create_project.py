@@ -10,7 +10,15 @@ from honeybee.aperture import Aperture
 from honeybee.room import Room
 from honeybee_ph.team import ProjectTeamMember
 
-from PHX.from_HBJSON import cleanup, create_assemblies, create_schedules, create_shades, create_variant
+from PHX.from_HBJSON import (
+    cleanup,
+    create_assemblies,
+    create_hvac,
+    create_schedules,
+    create_shades,
+    create_shw_devices,
+    create_variant,
+)
 from PHX.from_HBJSON._certification_scope import (
     CertificationScope,
     resolve_room_certification_map,
@@ -18,6 +26,7 @@ from PHX.from_HBJSON._certification_scope import (
     sort_hb_rooms_by_bldg_segment,
 )
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
+from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.project import PhxProject, PhxProjectData, ProjectData_Agent
 
@@ -105,6 +114,7 @@ def convert_hb_model_to_PhxProject(
     _merge_faces: bool | float = False,
     _merge_spaces_by_erv: bool = False,
     _merge_exhaust_vent_devices: bool = False,
+    _shade_between_segments: bool = False,
 ) -> PhxProject:
     """Build one PHX project in an isolated identity-allocation scope."""
     return build_project_with_identities(
@@ -114,6 +124,7 @@ def convert_hb_model_to_PhxProject(
             _merge_faces=_merge_faces,
             _merge_spaces_by_erv=_merge_spaces_by_erv,
             _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
+            _shade_between_segments=_shade_between_segments,
         )
     )
 
@@ -124,6 +135,7 @@ def _convert_hb_model_to_PhxProject(
     _merge_faces: bool | float,
     _merge_spaces_by_erv: bool,
     _merge_exhaust_vent_devices: bool,
+    _shade_between_segments: bool,
 ) -> PhxProject:
     """Return a complete WUFI Project object with values based on the HB Model
 
@@ -143,7 +155,12 @@ def _convert_hb_model_to_PhxProject(
             large buildings with multiple ERV zones.
 
         * _merge_exhaust_vent_devices (bool): default=False. Set to true to have the converter
-            merge all the exhaust ventilation devices in the room into a single device in the output zone.
+            merge the user-defined exhaust devices into a single device in the output zone, too. The
+            WUFI and METr writers always write range hoods and dryers as one line per type.
+
+        * _shade_between_segments (bool): default=False. Set to true to add the exterior faces of every
+            other Building Segment, certified or not, to each Variant as shading. Only right when the
+            segments are parts of one site, and not alternative versions of one building.
 
     Returns:
     --------
@@ -151,6 +168,26 @@ def _convert_hb_model_to_PhxProject(
     """
 
     scope = CertificationScope.from_hb_rooms(_hb_model.rooms)
+    certified_groups = [group for _, group in scope.certified_room_groups]
+
+    # -- Before anything is built (building assigns ID Numbers to the source): every run,
+    # -- Foundation, Ventilation, Hot Water, Heating and Heat Pump System, PV array, Supportive
+    # -- Device and Exhaust Ventilator on every HB Room, certified or not, must be one consistent
+    # -- definition, as in HBJSON. Each certified Variant counts each of them once.
+    _hb_model.properties.ph.thermal_bridges
+    _hb_model.properties.ph.foundations
+    _hb_model.properties.ph_hvac.ventilation_systems
+    _hb_model.properties.ph_hvac.hot_water_systems
+    _hb_model.properties.ph_hvac.renewable_devices
+    _hb_model.properties.ph_hvac.supportive_devices
+    _hb_model.properties.ph_hvac.exhaust_vent_devices
+    _hb_model.properties.ph_hvac.heating_systems
+    _hb_model.properties.ph_hvac.heat_pump_systems
+    for room_group in certified_groups:
+        create_hvac.check_mechanical_device_keys(room_group)
+        create_hvac.check_conditioning_coverage(room_group)
+        create_shw_devices.check_hot_water_children(room_group)
+    warn_of_items_in_several_variants(certified_groups)
 
     phx_project = PhxProject()
     phx_project.project_data = get_project_data_from_hb_model(_hb_model)
@@ -159,7 +196,6 @@ def _convert_hb_model_to_PhxProject(
         phx_project, get_hb_apertures_from_rooms(scope.certified_rooms)
     )
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model, _hb_rooms=scope.certified_rooms)
-    dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(scope.certified_rooms)
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 
@@ -191,7 +227,7 @@ def _convert_hb_model_to_PhxProject(
                 _vent_sched_collection=phx_project.utilization_patterns_ventilation,
                 _occ_sched_collection=phx_project.utilization_patterns_occupancy,
                 _lighting_sched_collection=phx_project.utilization_patterns_lighting,
-                _dwelling_occupancy=dwelling_occupancy,
+                _dwelling_occupancy=DwellingOccupancyIndex.from_hb_rooms(room_group),
                 _group_components=_group_components,
                 _merge_spaces_by_erv=_merge_spaces_by_erv,
                 _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
@@ -200,7 +236,7 @@ def _convert_hb_model_to_PhxProject(
                 _room_certification_map=scope.room_certification_map,
             )
 
-            if len(scope.all_room_groups) > 1:
+            if _shade_between_segments:
                 other_room_groups = [
                     other_group for other_idx, other_group in enumerate(scope.all_room_groups) if other_idx != group_idx
                 ]
@@ -218,7 +254,7 @@ def _convert_hb_model_to_PhxProject(
                 new_variant,
                 _hb_model,
                 _merge_faces=merge_faces,
-                _tolerance=_hb_model.tolerance,
+                _tolerance=merge_face_tolerance,
                 _angle_tolerance_degrees=_hb_model.angle_tolerance,
             )
 

@@ -3,6 +3,7 @@
 """Functions to build PHX 'RoomVentilation' entities from Honeybee-PH Spaces"""
 
 import logging
+from collections.abc import Mapping
 
 from honeybee import room
 from honeybee_energy.properties.room import RoomEnergyProperties
@@ -88,6 +89,7 @@ def create_room_from_space(
     _occ_sched_collection: UtilizationPatternCollection_Occupancy,
     _lighting_sched_collection: UtilizationPatternCollection_Lighting,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
+    _vent_unit_id_nums: Mapping[str, int] | None = None,
 ) -> spaces.PhxSpace:
     """Create a new RoomVentilation object with attributes based on a Honeybee-PH Space
 
@@ -103,6 +105,9 @@ def create_room_from_space(
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling. If omitted, the Space host is
             treated as a one-Room conversion context for backwards compatibility.
+        * _vent_unit_id_nums (Mapping[str, int] | None): The ID-Number of each ventilation
+            device in the Variant, by its source system's identifier. Required when the
+            Space's host HB Room has a Ventilation System.
 
     Returns:
     --------
@@ -151,10 +156,17 @@ def create_room_from_space(
     if space_prop_ph and space_prop_ph._v_tran is not None:
         new_room.ventilation.load.flow_transfer = space_prop_ph._v_tran * 3_600
 
-    # -- Keep the Ventilation Equipment ID-Numbers aligned
+    # -- Link the Space to the ventilation device built from its host's system, by the system's key
     if space_ph_hvac and space_ph_hvac.ventilation_system:
-        new_room.vent_unit_id_num = space_ph_hvac.ventilation_system.id_num
-        new_room.vent_unit_display_name = space_ph_hvac.ventilation_system.display_name
+        vent_system = space_ph_hvac.ventilation_system
+        if not _vent_unit_id_nums or vent_system.key not in _vent_unit_id_nums:
+            raise ValueError(
+                f"Space '{_space.full_name}' is served by Ventilation System '{vent_system.display_name}' "
+                f"({vent_system.key}), but the Variant has no ventilation device for it. Build the "
+                "Variant's ventilation systems before its Spaces."
+            )
+        new_room.vent_unit_id_num = _vent_unit_id_nums[vent_system.key]
+        new_room.vent_unit_display_name = vent_system.display_name
 
     # -- Keep the new room's Occupancy reference aligned with the HB-Room's
     if hbe_occ:

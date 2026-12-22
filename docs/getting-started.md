@@ -43,6 +43,9 @@ libraries come with extras:
 | `pip install "PHX[wufi]"` | `lxml` | Reading a WUFI-Passive XML file (`PHX.from_WUFI_XML`) |
 | `pip install "PHX[all]"` | all three | Everything. The Honeybee-PH Grasshopper installer uses this |
 
+PHX 2 needs honeybee-ph 2, and pip installs it. Coming from version 1? See
+[Moving to version 2](/honeybee-ph/migrating-to-2/), which also lists the exported numbers that change.
+
 **Writing** WUFI XML needs no extra: `pip install PHX` is enough. Running `hbjson_to_phpp.py`, or
 importing `PHX.from_PHPP` or the WUFI XML reader, without its extra raises an `ImportError` that
 names the extra to install.
