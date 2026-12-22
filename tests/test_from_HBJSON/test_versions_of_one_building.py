@@ -177,7 +177,7 @@ def test_versions_copied_with_a_prefix_are_complete_too(caplog):
     for kind in ("devices", "pv", "supportive", "exhaust", "pipes", "recirculation", "foundations", "thermal_bridges"):
         assert _values(second[kind]) == _values(EXPECTED[kind]), kind
     (warning,) = _sharing_warnings(caplog)
-    assert "counts them in full: Foundations 'Slab'. This" in warning
+    assert "segment that has them: Foundations 'Slab'. This" in warning
 
 
 def _values(records) -> list | float:
@@ -199,10 +199,11 @@ def test_one_warning_names_what_several_cases_count(caplog):
     (record,) = [r for r in caplog.records if r.name == "PHX.from_HBJSON._items_in_several_variants"]
     assert record.levelno == logging.WARNING
     assert record.getMessage() == (
-        "Building Segments 'Base', 'Better', 'Best' share items, and each one's case counts them in full: "
-        "Thermal Bridges 'R1', 'R2'; Foundations 'Slab'; Ventilation Systems 'ERV-1', 'ERV-2', 'ERV-1 Best'; "
+        "Building Segments 'Base', 'Better', 'Best' share items, which count in full in the case of each segment "
+        "that has them: Thermal Bridges 'R1', 'R2'; Foundations 'Slab'; "
+        "Ventilation Systems (ducts) 'ERV-1', 'ERV-2', 'ERV-1 Best'; "
         "Renewable Energy Devices 'P1', 'P2'; Supportive Devices 'Controls', 'Pump'; Exhaust Ventilators 'Dryer'; "
-        "Hot Water Systems 'DHW'. This is right for alternative versions of one building. If the segments are parts "
+        "Hot Water Systems (tanks and pipes) 'DHW'. This is right for alternative versions of one building. If the segments are parts "
         "of one building, assign each item to the HB Rooms of one segment only."
     )
 
@@ -223,6 +224,25 @@ def test_the_warning_stays_short_and_names_only_the_segments_that_share(caplog):
     (warning,) = _sharing_warnings(caplog)
     assert warning.startswith("Building Segments 'Better', 'Best' share items")
     assert "Thermal Bridges 'T0', 'T1', 'T10' and 47 more. This is" in warning
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_an_edited_copy_of_a_system_is_named_with_the_system_it_came_from(caplog, order):
+    """Two Hot Water Systems with one tank and separate piping."""
+    source = every_category_model()
+    versions = [_version(source, name, i) for i, name in enumerate(VERSIONS[:2])]
+    hot_water = source.rooms[2].properties.ph_hvac.hot_water_system
+    edited = hot_water.duplicate()
+    edited.identifier, edited.display_name = "id-DHW-edited", "DHW edited"
+    edited.clear_distribution_piping()
+    edited.clear_recirc_piping()
+    versions[1][2].properties.ph_hvac.set_hot_water_system(edited)
+
+    convert_hb_model_to_PhxProject(Model("m", [room for i in order for room in versions[i]]))
+
+    (warning,) = _sharing_warnings(caplog)
+    names = [("'DHW'", "'DHW edited'")[i] for i in order]
+    assert f"Hot Water Systems (tanks and pipes) {', '.join(names)}. This is" in warning
 
 
 def test_no_warning_for_one_case_or_for_a_share_of_the_load(caplog):

@@ -23,6 +23,7 @@ from PHX.from_HBJSON._certification_scope import (
     CertificationScope,
     resolve_room_certification_map,
     room_segment_is_certified,
+    sort_hb_rooms_by_bldg_segment,
 )
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
 from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants

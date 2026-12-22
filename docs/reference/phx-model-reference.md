@@ -286,12 +286,15 @@ building, where that is right, or parts of one building, where an item on two of
 them counts twice. PHX cannot tell which, so assigning items to the right HB
 Rooms is up to the user. One warning per conversion
 (`_items_in_several_variants.warn_of_items_in_several_variants`) names the
-Thermal Bridges, Foundations, Ventilation Systems with ducts, Hot Water Systems,
-Renewable Energy Devices, Supportive Devices and Exhaust Ventilators which several
+Thermal Bridges, Foundations, Ventilation Systems (for their ducts), Hot Water
+Systems (for their tanks and pipes), Renewable Energy Devices, Supportive Devices and Exhaust Ventilators which several
 Variants count. Heating and Heat Pump Systems are not named, since each Variant
 applies their coverage to its own load, nor is a Ventilation System without ducts,
 which serves each Variant's own Spaces. HB Rooms outside certification are not
 counted.
+
+The other segments still shade each Variant, also when they are versions of the same
+building ([#312](https://github.com/PH-Tools/PHX/issues/312)): keep versions far apart.
 
 Call `PhxVariant.ventilation_assignment_issues()` to collect every invalid
 Space and duct reference, or `assert_ventilation_assignments_ready()` to raise
