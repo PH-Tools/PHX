@@ -1,0 +1,84 @@
+# -*- Python Version: 3.10 -*-
+
+"""Tests that merging coplanar Faces keeps the envelope area when they cannot become one Face (PHX#255)."""
+
+import pytest
+from honeybee.face import Face
+from honeybee.model import Model
+from honeybee.shade import Shade
+from honeybee_ph.bldg_segment import BldgSegment
+from ladybug_geometry.geometry3d.face import Face3D
+from ladybug_geometry.geometry3d.pointvector import Point3D
+
+from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces
+from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _wall_construction
+
+
+def _wall(_name: str, _x0: float, _x1: float, _z0: float, _z1: float) -> Face:
+    points = [Point3D(_x0, 0, _z0), Point3D(_x1, 0, _z0), Point3D(_x1, 0, _z1), Point3D(_x0, 0, _z1)]
+    return Face(_name, Face3D(points))
+
+
+def _ring() -> list[Face]:
+    """Return eight 2 x 2 m walls around a 2 x 2 m hole."""
+    corners = [(0, 0), (2, 0), (4, 0), (0, 2), (4, 2), (0, 4), (2, 4), (4, 4)]
+    return [_wall(f"ring_{i}", x, x + 2, z, z + 2) for i, (x, z) in enumerate(corners)]
+
+
+@pytest.mark.parametrize("small_first", [True, False])
+def test_corner_touching_faces_are_returned_unmerged(small_first: bool):
+    faces = [_wall("small", 0, 1, 0, 3), _wall("large", 1, 11, 3, 6)]
+    if not small_first:
+        faces.reverse()
+    source = list(faces)
+
+    merged = merge_hb_faces(faces, 0.001, 1.0)
+
+    assert merged == source
+    assert faces == source
+
+
+def test_ring_of_faces_merges_to_one_face_with_a_hole():
+    (merged,) = merge_hb_faces(_ring(), 0.001, 1.0)
+
+    assert merged.geometry.has_holes
+    assert merged.area == pytest.approx(32.0)
+
+
+def test_face_outside_a_ring_is_not_cut_out_of_it():
+    merged = merge_hb_faces([*_ring(), _wall("outside", 6, 8, 6, 8)], 0.001, 1.0)
+
+    assert sum(f.area for f in merged) == pytest.approx(36.0)
+
+
+@pytest.mark.parametrize("lower_first", [True, False])
+def test_gross_envelope_area_does_not_depend_on_room_order(lower_first: bool):
+    segment, construction = BldgSegment(), _wall_construction()
+    # -- Two 4 x 4 x 3 m Rooms (80 m2 each) whose south and north walls touch only at a corner.
+    rooms = [
+        _box_room("Lower", 0, 4, 0, 4, 0, 3, segment, construction),
+        _box_room("Upper", 4, 8, 0, 4, 3, 6, segment, construction),
+    ]
+    if not lower_first:
+        rooms.reverse()
+
+    project = convert_hb_model_to_PhxProject(Model("Test", rooms=rooms), _group_components=False, _merge_faces=True)
+
+    assert project.variants[0].get_total_gross_envelope_area() == pytest.approx(160.0)
+
+
+def test_explicit_merge_tolerance_applies_to_orphaned_shades():
+    room = _box_room("Room", 0, 4, 0, 4, 0, 3, BldgSegment(), _wall_construction())
+    # -- Two shades 5 mm apart: closer than the 10 mm model tolerance, farther than the 1 mm merge tolerance.
+    shades = []
+    for i, x in enumerate((10.0, 12.005)):
+        points = [Point3D(x, 0, 0), Point3D(x + 2, 0, 0), Point3D(x + 2, 2, 0), Point3D(x, 2, 0)]
+        shades.append(Shade(f"shade_{i}", Face3D(points), is_detached=True))
+        shades[-1].display_name = "Canopy"
+    hb_model = Model("Test", rooms=[room], orphaned_shades=shades, tolerance=0.01)
+
+    project = convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=0.001)
+
+    (component,) = project.variants[0].building.shading_components
+    assert len(component.polygons) == 2

@@ -195,10 +195,9 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
         parent_polygon, child_polygons = find_parent_and_child_polygons(merged_polygon2ds)
 
         # -- Check the results
-        if len(parent_polygon) != 1:
-            # -- Something went wrong, give up.
-            _faces.append(ref_face)
-            return _faces
+        if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
+            # -- The faces do not make one face, with or without holes. Leave them as they are.
+            return list(_faces)
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]
