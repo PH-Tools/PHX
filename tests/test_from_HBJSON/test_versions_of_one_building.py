@@ -108,6 +108,7 @@ def _written_cases(project: PhxProject) -> dict[str, tuple[str, str]]:
     written = {}
     for name, metr in _metr_cases(project).items():
         wufi = _wufi_cases(project)[name]
+        assert metr["PHIUS"] and all(len(wufi.find(tag)) for tag in ("Building/Zones", "HVAC", "PassivehouseData"))
         wufi.attrib.clear()
         wufi.tail = None
         wufi.remove(next(iter(wufi.iter("IdentNr"))))

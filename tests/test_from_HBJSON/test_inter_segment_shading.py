@@ -29,6 +29,7 @@ from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
+from PHX import run
 from PHX.conversion import from_honeybee
 from PHX.from_HBJSON import cleanup_merge_faces, create_project
 from PHX.model.components import PhxComponentOpaque
@@ -572,7 +573,7 @@ def test_non_certified_segment_omitted_as_variant_but_casts_shading_and_minus_3_
 
 @pytest.mark.parametrize("neighbor_is_certified", [True, False])
 def test_segments_do_not_shade_each_other_unless_asked(neighbor_is_certified: bool) -> None:
-    """The user's own Shades reach every Variant either way."""
+    """The user's own orphaned Shades reach every Variant either way."""
     const = _wall_construction()
     rooms = [
         _box_room("RoomA", 0, 4, 0, 4, 0, 3, _segment("SegA"), const),
@@ -616,3 +617,17 @@ def test_the_command_line_converters_take_the_option_last_and_optionally(tmp_pat
     subprocess.run([sys.executable, "-m", f"PHX.{script}", *args], check=True, capture_output=True)
 
     assert ("SegB Shading" in (tmp_path / f"out.{suffix}").read_text(encoding="utf-8")) is (flag == "True")
+
+
+@pytest.mark.parametrize("wrapper", [run.convert_hbjson_to_WUFI_XML, run.convert_hbjson_to_METR_JSON])
+def test_the_run_wrappers_keep_the_positions_older_grasshopper_components_use(monkeypatch, wrapper) -> None:
+    commands: list[list[str]] = []
+    monkeypatch.setattr(run, "_run_subprocess", lambda command: commands.append(command) or ("", ""))
+    monkeypatch.setattr(run.os.path, "isfile", lambda _: True)
+    older_call = ("model.hbjson", "out", "folder", True, 0.01, False, True, 20)
+
+    wrapper(*older_call)
+    wrapper(*older_call, True)
+
+    sent = ["model.hbjson", "out", "folder", "True", "0.01", "False", "True", "20"]
+    assert [command[2:] for command in commands] == [[*sent, "False"], [*sent, "True"]]

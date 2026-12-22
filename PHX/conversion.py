@@ -146,7 +146,7 @@ def from_honeybee(
         * shade_between_segments (bool): Add the exterior faces of every other Building
             Segment, certified or not, to each Variant as shading. Only right when the
             segments are parts of one site, and not alternative versions of one building.
-            Shades on the Honeybee model are always converted. Default: False.
+            The Honeybee model's own orphaned shades are always converted. Default: False.
 
     Returns:
     --------

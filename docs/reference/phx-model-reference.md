@@ -295,8 +295,8 @@ counted.
 
 PHX makes no shading between segments on its own. `shade_between_segments` adds the
 exterior faces of every other segment, certified or not, to each Variant, which is right
-for parts of one site and wrong for versions of one building. Shades on the Honeybee
-model reach every Variant, as always.
+for parts of one site and wrong for versions of one building. The Honeybee
+model's orphaned shades reach every Variant, as always.
 
 Call `PhxVariant.ventilation_assignment_issues()` to collect every invalid
 Space and duct reference, or `assert_ventilation_assignments_ready()` to raise
