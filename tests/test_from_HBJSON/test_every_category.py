@@ -100,6 +100,11 @@ def _service(served_by: dict[str, int], ducts: list[tuple[str, int]], ventilator
 
 def _metr(project: PhxProject) -> dict:
     (variant,) = generate_metr_json_dict(project)["lVariant"]
+    return metr_case(variant)
+
+
+def metr_case(variant: dict) -> dict:
+    """The quantities of one METr case, in the shape of EXPECTED."""
     (zone,), (system,) = variant["building"]["lZone"], variant["HVAC"]["lSystem"]
     devices, distribution = system["lDevice"], system["distrib"]
     ducts = [(d["n"], unit) for d in distribution["lVentDuct"] for unit in d["lassVU"]]
@@ -123,7 +128,12 @@ def _metr(project: PhxProject) -> dict:
 
 
 def _wufi(project: PhxProject) -> dict:
-    root = ET.fromstring(generate_WUFI_XML_from_object(project))
+    (variant,) = ET.fromstring(generate_WUFI_XML_from_object(project)).iter("Variant")
+    return wufi_case(variant)
+
+
+def wufi_case(root: ET.Element) -> dict:
+    """The quantities of one WUFI-Passive case, in the shape of EXPECTED."""
 
     def num(element: ET.Element, *tags: str) -> tuple[float, ...]:
         return tuple(float(element.findtext(tag) or 0.0) for tag in tags)

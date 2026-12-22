@@ -2,11 +2,7 @@
 
 """Functions to build PHX-Foundations from HBPH source objects."""
 
-from collections.abc import Iterable, Sequence
-
-from honeybee import room
-from honeybee_ph.bldg_segment import BldgSegment
-from honeybee_ph.foundations import PhFoundation, foundations_for_rooms
+from honeybee_ph.foundations import PhFoundation
 
 from PHX.model import ground
 from PHX.model.enums.foundations import FoundationType
@@ -62,30 +58,3 @@ def create_phx_foundation_from_hbph(
                 raise Exception(msg)
 
     return new_phx_foundation
-
-
-def check_foundation_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse a model whose certified Variants would count a Foundation twice.
-
-    Each certified Building Segment becomes one Variant, which counts the distinct
-    Foundations of its HB Rooms. A Foundation is one ground interface, so raise
-    ValueError when HB Rooms in two certified segments carry the same one.
-
-    Arguments:
-    ----------
-        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
-            certified Building Segment.
-    """
-    owners: dict[str, BldgSegment] = {}
-    for room_group in _certified_room_groups:
-        segment = room_group[0].properties.ph.ph_bldg_segment
-        for foundation in foundations_for_rooms(room_group):
-            owner = owners.setdefault(foundation.identifier, segment)
-            if owner.identifier != segment.identifier:
-                raise ValueError(
-                    f"Foundation '{foundation.display_name}' ({foundation.identifier}) is attached to HB Rooms in "
-                    f"two certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
-                    f"'{segment.display_name}' ({segment.identifier}), and "
-                    "would be counted twice. Attach each ground interface to the HB Rooms of one certified "
-                    "segment, or give each building its own Foundation."
-                )
