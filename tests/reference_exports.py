@@ -12,12 +12,11 @@ from __future__ import annotations
 
 import json
 import math
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
-
-from lxml import etree
 
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.project import PhxProject, PhxProjectDate
@@ -80,14 +79,14 @@ def flatten_xml(_text: str) -> dict[str, str]:
     """Return {path: value} for every element's text and attributes, in document order."""
     values: dict[str, str] = {}
 
-    def _walk(_element: etree._Element, _path: str) -> None:
+    def _walk(_element: ET.Element, _path: str) -> None:
         values[_path] = (_element.text or "").strip()
         for name, value in _element.attrib.items():
             values[f"{_path}@{name}"] = value
         for i, child in enumerate(_element):
             _walk(child, f"{_path}/{i}:{child.tag}")
 
-    root = etree.fromstring(_text.encode("utf-8"))
+    root = ET.fromstring(_text)
     _walk(root, root.tag)
     return values
 
