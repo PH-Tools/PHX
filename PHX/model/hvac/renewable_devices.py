@@ -133,8 +133,8 @@ class PhxDevicePhotovoltaicParams(_base.PhxMechanicalDeviceParams):
                     f"Error: Cannot add PV devices with different {choice}: "
                     f"{getattr(self, choice)} and {getattr(other, choice)}"
                 )
-        # -- Weighted by annual generation, so a large array counts for more and
-        # -- merging three or more arrays does not depend on their order
+        # -- Weighted by annual generation, so a large array counts for more. While any array has
+        # -- generation, merging three or more of them does not depend on their order.
         energy_self = self.photovoltaic_renewable_energy
         energy_other = other.photovoltaic_renewable_energy
         total_energy = energy_self + energy_other
