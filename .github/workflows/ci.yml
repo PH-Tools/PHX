@@ -8,10 +8,9 @@ on:
   # -- Manual release: re-runs a release a failed push left unpublished.
   workflow_dispatch:
 
-# -- Shared collections v2 (PH-Tools/honeybee_ph#199): a run aimed at the integration branch
-# -- tests against the same branch of the sibling repositories, never against PyPI.
-env:
-  INTEGRATION_BRANCH: refactor/shared-collections-v2
+# -- Shared collections v2 (PH-Tools/honeybee_ph#199): outside main, a run tests against the matching branch
+# -- of the sibling repositories where one exists (.github/scripts/candidate_wheels.py). On main it installs
+# -- them from PyPI, so nothing is released against a package that is not published.
 
 jobs:
   test:
@@ -22,21 +21,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
-      - run: pip install '.[dev]'
-      - name: Install the matching branch of the sibling repositories
-        if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
+      - name: Build unreleased sibling packages
+        if: github.ref != 'refs/heads/main'
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: |
-          # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
-          sibling_ref() {
-            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
-              echo "$HEAD_REF"
-            else
-              echo "$INTEGRATION_BRANCH"
-            fi
-          }
-          pip install --no-deps --force-reinstall "honeybee-ph @ git+https://github.com/PH-Tools/honeybee_ph@$(sibling_ref honeybee_ph)"
+        run: python .github/scripts/candidate_wheels.py "${RUNNER_TEMP}/candidates" honeybee_ph
+      - run: pip install '.[dev]'
       - run: python -m pytest tests/
 
   lint:
@@ -47,6 +37,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
+      - name: Build unreleased sibling packages
+        if: github.ref != 'refs/heads/main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python .github/scripts/candidate_wheels.py "${RUNNER_TEMP}/candidates" honeybee_ph
       - run: pip install '.[dev]'
       - name: black
         run: python -m black --check --diff .
@@ -66,21 +61,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
-      - run: pip install .
-      - name: Install the matching branch of the sibling repositories
-        if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
+      - name: Build unreleased sibling packages
+        if: github.ref != 'refs/heads/main'
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: |
-          # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
-          sibling_ref() {
-            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
-              echo "$HEAD_REF"
-            else
-              echo "$INTEGRATION_BRANCH"
-            fi
-          }
-          pip install --no-deps --force-reinstall "honeybee-ph @ git+https://github.com/PH-Tools/honeybee_ph@$(sibling_ref honeybee_ph)"
+        run: python .github/scripts/candidate_wheels.py "${RUNNER_TEMP}/candidates" honeybee_ph
+      - run: pip install .
       # -- Run from outside the checkout so 'import PHX' resolves to the installed wheel.
       - name: Optional libraries are not importable
         working-directory: ${{ runner.temp }}
@@ -127,6 +113,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
+      - name: Build unreleased sibling packages
+        if: github.ref != 'refs/heads/main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python .github/scripts/candidate_wheels.py "${RUNNER_TEMP}/candidates" honeybee_ph
       - run: pip install .
       - run: pip uninstall -y honeybee-ph
       # -- Run from outside the checkout so 'import PHX' resolves to the installed wheel.
@@ -286,6 +277,19 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           bump-my-version bump ${{ steps.bump_level.outputs.level }}
           echo "new_version=$(bump-my-version show current_version)" >> "$GITHUB_OUTPUT"
+
+      # -- PyPI never takes a version back: stop if the level above would publish the new file format as an
+      # -- older major version (a missing 'bump:major' label).
+      - name: Check the version against the file format
+        if: steps.bump_level.outputs.level != 'none'
+        env:
+          NEW_VERSION: ${{ steps.bump.outputs.new_version }}
+        run: |
+          format="$(sed -n 's/^SUPPORTED_FORMAT_VERSION = \([0-9]*\)$/\1/p' PHX/from_HBJSON/_honeybee_ph_version.py)"
+          if [ -z "$format" ] || [ "${NEW_VERSION%%.*}" -lt "$format" ]; then
+            echo "::error::Version $NEW_VERSION cannot carry file format ${format:-(not found)}. Label the merged PR 'bump:major', then re-run this workflow. Nothing was pushed or published."
+            exit 1
+          fi
 
       - name: Push version commit and tag
         if: steps.bump_level.outputs.level != 'none'
