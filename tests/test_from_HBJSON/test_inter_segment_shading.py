@@ -1,11 +1,13 @@
 # -*- Python Version: 3.10 -*-
 
-"""Tests for inter-Building-Segment shading derived in from_HBJSON."""
+"""Tests for the optional inter-Building-Segment shading derived in from_HBJSON."""
 
 from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 from typing import Any
 
 import pytest
@@ -27,6 +29,8 @@ from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
+from PHX import run
+from PHX.conversion import from_honeybee
 from PHX.from_HBJSON import cleanup_merge_faces, create_project
 from PHX.model.components import PhxComponentOpaque
 from PHX.model.enums.building import (
@@ -212,7 +216,9 @@ def test_two_segment_overhanging_model_exports_other_segment_exterior_faces_only
     _pair_faces(retail_roof, floor_shared, const)
 
     hb_model = model.Model("MixedUseModel", rooms=[rm_retail, rm_house])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     by_name = {v.name: v for v in phx_proj.variants}
     assert set(by_name) == {"Retail", "House"}
 
@@ -284,7 +290,9 @@ def test_face_with_geometric_hole_preserves_net_area_in_segment_shade() -> None:
     rm_a._faces = (*rm_a._faces, holed_south)
 
     hb_model = model.Model("HoledModel", rooms=[rm_a, rm_b])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     var_b = next(v for v in phx_proj.variants if v.name == "SegB")
     (shade,) = var_b.building.shading_components
     # Roof (16) + 3 solid walls (36) + holed south wall (12 - 2 = 10) = 62 m2.
@@ -302,7 +310,7 @@ def test_single_segment_model_adds_no_inter_segment_shading() -> None:
         const,
     )
     hb_plain = model.Model("SinglePlain", rooms=[rm_1, rm_2])
-    proj_plain = create_project.convert_hb_model_to_PhxProject(hb_plain)
+    proj_plain = create_project.convert_hb_model_to_PhxProject(hb_plain, _shade_between_segments=True)
     assert proj_plain.variants[0].building.shading_components == []
 
     tree = Shade(
@@ -312,7 +320,7 @@ def test_single_segment_model_adds_no_inter_segment_shading() -> None:
     )
     tree.display_name = "Tree"
     hb_with_shade = model.Model("SingleWithShade", rooms=[rm_1, rm_2], orphaned_shades=[tree])
-    proj_with_shade = create_project.convert_hb_model_to_PhxProject(hb_with_shade)
+    proj_with_shade = create_project.convert_hb_model_to_PhxProject(hb_with_shade, _shade_between_segments=True)
     assert [c.display_name for c in proj_with_shade.variants[0].building.shading_components] == ["Tree"]
 
 
@@ -335,7 +343,9 @@ def test_underground_segment_emits_no_empty_shade_and_still_receives_above_grade
     )
 
     hb_model = model.Model("ThreeSegModel", rooms=[rm_base, rm_a, rm_b])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     by_name = {v.name: v for v in phx_proj.variants}
     assert [c.display_name for c in by_name["TowerA"].building.shading_components] == ["TowerB Shading"]
     assert [c.display_name for c in by_name["TowerB"].building.shading_components] == ["TowerA Shading"]
@@ -362,7 +372,9 @@ def test_orphaned_shades_and_inter_segment_shading_stay_separate_even_with_match
     )
     user_shade.display_name = "SegB Shading"
     hb_model = model.Model("BothShades", rooms=[rm_a, rm_b], orphaned_shades=[user_shade])
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     by_name = {v.name: v for v in phx_proj.variants}
 
     # SegA gets both the inter-Segment "SegB Shading" (64 m2) and the orphaned "SegB Shading" (8 m2) as distinct components.
@@ -388,8 +400,12 @@ def test_merge_faces_merges_touching_and_preserves_disjoint_coplanar_shades() ->
         const,
     )
     hb_model = model.Model("MergeShadeModel", rooms=[rm_a, rm_b1, rm_b2, rm_b3])
-    proj_merged = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=True)
-    proj_unmerged = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=False)
+    proj_merged = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _merge_faces=True, _shade_between_segments=True
+    )
+    proj_unmerged = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _merge_faces=False, _shade_between_segments=True
+    )
     (shade_merged,) = next(v for v in proj_merged.variants if v.name == "SegA").building.shading_components
     (shade_unmerged,) = next(v for v in proj_unmerged.variants if v.name == "SegA").building.shading_components
 
@@ -439,7 +455,9 @@ def test_merge_faces_explicit_tolerance_applies_to_inter_segment_shading() -> No
     rm_b2 = _box_room("RoomB2", 14.005, 18.005, 0, 4, 0, 3, seg_b, const)
     hb_model = model.Model("ToleranceModel", rooms=[rm_a, rm_b1, rm_b2], tolerance=0.01)
 
-    proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=0.001)
+    proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _merge_faces=0.001, _shade_between_segments=True
+    )
     (shade_b,) = next(v for v in proj.variants if v.name == "SegA").building.shading_components
     # Ground floors excluded; 5 Outdoors faces per SegB room = 10 polygons totaling 2 * (16 + 4*12) = 128 m2.
     assert len(shade_b.polygons) == 10
@@ -486,7 +504,9 @@ def test_sequential_two_segment_conversions_are_identity_isolated() -> None:
             const,
         )
         hb_model = model.Model("IsoModel", rooms=[rm_a, rm_b])
-        proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+        proj = create_project.convert_hb_model_to_PhxProject(
+            hb_model, _group_components=False, _shade_between_segments=True
+        )
         metr = json.loads(generate_metr_json_text(proj))
         shade_ids = [[c.id_num for c in v.building.shading_components] for v in proj.variants]
         return metr, shade_ids
@@ -515,7 +535,9 @@ def test_non_certified_segment_omitted_as_variant_but_casts_shading_and_minus_3_
     rooms = [rm_retail, rm_house] if retail_first else [rm_house, rm_retail]
     hb_model = model.Model("HouseAndNonCertRetail", rooms=rooms)
 
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
     assert [v.name for v in phx_proj.variants] == ["House"]
     assert [v.id_num for v in phx_proj.variants] == [1]
 
@@ -547,3 +569,65 @@ def test_non_certified_segment_omitted_as_variant_but_casts_shading_and_minus_3_
     assert metr_shades == {
         "House": [{"name": "Retail Shading", "inner": -1, "outer": -1, "assembly": -1, "area": pytest.approx(52.0)}],
     }
+
+
+@pytest.mark.parametrize("neighbor_is_certified", [True, False])
+def test_segments_do_not_shade_each_other_unless_asked(neighbor_is_certified: bool) -> None:
+    """The user's own orphaned Shades reach every Variant either way."""
+    const = _wall_construction()
+    rooms = [
+        _box_room("RoomA", 0, 4, 0, 4, 0, 3, _segment("SegA"), const),
+        _box_room("RoomB", 10, 14, 0, 4, 0, 3, _segment("SegB", neighbor_is_certified), const),
+    ]
+    tree = Shade("Tree", Face3D([Point3D(-5, 0, 0), Point3D(-4, 0, 0), Point3D(-4, 0, 5), Point3D(-5, 0, 5)]))
+    tree.display_name = "Tree"
+    hb_model = model.Model("Site", rooms=rooms, orphaned_shades=[tree])
+
+    default = create_project.convert_hb_model_to_PhxProject(hb_model)
+    public = from_honeybee(hb_model)
+    asked = from_honeybee(hb_model, shade_between_segments=True)
+
+    names = ["SegA", "SegB"] if neighbor_is_certified else ["SegA"]
+    for project in (default, public):
+        assert _metr_shade_names(project) == {name: ["Tree"] for name in names}
+        assert {n: [s["name"] for s in v] for n, v in _wufi_shades(generate_WUFI_XML_from_object(project)).items()} == {
+            name: ["Tree"] for name in names
+        }
+    others = {"SegA": ["SegB Shading", "Tree"], "SegB": ["SegA Shading", "Tree"]}
+    assert _metr_shade_names(asked) == {name: others[name] for name in names}
+
+
+def _metr_shade_names(project) -> dict[str, list[str]]:
+    shades = _metr_shades(json.loads(generate_metr_json_text(project)))
+    return {name: sorted(str(shade["name"]) for shade in case) for name, case in shades.items()}
+
+
+@pytest.mark.parametrize("flag", [None, "False", "True"])
+@pytest.mark.parametrize(("script", "suffix"), [("hbjson_to_wufi_xml", "xml"), ("hbjson_to_metr_json", "json")])
+def test_the_command_line_converters_take_the_option_last_and_optionally(tmp_path, script, suffix, flag) -> None:
+    const = _wall_construction()
+    rooms = [
+        _box_room("RoomA", 0, 4, 0, 4, 0, 3, _segment("SegA"), const),
+        _box_room("RoomB", 10, 14, 0, 4, 0, 3, _segment("SegB"), const),
+    ]
+    source = tmp_path / "site.hbjson"
+    source.write_text(json.dumps(model.Model("Site", rooms=rooms).to_dict()), encoding="utf-8")
+    args = [str(source), "out", str(tmp_path), "True", "False", "False", "False", "0", *([flag] if flag else [])]
+
+    subprocess.run([sys.executable, "-m", f"PHX.{script}", *args], check=True, capture_output=True)
+
+    assert ("SegB Shading" in (tmp_path / f"out.{suffix}").read_text(encoding="utf-8")) is (flag == "True")
+
+
+@pytest.mark.parametrize("wrapper", [run.convert_hbjson_to_WUFI_XML, run.convert_hbjson_to_METR_JSON])
+def test_the_run_wrappers_keep_the_positions_older_grasshopper_components_use(monkeypatch, wrapper) -> None:
+    commands: list[list[str]] = []
+    monkeypatch.setattr(run, "_run_subprocess", lambda command: commands.append(command) or ("", ""))
+    monkeypatch.setattr(run.os.path, "isfile", lambda _: True)
+    older_call = ("model.hbjson", "out", "folder", True, 0.01, False, True, 20)
+
+    wrapper(*older_call)
+    wrapper(*older_call, True)
+
+    sent = ["model.hbjson", "out", "folder", "True", "0.01", "False", "True", "20"]
+    assert [command[2:] for command in commands] == [[*sent, "False"], [*sent, "True"]]

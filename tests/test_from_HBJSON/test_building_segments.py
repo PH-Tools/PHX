@@ -68,11 +68,11 @@ def test_two_groups_with_one_label_but_distinct_identifiers_are_two_variants():
     rooms = _rooms(_segment("Tower", identifier="t1"), 1) + _rooms(_segment("Tower", identifier="t2"), 1, x0=10)
     assert [v.name for v in _convert(Model("M", rooms)).variants] == ["Tower", "Tower"]
 
-    # -- Marking one non-certified leaves one Variant, and the neighbor still shades it
+    # -- Marking one non-certified leaves one Variant, and the neighbor can still shade it
     rooms = _rooms(_segment("Tower", identifier="t1"), 1) + _rooms(
         _segment("Tower", identifier="t2", is_certified=False), 1, x0=10
     )
-    project = _convert(Model("M", rooms))
+    project = create_project.convert_hb_model_to_PhxProject(Model("M", rooms), _shade_between_segments=True)
     assert [v.name for v in project.variants] == ["Tower"]
     assert project.variants[0].building.shading_components
 

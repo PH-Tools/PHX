@@ -28,6 +28,7 @@ phx_project = from_honeybee(
     merge_faces=False,            # True | False | float (custom tolerance)
     merge_spaces_by_erv=False,    # Merge spaces served by the same ERV
     merge_exhaust_vent_devices=False,
+    shade_between_segments=False,  # Shade each Variant with the other Building Segments
 )
 ```
 
@@ -36,7 +37,8 @@ phx_project = from_honeybee(
 
 When honeybee-ph is not importable, `from_honeybee` builds a bare PHX model instead (see
 `docs/dev/architecture.md`). There `group_components` applies, `merge_faces` is ignored with a
-warning, and `merge_spaces_by_erv` and `merge_exhaust_vent_devices` have nothing to act on.
+warning, and `merge_spaces_by_erv`, `merge_exhaust_vent_devices` and `shade_between_segments` have
+nothing to act on.
 
 File-oriented entry points prepend the HBJSON reading step:
 
@@ -52,12 +54,12 @@ phx_project = from_honeybee(hb_model)
 
 Each CLI entry point wires up these parameters differently:
 
-| Entry point | `_group_components` | `_merge_faces` | `_merge_spaces_by_erv` | `_merge_exhaust_vent_devices` |
-|---|---|---|---|---|
-| `hbjson_to_wufi_xml.py` | CLI arg | CLI arg | CLI arg | CLI arg |
-| `hbjson_to_metr_json.py` | CLI arg | CLI arg | CLI arg | CLI arg |
-| `hbjson_to_phpp.py` | `True` (hardcoded) | `False` (default) | `False` (default) | `False` (default) |
-| `hbjson_to_ppp.py` | `False` (hardcoded) | `False` (hardcoded) | `True` (hardcoded) | `False` (hardcoded) |
+| Entry point | `_group_components` | `_merge_faces` | `_merge_spaces_by_erv` | `_merge_exhaust_vent_devices` | `_shade_between_segments` |
+|---|---|---|---|---|---|
+| `hbjson_to_wufi_xml.py` | CLI arg | CLI arg | CLI arg | CLI arg | CLI arg (optional) |
+| `hbjson_to_metr_json.py` | CLI arg | CLI arg | CLI arg | CLI arg | CLI arg (optional) |
+| `hbjson_to_phpp.py` | `True` (hardcoded) | `False` (default) | `False` (default) | `False` (default) | `False` (default) |
+| `hbjson_to_ppp.py` | `False` (hardcoded) | `False` (hardcoded) | `True` (hardcoded) | `False` (hardcoded) | `False` (default) |
 
 Then each exporter serializes the `PhxProject` to its target format.
 

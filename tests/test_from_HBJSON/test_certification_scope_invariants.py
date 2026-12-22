@@ -152,7 +152,9 @@ def test_omitted_segment_opaque_assembly_excluded_from_project() -> None:
     )
     hb_model = model.Model("MixedOpaqueModel", rooms=[rm_omit, rm_cert])
 
-    phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    phx_proj = create_project.convert_hb_model_to_PhxProject(
+        hb_model, _group_components=False, _shade_between_segments=True
+    )
 
     assert "CertWall" in phx_proj.assembly_types
     assert "OmittedWall" not in phx_proj.assembly_types

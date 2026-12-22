@@ -109,6 +109,7 @@ def from_honeybee(
     merge_faces: bool | float = False,
     merge_spaces_by_erv: bool = False,
     merge_exhaust_vent_devices: bool = False,
+    shade_between_segments: bool = False,
 ) -> PhxProject:
     """Convert a live Honeybee model with honeybee-ph data to a PHX project.
 
@@ -120,7 +121,8 @@ def from_honeybee(
     window types, one variant, one zone per room, the envelope components and the
     orphaned shades. Everything else stays at the PHX model defaults.
     ``group_components`` applies, ``merge_faces`` is ignored with a warning, and
-    ``merge_spaces_by_erv`` and ``merge_exhaust_vent_devices`` have nothing to act on.
+    ``merge_spaces_by_erv``, ``merge_exhaust_vent_devices`` and ``shade_between_segments``
+    have nothing to act on.
 
     Arguments:
     ----------
@@ -140,6 +142,11 @@ def from_honeybee(
 
         * merge_exhaust_vent_devices (bool): Merge exhaust ventilation devices
             within each output zone. Default: False.
+
+        * shade_between_segments (bool): Add the exterior faces of every other Building
+            Segment, certified or not, to each Variant as shading. Only right when the
+            segments are parts of one site, and not alternative versions of one building.
+            The Honeybee model's own orphaned shades are always converted. Default: False.
 
     Returns:
     --------
@@ -178,4 +185,5 @@ def from_honeybee(
         _merge_faces=merge_faces,
         _merge_spaces_by_erv=merge_spaces_by_erv,
         _merge_exhaust_vent_devices=merge_exhaust_vent_devices,
+        _shade_between_segments=shade_between_segments,
     )

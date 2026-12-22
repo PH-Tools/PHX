@@ -100,29 +100,27 @@ def test_every_version_is_a_complete_case_with_each_item_once(read, group_compon
 
 
 def _written_cases(project: PhxProject) -> dict[str, tuple[str, str]]:
-    """Each case's own METr JSON and WUFI XML text, without generated identifiers, its number and the shading.
-
-    The other Building Segments shade each case, so a case on its own has fewer components and vertices.
-    """
+    """Each whole case as METr JSON and WUFI XML text, without its own number and the generated identifiers."""
 
     def without_ids(text: str) -> str:
         return re.sub(r"[0-9a-f]{8}(-?[0-9a-f]{4}){3}-?[0-9a-f]{12}", "<id>", text)
 
-    metr, wufi = _metr_cases(project), _wufi_cases(project)
     written = {}
-    for name in metr:
-        zones, hvac = metr[name]["building"]["lZone"], metr[name]["HVAC"]
-        elements = [wufi[name].find(tag) for tag in ("Building/Zones", "HVAC", "PassivehouseData")]
-        assert all(element is not None for element in elements)
+    for name, metr in _metr_cases(project).items():
+        wufi = _wufi_cases(project)[name]
+        assert metr["PHIUS"] and all(len(wufi.find(tag)) for tag in ("Building/Zones", "HVAC", "PassivehouseData"))
+        wufi.attrib.clear()
+        wufi.tail = None
+        wufi.remove(next(iter(wufi.iter("IdentNr"))))
         written[name] = (
-            without_ids(json.dumps([zones, hvac, metr[name]["PHIUS"]])),
-            without_ids("".join(ET.tostring(element, encoding="unicode") for element in elements)),
+            without_ids(json.dumps({key: value for key, value in metr.items() if key != "id"})),
+            without_ids(ET.tostring(wufi, encoding="unicode")),
         )
     return written
 
 
 def test_a_case_is_the_same_with_and_without_the_other_versions():
-    """ID-Numbers, merged devices and occupancy start afresh in every case."""
+    """Geometry, ID-Numbers, merged devices and occupancy: no version leaves a trace in another."""
     together = _written_cases(convert_hb_model_to_PhxProject(_from_file(_three_versions())))
 
     for name in VERSIONS:
