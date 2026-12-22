@@ -134,3 +134,18 @@ def test_merge_all_devices_preserves_identifier_and_remerges():
     assert len(collection.pv_devices) == 1
     assert collection.pv_devices[0].identifier == "one-array"
     assert collection.pv_devices[0].params.photovoltaic_renewable_energy == 3_500.0
+
+
+def test_merge_all_devices_that_raises_leaves_the_collection_unchanged():
+    collection = PhxRenewableDeviceCollection()
+    for key, location_type in (("pv-a", 1), ("pv-b", 2), ("pv-c", 1)):
+        device = PhxDevicePhotovoltaic()
+        device.identifier = "one-array" if key != "pv-c" else "other-array"
+        device.params.location_type = location_type
+        collection.add_new_device(key, device)
+    before = collection.pv_devices
+
+    with pytest.raises(ValueError, match="location_type"):
+        collection.merge_all_devices()
+
+    assert collection.pv_devices == before

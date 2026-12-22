@@ -299,3 +299,42 @@ def test_merge_supportive_devices_with_distinct_keys_preserves_identifier_and_re
 # -- DHW Recric Piping
 
 # -- DHW Branch Piping
+
+
+def test_merge_supportive_devices_that_raises_leaves_the_collection_unchanged(reset_class_counters):
+    c1 = collection.PhxSupportiveDeviceCollection()
+    pump = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.HEAT_CIRCULATING_PUMP)
+    other_1 = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.OTHER)
+    other_1.params.ihg_usage_profile = 1
+    other_2 = copy(other_1)
+    other_2.params = copy(other_1.params)
+    other_2.params.ihg_usage_profile = 2
+    for key, device in (("pump", pump), ("other-1", other_1), ("other-2", other_2)):
+        c1.add_new_device(key, device)
+    before = c1.devices
+
+    with pytest.raises(ValueError):
+        c1.merge_all_devices()
+
+    assert c1.devices == before
+
+
+def test_merge_exhaust_devices_that_raises_leaves_the_collection_unchanged(reset_class_counters, monkeypatch):
+    c1 = collection.PhxExhaustVentilatorCollection()
+    hood_1 = ventilation.PhxExhaustVentilatorRangeHood()
+    hood_2 = ventilation.PhxExhaustVentilatorRangeHood()
+    dryer = ventilation.PhxExhaustVentilatorDryer()
+    for device in (hood_1, hood_2, dryer):
+        c1.add_new_ventilator(device.identifier, device)
+    before = c1.devices
+
+    def refuse(self, other):
+        raise ValueError("these devices cannot be merged")
+
+    monkeypatch.setattr(ventilation.PhxExhaustVentilatorDryer, "__add__", refuse)
+    monkeypatch.setattr(ventilation.PhxExhaustVentilatorRangeHood, "__add__", refuse)
+
+    with pytest.raises(ValueError, match="cannot be merged"):
+        c1.merge_all_devices()
+
+    assert c1.devices == before

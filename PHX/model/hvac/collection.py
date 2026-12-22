@@ -193,11 +193,12 @@ class PhxRenewableDeviceCollection:
         """Merge all the devices in the collection together by identifier."""
         pv_devices = self.group_devices_by_identifier(self.pv_devices)
 
-        # -- start fresh
-        self.clear_all_devices()
+        # -- Merge first: if a merge raises, the collection is left as it was
+        merged_devices = self.merge_group_of_devices(pv_devices)
 
-        # -- Merge, and add back the merged devices
-        for device in self.merge_group_of_devices(pv_devices):
+        # -- start fresh, and add back the merged devices
+        self.clear_all_devices()
+        for device in merged_devices:
             self.add_new_device(device.identifier, device)
 
     def __iter__(self):
@@ -335,17 +336,17 @@ class PhxSupportiveDeviceCollection:
         dhw_storage_pumps = self.group_devices_by_identifier(self.dhw_storage_pumps)
         others = self.group_devices_by_identifier(self.other_devices)
 
-        # -- start fresh
-        self.clear_all_devices()
+        # -- Merge first: if a merge raises, the collection is left as it was
+        merged_devices = [
+            *self.merge_group_of_devices(heat_circulating_pumps),
+            *self.merge_group_of_devices(dhw_circulating_pumps),
+            *self.merge_group_of_devices(dhw_storage_pumps),
+            *self.merge_group_of_devices(others),
+        ]
 
-        # -- Merge, and add back the merged devices
-        for device in self.merge_group_of_devices(heat_circulating_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(dhw_circulating_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(dhw_storage_pumps):
-            self.add_new_device(device.identifier, device)
-        for device in self.merge_group_of_devices(others):
+        # -- start fresh, and add back the merged devices
+        self.clear_all_devices()
+        for device in merged_devices:
             self.add_new_device(device.identifier, device)
 
     def __iter__(self):
@@ -460,26 +461,17 @@ class PhxExhaustVentilatorCollection:
 
     def merge_all_devices(self):
         """Merge all the devices in the collection together by type."""
-        # -- Keep a copy of the devices the collection started with
-        kitchen_hood_devices = copy(self.kitchen_hood_devices)
-        dryer_devices = copy(self.dryer_devices)
-        user_determined_devices = copy(self.user_determined_devices)
+        # -- Merge first: if a merge raises, the collection is left as it was
+        merged_devices = [
+            reduce(lambda d1, d2: d1 + d2, devices)
+            for devices in (self.kitchen_hood_devices, self.dryer_devices, self.user_determined_devices)
+            if devices
+        ]
 
-        # -- start fresh
+        # -- start fresh, and add back the merged devices
         self.clear_all_devices()
-
-        # -- Add back the merged devices
-        if kitchen_hood_devices:
-            kitchen_hood = reduce(lambda d1, d2: d1 + d2, kitchen_hood_devices)
-            self.add_new_ventilator(kitchen_hood.identifier, kitchen_hood)
-
-        if dryer_devices:
-            dryer = reduce(lambda d1, d2: d1 + d2, dryer_devices)
-            self.add_new_ventilator(dryer.identifier, dryer)
-
-        if user_determined_devices:
-            ud_devices = reduce(lambda d1, d2: d1 + d2, user_determined_devices)
-            self.add_new_ventilator(ud_devices.identifier, ud_devices)
+        for device in merged_devices:
+            self.add_new_ventilator(device.identifier, device)
 
     def __iter__(self):
         """Get each device in the PhxExhaustVentilatorCollection, one at a time."""
