@@ -340,17 +340,15 @@ def surface_sections(
 # ---------------------------------------------------------------------------
 
 
-def _tb_count_and_length(tb: PhxComponentThermalBridge) -> tuple[str, str]:
-    """Return the PPP (count, length) pair for a thermal bridge.
+def _tb_count_and_length(_tb: PhxComponentThermalBridge) -> tuple[str, str]:
+    """Return the (count, length) a thermal bridge is written with. A PPP count is a whole number above 0.
 
-    A whole-number quantity above 0 is written as a count with the bridge's own length.
-    Any other quantity (0, fractional, or unset) is written as one bridge whose length
-    is length x quantity, so a quantity of 0 adds nothing and 2.5 adds 2.5 x length.
+    A bridge with any other quantity is written as one bridge of its total length, so a
+    quantity of 0 adds nothing and 2.5 adds 2.5 x its length.
     """
-    quantity = tb.quantity or 0
-    if quantity > 0 and float(quantity).is_integer():
-        return str(int(quantity)), _fmt(tb.length)
-    return "1", _fmt((tb.length or 0) * quantity)
+    if _tb.quantity and _tb.quantity > 0 and float(_tb.quantity).is_integer():
+        return str(int(_tb.quantity)), _fmt(_tb.length)
+    return "1", _fmt(_tb.total_length)
 
 
 def thermal_bridge_sections(_variant: PhxVariant) -> list[PppSection]:
