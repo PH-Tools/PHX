@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import zipfile
 
 import pytest
 
@@ -22,6 +23,21 @@ def test_honeybee_ph_1_is_refused_without_importing_it(tmp_path) -> None:
     assert "This PHX needs honeybee-ph 2.x" in result.stderr
     assert "is older" in result.stderr
     assert "pip install --upgrade honeybee-ph PHX" in result.stderr
+
+
+def test_a_zipped_honeybee_ph_2_is_accepted(tmp_path) -> None:
+    """A wheel can be put on sys.path as it is."""
+    wheel = tmp_path / "honeybee_ph.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("honeybee_ph_utils/__init__.py", "")
+        archive.writestr("honeybee_ph_utils/format_version.py", "FORMAT_VERSION = 2")
+    code = (
+        f"import sys; sys.path.insert(0, {str(wheel)!r}); import PHX.from_HBJSON, honeybee_ph_utils; "
+        "print(honeybee_ph_utils.__file__)"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "honeybee_ph.whl" in result.stdout
 
 
 def test_a_newer_honeybee_ph_is_refused(monkeypatch) -> None:
