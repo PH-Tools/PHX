@@ -295,7 +295,7 @@ def _PhxZone(_z: building.PhxZone) -> list[xml_writable]:
             "ExhaustVents",
             [
                 XML_Object("ExhaustVent", v, "index", i, _schema_name="_PhxExhaustVentilator")
-                for i, v in enumerate(_z.exhaust_ventilator_collection.devices)
+                for i, v in enumerate(_z.exhaust_ventilator_collection.export_devices)
             ],
         ),
         XML_List(

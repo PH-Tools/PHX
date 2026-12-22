@@ -156,7 +156,8 @@ def convert_hbjson_to_WUFI_XML(
         * _merge_faces (bool | float): Merge together faces of the same type and touching? If
             a number is provided, it will be used as the tolerance when merging faces. Default=False
         * _merge_spaces_by_erv (bool): Merge spaces that are connected by ERVs? Default=False
-        * _merge_exhaust_vent_devices (bool): Merge exhaust and vent devices on the same face? Default=False
+        * _merge_exhaust_vent_devices (bool): Write the user-defined exhaust devices as one line? Range hoods
+            and dryers always are, one line per type. Default=False
         * _log_level (int): Set the logging level for the subprocess. Default=0
         * args (List): Additional arguments to pass to the subprocess.
         * kwargs (Dict): Additional keyword arguments to pass to the subprocess.
@@ -224,7 +225,8 @@ def convert_hbjson_to_METR_JSON(
         * _merge_faces (bool | float): Merge together faces of the same type and touching? If
             a number is provided, it will be used as the tolerance when merging faces. Default=False
         * _merge_spaces_by_erv (bool): Merge spaces that are connected by ERVs? Default=False
-        * _merge_exhaust_vent_devices (bool): Merge exhaust and vent devices on the same face? Default=False
+        * _merge_exhaust_vent_devices (bool): Write the user-defined exhaust devices as one line? Range hoods
+            and dryers always are, one line per type. Default=False
         * _log_level (int): Set the logging level for the subprocess. Default=0
         * args (List): Additional arguments to pass to the subprocess.
         * kwargs (Dict): Additional keyword arguments to pass to the subprocess.

@@ -1210,7 +1210,7 @@ def _PhxZone(
         "vsAmex": NaN,
         "vsSp": NaN,
         "nBedR": _z.res_number_bedrooms,
-        "lExhVent": [_PhxExhaustVentilator(v) for v in _z.exhaust_ventilator_collection.devices],
+        "lExhVent": [_PhxExhaustVentilator(v) for v in _z.exhaust_ventilator_collection.export_devices],
         "typFoundSel": 6,
         "lFoundPH": [_PhxFoundation(f, _default_slab_u_value) for f in zone_foundations],
         "trn4108": 1,

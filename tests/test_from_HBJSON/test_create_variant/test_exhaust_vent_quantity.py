@@ -101,19 +101,32 @@ def test_mixed_quantity_user_defined_total_exhaust_volume(merge, tmp_path):
     assert sorted(metr) == expected
 
 
+@pytest.mark.parametrize("merge", [False, True])
 @pytest.mark.parametrize("device_class, type_code", [(ExhaustVentDryer, 1), (ExhaustVentKitchenHood, 2)])
-def test_merged_hoods_or_dryers_write_the_average_flow_of_one_unit(device_class, type_code, tmp_path):
+def test_several_hoods_or_dryers_write_one_line_at_the_average_flow_of_a_unit(device_class, type_code, merge, tmp_path):
     """One line per built-in type, at the average flow of a unit (Phius 2024 1.4.4.10, Phius 2021 6.7.4; PHX#224)."""
     devices = [
         _exhaust_device(device_class, "a", 3, flow_m3h=100.0, runtime_minutes=60.0),
         _exhaust_device(device_class, "b", 1, flow_m3h=200.0, runtime_minutes=60.0),
     ]
-    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge=True)
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
 
-    phx_devices, wufi, metr = _exhaust_outputs(project)
+    for _ in range(2):  # -- Writing does not change the PHX devices
+        phx_devices, wufi, metr = _exhaust_outputs(project)
+        assert sorted(d.quantity for d in phx_devices) == ([4] if merge else [1, 3])
+        assert wufi == metr == [(type_code, 125.0, 60.0)]
 
-    assert [d.quantity for d in phx_devices] == [4]
-    assert wufi == metr == [(type_code, 125.0, 60.0)]
+
+@pytest.mark.parametrize("merge", [False, True])
+def test_only_the_user_defined_lines_follow_the_merge_option(merge, tmp_path):
+    classes = (ExhaustVentKitchenHood, ExhaustVentDryer, ExhaustVentUserDefined)
+    devices = [_exhaust_device(c, f"{c.__name__}_{i}", 1, 100.0 * i, 60.0) for c in classes for i in (1, 3)]
+    project = _project_via_hbjson(Model("m", rooms=[_room_with_exhaust_vents(devices)]), tmp_path, merge)
+
+    _, wufi, metr = _exhaust_outputs(project)
+
+    fans = [(3, 400.0, 60.0)] if merge else [(3, 100.0, 60.0), (3, 300.0, 60.0)]
+    assert sorted(wufi) == sorted(metr) == [(1, 200.0, 60.0), (2, 200.0, 60.0), *fans]
 
 
 @pytest.mark.parametrize("merge", [False, True])
@@ -141,7 +154,8 @@ def test_zero_flow_devices_with_a_runtime_merge_to_one_zero_flow_record(device_c
     phx_devices, wufi, metr = _exhaust_outputs(project)
 
     # -- No flow to weight the runtimes by, so a merged record takes the unweighted mean (60 min) and flow 0.
-    expected = [(type_code, 0.0, 60.0)] if merge else [(type_code, 0.0, 30.0), (type_code, 0.0, 90.0)]
+    one_line = merge or device_class is not ExhaustVentUserDefined
+    expected = [(type_code, 0.0, 60.0)] if one_line else [(type_code, 0.0, 30.0), (type_code, 0.0, 90.0)]
     assert sorted(wufi) == expected
     assert sorted(metr) == expected
     assert [d.quantity for d in phx_devices] == ([2] if merge else [1, 1])

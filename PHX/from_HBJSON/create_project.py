@@ -152,7 +152,8 @@ def _convert_hb_model_to_PhxProject(
             large buildings with multiple ERV zones.
 
         * _merge_exhaust_vent_devices (bool): default=False. Set to true to have the converter
-            merge all the exhaust ventilation devices in the room into a single device in the output zone.
+            merge the user-defined exhaust devices into a single device in the output zone, too. The
+            WUFI and METr writers always write range hoods and dryers as one line per type.
 
     Returns:
     --------

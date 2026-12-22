@@ -467,6 +467,20 @@ class PhxExhaustVentilatorCollection:
             return
         self._devices[_key] = _d
 
+    @property
+    def export_devices(self) -> list[AnyPhxExhaustVent]:
+        """The devices as WUFI-Passive and METr need them: at most one range hood and one dryer.
+
+        Each line of these two types accounts for the full annual use of the building's cooking or
+        dryers, so a second line counts it again (Phius 2024 1.4.4.10, Phius 2021 6.7.4). The one line
+        has the average flow of a unit. User-defined devices have their own runtime, so each keeps its line.
+        """
+        lines: dict[type | int, AnyPhxExhaustVent] = {}
+        for device in self.devices:
+            line = id(device) if isinstance(device, PhxExhaustVentilatorUserDefined) else type(device)
+            lines[line] = lines[line] + device if line in lines else device
+        return list(lines.values())
+
     def merge_all_devices(self) -> None:
         """Merge all the devices in the collection together by type.
 
