@@ -571,6 +571,25 @@ def test_the_split_keeps_the_cop_of_the_modes_it_does_not_split(mode, tag):
     assert cops == [pytest.approx(1 / (0.25 / 2.0 + 0.75 / 4.0))]
 
 
+def test_the_split_writes_one_dehumidification_cop_when_only_some_heat_pumps_dehumidify():
+    """METr is not split, so every WUFI system must show the COP METr has."""
+    recirculation = {"capacity": 150.0}
+    pumps = [
+        _heat_pump(
+            name="Both",
+            cooling=0.25,
+            cooling_modes={"recirculation": recirculation, "dehumidification": {"annual_COP": 2.0}},
+        ),
+        _heat_pump(name="Coil", cooling=0.5, cooling_modes={"recirculation": recirculation}),
+        _heat_pump(name="Dryer", cooling=0.25, cooling_modes={"dehumidification": {"annual_COP": 4.0}}),
+    ]
+    metr = _metr_systems(_project_of(*pumps))[0]["distrib"]["dcopC"]
+
+    wufi = [float(d.findtext("DehumdificationCOP")) for d in _cooling_distributions(_split(*pumps))]
+    assert metr == pytest.approx(8 / 3)
+    assert wufi == [pytest.approx(metr)] * 2
+
+
 def test_the_split_leaves_a_heat_pump_that_does_not_recirculate_as_it_is():
     chiller = _heat_pump(name="Chiller", cooling=0.8, cooling_modes={"recirculation": {"capacity": 300.0}})
     project = _split(chiller, _heat_pump(name="Panels", heating=0, cooling=0.2, cooling_modes={"panel": {}}))

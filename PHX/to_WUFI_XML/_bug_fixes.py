@@ -14,17 +14,17 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
     WUFI-Passive v3.x has a bug where any single Ideal-Air-System's cooling capacity may not be > 200 kW.
     The systems which cool by recirculation are re-sized, and new ones added, all of one size. Together
     they keep the capacity, airflow and (up to 100%) the cooling coverage of the original systems, and
-    dehumidify only if the originals do. Heat pumps with no recirculation cooling are left as they are.
+    dehumidify only if the originals do. Heat pumps with no recirculation cooling keep their size and coverage.
 
     A system's capacity is the sum of its heat pumps (`PhxMechanicalSystemCollection.combined_cooling_params`),
     so the heat pumps of one system divide that system's share between them.
     """
     for phx_variant in _phx_project.variants:
+        collections = [c for c in phx_variant.mech_collections if c.combined_cooling_params.recirculation.used]
         systems = [
             [device for device in collection.cooling_devices if device.params_cooling.recirculation.used]
-            for collection in phx_variant.mech_collections
+            for collection in collections
         ]
-        systems = [devices for devices in systems if devices]
         existing = [device for devices in systems for device in devices]
         coverages = [device.usage_profile.cooling_percent for device in existing]
         combined = PhxCoolingParams.combined(zip((device.params_cooling for device in existing), coverages))
@@ -41,11 +41,19 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
         target_coverage = min(sum(coverages), 1.0) / number_of_systems
         min_coil_temp = min(12.0, recirculation.min_coil_temp)
 
-        # -- The new systems only recirculate and dehumidify. A system's other modes stay where they
-        # -- are, at the COP they have together now: the coverages which weight it are about to change.
-        for collection in phx_variant.mech_collections:
+        # -- The coverages which weight the COPs are about to change, so first give the devices the COP they
+        # -- have together now. Supply-air and panel cooling stay in their own system. Dehumidification is
+        # -- spread over all the systems, so it has one COP in every one of them.
+        dehumidification_COP = PhxCoolingParams.combined(
+            (device.params_cooling, device.usage_profile.cooling_percent)
+            for collection in collections
+            for device in collection.cooling_devices
+        ).dehumidification.annual_COP
+        for collection in collections:
             before = collection.combined_cooling_params
             for device in collection.cooling_devices:
+                if device.params_cooling.dehumidification.used:
+                    device.params_cooling.dehumidification.annual_COP = dehumidification_COP
                 if device.params_cooling.ventilation.used:
                     device.params_cooling.ventilation.annual_COP = before.ventilation.annual_COP
                 if device.params_cooling.panel.used:
@@ -67,6 +75,7 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
                 new_heat_pump.params_cooling.recirculation.single_speed = recirculation.single_speed
                 new_heat_pump.params_cooling.recirculation.flow_rate_variable = recirculation.flow_rate_variable
                 new_heat_pump.params_cooling.dehumidification.used = dehumidification.used
+                new_heat_pump.params_cooling.dehumidification.annual_COP = dehumidification_COP
                 new_heat_pump.params_cooling.dehumidification.useful_heat_loss = (
                     dehumidification.used and dehumidification.useful_heat_loss
                 )
@@ -85,7 +94,5 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
                 device.params_cooling.recirculation.flow_rate_m3_hr = target_airflow / len(devices)
                 device.params_cooling.recirculation.annual_COP = recirculation.annual_COP
                 device.params_cooling.recirculation.min_coil_temp = min_coil_temp
-                if device.params_cooling.dehumidification.used:
-                    device.params_cooling.dehumidification.annual_COP = dehumidification.annual_COP
 
     return _phx_project

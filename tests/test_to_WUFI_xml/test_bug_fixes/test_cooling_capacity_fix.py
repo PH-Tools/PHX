@@ -1,6 +1,7 @@
 import pytest
 
 from PHX.model.building import PhxZone
+from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.heat_pumps import PhxHeatPumpAnnual, PhxHeatPumpDevice
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_identities
@@ -176,3 +177,20 @@ def test_split_covers_exactly_all_of_the_cooling_load(capacities: tuple[float, .
 
     coverage = sum(d.usage_profile.cooling_percent for d in _cooling_devices(phx_project.variants[0]))
     assert coverage == pytest.approx(1.0)
+
+
+def test_split_leaves_a_system_with_no_recirculation_cooling_as_it_is() -> None:
+    phx_project = _standalone_project(300.0)
+    panels = PhxMechanicalSystemCollection()
+    for cop in (2.0, 4.0):
+        panel = PhxHeatPumpAnnual()
+        panel.usage_profile.cooling_percent = 0.25
+        panel.params_cooling.panel.used = True
+        panel.params_cooling.panel.annual_COP = cop
+        panels.add_new_mech_device(panel.identifier, panel)
+    phx_project.variants[0].add_mechanical_collection(panels)
+
+    split_cooling_into_multiple_systems(phx_project)
+
+    assert sorted(d.params_cooling.panel.annual_COP for d in panels.cooling_devices) == [2.0, 4.0]
+    assert [d.usage_profile.cooling_percent for d in panels.cooling_devices] == [0.25, 0.25]
