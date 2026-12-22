@@ -56,12 +56,24 @@ def _variant_children(_system: PhHotWaterSystem) -> Iterator[tuple[str, Any]]:
         yield "recirculation pipe", pipe
 
 
+def _check_equipment_identifiers(_source_name: str, _system: PhHotWaterSystem) -> None:
+    """Refuse a tank or heater with a blank identifier: any two would be read as one shared device."""
+    for kind, child in _variant_children(_system):
+        # -- Honeybee-PH returns the identifier as text, so an unset one reads "None"
+        if kind in ("tank", "heater") and child.identifier.strip() in ("", "None"):
+            raise ValueError(
+                f"The {kind} '{child.display_name}' of Hot Water System '{_system.display_name}' on {_source_name} "
+                "has a blank identifier. Give each tank and heater its own identifier."
+            )
+
+
 def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
     """Refuse two different tanks, heaters or pipes under one identifier among one Variant's Hot Water Systems.
 
     A Variant holds one hot water installation: PHX keeps one device per tank or heater
     identifier and one pipe per Trunk or recirculation pipe identifier. Two different ones
     under one identifier would silently become whichever PHX read first. A tank or heater
+    with a blank identifier is refused, since two of them would become one device. One
     may serve two systems (shared plant: one device). A Trunk or recirculation pipe belongs
     to one system, since its fixture pipes are that system's tap points: one listed by two
     systems would be built once but counted in both systems' taps.
@@ -70,6 +82,10 @@ def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
     ----------
         * _hb_rooms (Sequence[room.Room]): The HB Rooms of one certified Variant.
     """
+    for source_name, source_system in _hot_water_sources(_hb_rooms):
+        if source_system is not None:
+            _check_equipment_identifiers(source_name, source_system)
+
     first: dict[str, tuple[str, Any, PhHotWaterSystem]] = {}
     for system in distinct_hot_water_systems(_hot_water_sources(_hb_rooms)):
         for kind, child in _variant_children(system):
