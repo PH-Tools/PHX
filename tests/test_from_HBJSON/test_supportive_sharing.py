@@ -3,7 +3,7 @@
 """Shared collections v2 phase 07: a shared Supportive Device in PHX.
 
 One device assigned to many HB Rooms is one record with its own quantity, power, hours and heat-gain
-profile, and two certified Variants never each count its full electricity use.
+profile.
 https://github.com/PH-Tools/honeybee_ph/issues/217
 """
 
@@ -155,16 +155,6 @@ def test_a_duplicated_building_keeps_one_device_and_a_prefixed_copy_adds_its_own
     for room in copied.rooms:
         room.add_prefix("Bldg2")
     assert _kwh(convert_hb_model_to_PhxProject(_from_file(Model("s", model.rooms + copied.rooms)))) == 40.0
-
-
-def test_one_device_on_two_certified_segments_is_refused_before_anything_is_built(nothing_built):
-    rooms = _rooms(1, _segment("Bldg A")) + _rooms(1, _segment("Bldg B"), x0=20)
-    _serve(rooms, _device())
-
-    with pytest.raises(
-        ValueError, match="Supportive Device 'Pump'.*two certified.*'Bldg A'.*'Bldg B'.*full electricity use"
-    ):
-        convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
 
 
 def test_a_neighbor_outside_certification_may_share_a_device_and_it_is_counted_once():

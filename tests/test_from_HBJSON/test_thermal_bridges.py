@@ -86,16 +86,6 @@ def test_each_certified_segment_counts_its_own_runs():
     assert sorted(_variant_runs(project)) == [["a1"], ["b1", "b2"]]
 
 
-def test_a_run_in_two_certified_segments_is_refused():
-    rooms = _rooms(_segment("A"), 1) + _rooms(_segment("B"), 1, x0=20)
-    shared = ThermalBridgeCollection([_run("shared")])
-    for rm in rooms:
-        rm.properties.ph.thermal_bridges = shared
-
-    with pytest.raises(ValueError, match="two certified Building Segments, 'A' and 'B'"):
-        _convert(Model("M", rooms))
-
-
 def test_a_run_shared_with_an_uncertified_neighbor_counts_once():
     rooms = _rooms(_segment("A"), 1) + _rooms(_segment("Neighbor", is_certified=False), 1, x0=20)
     shared = ThermalBridgeCollection([_run("shared")])

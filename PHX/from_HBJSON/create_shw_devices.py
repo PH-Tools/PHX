@@ -80,55 +80,6 @@ def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
             )
 
 
-def _distribution(_system: PhHotWaterSystem) -> bool:
-    """True if the system has drawn piping, tap points or an explicit Individual Pipes length."""
-    explicit_length = getattr(_system.piping_method, "length_m", None)  # -- An explicit 0 is a length too
-    return bool(_system.distribution_piping or _system.recirc_piping or _system.number_tap_points) or (
-        explicit_length is not None
-    )
-
-
-def check_hot_water_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse hot water piping or tap points that would be counted in two certified Variants.
-
-    Each certified Building Segment becomes one Variant, which gets every Hot Water System
-    serving its HB Rooms. A system with only tanks and heaters (plant) may serve two certified
-    segments: each Variant models that plant serving its own demand. Its distribution and
-    recirculation piping (drawn, or an explicit Individual Pipes length) and its tap points are
-    one installation that each Variant would count in full, so a system with any of them may
-    serve the HB Rooms of one certified segment only. So may a pipe, whichever systems list it.
-
-    Arguments:
-    ----------
-        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
-            certified Building Segment.
-    """
-    owners: dict[str, Any] = {}
-    pipe_owners: dict[str, Any] = {}
-    for room_group in _certified_room_groups:
-        segment = room_group[0].properties.ph.ph_bldg_segment
-        for _, system in _hot_water_sources(room_group):
-            if not system or not _distribution(system):
-                continue
-            owner = owners.setdefault(system.identifier, segment)
-            if owner.identifier != segment.identifier:
-                raise ValueError(
-                    f"Hot Water System '{system.display_name}' ({system.identifier}) serves HB Rooms in two "
-                    f"certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
-                    f"'{segment.display_name}' ({segment.identifier}), and its piping and tap points would be "
-                    "counted in both. Give each building its own Hot Water System, or serve both segments from "
-                    "a system with only tanks and heaters."
-                )
-            for pipe in [*system.distribution_piping, *system.recirc_piping]:
-                pipe_owner = pipe_owners.setdefault(pipe.identifier, segment)
-                if pipe_owner.identifier != segment.identifier:
-                    raise ValueError(
-                        f"The pipe '{pipe.display_name}' ({pipe.identifier}) serves HB Rooms in two certified "
-                        f"Building Segments, '{pipe_owner.display_name}' and '{segment.display_name}', and would "
-                        "be counted in both. Give each building its own pipes."
-                    )
-
-
 # -- Storage ------------------------------------------------------------------
 
 

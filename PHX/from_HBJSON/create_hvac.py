@@ -170,126 +170,17 @@ def check_conditioning_coverage(_hb_rooms: Sequence[room.Room]) -> None:
             )
 
 
-def check_ventilation_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse a Ventilation System whose ducts would be counted in two certified Variants.
-
-    Each certified Building Segment becomes one Variant, which gets every Ventilation
-    System serving its HB Rooms. A system serving two certified segments is a central
-    plant: each Variant models the Ventilator serving only its own PH Spaces' airflow,
-    so the unit itself is shared out by service. Its ducts are one physical installation
-    whose heat losses each Variant would count in full, so a system with ducts may serve
-    the HB Rooms of one certified segment only.
-
-    Arguments:
-    ----------
-        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
-            certified Building Segment.
-    """
-    owners: dict[str, Any] = {}
-    for room_group in _certified_room_groups:
-        segment = room_group[0].properties.ph.ph_bldg_segment
-        for hb_room in room_group:
-            ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
-            system = ph_hvac.ventilation_system if ph_hvac else None
-            if not system or not (system.supply_ducting or system.exhaust_ducting):
-                continue
-            owner = owners.setdefault(system.identifier, segment)
-            if owner.identifier != segment.identifier:
-                raise ValueError(
-                    f"Ventilation System '{system.display_name}' ({system.identifier}) serves HB Rooms in two "
-                    f"certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
-                    f"'{segment.display_name}' ({segment.identifier}), and its ducts would be counted in both. "
-                    "Give each building its own Ventilation System with its own ducts, or serve both "
-                    "segments from a system without ducts."
-                )
-
-
-def _check_devices_serve_one_certified_segment(
-    _certified_room_groups: Iterable[Sequence[room.Room]],
-    _devices_of: Callable[[RoomPhHvacProperties], Iterable[Any]],
-    _consequence: str,
-    _remedy: str,
-) -> None:
-    """Refuse a device that serves HB Rooms in two certified Building Segments.
-
-    Each certified Building Segment becomes one Variant, which gets every device serving its HB
-    Rooms, with the device's whole annual energy or airflow. A device is one physical installation, so it may
-    serve the HB Rooms of one certified segment only. HB Rooms outside certification (a neighbor)
-    are not counted, so they may share it.
-
-    Arguments:
-    ----------
-        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
-            certified Building Segment.
-        * _devices_of (Callable[[RoomPhHvacProperties], Iterable[Any]]): Gives the devices an HB
-            Room's 'ph_hvac' properties contribute to a Variant.
-        * _consequence (str): What each Variant would do with a shared device, for the message.
-        * _remedy (str): How to model it instead, for the message.
-    """
-    owners: dict[str, Any] = {}
-    for room_group in _certified_room_groups:
-        segment = room_group[0].properties.ph.ph_bldg_segment
-        for hb_room in room_group:
-            ph_hvac = getattr(hb_room.properties, "ph_hvac", None)
-            for device in sorted(_devices_of(ph_hvac)) if ph_hvac else ():
-                owner = owners.setdefault(device.identifier, segment)
-                if owner.identifier != segment.identifier:
-                    raise ValueError(
-                        f"{device.KIND} '{device.display_name}' ({device.identifier}) serves HB Rooms in "
-                        f"two certified Building Segments, '{owner.display_name}' ({owner.identifier}) and "
-                        f"'{segment.display_name}' ({segment.identifier}), and each would {_consequence}. {_remedy}"
-                    )
-
-
-def check_renewable_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse a Renewable Energy Device that two certified Variants would each credit in full."""
-    _check_devices_serve_one_certified_segment(
-        _certified_room_groups,
-        lambda ph_hvac: ph_hvac.renewable_devices,
-        "credit its full generation",
-        "Assign the array to the HB Rooms of one certified segment, or give each building its own "
-        "array with its own share of the generation.",
-    )
-
-
-def check_supportive_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse a Supportive Device whose electricity use two certified Variants would each count in full."""
-    _check_devices_serve_one_certified_segment(
-        _certified_room_groups,
-        lambda ph_hvac: ph_hvac.supportive_devices,
-        "count its full electricity use",
-        "Assign the device to the HB Rooms of one certified segment, or give each building its own "
-        "device with its own share of the operating hours.",
-    )
-
-
 def installed_exhaust_vent_devices(_ph_hvac: RoomPhHvacProperties) -> list[ventilation._ExhaustVentilatorBase]:
     """Return an HB Room's Exhaust Ventilators in identifier order, without those of quantity 0 (they add no exhaust)."""
     return [device for device in sorted(_ph_hvac.exhaust_vent_devices) if device.quantity >= 1]
-
-
-def check_exhaust_vent_accounting(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
-    """Refuse an Exhaust Ventilator that two certified Variants would each model in full.
-
-    The rule is the same for every kind. A user-defined record writes the total flow of the device's
-    units, so two Variants would exhaust it twice. A range hood or dryer record takes its exhaust from
-    the target's usage pattern, but still stands for equipment installed in one building.
-    """
-    _check_devices_serve_one_certified_segment(
-        _certified_room_groups,
-        installed_exhaust_vent_devices,
-        "model the whole installation",
-        "Assign the device to the HB Rooms of one certified segment, or give each building its own "
-        "device with its own quantity and flow.",
-    )
 
 
 def validate_ventilation_system_source(_hbeph_vent_sys: ventilation.PhVentilationSystem) -> None:
     """Raise when a source mechanical ventilation system has no real unit."""
     if not _hbeph_vent_sys.ventilation_unit:
         raise ValueError(
-            "Cannot convert honeybee-ph ventilation system {!r}: ventilation_unit is required "
-            "for a mechanical system.".format(_hbeph_vent_sys.display_name)
+            f"Cannot convert honeybee-ph ventilation system {_hbeph_vent_sys.display_name!r}: ventilation_unit is required "
+            "for a mechanical system."
         )
 
 

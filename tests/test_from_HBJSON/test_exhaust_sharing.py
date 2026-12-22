@@ -3,7 +3,7 @@
 """Shared collections v2 phase 08: a shared Exhaust Ventilator in PHX.
 
 One device assigned to many HB Rooms is one record per simulated Zone, with its own quantity, flow
-and runtime, and two certified Variants never each model the same installation.
+and runtime.
 https://github.com/PH-Tools/honeybee_ph/issues/219
 """
 
@@ -151,26 +151,6 @@ def test_a_duplicated_building_keeps_one_device_and_a_prefixed_copy_adds_its_own
     for room in copied.rooms:
         room.add_prefix("Bldg2")
     assert len(_records(convert_hb_model_to_PhxProject(_from_file(Model("s", model.rooms + copied.rooms))))) == 2
-
-
-@pytest.mark.parametrize("device_class", [kind[0] for kind in KINDS])
-def test_one_device_on_two_certified_segments_is_refused_before_anything_is_built(nothing_built, device_class):
-    rooms = _rooms(1, _segment("Bldg A")) + _rooms(1, _segment("Bldg B"), x0=20)
-    _serve(rooms, _fan(device_class))
-
-    with pytest.raises(
-        ValueError, match="Exhaust Ventilator 'Fan'.*two certified.*'Bldg A'.*'Bldg B'.*the whole installation"
-    ):
-        convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
-
-
-@pytest.mark.parametrize("device_class", [kind[0] for kind in KINDS])
-def test_a_device_of_quantity_zero_may_be_on_two_certified_segments(device_class):
-    rooms = _rooms(1, _segment("Bldg A")) + _rooms(1, _segment("Bldg B"), x0=20)
-    _serve(rooms, _fan(device_class, quantity=0))
-
-    project = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
-    assert len(project.variants) == 2 and _records(project) == []
 
 
 def test_a_neighbor_outside_certification_may_share_a_device_and_it_is_counted_once():

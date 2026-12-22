@@ -102,15 +102,8 @@ def test_different_foundations_under_one_identifier_are_refused_before_conversio
         _convert(Model("m", rooms))
 
 
-def test_one_foundation_claimed_by_two_certified_segments_is_refused():
-    rooms = _rooms(_segment("A"), 1) + _rooms(_segment("B"), 1, x0=10)
+def test_a_foundation_shared_with_a_non_certified_neighbor_is_one_record():
     slab = _slab().as_read_only()
-    for rm in rooms:
-        rm.properties.ph.add_foundation(slab)
-    with pytest.raises(ValueError, match=r"two certified Building Segments, 'A' \(A\) and 'B' \(B\)"):
-        _convert(Model("m", rooms))
-
-    # -- A non-certified neighbor is no Variant, so it claims nothing.
     rooms = _rooms(_segment("A"), 1) + _rooms(_segment("N", is_certified=False), 1, x0=10)
     for rm in rooms:
         rm.properties.ph.add_foundation(slab)

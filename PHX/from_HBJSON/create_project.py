@@ -13,8 +13,6 @@ from honeybee_ph.team import ProjectTeamMember
 from PHX.from_HBJSON import (
     cleanup,
     create_assemblies,
-    create_building,
-    create_foundations,
     create_hvac,
     create_schedules,
     create_shades,
@@ -25,9 +23,9 @@ from PHX.from_HBJSON._certification_scope import (
     CertificationScope,
     resolve_room_certification_map,
     room_segment_is_certified,
-    sort_hb_rooms_by_bldg_segment,
 )
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
+from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.project import PhxProject, PhxProjectData, ProjectData_Agent
 
@@ -166,7 +164,7 @@ def _convert_hb_model_to_PhxProject(
     # -- Before anything is built (building assigns ID Numbers to the source): every run,
     # -- Foundation, Ventilation, Hot Water, Heating and Heat Pump System, PV array, Supportive
     # -- Device and Exhaust Ventilator on every HB Room, certified or not, must be one consistent
-    # -- definition, as in HBJSON, and each certified Variant must count it once.
+    # -- definition, as in HBJSON. Each certified Variant counts each of them once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
@@ -180,13 +178,7 @@ def _convert_hb_model_to_PhxProject(
         create_hvac.check_mechanical_device_keys(room_group)
         create_hvac.check_conditioning_coverage(room_group)
         create_shw_devices.check_hot_water_children(room_group)
-    create_building.check_thermal_bridge_accounting(certified_groups)
-    create_foundations.check_foundation_accounting(certified_groups)
-    create_hvac.check_ventilation_accounting(certified_groups)
-    create_shw_devices.check_hot_water_accounting(certified_groups)
-    create_hvac.check_renewable_accounting(certified_groups)
-    create_hvac.check_supportive_accounting(certified_groups)
-    create_hvac.check_exhaust_vent_accounting(certified_groups)
+    warn_of_items_in_several_variants(certified_groups)
 
     phx_project = PhxProject()
     phx_project.project_data = get_project_data_from_hb_model(_hb_model)
@@ -195,7 +187,6 @@ def _convert_hb_model_to_PhxProject(
         phx_project, get_hb_apertures_from_rooms(scope.certified_rooms)
     )
     create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model, _hb_rooms=scope.certified_rooms)
-    dwelling_occupancy = DwellingOccupancyIndex.from_hb_rooms(scope.certified_rooms)
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 
@@ -227,7 +218,7 @@ def _convert_hb_model_to_PhxProject(
                 _vent_sched_collection=phx_project.utilization_patterns_ventilation,
                 _occ_sched_collection=phx_project.utilization_patterns_occupancy,
                 _lighting_sched_collection=phx_project.utilization_patterns_lighting,
-                _dwelling_occupancy=dwelling_occupancy,
+                _dwelling_occupancy=DwellingOccupancyIndex.from_hb_rooms(room_group),
                 _group_components=_group_components,
                 _merge_spaces_by_erv=_merge_spaces_by_erv,
                 _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,

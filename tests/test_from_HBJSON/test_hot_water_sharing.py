@@ -347,15 +347,6 @@ def _two_buildings(system: PhHotWaterSystem, second_certified: bool | None = Tru
     return rooms
 
 
-def test_a_system_with_piping_in_two_certified_segments_is_refused():
-    model = Model("two", _two_buildings(_system("Central")))
-    before = model.to_dict()
-
-    with pytest.raises(ValueError, match="'Central'.*'SegA'.*'SegB'.*counted in both"):
-        convert_hb_model_to_PhxProject(model)
-    assert model.to_dict() == before
-
-
 def test_a_plant_only_system_serves_each_certified_segment():
     plant = _system("Plant", n_taps=0)
     plant.clear_distribution_piping()
@@ -389,17 +380,6 @@ def test_a_trunk_listed_by_two_systems_is_refused():
         convert_hb_model_to_PhxProject(Model("m", rooms))
 
 
-@pytest.mark.parametrize("only", ["taps", "recirculation"])
-def test_tap_only_or_recirculation_only_systems_in_two_certified_segments_are_refused(only):
-    system = _system("Central", n_taps=0, recirc_length=2.0 if only == "recirculation" else 0.0)
-    system.clear_distribution_piping()
-    if only == "taps":
-        system.number_tap_points = 4
-
-    with pytest.raises(ValueError, match="'Central'.*counted in both"):
-        convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
-
-
 def test_equal_recirculation_temperatures_from_different_lengths_agree(caplog):
     systems = []
     for name, lengths in (("One", (1.1, 2.3)), ("Two", (0.7,))):
@@ -429,29 +409,6 @@ def test_tanks_and_heaters_keep_their_source_identifiers():
 
 # -----------------------------------------------------------------------------
 # -- Review round 2
-
-
-def test_an_explicit_individual_pipes_length_in_two_certified_segments_is_refused():
-    from honeybee_phhvac.hot_water_piping_method import PhHwPipingMethodIndividualPipes
-
-    system = _system("Central", n_taps=0)
-    system.clear_distribution_piping()
-    system.piping_method = PhHwPipingMethodIndividualPipes(_length_m=12.0)
-
-    with pytest.raises(ValueError, match="'Central'.*counted in both"):
-        convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
-
-
-def test_one_pipe_listed_by_two_systems_in_two_certified_segments_is_refused():
-    first, second = _system("One"), _system("Two")
-    second.clear_distribution_piping()
-    second.add_distribution_piping(list(first.distribution_piping)[0].duplicate())
-    rooms = [_room("A", 0, _segment("SegA")), _room("B", 10, _segment("SegB"))]
-    rooms[0].properties.ph_hvac.set_hot_water_system(first)
-    rooms[1].properties.ph_hvac.set_hot_water_system(second)
-
-    with pytest.raises(ValueError, match="pipe .* two certified Building Segments"):
-        convert_hb_model_to_PhxProject(Model("two", rooms))
 
 
 def test_systems_disagreeing_on_recirculation_hours_are_named(caplog):
@@ -498,17 +455,6 @@ def test_a_recirculation_pipe_listed_by_two_systems_is_refused():
 
     with pytest.raises(ValueError, match="listed by Hot Water Systems 'One' and 'Two'"):
         convert_hb_model_to_PhxProject(Model("m", rooms))
-
-
-def test_an_explicit_zero_individual_pipes_length_in_two_certified_segments_is_refused():
-    from honeybee_phhvac.hot_water_piping_method import PhHwPipingMethodIndividualPipes
-
-    system = _system("Central", n_taps=0)
-    system.clear_distribution_piping()
-    system.piping_method = PhHwPipingMethodIndividualPipes(_length_m=0.0)
-
-    with pytest.raises(ValueError, match="'Central'.*counted in both"):
-        convert_hb_model_to_PhxProject(Model("two", _two_buildings(system)))
 
 
 def test_equal_recirculation_settings_over_different_lengths_agree(caplog):
