@@ -8,6 +8,7 @@ folder copied into a Rhino installation has none. So this reads the installed co
 
 from importlib import metadata
 from importlib.util import find_spec
+from pathlib import Path
 
 # -- The Honeybee-PH object and file format this PHX reads ('honeybee_ph_utils.format_version').
 SUPPORTED_FORMAT_VERSION = 2
@@ -33,10 +34,12 @@ class UnsupportedHoneybeePhVersionError(ImportError):
 
 def _installed_format_version() -> int | None:
     """Return the format of the importable honeybee-ph, or None without honeybee-ph (the bare PHX path)."""
-    if find_spec("honeybee_ph_utils") is None:
+    spec = find_spec("honeybee_ph_utils")
+    if spec is None:
         return None
-    if find_spec("honeybee_ph_utils.format_version") is None:
-        return 1  # -- honeybee-ph 1.x has no such module
+    # -- Look for the file: importing honeybee-ph 1.x would register its extensions on Honeybee first.
+    if not any(Path(folder, "format_version.py").is_file() for folder in spec.submodule_search_locations or ()):
+        return 1
     from honeybee_ph_utils.format_version import FORMAT_VERSION
 
     return FORMAT_VERSION

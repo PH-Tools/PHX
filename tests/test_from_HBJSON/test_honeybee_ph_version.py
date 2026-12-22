@@ -11,13 +11,12 @@ def test_matching_honeybee_ph_is_accepted() -> None:
     version_check.check_honeybee_ph_version()
 
 
-def test_honeybee_ph_1_is_refused_before_anything_else_imports_it() -> None:
-    """honeybee-ph 1.x is a honeybee-ph without 'honeybee_ph_utils.format_version'."""
-    code = (
-        "import importlib.util as u; real = u.find_spec\n"
-        "u.find_spec = lambda n, *a: None if n == 'honeybee_ph_utils.format_version' else real(n, *a)\n"
-        "import PHX.from_HBJSON.create_project"
-    )
+def test_honeybee_ph_1_is_refused_without_importing_it(tmp_path) -> None:
+    """honeybee-ph 1.x is a honeybee-ph without 'honeybee_ph_utils/format_version.py'."""
+    package = tmp_path / "honeybee_ph_utils"
+    package.mkdir()
+    (package / "__init__.py").write_text("raise SystemExit('honeybee-ph 1.x was imported')")
+    code = f"import sys; sys.path.insert(0, {str(tmp_path)!r}); import PHX.from_HBJSON.create_project"
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert result.returncode != 0
     assert "This PHX needs honeybee-ph 2.x" in result.stderr

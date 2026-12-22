@@ -284,20 +284,16 @@ jobs:
         if: steps.bump_level.outputs.level != 'none'
         env:
           NEW_VERSION: ${{ steps.bump.outputs.new_version }}
-        run: |
-          format="$(sed -n 's/^SUPPORTED_FORMAT_VERSION = \([0-9]*\)$/\1/p' PHX/from_HBJSON/_honeybee_ph_version.py)"
-          if [ -z "$format" ] || [ "${NEW_VERSION%%.*}" -lt "$format" ]; then
-            echo "::error::Version $NEW_VERSION cannot carry file format ${format:-(not found)}. Label the merged PR 'bump:major', then re-run this workflow. Nothing was pushed or published."
-            exit 1
-          fi
+        run: python .github/scripts/check_release_version.py "$NEW_VERSION" PHX/from_HBJSON/_honeybee_ph_version.py SUPPORTED_FORMAT_VERSION
+
+      # -- Before the tag is pushed: a build that fails leaves nothing behind.
+      - name: Build package
+        if: steps.bump_level.outputs.level != 'none'
+        run: python -m build
 
       - name: Push version commit and tag
         if: steps.bump_level.outputs.level != 'none'
         run: git push --atomic origin main "v${{ steps.bump.outputs.new_version }}"
-
-      - name: Build package
-        if: steps.bump_level.outputs.level != 'none'
-        run: python -m build
 
       - name: Publish to PyPI
         if: steps.bump_level.outputs.level != 'none'
