@@ -1,14 +1,18 @@
 """WUFI import reads duct sizes and insulation in meters, and the WUFI export writes them back in mm (PHX#321)."""
 
+from pathlib import Path
+
 import pytest
 
 from PHX.from_WUFI_XML import phx_schemas
-from PHX.from_WUFI_XML.wufi_file_schema import WufiDuct
+from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
+from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
+from PHX.from_WUFI_XML.wufi_file_schema import WufiDuct, WUFIplusProject
 from PHX.model.hvac.ducting import PhxDuctElement
-from PHX.to_WUFI_XML import xml_schemas
+from PHX.to_WUFI_XML import xml_builder, xml_schemas, xml_txt_to_file
 
 
-def _imported_duct(**_sizes_inch: str) -> PhxDuctElement:
+def _imported_duct(_shape: int, **_sizes_inch: str) -> PhxDuctElement:
     wufi_duct = WufiDuct.model_validate(
         {
             "Name": "Supply",
@@ -17,7 +21,7 @@ def _imported_duct(**_sizes_inch: str) -> PhxDuctElement:
             "ThermalConductivity": 0.04,
             "Quantity": 1,
             "DuctType": 1,
-            "DuctShape": 1,
+            "DuctShape": _shape,
             "IsReflective": True,
             "AssignedVentUnits": [{"IdentNrVentUnit": 1}],
             **{name: {"value": value, "unit_type": "IN"} for name, value in _sizes_inch.items()},
@@ -35,7 +39,7 @@ def _written_sizes(_duct: PhxDuctElement) -> dict[str, float]:
 
 
 def test_round_insulated_duct_round_trips(reset_class_counters):
-    duct = _imported_duct(DuctDiameter="12", InsulationThickness="2")
+    duct = _imported_duct(1, DuctDiameter="12", InsulationThickness="2")
     (segment,) = duct.segments
 
     assert segment.diameter_m == pytest.approx(0.3048)
@@ -48,7 +52,7 @@ def test_round_insulated_duct_round_trips(reset_class_counters):
 
 
 def test_rectangular_insulated_duct_round_trips(reset_class_counters):
-    duct = _imported_duct(DuctShapeHeight="10", DuctShapeWidth="20", InsulationThickness="1")
+    duct = _imported_duct(2, DuctShapeHeight="10", DuctShapeWidth="20", InsulationThickness="1")
     (segment,) = duct.segments
 
     assert segment.diameter_m == 0.0
@@ -58,3 +62,37 @@ def test_rectangular_insulated_duct_round_trips(reset_class_counters):
     assert _written_sizes(duct) == pytest.approx(
         {"DuctDiameter": 0.0, "DuctShapeHeight": 254.0, "DuctShapeWidth": 508.0, "InsulationThickness": 25.4}
     )
+
+
+def _read_file(_path: Path) -> WUFIplusProject:
+    return WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(_path))
+
+
+def _duct_sizes_mm(_wufi_project: WUFIplusProject) -> set[tuple[float, ...]]:
+    """Return the (shape, diameter, height, width, insulation) of every duct in the file."""
+    return {
+        (
+            duct.DuctShape,
+            *(
+                round(size or 0.0, 3)
+                for size in (duct.DuctDiameter, duct.DuctShapeHeight, duct.DuctShapeWidth, duct.InsulationThickness)
+            ),
+        )
+        for variant in _wufi_project.Variants
+        for system in variant.HVAC.Systems
+        for duct in system.PHDistribution.DistributionVentilation or []
+    }
+
+
+def test_file_with_round_and_rectangular_ducts_round_trips(reset_class_counters, tmp_path: Path):
+    source = _read_file(
+        Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "_multifamily_10_story_no_win.xml")
+    )
+    sizes = _duct_sizes_mm(source)
+    assert {shape for shape, *_ in sizes} == {1, 2}
+
+    target_file = tmp_path / "round_trip.xml"
+    xml_text = xml_builder.generate_WUFI_XML_from_object(convert_WUFI_XML_to_PHX_project(source))
+    xml_txt_to_file.write_XML_text_file(target_file, xml_text, False)
+
+    assert _duct_sizes_mm(_read_file(target_file)) == sizes
