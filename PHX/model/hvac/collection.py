@@ -476,14 +476,14 @@ class PhxExhaustVentilatorCollection:
         dryers, so a second line counts it again (Phius 2024 1.4.4.10, Phius 2021 6.7.4). The one line
         has the average flow of a unit. User-defined devices have their own runtime, so each keeps its line.
         """
-        lines: dict[object, list[AnyPhxExhaustVent]] = defaultdict(list)
-        for device in self.devices:
+        lines: dict[str | int, list[AnyPhxExhaustVent]] = defaultdict(list)
+        for i, device in enumerate(self.devices):
             if isinstance(device, PhxExhaustVentilatorRangeHood):
                 lines["Kitchen Hoods"].append(device)
             elif isinstance(device, PhxExhaustVentilatorDryer):
                 lines["Dryers"].append(device)
             else:
-                lines[id(device)].append(device)
+                lines[i].append(device)
 
         export_devices = []
         for name, devices in lines.items():
