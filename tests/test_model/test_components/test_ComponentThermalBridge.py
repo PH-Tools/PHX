@@ -58,7 +58,8 @@ def test_PhxComponentThermalBridge_not_equal_different_f_rsi() -> None:
 
     assert thermal_bridge_a is not thermal_bridge_b
     assert thermal_bridge_a != thermal_bridge_b
-    assert thermal_bridge_a.unique_key == thermal_bridge_b.unique_key
+    # -- Different temperature factors must not merge into one reporting row (phase 01)
+    assert thermal_bridge_a.unique_key != thermal_bridge_b.unique_key
 
 
 def test_add_two_PhxComponentThermalBridge() -> None:
@@ -181,3 +182,13 @@ def test_merge_multiple_thermal_bridges() -> None:
     )
 
     assert thermal_bridge_d.psi_value == 0.01
+
+
+def test_total_length_counts_every_identical_bridge() -> None:
+    bridge = PhxComponentThermalBridge()
+    bridge.length = 3.0
+    assert bridge.total_length == 3.0
+
+    bridge.quantity = 2.5
+    assert bridge.total_length == 7.5
+    assert (bridge + bridge).total_length == 15.0

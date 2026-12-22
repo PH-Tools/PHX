@@ -2,7 +2,7 @@
 
 """PHX Foundation Classes for below-grade and ground-contact thermal boundary conditions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Union
 
 from PHX.model.enums.foundations import CalculationSetting, FoundationType, PerimeterInsulationPosition
@@ -19,12 +19,15 @@ class PhxFoundation:
     Attributes:
         display_name (str): User-facing name for the foundation element. Default: "__unnamed_foundation__".
         foundation_setting_num (CalculationSetting): Calculation method selector. Default: USER_DEFINED.
+        identifier (str): The source Honeybee-PH Foundation's identifier, for messages. Not
+            written to any target, and not compared. Default: "".
     """
 
     display_name: str = "__unnamed_foundation__"
 
     foundation_setting_num: CalculationSetting = CalculationSetting.USER_DEFINED
     _foundation_type_num: FoundationType = FoundationType.NONE
+    identifier: str = field(default="", compare=False)
 
     @property
     def foundation_type_num(self) -> FoundationType:

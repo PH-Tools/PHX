@@ -628,15 +628,15 @@ def _PhxDuctSegment(
     # -- new Line with the same length as the original duct.
     fake_duct_geometry = PhxLineSegment.from_length(_data.DuctLength or 0.0)
 
-    # -- Build the actual segment
+    # -- Build the actual segment. The WUFI schema gives the sizes in mm.
     new_segment = PhxDuctSegment(
         identifier=str(_data.IdentNr),
         display_name=_data.Name or "",
         geometry=fake_duct_geometry,
-        diameter_m=_data.DuctDiameter or 0.0,
-        height_m=_data.DuctShapeHeight or None,
-        width_m=_data.DuctShapeWidth or None,
-        insulation_thickness_m=_data.InsulationThickness or 0.0,
+        diameter_m=(_data.DuctDiameter or 0.0) / 1_000,
+        height_m=_data.DuctShapeHeight / 1_000 if _data.DuctShapeHeight else None,
+        width_m=_data.DuctShapeWidth / 1_000 if _data.DuctShapeWidth else None,
+        insulation_thickness_m=(_data.InsulationThickness or 0.0) / 1_000,
         insulation_conductivity_wmk=_data.ThermalConductivity or 0.0,
         insulation_reflective=_data.IsReflective,
     )
@@ -670,7 +670,7 @@ def _PhxCoolingVentilationParams(
     phx_obj.used = _data.CoolingViaVentilationAir or False
     phx_obj.single_speed = _data.SupplyAirCoolingOnOff or False
     phx_obj.min_coil_temp = _data.MinTemperatureCoolingCoilSupplyAir or 0.0
-    phx_obj.capacity = _data.MaxSupplyAirCoolingPower or 0.0 / number_phx_cooling_devices
+    phx_obj.capacity = (_data.MaxSupplyAirCoolingPower or 0.0) / number_phx_cooling_devices
     phx_obj.annual_COP = _data.SupplyAirCoolinCOP or 0.0
 
     return phx_obj
@@ -684,9 +684,9 @@ def _PhxCoolingRecirculationParams(
     phx_obj.used = _data.CoolingViaRecirculation or False
     phx_obj.single_speed = _data.RecirculatingAirOnOff or False
     phx_obj.min_coil_temp = _data.MinTempCoolingCoilRecirculatingAir or 0.0
-    phx_obj.capacity = _data.MaxRecirculationAirCoolingPower or 0.0 / number_phx_cooling_devices
+    phx_obj.capacity = (_data.MaxRecirculationAirCoolingPower or 0.0) / number_phx_cooling_devices
     phx_obj.annual_COP = _data.RecirculationCoolingCOP or 0.0
-    phx_obj.flow_rate_m3_hr = _data.RecirculationAirVolume or 0.0 / number_phx_cooling_devices
+    phx_obj.flow_rate_m3_hr = (_data.RecirculationAirVolume or 0.0) / number_phx_cooling_devices
     phx_obj.flow_rate_variable = _data.ControlledRecirculationVolumeFlow
 
     return phx_obj

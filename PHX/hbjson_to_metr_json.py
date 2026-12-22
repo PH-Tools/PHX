@@ -96,6 +96,11 @@ def log_level(_args: list[str]) -> int:
         return 0
 
 
+def shade_between_segments(_args: list[str]) -> bool:
+    """Return the optional 'shade_between_segments' boolean from sys.argv[9]. Default=False."""
+    return len(_args) > 9 and _args[9].lower() == "true"
+
+
 def remove_old_logs(directory: pathlib.Path, max_files: int = 10):
     """Remove old log files from the directory."""
     all_log_files = glob.glob(os.path.join(directory, "*.log"))
@@ -164,6 +169,7 @@ if __name__ == "__main__":
     MERGE_SPACES_BY_ERV = merge_spaces_by_erv(sys.argv)
     MERGE_EXHAUST_VENT_DEVICES = merge_exhaust_vent_devices(sys.argv)
     LOG_LEVEL = log_level(sys.argv)
+    SHADE_BETWEEN_SEGMENTS = shade_between_segments(sys.argv)
 
     # --- Setup logging
     logger = startup_logging(LOG_LEVEL)
@@ -172,6 +178,7 @@ if __name__ == "__main__":
     logger.info(f"Merging Faces: {MERGE_FACES}")
     logger.info(f"Merging Spaces by ERV: {MERGE_SPACES_BY_ERV}")
     logger.info(f"Merging Exhaust Ventilation Devices: {MERGE_EXHAUST_VENT_DEVICES}")
+    logger.info(f"Shading between Building Segments: {SHADE_BETWEEN_SEGMENTS}")
 
     # --- Read in the existing HB_JSON and re-build the HB Objects
     logger.info(f"> Reading in the HBJSON file: ./{SOURCE_FILE}")
@@ -186,6 +193,7 @@ if __name__ == "__main__":
         _merge_faces=MERGE_FACES,
         _merge_spaces_by_erv=MERGE_SPACES_BY_ERV,
         _merge_exhaust_vent_devices=MERGE_EXHAUST_VENT_DEVICES,
+        _shade_between_segments=SHADE_BETWEEN_SEGMENTS,
     )
 
     # --- Output the METr JSON
