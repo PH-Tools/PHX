@@ -41,7 +41,8 @@ true (see `context/ARCHITECTURE.md`).
 - **pytest** — `python -m pytest tests/`. Tests mirror the source layout (`test_model/`, `test_from_HBJSON/`, `test_to_WUFI_xml/`, …).
 - **Fixtures/invariants:**
   - `reset_class_counters` — resets `_count` ClassVars for predictable ID numbering.
-  - `to_xml_reference_cases` — parametrized end-to-end HBJSON-in → expected-XML-out comparisons.
+  - `tests/reference_exports.py` — the HBJSON-in → whole WUFI XML / METr JSON reference comparisons. When an export changes on purpose, rewrite the files with `python -m tests.reference_exports` and review the diff.
+  - `to_xml_reference_cases` — the same WUFI cases as a fixture.
   - `tests/test_xl_replay/` — record/replay golden cell-state for the PHPP write path (re-record only via `scripts/perf/record_replay_fixture.py` when output legitimately changes).
   - Reference files in `tests/reference_files/` (by source: `from_grasshopper_tests/`, `from_hb_json_tests/`, `from_WUFI/`).
   - `live_excel`-marked tests drive a real Excel app and are deselected by default (`pytest -m live_excel`).
