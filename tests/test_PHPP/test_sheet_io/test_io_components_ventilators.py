@@ -218,6 +218,18 @@ def test_the_block_is_located_correctly_when_excel_drops_an_error_cell() -> None
     assert (ventilators.section_first_entry_row, ventilators.section_last_entry_row) == (13, 42)
 
 
+def test_rows_added_after_a_refused_export_are_counted() -> None:
+    fake_xl, connection, phpp = connect()
+    ventilators = phpp.components.ventilators
+    rows = ventilators.measure_row_capacity()
+
+    column, last_row = parse_cell(f"LQ{LAST_ENTRY_ROW}")
+    fake_xl.books.active.sheets["Components"].cells[(column, last_row + 1)] = "31ud"
+    connection.calculate()
+
+    assert ventilators.measure_row_capacity() == rows + 1
+
+
 def test_ventilator_id_by_row_num_raises_when_the_id_cell_is_empty(reset_class_counters) -> None:
     _, _, phpp = connect({"LR12": "REF-HRV"})
 

@@ -375,6 +375,11 @@ class Ventilators:
         rows = self.section_last_entry_row - self.section_first_entry_row + 1
         return rows - self.shape.ventilators.supplied_rows
 
+    def measure_row_capacity(self) -> int:
+        """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
+        return self.row_capacity
+
     def find_section_header_row(self, _row_start: int = 1, _row_end: int = 100) -> int:
         """Return the row number of the 'Ventilators' section header."""
         xl_data = self.xl.get_single_column_data(

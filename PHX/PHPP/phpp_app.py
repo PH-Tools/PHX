@@ -880,7 +880,7 @@ class PHPPConnection:
         if required <= _MIN_VENTILATOR_ROWS:
             return None
 
-        available = {self.shape.COMPONENTS.name: self.components.ventilators.row_capacity}
+        available = {self.shape.COMPONENTS.name: self.components.ventilators.measure_row_capacity()}
         if not self.easyPh:
             available[self.shape.ADDNL_VENT.name] = self.addnl_vent.vent_units.count_entry_rows()
         for sheet_name, rows in available.items():

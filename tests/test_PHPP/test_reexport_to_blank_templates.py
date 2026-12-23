@@ -268,6 +268,12 @@ def _project_with_ventilators(_count: int) -> PhxProject:
     return phx_project
 
 
+def _unit_numbers_of_rooms(_book: FakeXLFramework, _phpp: PHPPConnection, _count: int) -> list:
+    shape = _phpp.shape.ADDNL_VENT
+    column, first_row = shape.rooms.inputs.vent_unit_assigned.column, _phpp.addnl_vent.spaces.section_first_entry_row
+    return _book.books.active.sheets[shape.name].range(f"{column}{first_row}:{column}{first_row + _count - 1}").value
+
+
 def _add_unit_rows(_book: FakeXLFramework, _shape: PhppShape, _count: int) -> None:
     """Insert numbered rows at the end of the 'Addl vent' unit block, as PHPP's Tools workbook does."""
     last_row = PHPPConnection(XLConnection(xl_framework=_book)).addnl_vent.vent_units.section_last_entry_row
@@ -292,6 +298,7 @@ def test_more_ventilators_than_unit_rows_is_refused_before_the_first_write(shape
     assert book.written_state() == {}
 
     write_phx_project_to_phpp(phpp, _project_with_ventilators(10))
+    assert _unit_numbers_of_rooms(book, phpp, 10) == list(range(1, 11))
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
@@ -308,10 +315,7 @@ def test_every_unit_row_of_an_extended_workbook_can_be_used(shape_filename: str)
     write_phx_project_to_phpp(phpp, _project_with_ventilators(28))
 
     assert [message for message in messages if "CapacityWarning" in message] == []
-    rooms = shape.ADDNL_VENT.rooms.inputs.vent_unit_assigned.column
-    first_row = phpp.addnl_vent.spaces.section_first_entry_row
-    unit_numbers = book.books.active.sheets[shape.ADDNL_VENT.name].range(f"{rooms}{first_row}:{rooms}{first_row + 27}")
-    assert unit_numbers.value == list(range(1, 29))
+    assert _unit_numbers_of_rooms(book, phpp, 28) == list(range(1, 29))
 
 
 def test_a_lost_window_type_name_that_a_window_uses_is_not_a_known_difference() -> None:

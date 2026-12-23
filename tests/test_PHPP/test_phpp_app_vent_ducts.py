@@ -249,7 +249,7 @@ def test_a_project_with_more_ventilators_than_rows_is_refused(
     connection.shape = SimpleNamespace(
         COMPONENTS=SimpleNamespace(name="Components"), ADDNL_VENT=SimpleNamespace(name="Addl vent")
     )
-    connection.components = SimpleNamespace(ventilators=SimpleNamespace(row_capacity=component_rows))
+    connection.components = SimpleNamespace(ventilators=SimpleNamespace(measure_row_capacity=lambda: component_rows))
     connection.addnl_vent.vent_units = SimpleNamespace(count_entry_rows=lambda: unit_rows)
     project = SimpleNamespace(variants=[_variant(_collection(range(1, 14)), serving_ids=set(range(1, 13)))])
 
