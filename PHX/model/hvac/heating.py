@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Union
 
-from PHX.model.enums.hvac import DeviceType, PhxFuelType, SystemType
+from PHX.model.enums.hvac import DeviceType, PhxFuelType, SystemType, fuel_type_from_input
 from PHX.model.hvac import _base
 
 
@@ -88,15 +88,12 @@ class PhxHeaterBoilerFossilParams(_base.PhxMechanicalDeviceParams):
     _rated_capacity: float = 10.0  # kW
 
     @property
-    def fuel(self):
+    def fuel(self) -> PhxFuelType:
         return self._fuel
 
     @fuel.setter
-    def fuel(self, _in):
-        try:
-            self._fuel = PhxFuelType[_in]
-        except KeyError:
-            self._fuel = PhxFuelType(_in)
+    def fuel(self, _in: PhxFuelType | str | int) -> None:
+        self._fuel = fuel_type_from_input(_in)
 
     @property
     def condensing(self) -> bool:
@@ -222,15 +219,12 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
     area_mech_room: float | None = None
 
     @property
-    def fuel(self):
+    def fuel(self) -> PhxFuelType:
         return self._fuel
 
     @fuel.setter
-    def fuel(self, _in):
-        try:
-            self._fuel = PhxFuelType[_in]
-        except KeyError:
-            self._fuel = PhxFuelType(_in)
+    def fuel(self, _in: PhxFuelType | str | int) -> None:
+        self._fuel = fuel_type_from_input(_in)
 
 
 @dataclass

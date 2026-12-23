@@ -11,7 +11,13 @@ from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_wate
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
 from PHX.model import hvac
-from PHX.model.enums.hvac import PhxHotWaterPipingMaterial, PhxHotWaterTankType, PhxHowWaterPipingInsulationQuality
+from PHX.model.enums.hvac import (
+    PhxFuelType,
+    PhxHotWaterPipingMaterial,
+    PhxHotWaterTankType,
+    PhxHowWaterPipingInsulationQuality,
+    fuel_type_from_input,
+)
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac import piping
 
@@ -139,6 +145,33 @@ def build_phx_hw_storage(_ph_hvac_tank: hot_water_devices.PhHvacHotWaterTank) ->
 # -- Heaters ------------------------------------------------------------------
 
 
+# -- The numbers each Honeybee-PH-HVAC hot water boiler gives its fuels. The wood boiler counts its own
+# -- from 1; 3 and 4 are PHX's numbers for the same two.
+_BOILER_FUELS = {
+    "PhHvacHotWaterHeaterBoiler": {1: PhxFuelType.NATURAL_GAS, 2: PhxFuelType.OIL},
+    "PhHvacHotWaterHeaterBoilerWood": {
+        1: PhxFuelType.WOOD_PELLET,
+        2: PhxFuelType.WOOD_LOG,
+        3: PhxFuelType.WOOD_LOG,
+        4: PhxFuelType.WOOD_PELLET,
+    },
+}
+
+
+def _heater_value(_ph_hvac_heater: hot_water_devices.PhHvacHotWaterHeater, _attr_name: str) -> Any:
+    """Return a heater's attribute value, with a boiler's fuel as a PhxFuelType."""
+    value = getattr(_ph_hvac_heater, _attr_name)
+    fuels = _BOILER_FUELS.get(_ph_hvac_heater.__class__.__name__)
+    if _attr_name != "fuel" or fuels is None:
+        return value
+    try:
+        return fuel_type_from_input(value, fuels)
+    except ValueError as e:
+        raise ValueError(
+            f"Hot water heater '{_ph_hvac_heater.display_name}' ({_ph_hvac_heater.identifier}): {e}"
+        ) from e
+
+
 def build_phx_hw_heater(
     _ph_hvac_heater: hot_water_devices.PhHvacHotWaterHeater,
 ) -> hvac.AnyPhxHotWaterHeater:
@@ -183,7 +216,7 @@ def build_phx_hw_heater(
         try:
             if attr_name.startswith("_"):
                 attr_name = attr_name[1:]
-            setattr(phx_hw_heater.params, attr_name, getattr(_ph_hvac_heater, attr_name))
+            setattr(phx_hw_heater.params, attr_name, _heater_value(_ph_hvac_heater, attr_name))
         except AttributeError:
             pass
 
