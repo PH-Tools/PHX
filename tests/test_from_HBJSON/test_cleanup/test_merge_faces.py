@@ -148,8 +148,8 @@ def test_shared_walls_with_apertures_convert_and_keep_every_area():
 
     for variant in merged.variants:
         shared = [c for c in variant.building.opaque_components if c.is_inner_partition]
-        assert sorted(c.get_total_gross_component_area() for c in shared) == pytest.approx([12.0, 24.0])
-        assert sorted(c.get_total_aperture_area() for c in shared) == pytest.approx([0.0, 2.0])
+        walls = sorted((c.get_total_gross_component_area(), c.get_total_aperture_area()) for c in shared)
+        assert walls == [pytest.approx((12.0, 2.0)), pytest.approx((24.0, 0.0))]
 
 
 def _merged_canopy(_x_ranges: list[tuple[float, float]], _model_tolerance: float, _merge_tolerance: float):
