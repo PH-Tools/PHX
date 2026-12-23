@@ -5,7 +5,7 @@
 **AUTHOR:** Claude, for Ed May
 **ISSUE:** [#62](https://github.com/PH-Tools/PHX/issues/62) (messages),
 [#68](https://github.com/PH-Tools/PHX/issues/68) (overwrite guard),
-[#283](https://github.com/PH-Tools/PHX/issues/283) (ground floors),
+[#283](https://github.com/PH-Tools/PHX/issues/283) (ground floors), [#381](https://github.com/PH-Tools/PHX/issues/381) (several Variants),
 [#6](https://github.com/PH-Tools/PHX/issues/6) (workbook protection)
 
 ## Decisions needed
@@ -14,8 +14,9 @@
 |---|---|---|
 | 1 | On macOS, may Rhino wait until the PHPP export finishes? Today it does not wait. | Yes. The component cannot show a message from an export that is still running. Windows already waits. |
 | 2 | Which guard protects a filled PHPP (#68)? | Option C: copy the workbook file before the first write. No Grasshopper definition stops working. |
-| 3 | What should a project with more than one Variant do in a PHPP export (#283)? | Refuse it, workbook untouched. Its results are already wrong today. |
-| 4 | May Claude run live Excel on a disposable blank PHPP? | Yes. #6 and part of #68 cannot be settled without it. |
+| 3 | Ground floors of a Variant without a Foundation (#283): refuse, or warn? | Warn. One Foundation for the whole building is a correct input. |
+| 4 | A project with more than one Variant (#381): refuse, or keep exporting? | Refuse it, workbook untouched. The result is wrong today, but this stops every multi-segment definition. |
+| 5 | May Claude run live Excel on a disposable blank PHPP? | Yes. #6 and part of #68 cannot be settled without it. |
 
 ## 1. Messages reach the component (#62)
 
@@ -51,9 +52,9 @@ command-line users.
 - Catch every exception at the top of `hbjson_to_phpp.py` and print one clear message with no traceback:
   - raised by a check: "Nothing was written to the workbook."
   - raised later: "The export stopped part-way. Close the workbook without saving." PHX never saves the workbook,
-    so the file on disk is still the old one.
+    so the file on disk is still the old one (AutoSave: see section 2).
 - `run.py` decides failure from the exit code for the PHPP export, not from stderr. The WUFI, METr and PPP
-  exports do not change.
+  exports do not change. `run.py` stays Python 2.7 compatible.
 - Move the checks ahead of `unprotect_all_sheets()`. Today a refused workbook keeps its values but loses its
   sheet protection. The guard in section 2 needs the same split.
 
@@ -99,6 +100,8 @@ Rhino free, but a refusal then stays invisible until someone presses it.
 
 PHX never saves the workbook. Until someone saves, closing without saving restores the last saved file. Two cases
 are not covered: the user saves and only then notices, or the workbook had unsaved edits before the export.
+With AutoSave on (OneDrive, SharePoint), Excel saves by itself, so closing without saving may not help. That is not
+tested, and it is one more reason for a copy.
 
 | Option | What it does | What it breaks |
 |---|---|---|
@@ -118,39 +121,48 @@ changes to "the previous file can always be restored".
 If Ed prefers A, release it with the component change, and let PHX refuse only when the new component asks for it.
 Old definitions then keep writing until their component is replaced.
 
-C needs #62 first, so the user sees where the copy is.
+C needs #62 first, so the user sees where the copy is. The copy is made by the command-line entry point, because
+`write_phx_project_to_phpp` also runs in tests and scripts that have no workbook file.
 
 ## 3. Ground floors of a Variant without a Foundation (#283)
 
 [PR #380](https://github.com/PH-Tools/PHX/pull/380) covers the other half of #283: the Foundation value checks run
 before the first write.
 
-The remaining question is wider than the ground. A PHPP describes one building, but PHX writes every Variant into
-the same workbook. I exported a two-Variant model into the test workbook:
+PHPP applies the one Foundation to the total ground floor area on `Areas`. If a Variant has ground floors and no
+Foundation, its floors are included.
+
+**Recommendation: warn, do not refuse.** One Foundation for several Building Segments is correct when it describes
+the whole building, and PHX already tells users to assign a shared Foundation to one segment only. The warning names
+the Foundation and the Variants whose ground floors it also covers. It needs #62 to be visible.
+
+The same thing happens inside one Variant, when its Foundation covers only part of its ground floors.
+
+## 4. Several Variants in one PHPP (#381)
+
+This is a separate defect that I found while testing #283. A PHPP describes one building, but PHX writes every
+Variant into the same workbook. I exported a synthetic two-Variant model into the test workbook:
 
 | Input | Variant A | Variant B | In the PHPP |
 |---|---|---|---|
 | Ground floor area | 16 m² | 32 m² | 48 m² (both) |
 | Treated floor area | 16 m² | 32 m² | **32 m² (B only)** |
-| Foundation | one | none | A's, applied to all 48 m² |
+| Airtightness n50 | 0.6 | 1.5 | **1.5 (B only)** |
 
-Heat losses count both Variants, and the specific demand is divided by the area of the last one. Net volume and
-airtightness are also written once per Variant to the same cells, so the last one wins there too.
+Heat losses count both Variants, and the specific demand is divided by the area of the last one. The code writes
+net volume, number of units and setpoints in the same way; I read that in the code and did not test it.
 
 | Option | Result |
 |---|---|
-| **Refuse more than one Variant** (recommended) | Correct or nothing. Matches Ed's earlier choice, "refuse, workbook untouched". The message says how to continue: certify one Building Segment, or put all HB Rooms in one |
-| Refuse only ground floors without a Foundation | Fixes the ground and leaves the wrong treated floor area. It would also reject one Foundation meant for the whole building, which is a correct input |
+| **Refuse more than one Variant** (recommended) | Correct or nothing. The message says how to continue: certify one Building Segment, or put all HB Rooms in one |
 | Warn | The wrong result is still written |
 | Add the Variants together | Right for parts of one building, wrong for alternative versions of it. PHX cannot tell which |
 
-A model with several certified segments that exports today would stop. A non-certified segment gets no Variant, so
-it is not affected.
+**Cost of refusing:** every definition with several certified segments stops exporting to PHPP until it is changed.
+That is the same kind of break as option A in section 2. The difference is that these exports are wrong today.
+A non-certified segment gets no Variant, so it is not affected. If Ed picks this, decision 3 no longer matters.
 
-One related gap stays: a single Variant whose Foundation covers only part of its ground floors. PHPP still applies
-that Foundation to all of them.
-
-## 4. Workbook protection (#6)
+## 5. Workbook protection (#6)
 
 It waits for #62, because its message has to reach the component. The live Excel check, on a disposable copy of a
 blank PHPP:
@@ -158,10 +170,12 @@ blank PHPP:
 1. Protect the workbook structure, export, and time it against the same export unprotected.
 2. Read the protection state through xlwings on macOS.
 3. Read the "unsaved changes" state of a freshly opened PHPP (needed by option C).
+4. Check a workbook on OneDrive or SharePoint with AutoSave on, if one is available (see section 2).
 
 ## Order
 
-1. Decision 3, which is small and corrects a wrong result.
+1. #381, which corrects a wrong result.
 2. #62 stages 1, 2, 3.
-3. #68.
-4. #6.
+3. The #283 warning, if #381 does not refuse these projects.
+4. #68.
+5. #6.
