@@ -232,7 +232,8 @@ def run_file(_context: Any, _path: pathlib.Path, _folder: pathlib.Path, _calcula
         page.wait_for_timeout(_pause_s * 1000)
         summary = []
         for number, name in enumerate(cases, start=1):
-            if number > 1:
+            # -- A file saved by METr opens on the case that was selected then, not always case 1.
+            if page.evaluate("() => _c3r_.projectJSON.idVar") != number:
                 select_case(page, number)
             results = headline_results(calculate(page, alerts))
             save(page, _folder, f"case{number}")

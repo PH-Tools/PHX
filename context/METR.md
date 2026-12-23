@@ -38,8 +38,10 @@ METr keeps showing the previous case's results until the new case is calculated.
 stored results first and reads each case's own record (`lVariant[i].PHIUS.lCase[0].SR`), so it cannot
 report one case's results as another's. Do the same when reading METr by hand.
 
-METr re-centers only the first case on the origin, so an identical second case can give slightly
-different results (155.39 and 155.67 cooling demand on one test model). That is METr, not the exporter.
+METr re-centers on the origin only the case that is open when a file loads: case 1 for a PHX export, or the
+case that was open when METr saved the file. Position changes the results slightly, so identical cases can
+differ (155.39 and 155.67 cooling demand on one test model), and so can the same case after a save and
+reload (487.29 and 485.08 on another; checked 2026-12-22). That is METr, not the exporter.
 
 ### Why not an agent's own browser
 
