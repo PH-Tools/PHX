@@ -76,7 +76,7 @@ def test_activating_the_variants_restores_the_selectors() -> None:
 def test_an_assembly_this_connection_never_wrote_falls_back_to_the_phpp_defaults() -> None:
     fake_xl, u_values = _connect()
 
-    u_values.write_surface_resistance_selectors(START_ROW, "Some Other Assembly")
+    u_values.write_surface_resistance_selectors(START_ROW)
 
     written = fake_xl.written_state()[u_values.shape.name]
     assert written[RSI_RANGE] == "2-Wall"

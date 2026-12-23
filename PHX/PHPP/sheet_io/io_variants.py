@@ -41,6 +41,9 @@ class VariantWindowTypeName:
 class Variants:
     """IO Controller for the PHPP "Variants" worksheet."""
 
+    # -- The Building Assembly Layers section has a slot every other row, in every PHPP version.
+    ASSEMBLY_LAYER_SLOTS = 26
+
     def __init__(self, _xl: xl_app.XLConnection, _shape: shape_model.Variants):
         self.xl = _xl
         self.shape = _shape
@@ -197,7 +200,7 @@ class Variants:
             xl_data.XlItem(
                 self.shape.name,
                 f"{self.shape.assemblies.input_col}{self.start_assembly_layers + row_offset}",
-                str(_assembly_name),
+                f"'{_assembly_name}",  # -- text, so that Excel does not turn a name like '1-2' into a date
             )
         )
 
@@ -305,7 +308,7 @@ class Variants:
             _col_start=col_offset(self.shape.assemblies.input_col, -1),
             _col_end=self.shape.assemblies.input_col,
             _row_start=self.start_assembly_layers + 1,
-            _row_end=self.start_assembly_layers + 52,
+            _row_end=self.start_assembly_layers + 2 * self.ASSEMBLY_LAYER_SLOTS,
         )
 
         return [

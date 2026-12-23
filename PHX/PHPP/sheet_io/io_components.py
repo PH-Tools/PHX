@@ -20,6 +20,18 @@ from PHX.xl import xl_app
 from PHX.xl.xl_data import col_offset, merge_xl_item_rows
 
 
+def _build_phpp_id(_xl: xl_app.XLConnection, _sheet_name: str, _id_address: str, _name: str) -> str:
+    """Return "<prefix>-<name>", raising if the ID cell at '_id_address' is empty.
+
+    Formatting an empty ID cell into the string would yield "None-<name>": a selection
+    that PHPP cannot resolve, and that shows no error on the worksheets that use it.
+    """
+    prefix = _xl.get_data(_sheet_name, _id_address)
+    if prefix is None or not str(prefix).strip():
+        raise ResolveComponentIDException(_name, _sheet_name, _id_address)
+    return f"{prefix}-{_name}"
+
+
 @dataclass
 class ExistingGlazingTypeData:
     """Stores name, g-value, and U-value for an existing PHPP glazing type."""
@@ -125,7 +137,10 @@ class Glazings:
         )
 
     def get_glazing_phpp_id_by_name(self, _name: str, _use_cache: bool = False) -> str | None:
-        """Return the PHPP Glazing ID for the given name."""
+        """Return the PHPP ID of the first glazing with this name in the entry section, or None if there is none.
+
+        Raises ResolveComponentIDException if its ID cell is empty.
+        """
         if _use_cache:
             try:
                 return self.cache[_name]
@@ -134,8 +149,8 @@ class Glazings:
 
         row = self.xl.get_row_num_of_value_in_column(
             sheet_name=self.shape.name,
-            row_start=1,
-            row_end=500,
+            row_start=self.section_first_entry_row,
+            row_end=self.section_last_entry_row,
             col=str(self.shape.glazings.inputs.description.column),
             find=_name,
         )
@@ -143,11 +158,8 @@ class Glazings:
         if not row:
             return
 
-        prefix = self.xl.get_data(
-            self.shape.name,
-            f"{col_offset(str(self.shape.glazings.inputs.description.column), -1)}{row}",
-        )
-        name_with_id = f"{prefix}-{_name}"
+        id_address = f"{col_offset(str(self.shape.glazings.inputs.description.column), -1)}{row}"
+        name_with_id = _build_phpp_id(self.xl, self.shape.name, id_address, _name)
 
         self.cache[_name] = name_with_id
 
@@ -155,11 +167,10 @@ class Glazings:
 
     def get_glazing_phpp_id_by_row_num(self, _row_num: int) -> str:
         """Return the PHPP Glazing ID ("01ud-MyGlass", etc..) for the given row number."""
-        id_col = str(self.shape.glazings.inputs.id.column)
-        id_num = self.xl.get_data(self.shape.name, f"{id_col}{_row_num}")
         name_col = str(self.shape.glazings.inputs.description.column)
         id_name = self.xl.get_data(self.shape.name, f"{name_col}{_row_num}")
-        return f"{id_num}-{id_name}"
+        id_col = str(self.shape.glazings.inputs.id.column)
+        return _build_phpp_id(self.xl, self.shape.name, f"{id_col}{_row_num}", str(id_name))
 
     def get_all_glazing_types(self) -> list[ExistingGlazingTypeData]:
         """Return a set of all glazing types in the Glazing input section."""
@@ -296,11 +307,15 @@ class Frames:
     def get_frame_phpp_id_by_name(
         self,
         _name: str,
-        _row_start: int = 1,
-        _row_end: int = 500,
+        _row_start: int | None = None,
+        _row_end: int | None = None,
         _use_cache: bool = False,
     ) -> str:
-        """Return the PHPP ID of a Frame component by name."""
+        """Return the PHPP ID of the first frame with this name.
+
+        Searches the entry section, unless '_row_start' or '_row_end' is given.
+        Raises ResolveComponentIDException if its ID cell is empty.
+        """
         # -- Try and use the Cached value first
         if _use_cache:
             try:
@@ -310,8 +325,8 @@ class Frames:
 
         row = self.xl.get_row_num_of_value_in_column(
             sheet_name=self.shape.name,
-            row_start=_row_start,
-            row_end=_row_end,
+            row_start=_row_start or self.section_first_entry_row,
+            row_end=_row_end or self.section_last_entry_row,
             col=str(self.shape.frames.inputs.description.column),
             find=_name,
         )
@@ -322,22 +337,18 @@ class Frames:
                 f"column {self.shape.frames.inputs.description.column}?"
             )
             raise Exception(msg)
-        prefix = self.xl.get_data(
-            self.shape.name,
-            f"{col_offset(str(self.shape.frames.inputs.description.column), -1)}{row}",
-        )
-        name_with_id = f"{prefix}-{_name}"
+        id_address = f"{col_offset(str(self.shape.frames.inputs.description.column), -1)}{row}"
+        name_with_id = _build_phpp_id(self.xl, self.shape.name, id_address, _name)
         self.cache[_name] = name_with_id
 
         return name_with_id
 
     def get_frame_phpp_id_by_row_num(self, _row_num: int) -> str:
         """Return the PHPP Frame ID ("01ud-MyFrame", etc..) for the given row number."""
-        id_col = str(self.shape.frames.inputs.id.column)
-        id_num = self.xl.get_data(self.shape.name, f"{id_col}{_row_num}")
         name_col = str(self.shape.frames.inputs.description.column)
         id_name = self.xl.get_data(self.shape.name, f"{name_col}{_row_num}")
-        return f"{id_num}-{id_name}"
+        id_col = str(self.shape.frames.inputs.id.column)
+        return _build_phpp_id(self.xl, self.shape.name, f"{id_col}{_row_num}", str(id_name))
 
 
 class Ventilators:
@@ -500,7 +511,7 @@ class Ventilators:
                 f"in column {name_col} of the '{self.shape.name}' worksheet?"
             )
 
-        phpp_id = self._build_ventilator_phpp_id(f"{col_offset(name_col, -1)}{row}", _name)
+        phpp_id = _build_phpp_id(self.xl, self.shape.name, f"{col_offset(name_col, -1)}{row}", _name)
         self.cache[_name] = phpp_id
         return phpp_id
 
@@ -509,19 +520,7 @@ class Ventilators:
         name_col = str(self.shape.ventilators.inputs.display_name.column)
         id_name = self.xl.get_data(self.shape.name, f"{name_col}{_row_num}")
         id_col = str(self.shape.ventilators.inputs.id.column)
-        return self._build_ventilator_phpp_id(f"{id_col}{_row_num}", str(id_name))
-
-    def _build_ventilator_phpp_id(self, _id_address: str, _name: str) -> str:
-        """Return "<prefix>-<name>", raising if the ID cell at '_id_address' is empty.
-
-        Formatting an empty ID cell into the string would yield "None-<name>":
-        a PHPP-unresolvable selection that raises nothing, shows no error on the
-        'Ventilation' worksheet, and silently zeroes the unit's heat recovery.
-        """
-        prefix = self.xl.get_data(self.shape.name, _id_address)
-        if prefix is None or not str(prefix).strip():
-            raise ResolveComponentIDException(_name, self.shape.name, _id_address)
-        return f"{prefix}-{_name}"
+        return _build_phpp_id(self.xl, self.shape.name, f"{id_col}{_row_num}", str(id_name))
 
 
 class Components:

@@ -310,6 +310,10 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    finds the entry by the prefix alone. Ventilators follow the same rule: a unit on
    `Addl vent` takes the ID from the `Components` row of its own ventilator, and a
    Space takes its unit number from the unit row of its own ventilator.
+   A surface on `Areas` takes the ID of the `U-Values` block its own Assembly was
+   written to (`UValues.get_constructor_phpp_id`). On `U-Values` the layer names are
+   in the same column as the Assembly names, so a search by name reads only the name
+   cell of each block.
 
 3. **A list writer measures its block before writing.** Users extend an entry
    block by inserting rows (PHPP's Tools workbook), so capacity is
@@ -328,11 +332,14 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
    A `Components` block ends above PHPP's own entries (see below). A window type
    that did not fit there uses the row of a type with the same name and values.
+   `Variants` has 26 Assembly slots and 26 window type slots. When Variants are
+   activated, an Assembly past the last slot is not linked and keeps its own layers.
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
    one Foundation (`GroundExportError`), more Assemblies than `U-Values` has
-   blocks (`UValuesCapacityException`), windows that would get no frame or glazing
+   blocks (`UValuesCapacityException`), a surface whose Assembly is not in the project
+   (`SurfaceAssemblyException`), windows that would get no frame or glazing
    because `Components` has too few rows (`WindowTypeCapacityException`), and more
    ventilators than `Components` or `Addl vent` has rows
    (`VentilatorCapacityException`). Assemblies are refused

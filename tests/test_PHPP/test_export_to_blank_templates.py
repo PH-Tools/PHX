@@ -15,6 +15,7 @@ import pytest
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model import elec_equip
+from PHX.model.constructions import PhxConstructionOpaque
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model.electricity_item import ElectricityItemXLWriter
 from PHX.PHPP.sheet_io.io_areas import Areas
@@ -67,6 +68,57 @@ def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
         assert cells.range(f"{unit_col}{row}").value in ("kWh/a", "kWh/yr")
     if phpp.version.number_major == "10":  # -- PHPP 9 leaves the unit off its gas row
         assert cells.range(f"{unit_col}{electricity.input_rows.clothes_drying.gas_data}").value == "kWh/Use"
+
+
+@pytest.mark.parametrize("n_assemblies", [26, 27])
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_every_assembly_keeps_a_u_value_when_variants_are_activated(shape_filename: str, n_assemblies: int) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(read_HBJSON_file.read_hb_json_from_file(HBJSON_FILE))
+    phx_project = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True)
+    assemblies = phx_project.assembly_types
+    with phx_project.identity_scope():
+        while len(assemblies) < n_assemblies:
+            extra = PhxConstructionOpaque()
+            extra.layers = next(iter(assemblies.values())).layers
+            extra.identifier = f"extra-{len(assemblies)}"
+            # -- One name for all of them. The last sorts to the end, so it is the one with no slot at 27.
+            extra.display_name = "Extra" if len(assemblies) < n_assemblies - 1 else "Zz last"
+            assemblies[extra.identifier] = extra
+    # -- Give two surfaces an Assembly of their own: one with the shared name, and the last one.
+    shared = list(assemblies.values())[-2]
+    first, second, *_ = phx_project.variants[0].building.opaque_components
+    first.set_assembly_type(shared)
+    second.set_assembly_type(extra)
+
+    shape = load_shape(shape_filename)
+    fake_xl = load_fake_workbook(path, {"Data"} | {worksheet.name for _, worksheet in shape})
+    messages: list[str] = []
+    phpp = PHPPConnection(XLConnection(xl_framework=fake_xl, output=messages.append))
+    write_phx_project_to_phpp(phpp, phx_project, activate_variants=True)
+
+    inputs = phpp.shape.UVALUES.constructor.inputs
+    cells = fake_xl.books.active.sheets[phpp.shape.UVALUES.name]
+    links = []
+    for start_row in phpp.u_values.used_constructor_start_rows:
+        row = start_row + inputs.first_layer_row_offset
+        assert cells.range(f"{inputs.sec_1_conductivity.column}{row}").value is not None
+        assert cells.range(f"{inputs.r_si.column}{start_row + inputs.rsi_row_offset}").value is not None
+        links.append(cells.range(f"{inputs.variants_layer_name}{row}").value)
+    linked = [link for link in links if link]
+    assert len(links) == n_assemblies
+    assert len(linked) == len(set(linked)) == 26
+    warnings = [message for message in messages if "PHPPVariantsCapacityWarning" in message]
+    assert len(warnings) == (n_assemblies > 26)
+    assert all("Zz last" in warning and "Extra" not in warning for warning in warnings)
+
+    areas = phpp.shape.AREAS
+    id_column = areas.surface_rows.inputs.assembly_id.column
+    used = {str(cell) for cell in fake_xl.books.active.sheets[areas.name].range(f"{id_column}1:{id_column}200").value}
+    assert {f"{n_assemblies - 1:02d}ud-Extra", f"{n_assemblies:02d}ud-Zz last"} <= used
 
 
 def _formulas_per_row(_path: pathlib.Path, _sheet_name: str) -> Counter[int]:
