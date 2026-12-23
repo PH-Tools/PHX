@@ -8,6 +8,7 @@ real workbook. The workbooks are licensed, so each case skips when its file is a
 """
 
 import pathlib
+from collections import Counter
 
 import pytest
 
@@ -16,12 +17,15 @@ from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model import elec_equip
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model.electricity_item import ElectricityItemXLWriter
+from PHX.PHPP.sheet_io.io_areas import Areas
 from PHX.PHPP.sheet_io.io_electricity import Electricity
+from PHX.PHPP.sheet_io.io_shading import Shading
+from PHX.PHPP.sheet_io.io_windows import Windows
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import col_offset
 from tests.test_PHPP.private_templates import load_fake_workbook, load_formulas, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 
 HBJSON_FILE = pathlib.Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Multi_Room_Complete.hbjson")
 
@@ -62,6 +66,42 @@ def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
         assert cells.range(f"{unit_col}{row}").value in ("kWh/a", "kWh/yr")
     if phpp.version.number_major == "10":  # -- PHPP 9 leaves the unit off its gas row
         assert cells.range(f"{unit_col}{electricity.input_rows.clothes_drying.gas_data}").value == "kWh/Use"
+
+
+def _formulas_per_row(_path: pathlib.Path, _sheet_name: str) -> Counter[int]:
+    return Counter(parse_cell(cell)[1] for cell in load_formulas(_path, _sheet_name))
+
+
+@pytest.mark.parametrize(
+    "shape_filename, kind",
+    [*((name, "empty") for name in SHAPE_FILENAMES), ("EN_10_6.json", "empty_xxl"), ("EN_10_6.json", "example")],
+)
+def test_the_last_entry_row_is_the_last_one_phpp_calculates(shape_filename: str, kind: str) -> None:
+    """The rows between the last entry row and the end marker hold few formulas or none."""
+    path = template_path(shape_filename, kind)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename)
+    fake_xl = load_fake_workbook(path, {shape.AREAS.name, shape.WINDOWS.name, shape.SHADING.name})
+    xl = XLConnection(xl_framework=fake_xl)
+    areas, windows, shading = Areas(xl, shape.AREAS), Windows(xl, shape.WINDOWS), Shading(xl, shape.SHADING)
+
+    for sheet_name, last_row in (
+        (shape.WINDOWS.name, windows.last_entry_row),
+        (shape.SHADING.name, shading.entry_row_end),
+    ):
+        formulas = _formulas_per_row(path, sheet_name)
+        assert formulas[last_row] == formulas[last_row - 1] > formulas[last_row + 1], sheet_name
+    assert windows.row_capacity == shading.row_capacity
+
+    # -- PHPP numbers its 'Areas' rows from 1, so the last number is the capacity.
+    cells = fake_xl.books.active.sheets[shape.AREAS.name]
+    for block, rows in (
+        (areas.surfaces, shape.AREAS.surface_rows),
+        (areas.thermal_bridges, shape.AREAS.thermal_bridge_rows),
+    ):
+        assert cells.range(f"{rows.locator_col_entry}{block.section_last_entry_row}").value == block.row_capacity
 
 
 @pytest.mark.parametrize("shape_filename", [name for name in SHAPE_FILENAMES if name.endswith("IP.json")])

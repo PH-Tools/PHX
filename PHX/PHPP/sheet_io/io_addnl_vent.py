@@ -11,6 +11,7 @@ from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import vent_ducts, vent_space, vent_units
+from PHX.PHPP.sheet_io._row_capacity import ROW_SEARCH_LIMIT, rows_that_fit
 from PHX.PHPP.sheet_io._stale_rows import (
     _cell_has_value,
     _contiguous_column_groups,
@@ -21,10 +22,6 @@ from PHX.PHPP.sheet_io._stale_rows import (
 )
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset, xl_writable
-
-# -- A user can extend any entry block with inserted rows, so section scans read in growing
-# -- blocks until they find their end marker, and give up only at this row.
-ROW_SEARCH_LIMIT = 10_000
 
 # Blank PHPP workbooks for all seven supported EN shapes were checked on 2026-09-13;
 # these input fields contain template defaults on every entry row and must be preserved.
@@ -468,18 +465,15 @@ class AddnlVent:
         if first_entry_row is None or last_entry_row is None:
             raise ValueError(f"Unable to locate the {_section_name} entry rows on worksheet '{self.shape.name}'.")
 
-        row_capacity = last_entry_row - first_entry_row + 1
-        if len(_rows) > row_capacity:
-            self.xl.output(
-                f"\nPHPPAddlVentCapacityWarning: worksheet '{self.shape.name}' section '{_section_name}' "
-                f"has {len(_rows)} entries but capacity is {row_capacity}; truncating to {row_capacity} rows. "
-                "Use PHPP's Tools workbook to add rows.\n"
-            )
-
-        row_items = [
-            row.create_xl_items(self.shape.name, _row_num=i)
-            for i, row in enumerate(_rows[:row_capacity], start=first_entry_row)
-        ]
+        rows = rows_that_fit(
+            self.xl,
+            _rows,
+            _warning="PHPPAddlVentCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name=_section_name,
+            _capacity=last_entry_row - first_entry_row + 1,
+        )
+        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, first_entry_row)]
         for item in xl_data.merge_xl_item_rows(row_items):
             self.xl.write_xl_item(item)
         self._warn_or_clear_stale_rows(

@@ -6,7 +6,13 @@ from __future__ import annotations
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import shading_rows
+from PHX.PHPP.sheet_io._row_capacity import rows_that_fit
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
 from PHX.xl import xl_app
+
+# -- The end marker sits this many rows below the last row with a full set of shading formulas, in every
+# -- supported version (checked by 'test_export_to_blank_templates.py').
+END_MARKER_OFFSET = 2
 
 
 class Shading:
@@ -35,9 +41,15 @@ class Shading:
 
     @property
     def entry_row_end(self) -> int:
+        """The last usable row of the shading entry block."""
         if not self._entry_row_end:
             self._entry_row_end = self.find_entry_block_end()
         return self._entry_row_end
+
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of shading rows on the open worksheet, including rows the user added."""
+        return self.entry_row_end - self.entry_row_start + 1
 
     def find_header_row(self, _row_start: int = 1, _row_end: int = 100) -> int:
         xl_data = self.xl.get_single_column_data(
@@ -80,19 +92,16 @@ class Shading:
         )
 
     def find_entry_block_end(self, _start_row: int = 1, _read_length: int = 100) -> int:
-        """Return the ending row for the window data entry block."""
+        """Return the last usable row of the shading entry block: the last one PHPP calculates."""
 
         end_row = _start_row + _read_length
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.shading_rows_end.locator_col_entry,
-            _row_start=_start_row,
-            _row_end=end_row,
+        xl_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.shading_rows_end.locator_col_entry, _start_row, end_row
         )
 
         for i, val in enumerate(xl_data, start=_start_row):
             if self.shape.shading_rows_end.locator_string_entry in str(val):
-                return i + 2
+                return i - END_MARKER_OFFSET
 
         if end_row < 10_000:
             return self.find_entry_block_end(_start_row=end_row, _read_length=1_000)
@@ -103,8 +112,21 @@ class Shading:
         )
 
     def write_shading(self, _shading_rows: list[shading_rows.ShadingRow]) -> None:
-        """Write a list of ShadingRow objects to the Shading worksheet."""
+        """Write a list of ShadingRow objects to the Shading worksheet.
 
-        for i, shading_row in enumerate(_shading_rows, start=self.entry_row_start):
+        Rows past the last entry row are left out, with a warning.
+        """
+        if not _shading_rows:
+            return
+
+        rows = rows_that_fit(
+            self.xl,
+            _shading_rows,
+            _warning="PHPPShadingCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name="Shading",
+            _capacity=self.row_capacity,
+        )
+        for i, shading_row in enumerate(rows, start=self.entry_row_start):
             for item in shading_row.create_xl_items(self.shape.name, _row_num=i):
                 self.xl.write_xl_item(item)
