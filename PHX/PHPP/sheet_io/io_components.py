@@ -462,9 +462,8 @@ class Ventilators:
                 searched. Defaults to the last entry row of the section.
             * _use_cache: (bool) default=False. Re-use a previously resolved ID
                 for this name instead of re-reading the worksheet. Safe once the
-                ventilator section has been written, and worth it on the
-                per-space write path, which asks for the same handful of names
-                once per room.
+                ventilator section has been written, and worth it for a caller
+                that asks for the same names many times.
 
         Returns:
         --------
@@ -576,7 +575,8 @@ class Components:
         """Return the PHPP ID ("01ud-MyFrame", etc..) of each entry, from the first entry row down.
 
         '_names' are the names of the entries in the order they were written. The result is shorter
-        than '_names' if they do not all fit in the block.
+        than '_names' if they do not all fit in the block. Raises ResolveComponentIDException for an
+        empty ID cell: PHPP cannot resolve "None-MyFrame", and shows no error.
         """
         if not _names:
             return []
@@ -591,6 +591,9 @@ class Components:
         prefixes = _read_column_with_integrity_guard(
             self.xl, self.shape.name, str(id_column), start, start + len(names) - 1
         )
+        for row, (prefix, name) in enumerate(zip(prefixes, names, strict=True), start=start):
+            if prefix is None or not str(prefix).strip():
+                raise ResolveComponentIDException(name, self.shape.name, f"{id_column}{row}")
         return [f"{prefix}-{name}" for prefix, name in zip(prefixes, names, strict=True)]
 
     def write_single_glazing(self, _row_num: int, _glazing_row: GlazingRow) -> str:

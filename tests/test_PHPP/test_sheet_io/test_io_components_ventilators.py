@@ -366,20 +366,35 @@ def test_ventilators_that_share_a_name_and_id_in_two_variants_keep_their_own_row
     assert [row.phpp_row_ventilator for row in phpp.addnl_vent.write_spaces.call_args.args[0]] == [1, 2]
 
 
-def test_ventilators_with_no_room_on_the_worksheets_are_refused_before_any_unit_is_written(
-    reset_class_counters,
+@pytest.mark.parametrize("writer", ["write_project_ventilators", "write_project_spaces"])
+def test_ventilators_with_no_room_on_the_worksheets_are_refused_before_a_writer_starts(
+    reset_class_counters, writer: str
 ) -> None:
     fake_xl, connection, phpp = connect()  # -- 10 unit rows
     phx_project = build_project([[f"Unit {i:02d}" for i in range(11)]])
 
     with connection.in_silent_mode(), pytest.raises(VentilatorCapacityException):
-        phpp.write_project_ventilators(phx_project)
+        getattr(phpp, writer)(phx_project)
 
     assert fake_xl.written_state() == {}
 
 
+@pytest.mark.parametrize("empty_id", [None, "  "])
+def test_a_unit_is_not_linked_to_a_component_row_with_no_id(reset_class_counters, empty_id: str | None) -> None:
+    fake_xl, connection, phpp = connect()
+    phx_project = build_project([["Alpha", "Beta"]])
+
+    with connection.in_silent_mode():
+        phpp.write_project_ventilation_components(phx_project)
+        connection.write_xl_item(xl_data.XlItem("Components", "LQ14", empty_id))
+        with pytest.raises(ResolveComponentIDException, match="LQ14"):
+            phpp.write_project_ventilators(phx_project)
+
+    assert "Addl vent" not in fake_xl.written_state()
+
+
 def test_ventilator_id_lookup_can_be_cached(reset_class_counters) -> None:
-    """The per-room write path asks for the same few names once per room.
+    """A cached lookup is an option for a caller that asks for the same names again and again.
 
     Proven by making the worksheet lie after the first lookup: a cached call
     must return the original answer, an uncached one must see the new sheet.

@@ -1061,6 +1061,8 @@ class PHPPConnection:
     def write_project_spaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the PH-Spaces from a PhxProject to the PHPP 'Additional Vent' worksheet.
 
+        Call 'write_project_ventilators' first, with the same project: the unit of a Space is found by row.
+
         Raises VentilatorCapacityException (see check_project_ventilators).
         """
         if self.easyPh:
