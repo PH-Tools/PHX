@@ -682,18 +682,13 @@ class PHPPConnection:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet."""
 
         # -- First, populate the Variant types
-        variant_type_names = [
+        window_type_phpp_ids = self.variants.write_window_types(
             phx_aperture.variant_type_name
             for phx_variant in phx_project.variants
             for phx_component in phx_variant.building.opaque_components
             if not phx_component.is_inner_partition
             for phx_aperture in phx_component.apertures
-        ]
-        for i, variant_type_name in enumerate(sorted(variant_type_names)):
-            self.variants.write_window_type(variant_type_name, i)
-
-        # -- Get the variant types in a dict
-        window_type_phpp_ids = self.variants.get_window_type_phpp_ids()
+        )
 
         # -- Write in the window-data
         phpp_windows: list[windows_rows.WindowRow] = []
@@ -702,6 +697,8 @@ class PHPPConnection:
                 if phx_component.is_inner_partition:
                     continue
                 for phx_aperture in phx_component.apertures:
+                    # -- None if the Variants worksheet had no room for the type
+                    variant_type = window_type_phpp_ids.get(phx_aperture.variant_type_name)
                     for ap_element in phx_aperture.elements:
                         ap_polygon = ap_element.polygon
                         if ap_polygon is None:
@@ -728,7 +725,7 @@ class PHPPConnection:
                                 phpp_host_surface_id_name=phpp_host_surface_id_name,
                                 phpp_id_frame=phpp_id_frame,
                                 phpp_id_glazing=phpp_id_glazing,
-                                phpp_id_variant_type=window_type_phpp_ids[phx_aperture.variant_type_name].phpp_id,
+                                phpp_id_variant_type=variant_type.phpp_id if variant_type else None,
                             )
                         )
 
