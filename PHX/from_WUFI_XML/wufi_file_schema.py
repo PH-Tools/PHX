@@ -514,8 +514,8 @@ class WufiDistributionCooling(WufiBaseModel):
     MaxRecirculationAirCoolingPower: wufi_unit.KiloWatt | None = None
     MinTempCoolingCoilRecirculatingAir: wufi_unit.DegreeC | None = None
     RecirculationCoolingCOP: wufi_unit._Percentage | None = None
-    RecirculationAirVolume: wufi_unit.M3_per_Hour | None
-    ControlledRecirculationVolumeFlow: bool
+    RecirculationAirVolume: wufi_unit.M3_per_Hour | None = None
+    ControlledRecirculationVolumeFlow: bool | None = None
 
     # -- Ventilation Air
     CoolingViaVentilationAir: bool | None = None
@@ -529,8 +529,17 @@ class WufiDistributionCooling(WufiBaseModel):
     DehumdificationCOP: wufi_unit._Percentage | None = None
     UsefullDehumidificationHeatLoss: bool | None = None
 
-    # -- Panel
+    # -- Panel. The COP has the same tag as the dehumidification COP in the file: the reader renames
+    # -- the second one.
     PanelCooling: bool | None = None
+    PanelCoolingCOP: wufi_unit._Percentage | None = None
+
+    @model_validator(mode="after")
+    def assign_a_single_cop_to_the_mode_in_use(self) -> WufiDistributionCooling:
+        """PHX writes a COP only for the modes in use, so a single one may be the panel's."""
+        if "PanelCoolingCOP" not in self.model_fields_set and self.PanelCooling and not self.Dehumidification:
+            self.PanelCoolingCOP, self.DehumdificationCOP = self.DehumdificationCOP, None
+        return self
 
 
 class WufiSupportiveDevice(WufiBaseModel):
