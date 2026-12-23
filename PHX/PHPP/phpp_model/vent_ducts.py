@@ -19,15 +19,22 @@ class VentDuctRow:
         shape (shape_model.AddnlVent): PHPP localization contract for the worksheet.
         phx_duct (hvac.PhxDuctElement): PHX duct run to export.
         phpp_vent_unit_number (int): One-based PHPP ventilator assignment number (1-10).
+        other_phpp_vent_unit_numbers (tuple[int, ...]): Any further ventilators the duct serves. Default: none.
     """
 
     shape: shape_model.AddnlVent
     phx_duct: hvac.PhxDuctElement
     phpp_vent_unit_number: int
+    other_phpp_vent_unit_numbers: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
-        if not 1 <= self.phpp_vent_unit_number <= 10:
+        if not all(1 <= number <= 10 for number in self.phpp_vent_unit_numbers):
             raise ValueError("phpp_vent_unit_number must be between 1 and 10")
+
+    @property
+    def phpp_vent_unit_numbers(self) -> tuple[int, ...]:
+        """Every PHPP ventilation unit the duct serves."""
+        return (self.phpp_vent_unit_number, *self.other_phpp_vent_unit_numbers)
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the Excel range for a duct field at the specified row."""
@@ -72,7 +79,7 @@ class VentDuctRow:
                 "M",
                 self._get_target_unit("duct_length"),
             ),
-            XLItemVentDuct(create_range(f"duct_assign_{self.phpp_vent_unit_number}"), 1),
+            *(XLItemVentDuct(create_range(f"duct_assign_{number}"), 1) for number in self.phpp_vent_unit_numbers),
         ]
 
         height_mm = self.phx_duct.height_mm
