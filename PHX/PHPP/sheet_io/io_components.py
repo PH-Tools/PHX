@@ -102,6 +102,7 @@ class Glazings:
 
     def measure_row_capacity(self) -> int:
         """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self.xl.forget_column_reads(self.shape.name)
         self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
         return self.row_capacity
 
@@ -270,6 +271,7 @@ class Frames:
 
     def measure_row_capacity(self) -> int:
         """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self.xl.forget_column_reads(self.shape.name)
         self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
         return self.row_capacity
 
@@ -387,6 +389,7 @@ class Ventilators:
 
     def measure_row_capacity(self) -> int:
         """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self.xl.forget_column_reads(self.shape.name)
         self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
         return self.row_capacity
 

@@ -566,6 +566,7 @@ class PHPPConnection:
             for phx_component in phx_variant.building.opaque_components
             if not phx_component.is_inner_partition
             for aperture in phx_component.apertures
+            if any(element.polygon is not None for element in aperture.elements)
         }
         for list_name, block, entry_of in (
             ("frame", self.components.frames, _frame_entry),
@@ -889,6 +890,15 @@ class PHPPConnection:
                     phpp_id_glazing=glazing_ids.get(window_type_id_num),
                     phpp_id_variant_type=variant_type.phpp_id if variant_type else None,
                 )
+            )
+
+        # -- Too many types is refused before this. A type that is not in the project's 'window_types' is not.
+        written = phpp_windows[: len(self._windows_that_fit(windows))]
+        incomplete = [row for row in written if not (row.phpp_id_frame and row.phpp_id_glazing)]
+        if incomplete:
+            self.xl.output(
+                f"\nPHPPWindowsCapacityWarning: {len(incomplete)} windows are written without a frame or glazing, "
+                f"because their type is not on worksheet '{self.shape.COMPONENTS.name}'.\n"
             )
 
         self.windows.write_windows(phpp_windows, clear_stale=clear_stale)

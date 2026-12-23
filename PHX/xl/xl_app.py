@@ -148,6 +148,10 @@ class XLConnection:
         else:
             self._column_data_cache.pop(str(_sheet_name).upper(), None)
 
+    def forget_column_reads(self, _sheet_name: str) -> None:
+        """Read this sheet's columns from Excel again next time, because a user can have changed them by hand."""
+        self._invalidate_column_cache(_sheet_name)
+
     @property
     def worksheet_names(self) -> set[str]:
         """Cached set of the Workbook's worksheet names, upper-cased."""
@@ -415,7 +419,7 @@ class XLConnection:
 
         Note: results are memoized per (col, row_start, row_end) span. The cache
         for a sheet is dropped on any write to that sheet; the whole cache is
-        dropped on 'calculate()' (see '_invalidate_column_cache').
+        dropped on 'calculate()'. 'forget_column_reads()' drops one sheet by hand.
         """
 
         sheet_column_cache = self._column_data_cache.setdefault(str(_sheet_name).upper(), {})

@@ -217,6 +217,30 @@ def test_a_project_is_not_refused_for_a_type_that_no_window_uses() -> None:
     connection.check_project_window_types(phx_project)
 
 
+def test_a_project_is_not_refused_for_the_type_of_an_aperture_with_no_geometry() -> None:
+    connection = _connection(_frame_rows=50, _glazing_rows=50)
+    phx_project = _project_with(*_51_windows(_window_with_type("W51", "Type 51")))
+    [aperture] = phx_project.variants[0].building.opaque_components[-1].apertures
+    for element in aperture.elements:
+        element.polygon = None
+
+    connection.check_project_window_types(phx_project)
+
+
+def test_a_window_whose_type_is_not_in_the_project_is_written_with_a_warning() -> None:
+    connection = _connection()
+    phx_project = _project_with(_window_with_type("W1", "First"), _window_with_type("W2", "Second"))
+    phx_project.window_types.popitem()
+
+    connection.write_project_window_components(phx_project)
+    connection.write_project_window_surfaces(phx_project)
+
+    rows = connection.windows.write_windows.call_args.args[0]
+    assert [row.phpp_id_frame for row in rows] == ["01ud-First", None]
+    (warning,) = connection.xl.output.call_args.args
+    assert "PHPPWindowsCapacityWarning: 1 windows are written without a frame or glazing" in warning
+
+
 def test_rows_added_after_a_refused_export_are_counted() -> None:
     connection = _connection(_frame_rows=50, _glazing_rows=50)
     phx_project = _project_with(*_51_windows(_window_with_type("W51", "Type 51")))
@@ -227,7 +251,6 @@ def test_rows_added_after_a_refused_export_are_counted() -> None:
     supplied = connection.shape.COMPONENTS
     sheet.range(f"IO{13 + 50 + supplied.frames.supplied_rows}").value = "100ud"
     sheet.range(f"IH{13 + 50 + supplied.glazings.supplied_rows}").value = "100ud"
-    connection.components.xl.calculate()
 
     connection.check_project_window_types(phx_project)
 
