@@ -286,6 +286,48 @@ def _add_unit_rows(_book: FakeXLFramework, _shape: PhppShape, _count: int) -> No
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_ventilators_that_share_a_name_keep_their_own_values_and_spaces(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    phx_project = _project_with_ventilators(3)
+    [collection] = phx_project.variants[0].mech_collections
+    heat_recovery = {}
+    for ventilator, value in zip(collection.ventilation_devices, (0.9, 0.6, 0.3), strict=True):
+        ventilator.display_name = "Same"
+        ventilator.params = copy.copy(ventilator.params)
+        ventilator.params.sensible_heat_recovery = heat_recovery[ventilator.id_num] = value
+
+    book = copy.deepcopy(_blank(shape_filename))
+    phpp = PHPPConnection(XLConnection(xl_framework=book, output=lambda _: None))
+    write_phx_project_to_phpp(phpp, phx_project)
+
+    # -- Follow each Space to its unit row, and from there to the row on 'Components', as PHPP does.
+    shape = load_shape(shape_filename)
+    cells = _cells(book)
+    units, ventilators = shape.ADDNL_VENT.units, shape.COMPONENTS.ventilators.inputs
+    unit_row = phpp.addnl_vent.vent_units.section_first_entry_row
+    id_by_number = {
+        cells[f"{shape.ADDNL_VENT.name}!{units.locator_col_entry}{row}"]: cells[
+            f"{shape.ADDNL_VENT.name}!{units.inputs.unit_selected.column}{row}"
+        ]
+        for row in range(unit_row, unit_row + 3)
+    }
+    component_row = phpp.components.ventilators.section_first_entry_row
+    value_by_prefix = {
+        cells[f"{shape.COMPONENTS.name}!{ventilators.id.column}{row}"]: cells[
+            f"{shape.COMPONENTS.name}!{ventilators.sensible_heat_recovery.column}{row}"
+        ]
+        for row in range(component_row, component_row + 3)
+    }
+    spaces = phx_project.variants[0].building.zones[0].spaces
+    assert [
+        value_by_prefix[id_by_number[number].split("-")[0]] for number in _unit_numbers_of_rooms(book, phpp, 3)
+    ] == [heat_recovery[space.vent_unit_id_num] for space in spaces]
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
 def test_more_ventilators_than_unit_rows_is_refused_before_the_first_write(shape_filename: str) -> None:
     path = template_path(shape_filename)
     if not path.exists():

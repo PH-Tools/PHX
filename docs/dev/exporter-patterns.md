@@ -307,7 +307,9 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    frame or glazing name with different values, and both get a row. So `Windows`
    takes the ID from the row its own window type was written to
    (`PHPPConnection._component_ids_by_window_type`), not from the name. PHPP itself
-   finds the entry by the prefix alone.
+   finds the entry by the prefix alone. Ventilators follow the same rule: a unit on
+   `Addl vent` takes the ID from the `Components` row of its own ventilator, and a
+   Space takes its unit number from the unit row of its own ventilator.
 
 3. **A list writer measures its block before writing.** Users extend an entry
    block by inserting rows (PHPP's Tools workbook), so capacity is

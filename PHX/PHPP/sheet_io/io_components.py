@@ -572,19 +572,24 @@ class Components:
             _stop_at_empty_row=True,
         )
 
-    def get_phpp_ids_in_row_order(self, _block: Glazings | Frames, _names: Sequence[str]) -> list[str]:
+    def get_phpp_ids_in_row_order(self, _block: Glazings | Frames | Ventilators, _names: Sequence[str]) -> list[str]:
         """Return the PHPP ID ("01ud-MyFrame", etc..) of each entry, from the first entry row down.
 
         '_names' are the names of the entries in the order they were written. The result is shorter
         than '_names' if they do not all fit in the block.
         """
-        names = _names[: _block.row_capacity]
-        if not names:
+        if not _names:
             return []
-        inputs = self.shape.glazings.inputs if isinstance(_block, Glazings) else self.shape.frames.inputs
+        names = _names[: _block.row_capacity]
+        if isinstance(_block, Glazings):
+            id_column = self.shape.glazings.inputs.id.column
+        elif isinstance(_block, Frames):
+            id_column = self.shape.frames.inputs.id.column
+        else:
+            id_column = self.shape.ventilators.inputs.id.column
         start = _block.section_first_entry_row
         prefixes = _read_column_with_integrity_guard(
-            self.xl, self.shape.name, str(inputs.id.column), start, start + len(names) - 1
+            self.xl, self.shape.name, str(id_column), start, start + len(names) - 1
         )
         return [f"{prefix}-{name}" for prefix, name in zip(prefixes, names, strict=True)]
 
