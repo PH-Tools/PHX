@@ -10,6 +10,7 @@ from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model.windows_rows import WindowRow, get_name_from_glazing_id
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
 from PHX.xl import xl_app
 from PHX.xl.xl_data import XlItem, col_offset, merge_xl_item_rows
 
@@ -258,7 +259,22 @@ class Windows:
     def activate_variants(self) -> None:
         """Set the frame and glass values to link to the Variants worksheet."""
 
+        # -- A window with no type keeps its own glazing and frame: PHPP returns blanks for a blank type.
+        # -- This happens when the model has more window types than the Variants worksheet has room for.
+        type_column = _read_column_with_integrity_guard(
+            self.xl,
+            self.shape.name,
+            str(self.shape.window_rows.inputs.variant_input.column),
+            self.first_entry_row,
+            self.last_entry_row,
+        )
+        has_no_type = {row for row, value in enumerate(type_column, start=self.first_entry_row) if not value}
+        keeps_own_components = has_no_type.intersection(self.used_window_row_numbers)
+
         for row_num in range(self.first_entry_row, self.last_entry_row):
+            if row_num in keeps_own_components:
+                continue
+
             # -- Link Glazing to the variants type
             self.xl.write_xl_item(
                 XlItem(

@@ -5,6 +5,7 @@
 import pytest
 
 from PHX.PHPP.sheet_io.io_variants import Variants
+from PHX.PHPP.sheet_io.io_windows import Windows
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
@@ -69,3 +70,60 @@ def test_no_types_leaves_the_worksheet_untouched() -> None:
 
     assert variants.write_window_types([]) == {}
     assert fake_xl.written_state() == {} and warnings == []
+
+
+def test_ids_match_the_names_as_excel_stores_them() -> None:
+    variants, fake_xl, _ = _variants("EN_10_6.json", 9)
+
+    ids = variants.write_window_types(["", "'Quoted", "1-2"])
+
+    stored = fake_xl.written_state()["Variants"]
+    assert [item.phpp_id for item in ids.values()] == [f"a-{stored['C21']}", f"b-{stored['C30']}"]
+    assert stored == {"C21": "'Quoted", "C30": "1-2"}
+
+
+def test_a_type_named_like_the_next_section_does_not_hide_later_slots() -> None:
+    variants, fake_xl, _ = _variants("EN_10_6.json", 9)
+    variants.write_window_types(["Casement", "Ventilation"])
+
+    second_export = Variants(XLConnection(xl_framework=fake_xl), variants.shape)
+
+    assert second_export.get_window_type_slots() == [("a", 21), ("b", 30), ("c", 39)]
+
+
+@pytest.mark.parametrize("shape_filename, row_step, name_col", [("EN_9_6A.json", 8, "B"), ("EN_10_6.json", 9, "C")])
+def test_single_type_is_written_to_a_numbered_slot_and_read_back(shape_filename, row_step, name_col) -> None:
+    variants, fake_xl, _ = _variants(shape_filename, row_step)
+
+    variants.write_window_type("Fixed", 1)
+
+    assert fake_xl.written_state() == {"Variants": {f"{name_col}{21 + row_step}": "Fixed"}}
+    assert {name: item.phpp_id for name, item in variants.get_window_type_phpp_ids().items()} == {"Fixed": "b-Fixed"}
+
+
+def test_single_type_outside_the_slots_raises() -> None:
+    variants, fake_xl, _ = _variants("EN_10_6.json", 9)
+
+    with pytest.raises(ValueError, match="3 slots"):
+        variants.write_window_type("Fixed", 3)
+    assert fake_xl.written_state() == {}
+
+
+def test_activating_variants_leaves_a_window_without_a_type_on_its_own_components() -> None:
+    shape = load_shape("EN_10_6.json").WINDOWS
+    inputs = shape.window_rows.inputs
+    description, type_, glazing = inputs.description.column, inputs.variant_input.column, inputs.glazing_id.column
+    seed = {
+        f"{shape.window_rows.locator_col_entry}8": shape.window_rows.locator_string_entry,
+        f"{shape.window_rows_end.locator_col_entry}20": shape.window_rows_end.locator_string_entry,
+        **{f"{description}10": "W1", f"{type_}10": "a-Casement", f"{glazing}10": "01ud-G"},
+        **{f"{description}11": "W2", f"{glazing}11": "02ud-G"},
+    }
+    fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
+
+    Windows(XLConnection(xl_framework=fake_xl), shape).activate_variants()
+
+    written = fake_xl.written_state()[shape.name]
+    assert written[f"{glazing}10"].startswith("=")
+    assert f"{glazing}11" not in written and f"{inputs.frame_id.column}11" not in written
+    assert f"{glazing}12" in written  # -- an empty row is still linked, for windows added later

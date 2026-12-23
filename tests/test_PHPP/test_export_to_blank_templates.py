@@ -35,7 +35,7 @@ _KNOWN_FAILURES = {"EN_10_4IP.json": "#354", "EN_10_6IP.json": "#354"}
         for name in SHAPE_FILENAMES
     ],
 )
-def test_full_export_fits_the_blank_workbook(shape_filename: str, reset_class_counters) -> None:
+def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
     path = template_path(shape_filename)
     if not path.exists():
         pytest.skip(f"licensed workbook absent: {path}")
