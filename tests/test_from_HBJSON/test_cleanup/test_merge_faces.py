@@ -3,6 +3,7 @@
 """Tests that merging coplanar Faces keeps the envelope area when they cannot become one Face (PHX#255)."""
 
 import pytest
+from honeybee.aperture import Aperture
 from honeybee.face import Face
 from honeybee.model import Model
 from honeybee.shade import Shade
@@ -14,7 +15,7 @@ from ladybug_geometry.geometry3d.pointvector import Point3D
 from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
-from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _wall_construction
+from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _pair_faces, _wall_construction
 
 
 def _wall(_name: str, _x0: float, _x1: float, _z0: float, _z1: float) -> Face:
@@ -118,6 +119,37 @@ def test_walls_to_one_attached_zone_still_merge():
     )
 
     assert _attached_walls(project) == [("g1", 0.5, pytest.approx(30.0))]
+
+
+def test_shared_walls_with_apertures_convert_and_keep_every_area():
+    """Honeybee does not add an Aperture to a Face paired with another, so such a Face is not merged (#252)."""
+    construction = _wall_construction()
+    segments = []
+    for name in ("SegA", "SegB"):
+        segments.append(BldgSegment())
+        segments[-1].display_name = segments[-1].identifier = name
+    # -- Three Rooms in a row on each side of the plane x = 4: their walls on it touch, and only the
+    # -- first pair has an Aperture.
+    rooms_a, rooms_b = (
+        [_box_room(f"{s}{i}", x, x + 4, 4 * i, 4 * i + 4, 0, 3, segment, construction) for i in range(3)]
+        for s, x, segment in (("A", 0, segments[0]), ("B", 4, segments[1]))
+    )
+    for i, (room_a, room_b) in enumerate(zip(rooms_a, rooms_b, strict=True)):
+        east = next(f for f in room_a.faces if f.identifier.endswith("_East"))
+        west = next(f for f in room_b.faces if f.identifier.endswith("_West"))
+        if i == 0:
+            points = [Point3D(4, 1, 1), Point3D(4, 3, 1), Point3D(4, 3, 2), Point3D(4, 1, 2)]
+            east.add_aperture(Aperture("A_window", Face3D(points)))
+            west.add_aperture(Aperture("B_window", Face3D(points[::-1])))
+        _pair_faces(east, west, construction)
+    model = Model("Test", rooms=[*rooms_a, *rooms_b])
+
+    merged = convert_hb_model_to_PhxProject(model, _group_components=False, _merge_faces=True)
+
+    for variant in merged.variants:
+        shared = [c for c in variant.building.opaque_components if c.is_inner_partition]
+        assert sorted(c.get_total_gross_component_area() for c in shared) == pytest.approx([12.0, 24.0])
+        assert sorted(c.get_total_aperture_area() for c in shared) == pytest.approx([0.0, 2.0])
 
 
 def _merged_canopy(_x_ranges: list[tuple[float, float]], _model_tolerance: float, _merge_tolerance: float):

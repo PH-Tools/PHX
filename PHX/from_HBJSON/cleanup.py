@@ -9,6 +9,7 @@ from typing import Any
 
 try:  # import the core honeybee dependencies
     from honeybee import face, room
+    from honeybee.boundarycondition import Surface
     from honeybee.properties import FaceProperties
     from honeybee.typing import clean_ep_string, clean_string
     from honeybee_energy import shw
@@ -640,13 +641,17 @@ def merge_rooms(
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
         own_certified = resolve_room_is_certified(reference_room, _room_certification_map)
+        merged_faces: list[face.Face] = []
         buckets: dict[tuple[bool, str | None], list[face.Face]] = {}
         for hb_face in exposed_faces:
             bc = hb_face.boundary_condition
+            if isinstance(bc, Surface) and hb_face.apertures:
+                # -- Honeybee refuses to add the Apertures back to a merged Surface Face
+                merged_faces.append(hb_face)
+                continue
             attached_zone = bc.identifier if isinstance(bc, PhAdditionalZone) else None
             key = (face_is_certified_boundary(hb_face, own_certified, _room_certification_map), attached_zone)
             buckets.setdefault(key, []).append(hb_face)
-        merged_faces = []
         for bucket in buckets.values():
             face_groups = face_tools.group_hb_faces(bucket, _tolerance, _angle_tolerance_degrees)
             for face_group in face_groups:
