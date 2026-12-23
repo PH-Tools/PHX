@@ -689,7 +689,8 @@ def _PhxCoolingRecirculationParams(
     phx_obj.capacity = (_data.MaxRecirculationAirCoolingPower or 0.0) / number_phx_cooling_devices
     phx_obj.annual_COP = _data.RecirculationCoolingCOP or 0.0
     phx_obj.flow_rate_m3_hr = (_data.RecirculationAirVolume or 0.0) / number_phx_cooling_devices
-    phx_obj.flow_rate_variable = _data.ControlledRecirculationVolumeFlow
+    if _data.ControlledRecirculationVolumeFlow is not None:
+        phx_obj.flow_rate_variable = _data.ControlledRecirculationVolumeFlow
 
     return phx_obj
 
@@ -712,7 +713,7 @@ def _PhxCoolingPanelParams(
     phx_obj = PhxCoolingPanelParams()
 
     phx_obj.used = _data.PanelCooling or False
-    phx_obj.annual_COP = _data.DehumdificationCOP or 0.0
+    phx_obj.annual_COP = _data.PanelCoolingCOP or 0.0
 
     return phx_obj
 

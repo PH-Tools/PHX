@@ -41,6 +41,16 @@ def _is_list_element(_child) -> bool:
     )
 
 
+# -- WUFI-Passive writes two different values under one tag: the first is the dehumidification
+# -- COP and the second the panel cooling COP. {tag: the key for the second one}
+_SECOND_VALUE_KEYS = {"DehumdificationCOP": "PanelCoolingCOP"}
+
+
+def _unique_key(_tag: str, _found: dict) -> str:
+    """Return the dict key for an element: its tag, or the second key of a tag which holds two values."""
+    return _SECOND_VALUE_KEYS.get(_tag, _tag) if _tag in _found else _tag
+
+
 def xml_to_dict(element: etree._Element, _level: int = 0) -> dict[list | str, Any]:
     """Recursively convert an lxml Element tree into a nested dict of Tag objects and lists."""
     d = {}
@@ -68,7 +78,7 @@ def xml_to_dict(element: etree._Element, _level: int = 0) -> dict[list | str, An
                 d[child.tag] = []
             else:
                 # It is finally an actual data item
-                d[child.tag] = Tag(child.text, child.tag, child.attrib)  # .text
+                d[_unique_key(child.tag, d)] = Tag(child.text, child.tag, child.attrib)  # .text
         elif _is_list_element(child):
             # -- Oy... WUFI... sometimes the unit data is up at the parent
             if "unit" in getattr(child, "attrib", ""):
@@ -134,4 +144,7 @@ def string_to_xml_dict(xml_str: str) -> dict:
     """Take a string, and convert it to a dict of XML elements."""
     parser = etree.XMLParser(remove_comments=True)
     root = etree.fromstring(xml_str, parser=parser)
-    return {child.tag: child.text for child in root}
+    found: dict = {}
+    for child in root:
+        found[_unique_key(child.tag, found)] = child.text
+    return found
