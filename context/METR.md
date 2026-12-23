@@ -7,44 +7,58 @@ is Phius's browser replacement for WUFI-Passive. PHX writes its JSON in `PHX/to_
 Read this before debugging METr output, so the investigation isn't repeated. Add to it as
 facts are confirmed. Open bugs and their status belong in `planning/STATUS.md`, not here.
 
-## 1. Test loop (Claude in Chrome, driving Vivaldi)
+## 1. Test loop: `scripts/metr/metr_web.py`
 
-The Claude in Chrome extension is installed in Vivaldi, so its tabs share Ed's METr sign-in.
-The agent can only drive tabs in its own tab group, not a METr tab Ed already has open.
+One command loads METr JSON files into METr, calculates every case, and saves what METr reports:
 
-**METr has no cloud copy of a local model.** Project › Locally › Load reads a JSON file into
-the tab's memory. Nothing gets loaded by URL, so every tab must load the file itself.
+```bash
+uv run scripts/metr/metr_web.py model.json            # load, calculate, save
+uv run scripts/metr/metr_web.py model.json --no-calc  # only check that the file loads
+```
 
-**The tab must be in the foreground.** METr's `confirm()` and the file chooser are tab-modal; in a
-background tab they render nowhere, the renderer freezes, and the extension's keypress cannot reach
-them (2026-10-24: three freezes before the tab was fronted). Ed clicking the tab fixes it.
+Each run saves in a new folder, `~/.phx-metr/results/<time>_<file name>/` (`--out` changes the parent folder).
+Nothing is overwritten or deleted, so clear old folders by hand:
 
-Load a file without the native file picker (which the agent can't operate):
+| File | Holds |
+|---|---|
+| `results.json` | The six main results per case, in SI and IP |
+| `case<N>_status.txt`, `case<N>.png` | METr's Status and Results panels, with its warnings, and a screenshot |
+| `projectJSON.json` | METr's in-memory model after the last case (§2), ready to diff against our file |
+| `failed_status.txt`, `failed.png` | The page when a file failed |
 
-1. Navigate the agent's tab to `https://metr.c3rro.com`.
-2. Patch the page in JS before opening the menu. Overriding `window.confirm` is refused by the
-   Claude Code permission classifier ("security weaken"); this scoped patch passes:
-   ```js
-   const origClick = HTMLInputElement.prototype.click;
-   HTMLInputElement.prototype.click = function () {   // only METr's own hidden local-file input
-     if (this.type === 'file' && this.name === 'own') { return; }
-     return origClick.call(this);
-   };
-   ```
-   An instance-level patch on the existing input is not enough: Load re-creates the element. The
-   "Store & Sync…not checked" `confirm()` then opens on the Load click (the CDP click times out
-   after 30 s while it is up); `Return` through the extension presses OK.
-3. Click **Project › Locally › Load**. This arms the file input `input[name=own]`
-   (`accept=".json,.mwp"`). Setting a file on that input *before* clicking Load does nothing.
-4. Put the file on that input with the extension's `file_upload` (limit 10 MB per call). The
-   change listener persists: later files go straight onto the input with `file_upload`, no menu
-   and no confirm (verified for five loads in a row, 2026-10-24).
-5. **Click "Calculate mean month shading"** in the Status bar. METr requires this after every
-   load. Until it runs, Status shows only "Shading factors are not consistent with building
-   geometry" and no results appear. It takes about 20 s on a 1 MB model.
-6. Read results and warnings with `get_page_text` (Status panel + MAIN RESULTS).
+- **Sign-in.** The command opens a visible Chromium window with its own METr sign-in, kept in
+  `~/.phx-metr/browser-profile/` (`PHX_METR_HOME` moves the folder). When METr's session has expired it
+  prints `SIGN IN NEEDED` and waits. A person signs in; the script never handles credentials.
+- **Never commit the profile or a client's results.** The script refuses a folder that git would track.
+- **One run at a time.** A second run stops with a message, because both would use the same profile.
+- **Exit codes:** 0 passed, 1 a file failed, 2 bad arguments, 3 nobody signed in.
+- A three-case test model takes about 2.5 minutes. The script waits after a load, because METr's server
+  sometimes answers an immediate shading calculation with an empty reply.
 
-The JS patches are lost on every page reload.
+METr keeps showing the previous case's results until the new case is calculated. The script clears the
+stored results first and reads each case's own record (`lVariant[i].PHIUS.lCase[0].SR`), so it cannot
+report one case's results as another's. Do the same when reading METr by hand.
+
+METr re-centers on the origin only the case that is open when a file loads: case 1 for a PHX export, or the
+case that was open when METr saved the file. Position changes the results slightly, so identical cases can
+differ (155.39 and 155.67 cooling demand on one test model), and so can the same case after a save and
+reload (487.29 and 485.08 on another; checked 2026-12-22). That is METr, not the exporter.
+
+### Why not an agent's own browser
+
+Project › Locally › Load opens a `confirm()` ("Store & Sync in the cloud is not checked…"). METr arms its
+file reader only when the answer is OK.
+
+- **The Claude app's built-in browser** answers Cancel to every `confirm()` that an agent's click causes,
+  so Load does nothing (checked 2026-12-22). It is a rule of that browser, with no setting. Do not
+  override `window.confirm` to get around it.
+- **Claude in Chrome** needed a page patch and a tab kept in front, and stopped working in Vivaldi on
+  2026-12-22 (the tab group was lost after every call).
+- **Ticking "Store & Sync in the cloud"** skips the question, but it is a cloud-storage setting. Never
+  tick it for a client model.
+
+Playwright, which the script uses, can answer the dialog. The script answers OK to that one question and
+cancels any other.
 
 ## 2. Reading METr's in-memory model
 
