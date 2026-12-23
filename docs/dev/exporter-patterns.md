@@ -314,6 +314,14 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    ventilation units and ducts, and every `find_section_last_entry_row` returns
    the last entry row, not the empty row after it.
 
+4. **A project the workbook cannot hold at all is refused before the first write.**
+   `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
+   one Foundation (`GroundExportError`), and more Assemblies than `U-Values` has
+   blocks (`UValuesCapacityException`). Assemblies are refused rather than
+   truncated because every surface that uses a missing one would lose its U-value.
+   A check may only read; one that reads a formula cell must allow for it being an
+   error before the climate is set.
+
 ### Electricity: an authored category replaces the template
 
 A PHPP starts with PHI's template appliances switched on. `Electricity.write_equipment`

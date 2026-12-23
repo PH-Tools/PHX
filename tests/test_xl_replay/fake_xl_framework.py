@@ -12,7 +12,7 @@ verifying WHAT ends up in the workbook.
 Semantics intentionally mirror xlwings/Excel where the export relies on them:
     * writing a leading-apostrophe string ("'Name") stores plain text ("Name")
     * numbers are stored as floats (Excel doubles); bools stay bool
-    * writing None clears a cell
+    * writing None clears every cell of the range (the write log keeps the anchor cell only)
     * a 1D list writes ACROSS a row; 'transpose=True' writes DOWN a column
     * single-cell reads return a scalar; 1D ranges a flat list; 2D a list of rows
     * optional named-range aliases resolve to their seeded cell addresses
@@ -278,6 +278,10 @@ class FakeRange:
 
     def __setattr__(self, name, value):
         if name == "value":
+            if value is None:
+                # -- Excel clears the whole range. 'written' logs only the anchor cell, like the recorder.
+                for key in self.iter_cells():
+                    self.sheet.cells.pop(key, None)
             written = decompose_write(self.span, value, self.transpose)
             self.sheet.write_cells(written)
             return
