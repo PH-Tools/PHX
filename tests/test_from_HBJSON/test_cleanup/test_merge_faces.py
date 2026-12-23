@@ -4,6 +4,7 @@
 
 import pytest
 from honeybee.aperture import Aperture
+from honeybee.door import Door
 from honeybee.face import Face
 from honeybee.model import Model
 from honeybee.shade import Shade
@@ -18,9 +19,12 @@ from PHX.model.enums.building import ZoneType
 from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _pair_faces, _wall_construction
 
 
-def _wall(_name: str, _x0: float, _x1: float, _z0: float, _z1: float) -> Face:
-    points = [Point3D(_x0, 0, _z0), Point3D(_x1, 0, _z0), Point3D(_x1, 0, _z1), Point3D(_x0, 0, _z1)]
-    return Face(_name, Face3D(points))
+def _rectangle(_x0: float, _x1: float, _z0: float, _z1: float, _y: float = 0) -> Face3D:
+    return Face3D([Point3D(_x0, _y, _z0), Point3D(_x1, _y, _z0), Point3D(_x1, _y, _z1), Point3D(_x0, _y, _z1)])
+
+
+def _wall(_name: str, _x0: float, _x1: float, _z0: float, _z1: float, _y: float = 0) -> Face:
+    return Face(_name, _rectangle(_x0, _x1, _z0, _z1, _y))
 
 
 def _ring() -> list[Face]:
@@ -77,6 +81,101 @@ def test_wall_narrower_than_the_tolerance_does_not_remove_its_neighbor():
     merged = merge_hb_faces(faces, 0.01, 1.0)
 
     assert sum(f.area for f in merged) == pytest.approx(12.0)
+
+
+def _sub_face_names(_faces: list[Face]) -> list[str]:
+    return sorted(sub_face.identifier for f in _faces for sub_face in f.sub_faces)
+
+
+@pytest.mark.parametrize("sub_face_type", [Aperture, Door])
+@pytest.mark.parametrize("offset_first, face_count", [(True, 1), (False, 2)])
+def test_sub_face_on_offset_planes_is_never_dropped(
+    sub_face_type: type, offset_first: bool, face_count: int, caplog: pytest.LogCaptureFixture
+):
+    """Each plane is inside the tolerance of the next, but the sub-face is not inside that of the far wall (#348)."""
+    faces = [_wall("offset", 4, 8, 0, 3, _y=0.0006), _wall("plain", 0, 4, 0, 3)]
+    faces[0].add_sub_face(sub_face_type("sub_face", _rectangle(5, 6, 1, 2, _y=0.0013)))
+    if not offset_first:
+        faces.reverse()
+
+    merged = merge_hb_faces(faces, 0.001, 1.0)
+
+    assert len(merged) == face_count
+    assert _sub_face_names(merged) == ["sub_face"]
+    assert sum(f.area for f in merged) == pytest.approx(24.0)
+    # -- Keeping the source Faces is never silent.
+    assert ("sub_face" in caplog.text) is (face_count == 2)
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+@pytest.mark.parametrize(
+    "extents",
+    [(5, 6, 0, 2), (5, 6, 1, 3), (7, 8, 1, 2), (4, 5, 1, 2), (4, 8, 0, 3)],
+    ids=["floor", "head", "free_side", "joint", "whole_wall"],
+)
+def test_sub_face_on_the_edge_of_its_wall_is_put_back(extents: tuple[float, float, float, float], reverse: bool):
+    faces = [_wall("west", 0, 4, 0, 3), _wall("east", 4, 8, 0, 3)]
+    faces[1].add_door(Door("door", _rectangle(*extents)))
+    if reverse:
+        faces.reverse()
+
+    (merged,) = merge_hb_faces(faces, 0.001, 1.0)
+
+    assert _sub_face_names([merged]) == ["door"]
+
+
+def test_sub_faces_are_put_back_beside_a_hole():
+    ring = _ring()
+    # -- One Aperture shares an edge with the hole, the other is clear of it.
+    ring[3].add_aperture(Aperture("beside_hole", _rectangle(1, 2, 2.5, 3.5)))
+    ring[0].add_aperture(Aperture("clear", _rectangle(0.5, 1.5, 0.5, 1.5)))
+
+    (merged,) = merge_hb_faces(ring, 0.001, 1.0)
+
+    assert merged.geometry.has_holes
+    assert _sub_face_names([merged]) == ["beside_hole", "clear"]
+
+
+@pytest.mark.parametrize("extents", [(1, 3, 2.5, 3.5), (-1, 1, 2.5, 3.5)], ids=["over_hole", "past_the_boundary"])
+def test_sub_face_outside_the_merged_face_keeps_the_source_faces(extents: tuple[float, float, float, float]):
+    ring = _ring()
+    ring[3].add_aperture(Aperture("window", _rectangle(*extents)))
+
+    merged = merge_hb_faces(ring, 0.001, 1.0)
+
+    assert merged == ring
+    assert _sub_face_names(merged) == ["window"]
+
+
+@pytest.mark.parametrize("offset", [0, 0.0006])
+@pytest.mark.parametrize("reverse", [True, False])
+def test_merge_does_not_change_wall_or_aperture_area(offset: float, reverse: bool):
+    def _areas(_merge_faces: bool) -> tuple[float, float, float]:
+        segment, construction = BldgSegment(), _wall_construction()
+        rooms = [
+            _box_room("West", 0, 4, 0, 4, 0, 3, segment, construction),
+            _box_room("East", 4, 8, offset, 4 + offset, 0, 3, segment, construction),
+        ]
+        south = next(f for f in rooms[1].faces if f.identifier.endswith("_South"))
+        south.add_aperture(Aperture("window", _rectangle(5, 6, 0, 2, _y=offset + 0.0007)))
+        if reverse:
+            rooms.reverse()
+        hb_model = Model("Test", rooms=rooms, tolerance=0.001)
+        building = (
+            convert_hb_model_to_PhxProject(hb_model, _group_components=False, _merge_faces=_merge_faces)
+            .variants[0]
+            .building
+        )
+        return (
+            building.get_total_gross_envelope_area(),
+            building.get_total_net_wall_area(),
+            sum(c.get_total_aperture_area() for c in building.opaque_components),
+        )
+
+    merged, plain = _areas(True), _areas(False)
+
+    assert merged == pytest.approx(plain)
+    assert merged[2] == pytest.approx(2.0)
 
 
 def _two_touching_walls_to_attached_zones(_second_identifier: str, _second_factor: float) -> Model:

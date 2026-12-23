@@ -33,7 +33,8 @@ phx_project = from_honeybee(
 ```
 
 `merge_faces` accepts `bool | float`; a float supplies the merge tolerance instead of using
-`hb_model.tolerance`.
+`hb_model.tolerance`. When an Aperture or Door does not fit the merged Face within that tolerance, the
+source Faces stay unmerged and a warning names it.
 
 When honeybee-ph is not importable, `from_honeybee` builds a bare PHX model instead (see
 `docs/dev/architecture.md`). There `group_components` applies, `merge_faces` is ignored with a
