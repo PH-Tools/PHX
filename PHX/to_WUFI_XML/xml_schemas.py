@@ -497,6 +497,7 @@ def _PhxHeatedBasement(_f: ground.PhxHeatedBasement):
 
 def _PhxUnHeatedBasement(_f: ground.PhxUnHeatedBasement):
     return [
+        XML_Node("BasementVentilationACH", _f.basement_ventilation_ach, "unit", "1/h"),
         XML_Node("DepthBasementBelowGroundSurface_Selection", 6),  # 6=User defined
         XML_Node("DepthBasementBelowGroundSurface", _f.slab_depth_below_grade_m),
         XML_Node("HeightBasementWallAboveGrade_Selection", 6),  # 6=User defined

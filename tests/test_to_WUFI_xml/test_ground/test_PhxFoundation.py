@@ -34,6 +34,7 @@ def test_default_PhxUnHeatedBasement(reset_class_counters):
     g1 = ground.PhxUnHeatedBasement()
     result = generate_WUFI_XML_from_object(g1, _header="")
     assert xml_string_to_list(result) == [
+        '<BasementVentilationACH unit="1/h">0.0</BasementVentilationACH>',
         "<DepthBasementBelowGroundSurface_Selection>6</DepthBasementBelowGroundSurface_Selection>",
         "<DepthBasementBelowGroundSurface>0.0</DepthBasementBelowGroundSurface>",
         "<HeightBasementWallAboveGrade_Selection>6</HeightBasementWallAboveGrade_Selection>",
