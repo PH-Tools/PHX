@@ -85,11 +85,14 @@ def test_every_assembly_keeps_a_u_value_when_variants_are_activated(shape_filena
             extra = PhxConstructionOpaque()
             extra.layers = next(iter(assemblies.values())).layers
             extra.identifier = f"extra-{len(assemblies)}"
-            extra.display_name = "Extra"  # -- one name for all of them
+            # -- One name for all of them. The last sorts to the end, so it is the one with no slot at 27.
+            extra.display_name = "Extra" if len(assemblies) < n_assemblies - 1 else "Zz last"
             assemblies[extra.identifier] = extra
-    # -- Give one surface the last Assembly, which shares its name with the others.
-    surface = phx_project.variants[0].building.opaque_components[0]
-    surface.assembly = extra
+    # -- Give two surfaces an Assembly of their own: one with the shared name, and the last one.
+    shared = list(assemblies.values())[-2]
+    first, second, *_ = phx_project.variants[0].building.opaque_components
+    first.set_assembly_type(shared)
+    second.set_assembly_type(extra)
 
     shape = load_shape(shape_filename)
     fake_xl = load_fake_workbook(path, {"Data"} | {worksheet.name for _, worksheet in shape})
@@ -110,11 +113,12 @@ def test_every_assembly_keeps_a_u_value_when_variants_are_activated(shape_filena
     assert len(linked) == len(set(linked)) == 26
     warnings = [message for message in messages if "PHPPVariantsCapacityWarning" in message]
     assert len(warnings) == (n_assemblies > 26)
+    assert all("Zz last" in warning and "Extra" not in warning for warning in warnings)
 
     areas = phpp.shape.AREAS
     id_column = areas.surface_rows.inputs.assembly_id.column
     used = {str(cell) for cell in fake_xl.books.active.sheets[areas.name].range(f"{id_column}1:{id_column}200").value}
-    assert f"{n_assemblies:02d}ud-Extra" in used
+    assert {f"{n_assemblies - 1:02d}ud-Extra", f"{n_assemblies:02d}ud-Zz last"} <= used
 
 
 def _formulas_per_row(_path: pathlib.Path, _sheet_name: str) -> Counter[int]:

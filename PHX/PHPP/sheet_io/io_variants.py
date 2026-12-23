@@ -200,7 +200,7 @@ class Variants:
             xl_data.XlItem(
                 self.shape.name,
                 f"{self.shape.assemblies.input_col}{self.start_assembly_layers + row_offset}",
-                str(_assembly_name),
+                f"'{_assembly_name}",  # -- text, so that Excel does not turn a name like '1-2' into a date
             )
         )
 

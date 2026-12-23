@@ -113,7 +113,7 @@ class UValues:
         prefix = self.xl.get_data(self.shape.name, id_address)
         if prefix is None or not str(prefix).strip():
             raise ResolveComponentIDException(name, self.shape.name, id_address)
-        return f"{prefix}-{name}"
+        return f"{prefix}-{name or ''}"
 
     def get_constructor_phpp_id(self, _phx_construction: PhxConstructionOpaque) -> str:
         """Return the PHPP ID of an Assembly written by 'write_constructor_blocks'.
@@ -157,6 +157,7 @@ class UValues:
             except KeyError:
                 pass
 
+        self.xl.forget_column_reads(self.shape.name)  # -- a user can rename an Assembly between two calls
         for start_row, name in self._get_constructor_names():
             if name == _name and _row_start <= start_row + self.shape.constructor.inputs.name_row_offset <= _row_end:
                 self.cache[_name] = self.get_constructor_phpp_id_by_row_num(start_row)
@@ -179,20 +180,8 @@ class UValues:
         return [(row, names[row - start_rows[0]]) for row in start_rows]
 
     def get_used_constructor_names(self) -> list[str]:
-        """Return a list of the used construction names."""
-
-        name_col = self.shape.constructor.inputs.display_name.column
-
-        construction_names = []
-        for row_num in self.all_constructor_start_rows:
-            assembly_name = self.xl.get_data(
-                _sheet_name=self.shape.name,
-                _range=f"{name_col}{row_num + self.shape.constructor.inputs.name_row_offset}",
-            )
-            if assembly_name:
-                construction_names.append(assembly_name)
-
-        return sorted(construction_names)
+        """Return a sorted list of the used construction names."""
+        return sorted(name for _, name in self._get_constructor_names() if name)  # type: ignore
 
     def get_constructor_r_si_type(self, _row_num: int) -> str:
         """Return "Wall", "Roof" or "Floor" depending on the constructor type."""
@@ -263,6 +252,8 @@ class UValues:
         self, _construction: uvalues_constructor.ConstructorBlock, _start_row: int
     ) -> None:
         """Write a single Construction with all the layers to the PHPP worksheet."""
+        self._forget_assembly_at(_start_row)
+        self._start_row_by_id_num[_construction.phx_construction.id_num] = _start_row
         self._surface_resistance_selectors[_start_row] = (
             _construction.r_si_selector,
             _construction.r_se_selector,
@@ -288,15 +279,17 @@ class UValues:
         """
         self.check_constructor_capacity(len(_const_blocks))
         self.clear_all_constructor_data(_clear_name=True)
-        # -- An Assembly can move to another block, which changes its PHPP id.
-        self.cache.clear()
-        self._phpp_ids.clear()
-        self._start_row_by_id_num.clear()
-        self._surface_resistance_selectors.clear()
 
         for construction, start_row in zip(_const_blocks, self.all_constructor_start_rows, strict=False):
             self.write_single_constructor_block(construction, start_row)
-            self._start_row_by_id_num[construction.phx_construction.id_num] = start_row
+
+    def _forget_assembly_at(self, _start_row: int) -> None:
+        """Drop what is kept about the Assembly in a block, because the block is about to change."""
+        self.cache.clear()  # -- keyed by name, so any entry could be this block's
+        self._phpp_ids.clear()
+        self._surface_resistance_selectors.pop(_start_row, None)
+        for id_num in [id_num for id_num, row in self._start_row_by_id_num.items() if row == _start_row]:
+            del self._start_row_by_id_num[id_num]
 
     def add_new_phx_construction(self, _phx_construction: PhxConstructionOpaque) -> str:
         """Add a new PHX Construction to the PHPP worksheet in the first empty slot found.
@@ -333,6 +326,7 @@ class UValues:
 
         # -- Assembly Name (Sometimes, like with Variants, will want to keep this)
         if _clear_name:
+            self._forget_assembly_at(_row_num)
             self.xl.write_xl_item(
                 xl_data.XlItem(
                     self.shape.name,
@@ -383,12 +377,13 @@ class UValues:
         links: dict[int, str] = {}
         not_linked: dict[int, str] = {}
         for start_row, name in self._get_constructor_names():
-            if not _cell_has_value(name):
-                continue
-            if phpp_ids := ids_by_name.get(str(name)):
-                links[start_row] = phpp_ids.pop(0)
-            else:
-                not_linked[start_row] = str(name)
+            if _cell_has_value(name):
+                if phpp_ids := ids_by_name.get(str(name)):
+                    links[start_row] = phpp_ids.pop(0)
+                else:
+                    not_linked[start_row] = str(name)
+            elif start_row in self._start_row_by_id_num.values():
+                not_linked[start_row] = "(an Assembly with no name)"
 
         rows_to_clear = [row for row in self.all_constructor_start_rows if row not in not_linked]
         for start_row in rows_to_clear:

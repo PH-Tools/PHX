@@ -33,7 +33,11 @@ from PHX.PHPP.phpp_model import (
     windows_rows,
 )
 from PHX.PHPP.sheet_io import io_components
-from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException, WindowTypeCapacityException
+from PHX.PHPP.sheet_io.io_exceptions import (
+    SurfaceAssemblyException,
+    VentilatorCapacityException,
+    WindowTypeCapacityException,
+)
 from PHX.xl import xl_app
 from PHX.xl.xl_data import xl_writable
 from PHX.xl.xl_typing import xl_Sheet_Protocol
@@ -448,12 +452,23 @@ class PHPPConnection:
         }
 
     def check_project_constructions(self, phx_project: project.PhxProject) -> None:
-        """Refuse, before anything is written, a project with more Assemblies than the 'U-Values' worksheet holds.
+        """Refuse, before anything is written, a project in which a surface would get no U-value.
 
-        Raises UValuesCapacityException. Assemblies are not cut off at the last block: every surface
-        that uses a missing Assembly would lose its U-value.
+        Raises UValuesCapacityException for more Assemblies than the 'U-Values' worksheet holds: they are not
+        cut off at the last block. Raises SurfaceAssemblyException for a surface whose Assembly is not in the project.
         """
         self.u_values.check_constructor_capacity(len(phx_project.assembly_types))
+
+        written_id_nums = {assembly.id_num for assembly in phx_project.assembly_types.values()}
+        without_assembly = [
+            polygon.display_name
+            for phx_variant in phx_project.variants
+            for component in phx_variant.building.opaque_components
+            if not component.is_inner_partition and component.assembly.id_num not in written_id_nums
+            for polygon in component.polygons
+        ]
+        if without_assembly:
+            raise SurfaceAssemblyException(without_assembly)
 
     def write_project_constructions(self, phx_project: project.PhxProject) -> None:
         """Write all of the opaque constructions to the PHPP 'U-Values' worksheet."""

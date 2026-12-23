@@ -115,21 +115,78 @@ def test_variants_link_only_the_assemblies_that_have_a_slot() -> None:
     }
 
 
+def test_an_assembly_with_no_name_keeps_its_layers() -> None:
+    fake_xl, u_values = _connect()
+    unnamed = _assembly("")
+    _write(u_values, unnamed)
+    before = dict(fake_xl.books.active.sheets[u_values.shape.name].cells)
+
+    assert u_values.get_constructor_phpp_id(unnamed) == "01ud-"
+    assert u_values.activate_variants([]) == ["(an Assembly with no name)"]
+    after = fake_xl.books.active.sheets[u_values.shape.name].cells
+    assert {k: v for k, v in after.items() if v is not None} == {k: v for k, v in before.items() if v is not None}
+
+
+def test_writing_or_clearing_a_single_block_updates_the_ids() -> None:
+    _, u_values = _connect()
+    wall, roof, floor = _assembly("Wall"), _assembly("Roof"), _assembly("Floor")
+    _write(u_values, wall)
+    roof.id_num, floor.id_num = 2, 3
+
+    assert u_values.add_new_phx_construction(roof) == "02ud-Roof"
+    assert u_values.get_constructor_phpp_id(roof) == "02ud-Roof"
+    assert u_values.get_constructor_phpp_id(wall) == "01ud-Wall"
+
+    u_values.write_single_PHX_construction(floor, FIRST_BLOCK)
+    assert u_values.get_constructor_phpp_id(floor) == "01ud-Floor"
+    with pytest.raises(KeyError):
+        u_values.get_constructor_phpp_id(wall)
+
+    u_values.clear_single_constructor_data(FIRST_BLOCK, _clear_name=True)
+    with pytest.raises(KeyError):
+        u_values.get_constructor_phpp_id(floor)
+
+
+def test_a_name_changed_in_the_workbook_is_found_without_the_cache() -> None:
+    fake_xl, u_values = _connect()
+    _write(u_values, _assembly("Wall"))
+    assert u_values.get_constructor_phpp_id_by_name("Wall") == "01ud-Wall"
+
+    inputs = u_values.shape.constructor.inputs
+    name_cell = f"{inputs.display_name.column}{FIRST_BLOCK + inputs.name_row_offset}"
+    fake_xl.books.active.sheets[u_values.shape.name].range(name_cell).value = "Changed"
+
+    assert u_values.get_constructor_phpp_id_by_name("Changed") == "01ud-Changed"
+    assert u_values.get_constructor_phpp_id_by_name("Wall") is None
+
+
 @pytest.mark.parametrize("section", ["glazings", "frames"])
 def test_a_component_name_is_searched_in_its_entry_section_only(section: str) -> None:
     shape = load_shape("EN_10_6.json").COMPONENTS
     column = str(getattr(shape, section).inputs.description.column)
-    seed = {
-        f"{column}5": "Triple",
-        f"{column}20": "Triple",
-        f"{col_offset(column, -1)}20": "03ud",
-        f"{column}21": "No ID",
-    }
+    id_column = str(getattr(shape, section).inputs.id.column)
+    seed = {f"{id_column}{row}": f"{row - 12:02d}ud" for row in range(13, 112)}
+    seed |= {f"{shape.frames.locator_col_header}8": shape.frames.locator_string_header}
+    seed |= {f"{column}5": "Triple", f"{column}20": "Triple", f"{column}120": "Library", f"{id_column}120": "0001gl03"}
     fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
     block = getattr(Components(XLConnection(xl_framework=fake_xl), shape), section)
-    block._section_first_entry_row, block._section_last_entry_row = 13, 60
-    find = block.get_glazing_phpp_id_by_name if section == "glazings" else block.get_frame_phpp_id_by_name
 
-    assert find("Triple") == "03ud-Triple"
+    if section == "glazings":
+        assert block.get_glazing_phpp_id_by_name("Triple") == "08ud-Triple"
+        assert block.get_glazing_phpp_id_by_name("Library") is None
+    else:
+        assert block.get_frame_phpp_id_by_name("Triple") == "08ud-Triple"
+        with pytest.raises(Exception, match="Cannot find a Frame"):
+            block.get_frame_phpp_id_by_name("Library")
+
+
+@pytest.mark.parametrize("section", ["glazings", "frames"])
+def test_a_component_row_with_no_id_is_refused(section: str) -> None:
+    shape = load_shape("EN_10_6.json").COMPONENTS
+    column = str(getattr(shape, section).inputs.description.column)
+    fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: {f"{column}21": "No ID"}})
+    block = getattr(Components(XLConnection(xl_framework=fake_xl), shape), section)
+    by_row = block.get_glazing_phpp_id_by_row_num if section == "glazings" else block.get_frame_phpp_id_by_row_num
+
     with pytest.raises(ResolveComponentIDException, match="'No ID'"):
-        find("No ID")
+        by_row(21)

@@ -66,6 +66,20 @@ class UValuesCapacityException(Exception):
         super().__init__(self.msg)
 
 
+class SurfaceAssemblyException(Exception):
+    """Raised when a surface uses an Assembly that is not in the project, so it would get no U-value."""
+
+    def __init__(self, _surface_names: list[str]):
+        """Raised before anything is written."""
+        self.surface_names = _surface_names
+        self.msg = (
+            f"\n\tError: {len(_surface_names)} surfaces use an Assembly that is not in the project's 'assembly_types', "
+            f"so PHPP would have no U-value for them: {', '.join(_surface_names)}. Nothing was written to the "
+            "workbook. Please add the Assembly to the project, and assign it with 'set_assembly_type'."
+        )
+        super().__init__(self.msg)
+
+
 class VentilatorCapacityException(Exception):
     """Raised when a project has more ventilators than a PHPP worksheet has rows for."""
 

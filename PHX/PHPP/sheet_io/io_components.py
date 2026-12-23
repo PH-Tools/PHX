@@ -167,11 +167,10 @@ class Glazings:
 
     def get_glazing_phpp_id_by_row_num(self, _row_num: int) -> str:
         """Return the PHPP Glazing ID ("01ud-MyGlass", etc..) for the given row number."""
-        id_col = str(self.shape.glazings.inputs.id.column)
-        id_num = self.xl.get_data(self.shape.name, f"{id_col}{_row_num}")
         name_col = str(self.shape.glazings.inputs.description.column)
         id_name = self.xl.get_data(self.shape.name, f"{name_col}{_row_num}")
-        return f"{id_num}-{id_name}"
+        id_col = str(self.shape.glazings.inputs.id.column)
+        return _build_phpp_id(self.xl, self.shape.name, f"{id_col}{_row_num}", str(id_name))
 
     def get_all_glazing_types(self) -> list[ExistingGlazingTypeData]:
         """Return a set of all glazing types in the Glazing input section."""
@@ -346,11 +345,10 @@ class Frames:
 
     def get_frame_phpp_id_by_row_num(self, _row_num: int) -> str:
         """Return the PHPP Frame ID ("01ud-MyFrame", etc..) for the given row number."""
-        id_col = str(self.shape.frames.inputs.id.column)
-        id_num = self.xl.get_data(self.shape.name, f"{id_col}{_row_num}")
         name_col = str(self.shape.frames.inputs.description.column)
         id_name = self.xl.get_data(self.shape.name, f"{name_col}{_row_num}")
-        return f"{id_num}-{id_name}"
+        id_col = str(self.shape.frames.inputs.id.column)
+        return _build_phpp_id(self.xl, self.shape.name, f"{id_col}{_row_num}", str(id_name))
 
 
 class Ventilators:
