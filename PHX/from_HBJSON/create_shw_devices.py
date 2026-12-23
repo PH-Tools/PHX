@@ -2,6 +2,7 @@
 
 """Functions to create PHX-Service Hot Water objects from Honeybee-PH-HVAC Hot-Water"""
 
+import logging
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
@@ -20,6 +21,8 @@ from PHX.model.enums.hvac import (
 )
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac import piping
+
+logger = logging.getLogger(__name__)
 
 
 def _lbt_line_to_phx(geom: LineSegment3D) -> PhxLineSegment:
@@ -157,12 +160,28 @@ _BOILER_FUELS = {
     },
 }
 
+# -- Honeybee-PH-HVAC heater field: PHX field, where the names differ.
+_HEATER_FIELD_NAMES = {
+    "effic_at_30_perc_load": "effic_at_30_percent_load",
+    "avg_return_temp_at_30_perc_load": "avg_rtrn_temp_at_30_percent_load",
+    "avg_boiler_temp_at_70_55": "avg_temp_at_70C_55C",
+    "avg_boiler_temp_at_55_45": "avg_temp_at_55C_45C",
+    # -- The same 35/28 regime: PHX's '32C' is only its name. It is written to WUFI's
+    # -- 'AverageBoilerTemperatureDesign35_28' and METr's 't3528B'.
+    "avg_boiler_temp_at_35_28": "avg_temp_at_32C_28C",
+    "avg_frac_heat_released": "avg_frac_heat_output",
+    "on_off_temp_diff": "temp_diff_on_off",
+}
+
+# -- Heater fields with no PHX field: 'user_data', and two of a district heat connection.
+_HEATER_FIELDS_NOT_CARRIED = {"user_data", "energy_carrier", "util_fact_heat_transfer"}
+
 
 def _heater_value(_ph_hvac_heater: hot_water_devices.PhHvacHotWaterHeater, _attr_name: str) -> Any:
     """Return a heater's attribute value, with a boiler's fuel as a PhxFuelType."""
     value = getattr(_ph_hvac_heater, _attr_name)
     fuels = _BOILER_FUELS.get(_ph_hvac_heater.__class__.__name__)
-    if _attr_name != "fuel" or fuels is None:
+    if _attr_name != "fuel" or fuels is None or value is None:
         return value
     try:
         return fuel_type_from_input(value, fuels)
@@ -203,22 +222,26 @@ def build_phx_hw_heater(
     phx_hw_heater = heater_class()
     phx_hw_heater.display_name = _ph_hvac_heater.display_name
 
-    # -- Pull out all the detailed data which varies depending on the 'type'
-    for attr_name in vars(phx_hw_heater):
-        try:
-            if attr_name.startswith("_"):
-                attr_name = attr_name[1:]
-            setattr(phx_hw_heater, attr_name, getattr(_ph_hvac_heater, attr_name))
-        except AttributeError:
-            pass
-
-    for attr_name in vars(phx_hw_heater.params):
-        try:
-            if attr_name.startswith("_"):
-                attr_name = attr_name[1:]
-            setattr(phx_hw_heater.params, attr_name, _heater_value(_ph_hvac_heater, attr_name))
-        except AttributeError:
-            pass
+    # -- Copy every value the source has, which vary with the 'type'
+    for source_name in vars(_ph_hvac_heater):
+        source_name = source_name.lstrip("_")
+        if source_name in _HEATER_FIELDS_NOT_CARRIED:
+            continue
+        target_name = _HEATER_FIELD_NAMES.get(source_name, source_name)
+        targets = [obj for obj in (phx_hw_heater, phx_hw_heater.params) if hasattr(obj, target_name)]
+        if not targets:
+            logger.warning(
+                "Hot water heater '%s' (%s): PHX has no field for '%s', so its value is not exported.",
+                _ph_hvac_heater.display_name,
+                _ph_hvac_heater.identifier,
+                source_name,
+            )
+            continue
+        value = _heater_value(_ph_hvac_heater, source_name)
+        if value is None:
+            continue  # -- Left blank: keep PHX's default
+        for target in targets:
+            setattr(target, target_name, value)
 
     phx_hw_heater.usage_profile.dhw_heating = True
     phx_hw_heater.usage_profile.dhw_heating_percent = _ph_hvac_heater.percent_coverage
