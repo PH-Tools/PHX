@@ -90,6 +90,10 @@ class PhxDuctElement:
         display_name (str): Human-readable label.
         duct_type (PhxVentDuctType): Supply or exhaust classification. Default: SUPPLY.
         vent_unit_id (int): ID of the ventilation unit this duct serves.
+        quantity (int): Number of equal ducts this element stands for. Lengths and sizes are
+            those of one. Default: 1.
+        other_vent_unit_ids (list[int]): IDs of any further ventilation units the same duct
+            serves, as a WUFI-Passive duct may. Default: none.
     """
 
     _count: ClassVar[int] = 0
@@ -100,14 +104,11 @@ class PhxDuctElement:
     duct_type: PhxVentDuctType = field(init=False, default=PhxVentDuctType.SUPPLY)
     vent_unit_id: int
     _segments: dict = field(default_factory=dict)
+    quantity: int = 1
+    other_vent_unit_ids: list[int] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.DUCTS, self.__class__)
-
-    @property
-    def quantity(self) -> int:
-        """Always 1 for a single duct element."""
-        return 1
 
     @property
     def segments(self) -> list[PhxDuctSegment]:
@@ -195,7 +196,7 @@ class PhxDuctElement:
     @property
     def assigned_vent_unit_ids(self) -> list[int]:
         """List of ventilation unit IDs this duct element is assigned to."""
-        return [self.vent_unit_id]
+        return [self.vent_unit_id, *self.other_vent_unit_ids]
 
     def add_segment(self, _s: PhxDuctSegment) -> None:
         """Add a duct segment to this element.

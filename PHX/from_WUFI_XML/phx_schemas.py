@@ -582,11 +582,10 @@ def _PhxVariant(_xml_variant_data: wufi_xml.WufiVariant, _phx_project_host: PhxP
         # ---------------------------------------------------------------------
         # -- Ventilation Distribution (Ducting)
         for wufi_duct_data in xml_system_data.PHDistribution.DistributionVentilation or []:
-            # -- PHX has a 1:1 duct-to-ventilator relationship, so we'll just
-            # -- duplicate the duct for each one its assigned to in WUFI-XML
-            for i in wufi_duct_data.AssignedVentUnits or []:
-                new_duct = as_phx_obj(wufi_duct_data, "PhxDuctElement", ventilator=i)
-                new_mechanical_collection.add_vent_ducting(new_duct)
+            # -- One duct, whatever its quantity and however many units it serves. A duct
+            # -- assigned to no unit is left out.
+            if wufi_duct_data.AssignedVentUnits:
+                new_mechanical_collection.add_vent_ducting(as_phx_obj(wufi_duct_data, "PhxDuctElement"))
 
         # ---------------------------------------------------------------------
         # -- Supportive Devices (Pumps, Fans, etc...)
@@ -644,11 +643,14 @@ def _PhxDuctSegment(
     return new_segment
 
 
-def _PhxDuctElement(_data: wufi_xml.WufiDuct, ventilator: wufi_xml.WufiAssignedVentUnit) -> PhxDuctElement:
+def _PhxDuctElement(_data: wufi_xml.WufiDuct) -> PhxDuctElement:
+    vent_unit_id, *other_vent_unit_ids = [unit.IdentNrVentUnit for unit in _data.AssignedVentUnits or []]
     new_phx_duct = PhxDuctElement(
         identifier=str(_data.IdentNr),
         display_name=_data.Name or "",
-        vent_unit_id=ventilator.IdentNrVentUnit,
+        vent_unit_id=vent_unit_id,
+        quantity=1 if _data.Quantity is None else _data.Quantity,
+        other_vent_unit_ids=other_vent_unit_ids,
     )
     new_phx_duct.duct_type = PhxVentDuctType(_data.DuctType)
 

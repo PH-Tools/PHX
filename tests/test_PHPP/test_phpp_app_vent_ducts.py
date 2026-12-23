@@ -71,6 +71,19 @@ def test_duct_assignments_follow_ventilator_write_order(reset_class_counters):
     assert [row.phpp_vent_unit_number for row in rows] == [2, 1, 3]
 
 
+def test_a_duct_for_several_ventilators_is_one_row(reset_class_counters):
+    connection = _connection()
+    duct = _duct("shared", 12)
+    duct.other_vent_unit_ids = [99, 11]
+
+    connection.write_project_vent_ducting(_project(_collection((11, 12), (duct,))))
+
+    (row,) = connection.addnl_vent.write_vent_ducts.call_args.args[0]
+    assert row.phpp_vent_unit_numbers == (2, 1)
+    connection.xl.output.assert_called_once()
+    assert "references unknown ventilator ID 99" in connection.xl.output.call_args.args[0]
+
+
 def test_unknown_and_eleventh_ventilator_assignments_warn_and_skip(reset_class_counters):
     connection = _connection(first_entry_row=None, last_entry_row=None)
     project = _project(_collection(range(1, 12), (_duct("unknown", 99), _duct("eleventh", 11))))

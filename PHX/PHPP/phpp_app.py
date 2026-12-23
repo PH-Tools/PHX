@@ -879,37 +879,39 @@ class PHPPConnection:
         phpp_vent_duct_rows: list[vent_ducts.VentDuctRow] = []
         for mech_collection in self._iter_project_mech_collections(phx_project):
             for phx_duct in mech_collection.vent_ducting:
-                key = (id(mech_collection), phx_duct.vent_unit_id)
-                if key in unwritten_keys:
-                    self.xl.output(
-                        f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' belongs to ventilator ID "
-                        f"{phx_duct.vent_unit_id}, which serves no Space and is not written; skipping this duct.\n"
-                    )
-                    continue
-                if key not in unit_number_by_collection_and_id:
-                    self.xl.output(
-                        f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' references unknown "
-                        f"ventilator ID {phx_duct.vent_unit_id}; skipping this duct.\n"
-                    )
-                    continue
+                unit_numbers: list[int] = []
+                for vent_unit_id in phx_duct.assigned_vent_unit_ids:
+                    key = (id(mech_collection), vent_unit_id)
+                    if key in unwritten_keys:
+                        self.xl.output(
+                            f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' belongs to ventilator ID "
+                            f"{vent_unit_id}, which serves no Space and is not written; skipping this duct.\n"
+                        )
+                        continue
+                    if key not in unit_number_by_collection_and_id:
+                        self.xl.output(
+                            f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' references unknown "
+                            f"ventilator ID {vent_unit_id}; skipping this duct.\n"
+                        )
+                        continue
 
-                unit_number = unit_number_by_collection_and_id[key]
-                if unit_number is None:
-                    continue
-                if unit_number > 10:
-                    self.xl.output(
-                        f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' is assigned to PHPP "
-                        f"ventilator {unit_number}, beyond the 10-unit duct limit; skipping this duct.\n"
-                    )
-                    continue
+                    unit_number = unit_number_by_collection_and_id[key]
+                    if unit_number is None:
+                        continue
+                    if unit_number > 10:
+                        self.xl.output(
+                            f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' is assigned to PHPP "
+                            f"ventilator {unit_number}, beyond the 10-unit duct limit; skipping this duct.\n"
+                        )
+                        continue
+                    unit_numbers.append(unit_number)
 
-                phpp_vent_duct_rows.append(
-                    vent_ducts.VentDuctRow(
-                        shape=self.shape.ADDNL_VENT,
-                        phx_duct=phx_duct,
-                        phpp_vent_unit_number=unit_number,
+                if unit_numbers:
+                    phpp_vent_duct_rows.append(
+                        vent_ducts.VentDuctRow(
+                            self.shape.ADDNL_VENT, phx_duct, unit_numbers[0], tuple(unit_numbers[1:])
+                        )
                     )
-                )
 
         if not phpp_vent_duct_rows:
             return None

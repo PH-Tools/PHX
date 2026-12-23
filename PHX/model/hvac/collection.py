@@ -594,12 +594,13 @@ class PhxMechanicalSystemCollection:
         device_counts = self.ventilation_device_id_counts()
         issues: list[str] = []
         for duct in self.vent_ducting:
-            match_count = device_counts.get(duct.vent_unit_id, 0)
             label = f"Ventilation duct '{duct.display_name}'"
-            if match_count == 0:
-                issues.append(f"{label} references missing ventilation device ID {duct.vent_unit_id}.")
-            elif match_count > 1:
-                issues.append(f"{label} ID {duct.vent_unit_id} matches {match_count} ventilation devices.")
+            for vent_unit_id in duct.assigned_vent_unit_ids:
+                match_count = device_counts.get(vent_unit_id, 0)
+                if match_count == 0:
+                    issues.append(f"{label} references missing ventilation device ID {vent_unit_id}.")
+                elif match_count > 1:
+                    issues.append(f"{label} ID {vent_unit_id} matches {match_count} ventilation devices.")
         return issues
 
     @property
@@ -874,9 +875,8 @@ class PhxMechanicalSystemCollection:
     def add_vent_ducting(self, _d: hvac.PhxDuctElement) -> None:
         """Add a ventilation duct element to the system.
 
-        A duct belongs to one ventilation unit, so it is keyed by the unit and its identifier:
-        two units may each own a copy of one source duct (a duct reused on two systems, or a
-        WUFI duct assigned to two units). Raises ValueError if a different duct already uses
+        A duct is keyed by its (first) ventilation unit and its identifier: two units may each
+        own a copy of one source duct (a duct reused on two systems). Raises ValueError if a different duct already uses
         the identifier on the same unit, rather than silently replacing it.
         """
         key = (_d.vent_unit_id, _d.identifier)
