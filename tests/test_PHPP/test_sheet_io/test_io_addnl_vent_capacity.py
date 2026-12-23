@@ -113,7 +113,7 @@ def test_only_a_single_unit_is_linked_to_the_variants_worksheet(
     assert fake_xl.written_state().get("Addl vent", {}) == expected_links
     warnings = [message for message in outputs if "PHPPVariantsWarning" in message]
     assert len(warnings) == expected_warnings
-    assert all("3 ventilation units are not linked to worksheet 'Variants'" in warning for warning in warnings)
+    assert all("PHX did not link the 3 ventilation units to worksheet 'Variants'" in warning for warning in warnings)
 
 
 def test_ventilation_ducts_use_shared_capacity_guard():
