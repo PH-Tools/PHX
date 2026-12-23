@@ -2,10 +2,10 @@
 
 """Controller for managing the PHPP Connection."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
-from PHX.model import building, certification, components, geometry, ground, hvac, project
+from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
@@ -32,6 +32,7 @@ from PHX.PHPP.phpp_model import (
     version,
     windows_rows,
 )
+from PHX.PHPP.sheet_io import io_components
 from PHX.xl import xl_app
 from PHX.xl.xl_typing import xl_Sheet_Protocol
 
@@ -70,6 +71,19 @@ def get_ap_element_from_dict(
         f"Error: The window '{_window_name}' read back from the PHPP 'Windows' worksheet "
         f"was not found in the PHX-Model? Valid PHX window names include: {sorted(_dict.keys())[:25]}"
     )
+
+
+def _frame_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
+    """Return the name and values that make two window types the same entry in the PHPP frame list."""
+    return (
+        _window_type.frame_type_display_name,
+        *((frame.width, frame.u_value, frame.psi_glazing, frame.psi_install) for frame in _window_type.frames),
+    )
+
+
+def _glazing_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
+    """Return the name and values that make two window types the same entry in the PHPP glazing list."""
+    return _window_type.glazing_type_display_name, _window_type.glass_g_value, _window_type.u_value_glass
 
 
 def _worksheet_order(_display_name: str) -> str:
@@ -748,13 +762,28 @@ class PHPPConnection:
         """Return the windows that get a row on the PHPP 'Windows' worksheet."""
         return _windows[: self.windows.row_capacity] if _windows else []
 
-    @staticmethod
-    def _names_left_out(_names: list[str], _row_capacity: int) -> set[str]:
-        """Return the names that get no row on the PHPP 'Components' worksheet.
+    def _component_ids_by_window_type(
+        self,
+        phx_project: project.PhxProject,
+        _block: io_components.Frames | io_components.Glazings,
+        _entry: Callable[[constructions.PhxConstructionWindow], tuple],
+    ) -> dict[str, str | None]:
+        """Return the PHPP ID of the frame, or of the glazing, of each window type, by window type identifier.
 
-        Do not look these up on the worksheet: one of PHPP's own entries can have the same name.
+        'write_project_window_components' writes one row for each window type, in this order. Two types can
+        share a name and have different values, so an ID comes from the row and not from the name. A type past
+        the last row uses the row of a type with the same name and values. Its ID is None if there is none.
         """
-        return set(_names[_row_capacity:]) - set(_names[:_row_capacity])
+        window_types = phx_project.window_types.values()
+        entries = [_entry(window_type) for window_type in window_types]
+        phpp_ids = self.components.get_phpp_ids_in_row_order(_block, [name for name, *_ in entries])
+        id_by_entry: dict[tuple, str] = {}
+        for entry, phpp_id in zip(entries, phpp_ids):  # -- shorter than 'entries' if some did not fit
+            id_by_entry.setdefault(entry, phpp_id)
+        return {
+            window_type.identifier: phpp_ids[i] if i < len(phpp_ids) else id_by_entry.get(entry)
+            for i, (window_type, entry) in enumerate(zip(window_types, entries, strict=True))
+        }
 
     def write_project_window_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
@@ -777,18 +806,11 @@ class PHPPConnection:
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
 
-        frames_left_out: set[str] = set()
-        glazings_left_out: set[str] = set()
+        frame_ids: dict[str, str | None] = {}
+        glazing_ids: dict[str, str | None] = {}
         if windows:
-            window_types = phx_project.window_types.values()
-            frames_left_out = self._names_left_out(
-                [window_type.frame_type_display_name for window_type in window_types],
-                self.components.frames.row_capacity,
-            )
-            glazings_left_out = self._names_left_out(
-                [window_type.glazing_type_display_name for window_type in window_types],
-                self.components.glazings.row_capacity,
-            )
+            frame_ids = self._component_ids_by_window_type(phx_project, self.components.frames, _frame_entry)
+            glazing_ids = self._component_ids_by_window_type(phx_project, self.components.glazings, _glazing_entry)
         phpp_windows: list[windows_rows.WindowRow] = []
         for window in windows:
             # -- None if the Variants worksheet had no room for the type
@@ -796,18 +818,7 @@ class PHPPConnection:
             phpp_host_surface_id_name = self.areas.surfaces.get_surface_phpp_id_by_name(
                 window.host_surface.display_name, _use_cache=True
             )
-            frame_name = window.aperture.window_type.frame_type_display_name
-            phpp_id_frame = (
-                None
-                if frame_name in frames_left_out
-                else self.components.frames.get_frame_phpp_id_by_name(frame_name, _use_cache=True)
-            )
-            glazing_name = window.aperture.window_type.glazing_type_display_name
-            phpp_id_glazing = (
-                None
-                if glazing_name in glazings_left_out
-                else self.components.glazings.get_glazing_phpp_id_by_name(glazing_name, _use_cache=True)
-            )
+            window_type_identifier = window.aperture.window_type.identifier
 
             # TODO: Convert PhxPolygon to PhxPolygonRectangular
             phpp_windows.append(
@@ -816,8 +827,8 @@ class PHPPConnection:
                     phx_polygon=window.polygon,
                     phx_aperture_element=window.element,
                     phpp_host_surface_id_name=phpp_host_surface_id_name,
-                    phpp_id_frame=phpp_id_frame,
-                    phpp_id_glazing=phpp_id_glazing,
+                    phpp_id_frame=frame_ids.get(window_type_identifier),
+                    phpp_id_glazing=glazing_ids.get(window_type_identifier),
                     phpp_id_variant_type=variant_type.phpp_id if variant_type else None,
                 )
             )

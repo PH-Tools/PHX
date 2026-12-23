@@ -303,6 +303,12 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    which is a quieter failure than `None-` because the ID *looks* valid.
    `section_first_entry_row .. section_last_entry_row` is the right span.
 
+   Even in that span a name can match the wrong row: two window types can share a
+   frame or glazing name with different values, and both get a row. So `Windows`
+   takes the ID from the row its own window type was written to
+   (`PHPPConnection._component_ids_by_window_type`), not from the name. PHPP itself
+   finds the entry by the prefix alone.
+
 3. **A list writer measures its block before writing.** Users extend an entry
    block by inserting rows (PHPP's Tools workbook), so capacity is
    `last_entry_row - first_entry_row + 1` on the workbook actually open, never a
@@ -319,7 +325,8 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    not fit is left out too. `Windows` and `Shading` take their rows from one
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
    A `Components` block ends above PHPP's own entries (see below). A window whose
-   frame or glazing did not fit there is written without it, with a warning.
+   frame or glazing did not fit there uses the row of a type with the same name and
+   values, or is written without it, with a warning.
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than

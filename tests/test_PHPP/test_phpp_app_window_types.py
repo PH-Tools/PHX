@@ -1,20 +1,37 @@
 # -*- Python Version: 3.10 -*-
 
-"""Tests that PHPPConnection links each window to its type on the 'Variants' worksheet."""
+"""Tests that PHPPConnection links each window to its type on the 'Variants' and 'Components' worksheets."""
 
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from PHX.model.components import PhxApertureElement
 from PHX.model.constructions import PhxConstructionWindow
+from PHX.model.geometry import PhxVertix
 from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.sheet_io.io_components import Components
 from PHX.PHPP.sheet_io.io_variants import VariantWindowTypeName
+from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_phpp_app_window_shading import _aperture_element, _project_with
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 
-def _connection(_surface_rows: int = 100, _window_rows: int = 152) -> PHPPConnection:
+def _components(_frame_rows: int, _glazing_rows: int) -> Components:
+    """An empty 'Components' worksheet with room for this many frames and glazings above PHPP's own entries."""
+    shape = load_shape("EN_10_6.json").COMPONENTS
+    seed = {"IO8": shape.frames.locator_string_header}
+    seed |= {f"IO{12 + i}": f"{i:02d}ud" for i in range(1, _frame_rows + shape.frames.supplied_rows + 1)}
+    seed |= {f"IH{12 + i}": f"{i:02d}ud" for i in range(1, _glazing_rows + shape.glazings.supplied_rows + 1)}
+    book = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
+    return Components(XLConnection(xl_framework=book, output=Mock()), shape)
+
+
+def _connection(
+    _surface_rows: int = 100, _window_rows: int = 152, _frame_rows: int = 50, _glazing_rows: int = 90
+) -> PHPPConnection:
     connection = object.__new__(PHPPConnection)
     connection.shape = load_shape("EN_10_6.json")
     connection.variants = SimpleNamespace(
@@ -23,10 +40,7 @@ def _connection(_surface_rows: int = 100, _window_rows: int = 152) -> PHPPConnec
     connection.areas = SimpleNamespace(
         surfaces=SimpleNamespace(row_capacity=_surface_rows, get_surface_phpp_id_by_name=Mock(return_value="1-Wall"))
     )
-    connection.components = SimpleNamespace(
-        frames=SimpleNamespace(get_frame_phpp_id_by_name=Mock(return_value="01ud-F"), row_capacity=50),
-        glazings=SimpleNamespace(get_glazing_phpp_id_by_name=Mock(return_value="01ud-G"), row_capacity=90),
-    )
+    connection.components = _components(_frame_rows, _glazing_rows)
     connection.windows = SimpleNamespace(write_windows=Mock(), row_capacity=_window_rows)
     connection.xl = SimpleNamespace(output=Mock())
     return connection
@@ -88,26 +102,91 @@ def test_only_the_types_of_windows_that_get_a_row_take_a_slot_on_the_variants_wo
     assert list(connection.variants.write_window_types.call_args.args[0]) == ["Kept"]
 
 
-@pytest.mark.parametrize(
-    "block, expected",
-    [("frames", [("01ud-F", "01ud-G"), (None, "01ud-G")]), ("glazings", [("01ud-F", "01ud-G"), ("01ud-F", None)])],
-)
-def test_a_window_whose_type_did_not_fit_is_written_without_it(block: str, expected: list) -> None:
-    # -- The lookups always find an ID here, as they would if one of PHPP's own entries had the same name.
-    fits, too_many = _aperture_element(_polygon_name="W1"), _aperture_element(_polygon_name="W2")
-    phx_project = _project_with(fits, too_many)
-    for element, name in ((fits, "First"), (too_many, "Second")):
-        window_type = PhxConstructionWindow(_glazing_type_display_name=name, _frame_type_display_name=name)
-        element.host.window_type = window_type
-        phx_project.window_types[name] = window_type
+def _window_with_type(
+    _window_name: str, _type_name: str, *, u_frame: float = 1.0, u_glass: float = 1.0
+) -> PhxApertureElement:
+    """A window with a type of its own. '_type_name' is the name of its frame and of its glazing."""
+    element = _aperture_element(_polygon_name=_window_name)
+    for corner, x, y in (("upper_left", 0, 1), ("lower_left", 0, 0), ("lower_right", 1, 0), ("upper_right", 1, 1)):
+        setattr(element.polygon, f"vertix_{corner}", PhxVertix(x, y, 0))
+    window_type = PhxConstructionWindow(
+        _glazing_type_display_name=_type_name, _frame_type_display_name=_type_name, u_value_glass=u_glass
+    )
+    window_type.set_all_frames_u_value(u_frame)
+    element.host.window_type = window_type
+    return element
+
+
+def _written_component_ids(_connection: PHPPConnection, *_windows: PhxApertureElement) -> list[tuple]:
+    """Export the windows and their types. Return the frame and glazing ID of each window."""
+    phx_project = _project_with(*_windows)
+    _connection.write_project_window_components(phx_project)
+    _connection.write_project_window_surfaces(phx_project)
+    rows = _connection.windows.write_windows.call_args.args[0]
+    assert [row.phx_polygon.display_name for row in rows] == [window.polygon.display_name for window in _windows]
+    return [(row.phpp_id_frame, row.phpp_id_glazing) for row in rows]
+
+
+@pytest.mark.parametrize("second_type", [{"u_frame": 9.9}, {"u_glass": 9.9}])
+def test_two_types_that_share_a_name_keep_their_own_values(second_type: dict[str, float]) -> None:
     connection = _connection()
-    getattr(connection.components, block).row_capacity = 1
 
-    connection.write_project_window_surfaces(phx_project)
+    ids = _written_component_ids(
+        connection,
+        _window_with_type("W1", "Same"),
+        _window_with_type("W2", "Same", **second_type),
+    )
 
-    rows = connection.windows.write_windows.call_args.args[0]
-    assert [row.phx_polygon.display_name for row in rows] == ["W1", "W2"]
-    assert [(row.phpp_id_frame, row.phpp_id_glazing) for row in rows] == expected
+    assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same")]
+    connection.xl.output.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        ({"_frame_rows": 1}, [("01ud-First", "01ud-First"), (None, "02ud-Second")]),
+        ({"_glazing_rows": 1}, [("01ud-First", "01ud-First"), ("02ud-Second", None)]),
+    ],
+)
+def test_a_window_whose_type_did_not_fit_is_written_without_it(rows: dict[str, int], expected: list) -> None:
+    connection = _connection(**rows)
+
+    ids = _written_component_ids(connection, _window_with_type("W1", "First"), _window_with_type("W2", "Second"))
+
+    assert ids == expected
     (warning,) = connection.xl.output.call_args.args
     assert "PHPPWindowsCapacityWarning: 1 windows are written without a frame or glazing" in warning
     assert "'Components'" in warning
+
+
+def test_a_type_that_did_not_fit_uses_the_row_of_a_type_with_the_same_name_and_values() -> None:
+    connection = _connection(_frame_rows=2, _glazing_rows=2)
+
+    ids = _written_component_ids(
+        connection,
+        _window_with_type("W1", "Same"),
+        _window_with_type("W2", "Same", u_frame=9.9, u_glass=9.9),
+        _window_with_type("W3", "Same", u_frame=9.9, u_glass=9.9),
+    )
+
+    assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same"), ("02ud-Same", "02ud-Same")]
+    connection.xl.output.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "third_type, expected", [({"u_frame": 9.9}, (None, "01ud-Same")), ({"u_glass": 9.9}, ("01ud-Same", None))]
+)
+def test_a_type_that_did_not_fit_does_not_use_a_row_with_other_values(
+    third_type: dict[str, float], expected: tuple
+) -> None:
+    connection = _connection(_frame_rows=2, _glazing_rows=2)
+
+    ids = _written_component_ids(
+        connection,
+        _window_with_type("W1", "Same"),
+        _window_with_type("W2", "Other"),
+        _window_with_type("W3", "Same", **third_type),
+    )
+
+    assert ids[-1] == expected
+    assert "1 windows are written without a frame or glazing" in connection.xl.output.call_args.args[0]
