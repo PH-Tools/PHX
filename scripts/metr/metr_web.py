@@ -85,11 +85,12 @@ def headline_results(_record: dict[str, list[float]]) -> dict[str, dict[str, Any
 
 
 def would_be_committed(_path: pathlib.Path) -> bool:
-    """Return True unless git says the path is ignored or outside any checkout."""
+    """Return True unless git says the folder is ignored or outside any checkout."""
     folder = _path
     while not folder.is_dir():
         folder = folder.parent
-    command = ["git", "-C", str(folder), "check-ignore", "-q", str(_path)]
+    # -- The slash lets a folder-only rule such as '_private/' match before the folder exists.
+    command = ["git", "-C", str(folder), "check-ignore", "-q", f"{_path}/"]
     done = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
     return not (done.returncode == 0 or "not a git repository" in done.stderr)
 
@@ -201,9 +202,9 @@ def select_case(_page: Any, _number: int) -> None:
         )
 
 
-def calculate(_page: Any, _alerts: list[str]) -> dict[str, list[float]]:
+def calculate(_page: Any, _number: int, _alerts: list[str]) -> dict[str, list[float]]:
     """Calculate the selected case and return the results record METr writes for it."""
-    record = "_c3r_.projectJSON.lVariant[_c3r_.projectJSON.idVar - 1].PHIUS.lCase[0]"
+    record = f"_c3r_.projectJSON.lVariant[{_number - 1}].PHIUS.lCase[0]"
     # -- A file saved by METr can carry old results. Without them, a record can only come from this run.
     _page.evaluate(f"() => {{ delete {record}.SR }}")
     _alerts.clear()
@@ -223,6 +224,9 @@ def calculate(_page: Any, _alerts: list[str]) -> dict[str, list[float]]:
             button.click()
             clicked, unchanged = True, 0
             _page.wait_for_timeout(2000)
+        selected = _page.evaluate("() => _c3r_.projectJSON.idVar")
+        if selected != _number:
+            raise MetrError(f"METr moved to case {selected} while calculating case {_number}. Leave its window alone.")
         text = status_text(_page)
         unchanged = unchanged + 1 if text == last else 0
         last = text
@@ -260,7 +264,7 @@ def run_file(_context: Any, _path: pathlib.Path, _folder: pathlib.Path, _calcula
             # -- A file saved by METr opens on the case that was selected then, not always case 1.
             if page.evaluate("() => _c3r_.projectJSON.idVar") != number:
                 select_case(page, number)
-            results = headline_results(calculate(page, alerts))
+            results = headline_results(calculate(page, number, alerts))
             save(page, _folder, f"case{number}")
             summary.append({"case": number, "name": name, "results": results})
             log(f"CASE {number} {name}:", ", ".join(f"{k} {v['si']} {v['si_unit']}" for k, v in results.items()))

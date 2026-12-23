@@ -41,6 +41,7 @@ def test_folder_git_would_track_is_refused(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / ".gitignore").write_text("_private/\n")
     assert metr_web.would_be_committed(tmp_path / "results" / "new")
+    assert not metr_web.would_be_committed(tmp_path / "_private")
     assert not metr_web.would_be_committed(tmp_path / "_private" / "results")
 
 
@@ -108,8 +109,8 @@ def test_model_error_is_not_retried(tmp_path, monkeypatch):
 class FakePage:
     """METr after 'Check data', where the shading button appears only on the third look."""
 
-    def __init__(self):
-        self.looks, self.clicks = 0, 0
+    def __init__(self, selected=1):
+        self.looks, self.clicks, self.selected = 0, 0, selected
 
     @property
     def first(self):
@@ -138,11 +139,18 @@ class FakePage:
         return "Status\nOK" if self.clicks else f"Status\n{metr_web.SHADING_MESSAGE}"
 
     def evaluate(self, _script):
+        if _script.endswith("idVar"):
+            return self.selected
         return {"r_HD": [1.0]} if self.clicks else None
 
 
 def test_shading_button_that_appears_late_is_clicked_once(monkeypatch):
     monkeypatch.setattr(metr_web, "CALC_TIMEOUT_S", 5)
     page = FakePage()
-    assert metr_web.calculate(page, []) == {"r_HD": [1.0]}
+    assert metr_web.calculate(page, 1, []) == {"r_HD": [1.0]}
     assert page.clicks == 1
+
+
+def test_results_are_refused_when_another_case_is_selected_while_calculating():
+    with pytest.raises(metr_web.MetrError, match="moved to case 2 while calculating case 1"):
+        metr_web.calculate(FakePage(selected=2), 1, [])
