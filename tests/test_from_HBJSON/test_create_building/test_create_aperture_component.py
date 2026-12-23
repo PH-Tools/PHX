@@ -3,6 +3,7 @@ from honeybee.room import Room
 from honeybee_energy.construction.window import WindowConstruction
 from honeybee_energy.material.glazing import EnergyWindowMaterialSimpleGlazSys
 from honeybee_energy_ph.construction.window import PhApertureInstallType, PhWindowFrame, PhWindowGlazing
+from honeybee_ph.properties.aperture import ShadingDimensions
 
 from PHX.from_HBJSON.create_building import create_component_from_hb_aperture
 from PHX.model import components, constructions
@@ -128,6 +129,19 @@ def test_aperture_component_shading_factors(authored, expected) -> None:
 
     (element,) = phx_ap.elements
     assert (element.winter_shading_factor, element.summer_shading_factor) == expected
+
+
+def test_aperture_component_keeps_shading_dimensions_without_factors() -> None:
+    hb_room, hb_aperture, window_type_dict = _build_hb_room_with_aperture()
+    dimensions = ShadingDimensions()
+    dimensions.o_reveal, dimensions.d_reveal = 0.13, 0.08
+    hb_aperture.properties.ph.shading_dimensions = dimensions
+
+    phx_ap = create_component_from_hb_aperture(components.PhxComponentOpaque(), hb_aperture, hb_room, window_type_dict)
+
+    (element,) = phx_ap.elements
+    assert (element.shading_dimensions.o_reveal, element.shading_dimensions.d_reveal) == (0.13, 0.08)
+    assert (element.winter_shading_factor, element.summer_shading_factor) == (None, None)
 
 
 def test_elements_with_and_without_a_shading_factor_are_not_equivalent() -> None:
