@@ -16,7 +16,8 @@ uv run scripts/metr/metr_web.py model.json            # load, calculate, save
 uv run scripts/metr/metr_web.py model.json --no-calc  # only check that the file loads
 ```
 
-Results go to `~/.phx-metr/results/<file name>/` (change it with `--out`):
+Each run saves in a new folder, `~/.phx-metr/results/<time>_<file name>/` (`--out` changes the parent folder).
+Nothing is overwritten or deleted, so clear old folders by hand:
 
 | File | Holds |
 |---|---|
