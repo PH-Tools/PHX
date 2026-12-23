@@ -20,21 +20,8 @@ from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 
 HBJSON_FILE = pathlib.Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Multi_Room_Complete.hbjson")
 
-# -- #354: these editions word the DHW recirculation header differently from their shape file.
-_KNOWN_FAILURES = {"EN_10_4IP.json": "#354", "EN_10_6IP.json": "#354"}
 
-
-@pytest.mark.parametrize(
-    "shape_filename",
-    [
-        (
-            pytest.param(name, marks=pytest.mark.xfail(reason=_KNOWN_FAILURES[name], strict=True))
-            if name in _KNOWN_FAILURES and template_path(name).exists()
-            else name
-        )
-        for name in SHAPE_FILENAMES
-    ],
-)
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
 def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
     path = template_path(shape_filename)
     if not path.exists():
