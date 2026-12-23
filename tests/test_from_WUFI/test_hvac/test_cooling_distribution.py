@@ -84,6 +84,7 @@ def test_wufi_system_without_cooling_keeps_everything_else():
     (system,) = read_wufi_xml(xml_text).variants[0].mech_collections
 
     assert system.cooling_devices == []
+    assert not any(getattr(d.params_cooling, mode).used for d in system.heat_pump_devices for mode in COPS)
     assert [d.display_name for d in system.heat_pump_devices if d.usage_profile.space_heating]
     assert system.ventilation_devices
     assert [d.display_name for d in system.devices] == [d.display_name for d in original.devices]
