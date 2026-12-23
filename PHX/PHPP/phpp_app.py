@@ -1190,7 +1190,8 @@ class PHPPConnection:
         )
         self.xl.output(
             f"\nPHPPVentilationTypeWarning: worksheet '{self.shape.VENTILATION.name}' has one ventilation type for "
-            f"the whole building, but the model has {found}. '{balanced}' is written. Please check it.\n"
+            f"the whole building, but the model has {found}. '{balanced}' is written. Please check it. If Variants "
+            f"are activated, the type selected on worksheet '{self.shape.VARIANTS.name}' is used instead.\n"
         )
         return balanced
 

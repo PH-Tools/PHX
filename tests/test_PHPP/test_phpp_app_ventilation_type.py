@@ -9,7 +9,7 @@ import pytest
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model.hvac import PhxDeviceVentilator
-from PHX.model.project import PhxProject
+from PHX.model.project import PhxProject, PhxVariant
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_ventilation import Ventilation
 from PHX.xl.xl_app import XLConnection
@@ -95,6 +95,20 @@ def test_units_of_different_types_write_balanced_with_a_warning() -> None:
 
     assert option == BALANCED
     assert f"{EXTRACT_AIR}: Second Unit" in warning
+
+
+@pytest.mark.parametrize(
+    "sys_types, option, n_warnings",
+    [((2, 3), BALANCED, 1), ((3, 2), BALANCED, 1), ((None, 2), EXTRACT_AIR, 0), ((2, None), EXTRACT_AIR, 0)],
+)
+def test_every_variant_counts(sys_types: tuple[int | None, ...], option: str, n_warnings: int) -> None:
+    """None is a Variant with no ventilator."""
+    variants = [_project(sys_type).variants[0] if sys_type else PhxVariant() for sys_type in sys_types]
+
+    written, warnings = _write("EN_10_6.json", PhxProject(variants=variants))
+
+    assert written == option
+    assert len(warnings) == n_warnings
 
 
 def test_a_type_phpp_does_not_have_writes_balanced_with_a_warning() -> None:
