@@ -412,6 +412,14 @@ class PHPPConnection:
             for id_num, exposures in areas_by_exposure.items()
         }
 
+    def check_project_constructions(self, phx_project: project.PhxProject) -> None:
+        """Refuse, before anything is written, a project with more Assemblies than the 'U-Values' worksheet holds.
+
+        Raises UValuesCapacityException. Assemblies are not cut off at the last block: every surface
+        that uses a missing Assembly would lose its U-value.
+        """
+        self.u_values.check_constructor_capacity(len(phx_project.assembly_types))
+
     def write_project_constructions(self, phx_project: project.PhxProject) -> None:
         """Write all of the opaque constructions to the PHPP 'U-Values' worksheet."""
 

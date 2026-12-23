@@ -319,6 +319,14 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    not fit is left out too. `Windows` and `Shading` take their rows from one
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
 
+4. **A project the workbook cannot hold at all is refused before the first write.**
+   `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
+   one Foundation (`GroundExportError`), and more Assemblies than `U-Values` has
+   blocks (`UValuesCapacityException`). Assemblies are refused rather than
+   truncated because every surface that uses a missing one would lose its U-value.
+   A check may only read; one that reads a formula cell must allow for it being an
+   error before the climate is set.
+
 ### Electricity: an authored category replaces the template
 
 A PHPP starts with PHI's template appliances switched on. `Electricity.write_equipment`
