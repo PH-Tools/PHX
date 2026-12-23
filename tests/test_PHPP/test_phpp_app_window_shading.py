@@ -141,6 +141,10 @@ def test_write_shading_skips_elements_without_polygons() -> None:
 # -- Final cells of the 'Shading' worksheet
 
 FEET, INCHES = 3.280839895, 39.37007874
+# -- Written out here, not read from the shape files, so that a wrong column in a shape file fails too.
+FIELDS = ("h_hori", "d_hori", "o_reveal", "d_reveal", "o_over", "d_over", "r_other_winter", "r_other_summer")
+PHPP_9_COLUMNS = dict(zip(FIELDS, ("Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"), strict=True))
+PHPP_10_COLUMNS = dict(zip(FIELDS, ("AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI"), strict=True))
 
 
 def _shaded_element(_name: str, _winter: float, _summer: float, **_dims: float) -> components.PhxApertureElement:
@@ -157,6 +161,7 @@ def _shaded_element(_name: str, _winter: float, _summer: float, **_dims: float) 
 def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename: str) -> None:
     """Every shading value has its own number, so a swapped column, row or unit changes a cell."""
     shape = load_shape(shape_filename)
+    columns = PHPP_9_COLUMNS if shape_filename.startswith("EN_9") else PHPP_10_COLUMNS
     windows, shading = shape.WINDOWS, shape.SHADING
     fake_xl = FakeXLFramework(
         sheet_names=[windows.name, shading.name],
@@ -168,6 +173,8 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
             shading.name: {
                 f"{shading.shading_rows.locator_col_entry}30": shading.shading_rows.locator_string_entry,
                 f"{shading.shading_rows_end.locator_col_entry}40": shading.shading_rows_end.locator_string_entry,
+                # -- An earlier export, whose values must not show through where a window has none.
+                **{f"{column}{row}": 9.9 for column in columns.values() for row in (32, 33, 34)},
             },
         },
     )
@@ -199,13 +206,13 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
     horizon, edge = (FEET, INCHES) if is_ip else (1.0, 1.0)
     expected = {
         12: ("W-1", 4.5 * horizon, 21.0 * horizon, 0.11 * edge, 0.07 * edge, 0.95 * edge, 0.31 * edge, 0.61, 0.42),
+        # -- What PHX writes today; a blank factor would mean 1.0 in summer (issue #359).
         13: ("W-2", None, None, None, None, None, None, 0.75, 0.75),
         14: ("W-3", None, None, 0.16 * edge, 0.09 * edge, None, None, 0.83, 0.56),
     }
-    fields = ("h_hori", "d_hori", "o_reveal", "d_reveal", "o_over", "d_over", "r_other_winter", "r_other_summer")
     sheets = fake_xl.books.active.sheets
     for window_row, (name, *values) in expected.items():
         assert sheets[windows.name].range(f"{windows.window_rows.inputs.description.column}{window_row}").value == name
-        for field_name, value in zip(fields, values, strict=True):
-            cell = f"{getattr(shading.shading_rows.inputs, field_name).column}{window_row + 20}"
-            assert sheets[shading.name].range(cell).value == pytest.approx(value, rel=1e-6), field_name
+        for (field_name, column), value in zip(columns.items(), values, strict=True):
+            cell = sheets[shading.name].range(f"{column}{window_row + 20}").value
+            assert cell == (None if value is None else pytest.approx(value, rel=1e-6)), field_name

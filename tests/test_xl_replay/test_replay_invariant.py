@@ -73,7 +73,7 @@ def test_foundation_export_replay_matches_golden_cell_state(reset_class_counters
 
 
 @pytest.mark.skipif(not APERTURE_FIXTURE_FILE.exists(), reason="private fixture absent (see _private/MANIFEST.md)")
-def test_aperture_export_replay_matches_golden_cell_state(reset_class_counters) -> None:
+def test_aperture_export_replay_matches_golden_cell_state() -> None:
     # -- The two fixtures above have no apertures. This model has five, plus thermal bridges:
     # -- each window has its own seasonal shading factors, shading dimensions and per-edge
     # -- psi-installs, so a value in the wrong row or column changes the cell state.
