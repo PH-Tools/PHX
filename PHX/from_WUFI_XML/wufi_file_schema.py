@@ -730,6 +730,7 @@ class WufiFoundationInterface(WufiBaseModel):
     U_ValueCeilingToUnheatedCellar: wufi_unit.Watts_per_M2K | None = None
     U_ValueWallAboveGround: wufi_unit.Watts_per_M2K | None = None
     BasementVolume: wufi_unit.M3 | None = None
+    BasementVentilationACH: wufi_unit.ACH | None = None
 
     # -- Slab on Grade
     PositionPerimeterInsulation: int | None = None

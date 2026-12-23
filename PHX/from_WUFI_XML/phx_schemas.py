@@ -1123,6 +1123,8 @@ def _PhxUnHeatedBasement(_data: wufi_xml.WufiFoundationInterface) -> PhxUnHeated
     phx_obj.basement_wall_uValue_above_grade = _data.U_ValueWallAboveGround
     phx_obj.floor_slab_exposed_perimeter_m = _data.FloorSlabPerimeter
     phx_obj.basement_volume_m3 = _data.BasementVolume
+    if _data.BasementVentilationACH is not None:
+        phx_obj.basement_ventilation_ach = _data.BasementVentilationACH
     return phx_obj
 
 
