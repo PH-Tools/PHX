@@ -235,8 +235,8 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
     horizon, edge = (FEET, INCHES) if is_ip else (1.0, 1.0)
     expected = {
         12: ("W-1", 4.5 * horizon, 21.0 * horizon, 0.11 * edge, 0.07 * edge, 0.95 * edge, 0.31 * edge, 0.61, 0.42),
-        # -- What PHX writes today; a blank factor would mean 1.0 in summer (issue #359).
-        13: ("W-2", None, None, None, None, None, None, 0.75, 0.75),
+        # -- An empty factor is PHPP's own 'not set': 0.75 in winter and 1.0 in summer.
+        13: ("W-2", None, None, None, None, None, None, None, None),
         14: ("W-3", None, None, 0.16 * edge, 0.09 * edge, None, None, 0.83, 0.56),
     }
     sheets = fake_xl.books.active.sheets

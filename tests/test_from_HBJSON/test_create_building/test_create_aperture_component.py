@@ -1,3 +1,4 @@
+import pytest
 from honeybee.room import Room
 from honeybee_energy.construction.window import WindowConstruction
 from honeybee_energy.material.glazing import EnergyWindowMaterialSimpleGlazSys
@@ -105,3 +106,40 @@ def test_two_apertures_one_construction_different_conditions(reset_class_counter
     assert phx_ap_1.unique_key != phx_ap_2.unique_key
     assert phx_ap_1.elements[0].resolved_psi_install.values == (0.04, 0.04, 0.04, 0.04)
     assert phx_ap_2.elements[0].resolved_psi_install.values == (0.04, 0.04, 0.04, 0.0)
+
+
+@pytest.mark.parametrize(
+    "authored, expected",
+    [
+        ((0.75, 0.75), (None, None)),  # -- honeybee-ph's default for both seasons: nobody set them
+        ((None, None), (None, None)),  # -- the Grasshopper shading-dimensions solver
+        ((0.75, 0.6), (0.75, 0.6)),
+        ((0.6, 0.75), (0.6, 0.75)),
+        ((0.0, 1.0), (0.0, 1.0)),
+    ],
+)
+def test_aperture_component_shading_factors(authored, expected) -> None:
+    hb_room, hb_aperture, window_type_dict = _build_hb_room_with_aperture()
+    hb_ph = hb_aperture.properties.ph
+    assert (hb_ph.winter_shading_factor, hb_ph.summer_shading_factor) == (0.75, 0.75)
+    hb_ph.winter_shading_factor, hb_ph.summer_shading_factor = authored
+
+    phx_ap = create_component_from_hb_aperture(components.PhxComponentOpaque(), hb_aperture, hb_room, window_type_dict)
+
+    (element,) = phx_ap.elements
+    assert (element.winter_shading_factor, element.summer_shading_factor) == expected
+
+
+def test_elements_with_and_without_a_shading_factor_are_not_equivalent() -> None:
+    hb_room, hb_aperture, window_type_dict = _build_hb_room_with_aperture()
+    host = components.PhxComponentOpaque()
+    (first,), (second,) = (
+        create_component_from_hb_aperture(host, hb_aperture, hb_room, window_type_dict).elements for _ in range(2)
+    )
+    second.polygon = first.polygon
+    assert first.is_equivalent(second)
+
+    second.summer_shading_factor = 0.75
+
+    assert not first.is_equivalent(second)
+    assert not second.is_equivalent(first)
