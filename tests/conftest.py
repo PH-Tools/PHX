@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from PHX.model import (
@@ -26,6 +24,7 @@ from PHX.model.hvac import (
 )
 from PHX.model.schedules import occupancy as sched_occupancy
 from PHX.model.schedules import ventilation as sched_ventilation
+from tests.reference_exports import WUFI_XML_CASES
 
 
 @pytest.fixture
@@ -149,43 +148,7 @@ def reset_class_counters():
         _reset_phx_class_counters()
 
 
-@pytest.fixture(
-    params=[
-        (
-            Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Default_Model_Single_Zone.hbjson"),
-            Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "Default_Model_Single_Zone.xml"),
-        ),
-        (
-            Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Multi_Room_Complete.hbjson"),
-            Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "Multi_Room_Complete.xml"),
-        ),
-        (
-            Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Non_Residential_Office.hbjson"),
-            Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "Non_Residential_Office.xml"),
-        ),
-    ]
-)
+@pytest.fixture(params=WUFI_XML_CASES, ids=lambda _case: _case[0].stem)
 def to_xml_reference_cases(request):
     """Return conversion reference paths without resetting process-global counters."""
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        (
-            Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Default_Model_Single_Zone.hbjson"),
-            Path("tests", "reference_files", "from_hb_json_tests", "metr_json", "Default_Model_Single_Zone.json"),
-        ),
-        (
-            Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Multi_Room_Complete.hbjson"),
-            Path("tests", "reference_files", "from_hb_json_tests", "metr_json", "Multi_Room_Complete.json"),
-        ),
-        (
-            Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Non_Residential_Office.hbjson"),
-            Path("tests", "reference_files", "from_grasshopper_tests", "metr_json", "Non_Residential_Office.json"),
-        ),
-    ]
-)
-def to_metr_json_reference_cases(request):
-    """Return METr reference paths without resetting process-global counters."""
     return request.param

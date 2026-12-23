@@ -33,7 +33,7 @@ Follow the established family patterns in `docs/dev/exporter-patterns.md`. A new
 - New reference-bearing model families must allocate through a named
   `IdentityNamespaces` contract and be covered by the affected export validator.
 - **PHPP write path:** any change to *how* cells are written must reproduce the `tests/test_xl_replay/` golden cell-state. Re-record (via `scripts/perf/record_replay_fixture.py`) only when the intended output legitimately changes — never to "make the test pass".
-- Add end-to-end reference cases (`to_xml_reference_cases`) for new conversion behavior.
+- Add end-to-end reference cases (`tests/reference_exports.py`) for new conversion behavior.
 
 ## 6. Docstrings & docs
 

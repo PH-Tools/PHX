@@ -563,14 +563,10 @@ def test_space_addition(reset_class_counters):
 
 **End-to-end reference case:**
 ```python
-def test_xml_output(to_xml_reference_cases):
-    hbjson_file, xml_file = to_xml_reference_cases
-    hb_json_dict = read_HBJSON_file.read_hb_json_from_file(hbjson_file)
-    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
-    phx_project = create_project.convert_hb_model_to_PhxProject(hb_model)
-    xml_txt = xml_builder.generate_WUFI_XML_from_object(phx_project)
-    expected = read_WUFI_XML_file.get_WUFI_xml_file_as_str(xml_file)
-    assert xml_txt == expected
+@pytest.mark.parametrize("hbjson_file, xml_file", WUFI_XML_CASES)
+def test_xml_output(hbjson_file, xml_file):
+    expected = flatten_xml(xml_file.read_text(encoding="utf-8"))
+    assert_same_document(flatten_xml(wufi_xml_text(hbjson_file)), expected, xml_file)
 ```
 
 **Geometry fixture:**

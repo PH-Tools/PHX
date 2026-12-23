@@ -10,10 +10,10 @@
 		<OwnerIsClient>false</OwnerIsClient>
 		<Date_Project>
 			<Year>2026</Year>
-			<Month>3</Month>
-			<Day>10</Day>
-			<Hour>19</Hour>
-			<Minutes>43</Minutes>
+			<Month>1</Month>
+			<Day>1</Day>
+			<Hour>0</Hour>
+			<Minutes>0</Minutes>
 		</Date_Project>
 		<WhiteBackgroundPictureBuilding/>
 		<Customer_Name/>
@@ -40,7 +40,7 @@
 	</ProjectData>
 	<UtilisationPatternsVentilation count="1">
 		<UtilizationPatternVent index="0">
-			<Name>default_schedule</Name>
+			<Name>Always On</Name>
 			<IdentNr>1</IdentNr>
 			<OperatingDays>7.0</OperatingDays>
 			<OperatingWeeks>52.0</OperatingWeeks>
@@ -61,7 +61,7 @@
 			<HeightUtilizationLevel>0.5</HeightUtilizationLevel>
 			<BeginUtilization>0</BeginUtilization>
 			<EndUtilization>24</EndUtilization>
-			<AnnualUtilizationDays>365.0</AnnualUtilizationDays>
+			<AnnualUtilizationDays>365</AnnualUtilizationDays>
 			<IlluminationLevel unit="lux">300</IlluminationLevel>
 			<RelativeAbsenteeism unit="-">0.7114383561643836</RelativeAbsenteeism>
 			<PartUseFactorPeriodForLighting unit="-">1</PartUseFactorPeriodForLighting>
@@ -221,6 +221,8 @@
 						<IdentNrPolygons count="1">
 							<IdentNr index="0">5</IdentNr>
 						</IdentNrPolygons>
+						<KindAbsorption choice="User defined">-2</KindAbsorption>
+						<Absorption unit="-">0.7</Absorption>
 					</Component>
 					<Component index="1">
 						<IdentNr>6</IdentNr>
@@ -237,6 +239,8 @@
 						<IdentNrPolygons count="1">
 							<IdentNr index="0">6</IdentNr>
 						</IdentNrPolygons>
+						<KindAbsorption choice="User defined">-2</KindAbsorption>
+						<Absorption unit="-">0.65</Absorption>
 					</Component>
 					<Component index="2">
 						<IdentNr>9</IdentNr>
@@ -256,6 +260,8 @@
 							<IdentNr index="2">3</IdentNr>
 							<IdentNr index="3">4</IdentNr>
 						</IdentNrPolygons>
+						<KindAbsorption choice="User defined">-2</KindAbsorption>
+						<Absorption unit="-">0.65</Absorption>
 					</Component>
 				</Components>
 				<Zones count="1">
@@ -268,6 +274,7 @@
 						<RoomsVentilation count="0"/>
 						<LoadsPersonsPH count="0"/>
 						<LoadsLightingsPH count="0"/>
+						<ProcessLoadsPH count="0"/>
 						<GrossVolume_Selection>7</GrossVolume_Selection>
 						<GrossVolume>60.0</GrossVolume>
 						<NetVolume_Selection>6</NetVolume_Selection>
@@ -460,7 +467,7 @@
 						<PEF2 unit="kWh/kWh">1.1</PEF2>
 						<PEF3 unit="kWh/kWh">1.1</PEF3>
 						<PEF4 unit="kWh/kWh">0.2</PEF4>
-						<PEF5 unit="kWh/kWh">1.8</PEF5>
+						<PEF5 unit="kWh/kWh">1.832</PEF5>
 						<PEF6 unit="kWh/kWh">0.7</PEF6>
 						<PEF7 unit="kWh/kWh">0.8</PEF7>
 						<PEF8 unit="kWh/kWh">1.1</PEF8>
@@ -477,7 +484,7 @@
 						<CO2F1 unit="g/kWh">250.0171</CO2F1>
 						<CO2F2 unit="g/kWh">270.0102</CO2F2>
 						<CO2F3 unit="g/kWh">439.9864</CO2F3>
-						<CO2F4 unit="g/kWh">53.4289</CO2F4>
+						<CO2F4 unit="g/kWh">50.0</CO2F4>
 						<CO2F5 unit="g/kWh">680.0068</CO2F5>
 						<CO2F6 unit="g/kWh">250.0171</CO2F6>
 						<CO2F7 unit="g/kWh">239.9864</CO2F7>
