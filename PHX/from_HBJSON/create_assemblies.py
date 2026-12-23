@@ -8,6 +8,8 @@ from collections.abc import Iterable
 
 from honeybee import model
 from honeybee.aperture import Aperture
+from honeybee.door import Door
+from honeybee.face import Face
 from honeybee.room import Room
 from honeybee_energy.construction import window, windowshade
 from honeybee_energy.construction.air import AirBoundaryConstruction
@@ -356,10 +358,19 @@ def build_layer_from_hb_material(
     return new_layer
 
 
+def _get_opaque_surfaces(_hb_room: Room) -> list[Face | Door]:
+    """Return a Room's Faces, each followed by its opaque Doors."""
+    surfaces: list[Face | Door] = []
+    for face in _hb_room.faces:
+        surfaces.append(face)
+        surfaces.extend(door for door in face.doors if not door.is_glass)
+    return surfaces
+
+
 def build_opaque_assemblies_from_HB_rooms(_project: project.PhxProject, _hb_rooms: Iterable[Room]) -> None:
     """Build Opaque Assemblies from Honeybee Rooms' Faces and add them to the PHX-Project.
 
-    Will also align the id_nums of each Face's Construction with the Assembly in the Project dict.
+    Includes the opaque Doors in each Face. Will also align the id_nums of each Face's Construction with the Assembly in the Project dict.
 
     Arguments:
     ----------
@@ -375,7 +386,7 @@ def build_opaque_assemblies_from_HB_rooms(_project: project.PhxProject, _hb_room
     ]
 
     for room in _hb_rooms:
-        for face in room.faces:
+        for face in _get_opaque_surfaces(room):
             try:
                 face_energy_props = get_face_energy_properties(face)
                 hb_const: OpaqueConstruction | AirBoundaryConstruction = face_energy_props.construction

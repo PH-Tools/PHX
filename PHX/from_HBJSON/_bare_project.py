@@ -21,6 +21,7 @@ from functools import reduce
 
 from honeybee.aperture import Aperture
 from honeybee.boundarycondition import Surface
+from honeybee.door import Door
 from honeybee.face import Face
 from honeybee.model import Model
 from honeybee.room import Room
@@ -29,7 +30,7 @@ from honeybee_energy.construction.window import WindowConstruction
 from honeybee_energy.material.opaque import EnergyMaterial, EnergyMaterialNoMass
 
 from PHX.from_HBJSON import create_geometry
-from PHX.from_HBJSON._type_utils import get_aperture_energy_properties, get_face_energy_properties
+from PHX.from_HBJSON._type_utils import get_aperture_energy_properties, get_face_energy_properties, get_opaque_doors
 from PHX.model import building, components, constructions, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceOpacity, ComponentFaceType
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
@@ -112,8 +113,8 @@ def _build_layer(_hb_material: EnergyMaterial | EnergyMaterialNoMass) -> constru
     return new_layer
 
 
-def _add_assembly(_project: project.PhxProject, _hb_face: Face) -> constructions.PhxConstructionOpaque:
-    """Return the Project's Assembly for a Face's construction, building it on first use.
+def _add_assembly(_project: project.PhxProject, _hb_face: Face | Door) -> constructions.PhxConstructionOpaque:
+    """Return the Project's Assembly for a Face's or Door's construction, building it on first use.
 
     As in the full converter, the outermost Material sets the exterior solar absorptance and
     thermal emissivity, where it has them.
@@ -210,6 +211,27 @@ def _create_opaque_component(
     return opaque
 
 
+def _create_door_component(
+    _project: project.PhxProject, _host: components.PhxComponentOpaque, _hb_door: Door
+) -> components.PhxComponentOpaque:
+    """Return a new opaque Component from an opaque Door, and take its area out of its host.
+
+    The exterior door flag is honeybee-ph data, which the Bare PHX Model ignores.
+    """
+    phx_door = components.PhxComponentOpaque()
+    phx_door.display_name = _hb_door.display_name
+    phx_door.set_assembly_type(_add_assembly(_project, _hb_door))
+    phx_door.face_type = _host.face_type
+    phx_door.face_opacity = _host.face_opacity
+    phx_door.exposure_exterior = _host.exposure_exterior
+    phx_door.exposure_interior = _host.exposure_interior
+
+    polygon = create_geometry.create_PhxPolygon_from_hb_Face(_hb_door)
+    phx_door.add_polygons(polygon)
+    _host.polygons[0].add_opaque_child(polygon)
+    return phx_door
+
+
 def _create_zone(_hb_room: Room) -> building.PhxZone:
     """Return a new Zone with the Room's name, gross volume and floor area."""
     zone = building.PhxZone()
@@ -253,13 +275,12 @@ def _build_bare_project(_hb_model: Model, _group_components: bool) -> project.Ph
         for hb_room in _hb_model.rooms:
             zone = _create_zone(hb_room)
             variant.building.add_zone(zone)
-            variant.building.add_components(
-                [
-                    _create_opaque_component(phx_project, hb_face, zone, _hb_model.tolerance)
-                    for hb_face in hb_room.faces
-                    if _is_envelope_face(hb_face, model_room_ids)
-                ]
-            )
+            for hb_face in hb_room.faces:
+                if not _is_envelope_face(hb_face, model_room_ids):
+                    continue
+                host = _create_opaque_component(phx_project, hb_face, zone, _hb_model.tolerance)
+                doors = [_create_door_component(phx_project, host, d) for d in get_opaque_doors(hb_face)]
+                variant.building.add_components([host, *doors])
 
         if _group_components:
             variant.building.merge_opaque_components_by_assembly()

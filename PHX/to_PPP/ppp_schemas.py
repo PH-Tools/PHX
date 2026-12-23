@@ -95,7 +95,7 @@ def _surface_dims(component: PhxComponentOpaque) -> tuple[str, str, str]:
     if not component.polygons:
         return ("", "", "")
 
-    total_area = sum(p.area for p in component.polygons)
+    total_area = component.get_total_gross_component_area()
 
     # Try the first polygon for rectangular dims
     poly = component.polygons[0]

@@ -73,12 +73,15 @@ class PhxComponentOpaque(PhxComponentBase):
             this surface. Default: [].
         polygons (list[PhxPolygon]): Geometry polygons defining this component's area.
             Default: [].
+        is_exterior_door (bool): True for an opaque door which people use to enter or leave the
+            building. Default: False.
     """
 
     def __init__(self):
         super().__init__()
 
         self.display_name: str = ""
+        self.is_exterior_door: bool = False
         self.face_type: ComponentFaceType = ComponentFaceType.WALL
         self.face_opacity: ComponentFaceOpacity = ComponentFaceOpacity.OPAQUE
         self.color_interior: ComponentColor = ComponentColor.EXT_WALL_INNER
@@ -104,6 +107,7 @@ class PhxComponentOpaque(PhxComponentBase):
             or self.exposure_interior != other.exposure_interior
             or self.interior_attachment_id != other.interior_attachment_id
             or self.assembly_type_id_num != other.assembly_type_id_num
+            or self.is_exterior_door != other.is_exterior_door
         ):
             return False
 
@@ -134,7 +138,7 @@ class PhxComponentOpaque(PhxComponentBase):
         """Returns a unique text key,. Useful for sorting / grouping / merging components."""
         return (
             f"{self.face_type.value}-{self.face_opacity.value}-{self.exposure_interior}-{self.interior_attachment_id}-"
-            f"{self.exposure_exterior.value}-{self.assembly_type_id_num}"
+            f"{self.exposure_exterior.value}-{self.assembly_type_id_num}-{self.is_exterior_door}"
         )
 
     @property
@@ -324,8 +328,11 @@ class PhxComponentOpaque(PhxComponentBase):
         self.assembly_type_id_num = _phx_construction.id_num
 
     def get_total_gross_component_area(self) -> float:
-        """Return the total Gross wall area of the Component (ignoring any nested apertures)."""
-        return sum([polygon.area for polygon in self.polygons])
+        """Return the total Gross area of the Component, apertures included.
+
+        An opaque door is a Component of its own, so its area counts there and not in its host.
+        """
+        return sum([polygon.component_area for polygon in self.polygons])
 
     def get_total_aperture_area(self) -> float:
         """Return the total Gross aperture area of the Component."""

@@ -170,10 +170,10 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
         return _faces
 
     # -------------------------------------------------------------------------
-    # -- Before anything else, preserve any the Apertures for adding back in later
+    # -- Before anything else, preserve the Apertures and Doors for adding back in later
     apertures = []
     for f in _faces:
-        apertures.extend([ap.duplicate() for ap in getattr(f, "apertures", [])])
+        apertures.extend([sub_face.duplicate() for sub_face in f.sub_faces])
 
     # -------------------------------------------------------------------------
     # -- Merge the HB-Faces' Polygons together

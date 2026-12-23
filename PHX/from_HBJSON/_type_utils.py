@@ -8,10 +8,11 @@ to return non-Optional types, which forces calling code to handle None cases
 explicitly, making type checkers report errors where None handling is missing.
 """
 
+import logging
 from typing import TYPE_CHECKING, Union
 
 if TYPE_CHECKING:
-    from honeybee import aperture, face, room
+    from honeybee import aperture, door, face, room
     from honeybee_energy.load.equipment import ElectricEquipment
     from honeybee_energy.load.infiltration import Infiltration
     from honeybee_energy.load.people import People
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
 
     # Type alias for schedule types
     HBESchedule = Union[ScheduleRuleset, ScheduleFixedInterval]
+
+logger = logging.getLogger(__name__)
 
 
 class MissingEnergyPropertiesError(Exception):
@@ -83,6 +86,29 @@ def get_face_energy_properties(hb_face: "face.Face") -> "FaceEnergyProperties":
     if energy_props is None:
         raise MissingEnergyPropertiesError(hb_face.display_name, "energy")
     return energy_props
+
+
+def get_opaque_doors(hb_face: "face.Face") -> "list[door.Door]":
+    """Return a Honeybee Face's opaque Doors. A glass Door is left out, with a logged warning.
+
+    Arguments:
+    ----------
+        * hb_face (face.Face): The Honeybee Face.
+
+    Returns:
+    --------
+        * (list[door.Door]): The Face's opaque Doors.
+    """
+    opaque_doors = []
+    for hb_door in hb_face.doors:
+        if hb_door.is_glass:
+            logger.warning(
+                f"Glass Door '{hb_door.display_name}' is not converted, and its area stays part of Face "
+                f"'{hb_face.display_name}'. Model a glass door as an Aperture."
+            )
+            continue
+        opaque_doors.append(hb_door)
+    return opaque_doors
 
 
 def get_aperture_energy_properties(hb_aperture: "aperture.Aperture") -> "ApertureEnergyProperties":

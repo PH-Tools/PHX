@@ -387,6 +387,7 @@ class WufiComponent(WufiBaseModel):
     IdentNrAssembly: int | None = None
     IdentNrWindowType: int | None = None
     IdentNrPolygons: list[WufiIdentNrPolygons]
+    ExteriorDoor: bool | None = None
     EmissionExtern: wufi_unit._Percentage | None = None
     EmissionIntern: wufi_unit._Percentage | None = None
     KindAbsorption: int | None = None

@@ -247,7 +247,7 @@ def _assembly_assignments(_p: project.PhxProject) -> dict[int, int]:
                 if (t_ass := _assembly_assignment(component, polygon)) is None:
                     continue
                 by_t_ass = areas.setdefault(component.assembly_type_id_num, {})
-                by_t_ass.setdefault(t_ass, []).append(polygon.area)
+                by_t_ass.setdefault(t_ass, []).append(polygon.component_area)
 
     # -- fsum, so subdividing the same area into more polygons cannot shift a tie
     return {
@@ -850,6 +850,8 @@ def _PhxComponentOpaque(_c: components.PhxComponentOpaque, _index: int) -> dict:
             _c.exposure_exterior.value,
         )
     )
+
+    result["eDoorC"] = _c.is_exterior_door
 
     # -- Exterior radiation: like the WUFI writer, only override METR's defaults (0.4 / 0.9)
     # -- when the assembly differs from the PHPP defaults.

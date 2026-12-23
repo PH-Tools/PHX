@@ -343,6 +343,8 @@ def _PhxComponentOpaque(_c: components.PhxComponentOpaque) -> list[xml_writable]
             [XML_Node("IdentNr", n, "index", i) for i, n in enumerate(_c.polygon_ids)],
         ),
     ]
+    if _c.is_exterior_door:
+        xml_items.append(XML_Node("ExteriorDoor", True))
     if _c.assembly.exterior_thermal_emissivity != constructions.PHPP_DEFAULT_EXTERIOR_THERMAL_EMISSIVITY:
         xml_items.append(XML_Node("EmissionExtern", _c.assembly.exterior_thermal_emissivity, "unit", "-"))
     if _c.assembly.exterior_solar_absorptance != constructions.PHPP_DEFAULT_EXTERIOR_SOLAR_ABSORPTANCE:
