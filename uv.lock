@@ -525,7 +525,7 @@ wheels = [
 
 [[package]]
 name = "phx"
-version = "2.1.9"
+version = "2.1.10"
 source = { editable = "." }
 dependencies = [
     { name = "honeybee-core" },
