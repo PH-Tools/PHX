@@ -5,6 +5,8 @@
 from dataclasses import dataclass
 from unittest.mock import Mock
 
+import pytest
+
 from PHX.PHPP.sheet_io.io_addnl_vent import AddnlVent, Spaces
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import XlItem
@@ -92,6 +94,26 @@ def test_a_space_can_use_the_last_unit_row_of_an_extended_workbook():
     _, addnl_vent, _ = _connect({"C64": "Venti-", **_numbered_rows(70, 40), **units})
 
     assert addnl_vent.vent_units.get_vent_unit_num_by_phpp_id("40ud-Unit 40") == 40
+
+
+@pytest.mark.parametrize(
+    "unit_count, expected_links, expected_warnings",
+    [(0, {}, 0), (1, {"F70": "=Variants!E842"}, 0), (3, {}, 1)],
+)
+def test_only_a_single_unit_is_linked_to_the_variants_worksheet(
+    unit_count: int, expected_links: dict[str, str], expected_warnings: int
+):
+    # -- 'Variants' has one ventilator selection for the whole project
+    units = {f"D{69 + i}": i - 1 for i in range(1, unit_count + 1)}  # -- a unit can have quantity 0
+    units |= {f"F{69 + i}": f"{i:02d}ud-Unit {i}" for i in range(1, unit_count + 1)}
+    fake_xl, addnl_vent, outputs = _connect({"C64": "Venti-", **_numbered_rows(70, 10), **units})
+
+    addnl_vent.activate_variants("Variants", "E842")
+
+    assert fake_xl.written_state().get("Addl vent", {}) == expected_links
+    warnings = [message for message in outputs if "PHPPVariantsWarning" in message]
+    assert len(warnings) == expected_warnings
+    assert all("3 ventilation units are not linked to worksheet 'Variants'" in warning for warning in warnings)
 
 
 def test_ventilation_ducts_use_shared_capacity_guard():

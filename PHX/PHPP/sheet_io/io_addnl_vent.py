@@ -13,6 +13,7 @@ from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import vent_ducts, vent_space, vent_units
 from PHX.PHPP.sheet_io._row_capacity import ROW_SEARCH_LIMIT, rows_that_fit
 from PHX.PHPP.sheet_io._stale_rows import (
+    _cell_has_value,
     _read_column_with_integrity_guard,
     clear_rows,
     input_columns,
@@ -551,16 +552,32 @@ class AddnlVent:
         )
 
     def activate_variants(self, variants_worksheet_name: str, vent_unit_range: str) -> None:
-        """Link the Vent unit to the Variants worksheet."""
+        """Link the ventilation unit to the Variants worksheet, if there is only one unit.
 
-        # -- Ventilator Unit
-        start_row = self.vent_units.find_section_first_entry_row()
-        end_row = self.vent_units.find_section_last_entry_row()
-        for i in range(start_row, end_row + 1):
+        Variants has one ventilator selection for the whole project. Several units each keep their own
+        ventilator, with a warning. Rows with no unit are not linked.
+        """
+        self.vent_units.find_section_shape()
+        inputs = self.shape.units.inputs
+        first_row = self.vent_units.section_first_entry_row
+        quantities = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, str(inputs.quantity.column), first_row, self.vent_units.section_last_entry_row
+        )
+        # -- PHX writes a quantity on every unit row, and it can be 0
+        unit_rows = [row for row, quantity in enumerate(quantities, start=first_row) if _cell_has_value(quantity)]
+        if len(unit_rows) > 1:
+            self.xl.output(
+                f"\nPHPPVariantsWarning: {len(unit_rows)} ventilation units are not linked to worksheet "
+                f"'{variants_worksheet_name}', which has one ventilator selection for the whole project. "
+                "Each unit keeps its own ventilator.\n"
+            )
+            return None
+
+        for row in unit_rows:
             self.xl.write_xl_item(
                 xl_data.XlItem(
                     self.shape.name,
-                    f"{self.shape.units.inputs.unit_selected.column}{i}",
+                    f"{inputs.unit_selected.column}{row}",
                     f"={variants_worksheet_name}!{vent_unit_range}",
                 )
             )
