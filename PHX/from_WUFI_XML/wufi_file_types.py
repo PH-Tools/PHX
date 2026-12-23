@@ -36,11 +36,7 @@ class BaseConverter:
         _input: Dict[str, Any] | str
             * {value: 7.5, unit_type: "hr"}
             * '7.5'
-            * None: an empty element, with or without a unit
         """
-
-        if v is None:
-            return None
 
         # If _input is NOT a dictionary, just cast it to the correct type and return it
         if not isinstance(v, dict):
@@ -288,9 +284,7 @@ class DegreeDeltaK(float):
         return core_schema.no_info_plain_validator_function(cls.validate)
 
     @classmethod
-    def validate(cls, v: str | dict[str, Any] | None):
-        if v is None or (isinstance(v, dict) and not v.get("value")):
-            return None  # -- An empty element, with or without a unit
+    def validate(cls, v: str | dict[str, Any]):
         if not isinstance(v, dict):
             return float(v)
 
