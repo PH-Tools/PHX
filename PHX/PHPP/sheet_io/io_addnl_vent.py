@@ -312,7 +312,7 @@ class VentUnits:
             _sheet_name=self.shape.name,
             _col=search_column,
             _row_start=self.section_first_entry_row,
-            _row_end=self.section_first_entry_row + 25,
+            _row_end=self.section_last_entry_row,
         )
 
         for i, val in enumerate(xl_data, start=self.section_first_entry_row):

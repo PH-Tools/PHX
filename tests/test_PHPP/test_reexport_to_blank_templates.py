@@ -246,6 +246,58 @@ def test_a_project_with_more_frame_types_than_rows_is_exported_in_full_otherwise
     assert frames.count(None) == 1
 
 
+def _project_with_ventilators(_count: int) -> PhxProject:
+    """Each ventilator serves one Space of its own."""
+    phx_project = _project()
+    [variant] = phx_project.variants
+    [collection] = variant.mech_collections
+    [zone] = variant.building.zones
+    [first_ventilator] = collection.ventilation_devices
+    space = zone.spaces[0]
+    space.display_name, space.vent_unit_id_num = "Space 01", first_ventilator.id_num
+    zone.spaces = [space]
+    for number in range(2, _count + 1):
+        ventilator = PhxDeviceVentilator(display_name=f"Unit {number:02d}")
+        ventilator.id_num = 100 + number
+        collection.add_new_mech_device(f"unit-{number}", ventilator)
+        new_space = copy.copy(space)
+        new_space.display_name, new_space.vent_unit_id_num = f"Space {number:02d}", ventilator.id_num
+        new_space.id_num = 100 + number
+        zone.spaces.append(new_space)
+    return phx_project
+
+
+def _add_unit_rows(_book: FakeXLFramework, _shape: PhppShape, _count: int) -> None:
+    """Insert numbered rows at the end of the 'Addl vent' unit block, as PHPP's Tools workbook does."""
+    last_row = PHPPConnection(XLConnection(xl_framework=_book)).addnl_vent.vent_units.section_last_entry_row
+    sheet = _book.books.active.sheets[_shape.ADDNL_VENT.name]
+    sheet.cells = {(col, row + _count if row > last_row else row): value for (col, row), value in sheet.cells.items()}
+    column = _shape.ADDNL_VENT.units.locator_col_entry
+    last_number = sheet.range(f"{column}{last_row}").value
+    for i in range(1, _count + 1):
+        sheet.range(f"{column}{last_row + i}").value = last_number + i
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_every_unit_row_of_an_extended_workbook_can_be_used(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename)
+    book = copy.deepcopy(_blank(shape_filename))
+    _add_unit_rows(book, shape, 18)  # -- 28 unit rows
+    messages: list[str] = []
+    phpp = PHPPConnection(XLConnection(xl_framework=book, output=messages.append))
+    write_phx_project_to_phpp(phpp, _project_with_ventilators(28))
+
+    assert [message for message in messages if "CapacityWarning" in message] == []
+    rooms = shape.ADDNL_VENT.rooms.inputs.vent_unit_assigned.column
+    first_row = phpp.addnl_vent.spaces.section_first_entry_row
+    unit_numbers = book.books.active.sheets[shape.ADDNL_VENT.name].range(f"{rooms}{first_row}:{rooms}{first_row + 27}")
+    assert unit_numbers.value == list(range(1, 29))
+
+
 def test_a_lost_window_type_name_that_a_window_uses_is_not_a_known_difference() -> None:
     shape = load_shape("EN_10_6.json")
     name_cell = f"{shape.VARIANTS.name}!{shape.VARIANTS.windows.input_col}600"

@@ -87,6 +87,13 @@ def test_ventilation_units_over_capacity_warns_and_truncates():
     assert "11 entries but capacity is 10" in warning[0]
 
 
+def test_a_space_can_use_the_last_unit_row_of_an_extended_workbook():
+    units = {f"F{69 + i}": f"{i:02d}ud-Unit {i}" for i in range(1, 41)}
+    _, addnl_vent, _ = _connect({"C64": "Venti-", **_numbered_rows(70, 40), **units})
+
+    assert addnl_vent.vent_units.get_vent_unit_num_by_phpp_id("40ud-Unit 40") == 40
+
+
 def test_ventilation_ducts_use_shared_capacity_guard():
     seed = {"E86": "Round duct diameter", "D115": "Additional lines"}
     fake_xl, addnl_vent, outputs = _connect(seed)
