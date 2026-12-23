@@ -6,12 +6,14 @@ import pytest
 from honeybee.face import Face
 from honeybee.model import Model
 from honeybee.shade import Shade
+from honeybee_energy_ph.boundarycondition import PhAdditionalZone
 from honeybee_ph.bldg_segment import BldgSegment
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
 from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from PHX.model.enums.building import ZoneType
 from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _wall_construction
 
 
@@ -74,6 +76,48 @@ def test_wall_narrower_than_the_tolerance_does_not_remove_its_neighbor():
     merged = merge_hb_faces(faces, 0.01, 1.0)
 
     assert sum(f.area for f in merged) == pytest.approx(12.0)
+
+
+def _two_touching_walls_to_attached_zones(_second_identifier: str, _second_factor: float) -> Model:
+    """Return two Rooms whose south walls make one plane, each wall against an attached Zone."""
+    segment, construction = BldgSegment(), _wall_construction()
+    rooms = [
+        _box_room("West", 0, 4, 0, 4, 0, 3, segment, construction),
+        _box_room("East", 4, 10, 0, 4, 0, 3, segment, construction),
+    ]
+    for room, identifier, factor in zip(rooms, ("g1", _second_identifier), (0.5, _second_factor), strict=True):
+        south = next(f for f in room.faces if f.identifier.endswith("_South"))
+        south.boundary_condition = PhAdditionalZone(
+            identifier=identifier, zone_name=identifier, temperature_reduction_factor=factor
+        )
+    return Model("Test", rooms=rooms)
+
+
+def _attached_walls(_project) -> list[tuple[str, float, float]]:
+    """Return (attached Zone name, reduction factor, wall area) for every wall against an attached Zone."""
+    building = _project.variants[0].building
+    zones = {z.id_num: z for z in building.zones if z.zone_type == ZoneType.ATTACHED}
+    return sorted(
+        (zone.display_name, zone.attached_zone_reduction_factor, component.get_total_gross_component_area())
+        for component in building.opaque_components
+        if (zone := zones.get(component.exposure_exterior.value))
+    )
+
+
+def test_walls_to_different_attached_zones_do_not_merge():
+    project = convert_hb_model_to_PhxProject(
+        _two_touching_walls_to_attached_zones("g2", 0.9), _group_components=False, _merge_faces=True
+    )
+
+    assert _attached_walls(project) == [("g1", 0.5, pytest.approx(12.0)), ("g2", 0.9, pytest.approx(18.0))]
+
+
+def test_walls_to_one_attached_zone_still_merge():
+    project = convert_hb_model_to_PhxProject(
+        _two_touching_walls_to_attached_zones("g1", 0.5), _group_components=False, _merge_faces=True
+    )
+
+    assert _attached_walls(project) == [("g1", 0.5, pytest.approx(30.0))]
 
 
 def _merged_canopy(_x_ranges: list[tuple[float, float]], _model_tolerance: float, _merge_tolerance: float):
