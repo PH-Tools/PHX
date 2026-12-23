@@ -33,6 +33,7 @@ from PHX.PHPP.phpp_model import (
     windows_rows,
 )
 from PHX.PHPP.sheet_io import io_components
+from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
 from PHX.xl import xl_app
 from PHX.xl.xl_typing import xl_Sheet_Protocol
 
@@ -71,6 +72,11 @@ def get_ap_element_from_dict(
         f"Error: The window '{_window_name}' read back from the PHPP 'Windows' worksheet "
         f"was not found in the PHX-Model? Valid PHX window names include: {sorted(_dict.keys())[:25]}"
     )
+
+
+# -- Every blank PHPP has at least this many ventilator rows, on 'Addl vent' (10) and on 'Components' (95 or 96).
+# -- Users can only add rows, so a project with no more ventilators than this needs no check of the workbook.
+_MIN_VENTILATOR_ROWS = 10
 
 
 def _frame_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
@@ -862,6 +868,24 @@ class PHPPConnection:
             ],
             clear_stale=clear_stale,
         )
+        return None
+
+    def check_project_ventilators(self, phx_project: project.PhxProject) -> None:
+        """Refuse, before anything is written, a project with more ventilators than PHPP has rows for.
+
+        Raises VentilatorCapacityException. Ventilators are not cut off at the last row: PHPP counts the
+        airflow of a Space only through its unit, so the ventilation heat loss would be too low.
+        """
+        required = sum(1 for _ in self._iter_project_ventilators(phx_project))
+        if required <= _MIN_VENTILATOR_ROWS:
+            return None
+
+        available = {self.shape.COMPONENTS.name: self.components.ventilators.measure_row_capacity()}
+        if not self.easyPh:
+            available[self.shape.ADDNL_VENT.name] = self.addnl_vent.vent_units.count_entry_rows()
+        for sheet_name, rows in available.items():
+            if required > rows:
+                raise VentilatorCapacityException(sheet_name, required, rows)
         return None
 
     def write_project_ventilators(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:

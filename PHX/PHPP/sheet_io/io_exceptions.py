@@ -66,6 +66,22 @@ class UValuesCapacityException(Exception):
         super().__init__(self.msg)
 
 
+class VentilatorCapacityException(Exception):
+    """Raised when a project has more ventilators than a PHPP worksheet has rows for."""
+
+    def __init__(self, _sheet_name: str, _required: int, _available: int):
+        """Raised before anything is written."""
+        self.required = _required
+        self.available = _available
+        self.msg = (
+            f"\n\tError: This project has {_required} ventilators that serve a Space, but the PHPP '{_sheet_name}' "
+            f"worksheet has room for {_available} ({_required - _available} too many). Nothing was written to the "
+            "workbook. Please add ventilator rows with PHPP's Tools workbook, or combine ventilators in the model, "
+            "then export again."
+        )
+        super().__init__(self.msg)
+
+
 class PHPPDataMissingException(Exception):
     """Raised when a required PHPP field returns None."""
 

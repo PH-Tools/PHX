@@ -11,6 +11,7 @@ from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
 
 
 def _variant(*collections, serving_ids=None):
@@ -228,3 +229,38 @@ def test_spare_ventilator_warns_exactly_once(reset_class_counters, easy_ph, writ
 
     messages = [call.args[0] for call in connection.xl.output.call_args_list]
     assert sum("'Spare' serves no Space" in m for m in messages) == 1
+
+
+@pytest.mark.parametrize(
+    "easy_ph, component_rows, unit_rows, refused_by",
+    [
+        (False, 12, 12, None),
+        (False, 12, 11, "Addl vent"),
+        (False, 11, 12, "Components"),
+        (True, 12, 11, None),  # -- easyPH has no 'Addl vent' export
+        (True, 11, 12, "Components"),
+    ],
+)
+def test_a_project_with_more_ventilators_than_rows_is_refused(
+    reset_class_counters, easy_ph, component_rows, unit_rows, refused_by
+):
+    connection = _connection()
+    connection.easyPh = easy_ph
+    connection.shape = SimpleNamespace(
+        COMPONENTS=SimpleNamespace(name="Components"), ADDNL_VENT=SimpleNamespace(name="Addl vent")
+    )
+    connection.components = SimpleNamespace(ventilators=SimpleNamespace(measure_row_capacity=lambda: component_rows))
+    connection.addnl_vent.vent_units = SimpleNamespace(count_entry_rows=lambda: unit_rows)
+    project = SimpleNamespace(variants=[_variant(_collection(range(1, 14)), serving_ids=set(range(1, 13)))])
+
+    if refused_by is None:
+        connection.check_project_ventilators(project)
+        return
+    with pytest.raises(VentilatorCapacityException, match=rf"12 ventilators.*'{refused_by}'.*11 \(1 too many\)"):
+        connection.check_project_ventilators(project)
+
+
+def test_ventilators_that_fit_in_every_blank_workbook_need_no_check_of_the_rows(reset_class_counters):
+    connection = _connection()  # -- has no worksheets to read
+
+    connection.check_project_ventilators(_project(_collection(range(1, 11))))
