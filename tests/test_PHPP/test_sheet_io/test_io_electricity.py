@@ -192,3 +192,18 @@ def test_ip_inputs_that_count_only_on_the_si_worksheet_are_written_there():
     assert set(written["Electricity SI"]) == {"E21", "F21"}
     # -- In PHPP 10 the visible cells are formulas that show the SI input.
     assert not {"E21", "F21"} & set(written["Electricity"])
+
+
+def test_phpp_9_ip_writes_unlinked_inputs_on_both_worksheets():
+    # -- PHPP 9.7 IP has an input on each worksheet, so writing one would leave the other showing a different value.
+    shape = load_shape("EN_9_7IP.json").ELECTRICITY
+    fake_xl = FakeXLFramework(sheet_names=[shape.name, "Electricity SI"])
+    devices = [device_class() for device_class in elec_equip.get_device_type_map().values()]
+
+    Electricity(XLConnection(xl_framework=fake_xl), shape).write_equipment(
+        [ElectricityItemXLWriter(device) for device in devices]
+    )
+
+    written = fake_xl.written_state()
+    assert set(written["Electricity SI"]) == set(shape.si_inputs.cells)
+    assert {cell: written["Electricity"].get(cell) for cell in shape.si_inputs.cells} == written["Electricity SI"]
