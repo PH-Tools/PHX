@@ -31,8 +31,11 @@ from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 FIXTURES_DIR = pathlib.Path(__file__).parent / "fixtures"
 FIXTURE_FILE = FIXTURES_DIR / "single_zone_replay.json"
 HBJSON_FILE = FIXTURES_DIR / "Single_Zone.hbjson"
-FOUNDATION_FIXTURE_FILE = pathlib.Path(__file__).parent / "_private" / "single_zone_slab_on_grade_replay.json"
+PRIVATE_DIR = pathlib.Path(__file__).parent / "_private"
+FOUNDATION_FIXTURE_FILE = PRIVATE_DIR / "single_zone_slab_on_grade_replay.json"
 FOUNDATION_HBJSON_FILE = FIXTURES_DIR / "Single_Zone_Slab_On_Grade.hbjson"
+APERTURE_FIXTURE_FILE = PRIVATE_DIR / "multi_room_apertures_replay.json"
+APERTURE_HBJSON_FILE = FIXTURES_DIR / "Multi_Room_Apertures.hbjson"
 
 
 def _diff_cell_states(result: dict, golden: dict) -> list[str]:
@@ -67,6 +70,14 @@ def test_foundation_export_replay_matches_golden_cell_state(reset_class_counters
     # -- 'Ground' writer. This one does; its seed is read from the licensed PHPP
     # -- template, so it lives in the gitignored '_private/' folder and skips without it.
     _assert_replay_matches_golden(FOUNDATION_FIXTURE_FILE, FOUNDATION_HBJSON_FILE)
+
+
+@pytest.mark.skipif(not APERTURE_FIXTURE_FILE.exists(), reason="private fixture absent (see _private/MANIFEST.md)")
+def test_aperture_export_replay_matches_golden_cell_state(reset_class_counters) -> None:
+    # -- The two fixtures above have no apertures. This model has five, plus thermal bridges:
+    # -- each window has its own seasonal shading factors, shading dimensions and per-edge
+    # -- psi-installs, so a value in the wrong row or column changes the cell state.
+    _assert_replay_matches_golden(APERTURE_FIXTURE_FILE, APERTURE_HBJSON_FILE)
 
 
 def _assert_replay_matches_golden(_fixture_file: pathlib.Path, _hbjson_file: pathlib.Path) -> None:
