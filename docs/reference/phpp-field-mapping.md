@@ -397,6 +397,10 @@ Worksheet key: `SHADING`
 | `temp_z` | AJ |  |
 | `regulated` | AK |  |
 
+`r_other_winter` and `r_other_summer` stay empty if the model has no factor. PHPP then uses the shading dimensions. With
+no dimensions either, it uses 0.75 in winter and 1.0 in summer. HBJSON cannot show whether 0.75 for both seasons was
+authored, because it is honeybee-ph's default, so PHX reads that pair as "no factor".
+
 ### shading_rows_end
 
 - Header locator: col `T`, string `"Shading"`
@@ -410,7 +414,7 @@ Worksheet key: `VENTILATION`
 
 | Field Key | Label (`locator_string`) | Locator Col | Input Col | Row Offset | Unit | Options |
 |-----------|-------------------------|-------------|-----------|------------|------|---------|
-| `vent_type` | Type of ventilation | I | K |  |  |  |
+| `vent_type` | Type of ventilation | I | K |  |  | From `sys_type`: `1` = "1-Balanced PH ventilation with HR", `2` = "2-Extract air unit", `3` = "3-Only window ventilation". One type for the whole workbook: if the ventilators differ, balanced is written with a warning |
 | `wind_coeff_e` | Wind protection coefficient, e | I | J |  |  |  |
 | `wind_coeff_f` | Wind protection coefficient, f | I | J |  |  |  |
 | `airtightness_n50` | Air change rate from pressurisation test | I | M |  |  |  |

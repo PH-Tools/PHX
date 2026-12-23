@@ -862,7 +862,12 @@
         "vent_type": {
             "locator_col": "I",
             "locator_string": "Please select",
-            "input_column": "L"
+            "input_column": "L",
+            "options": {
+                "1": "1-Balanced PH ventilation with HR",
+                "2": "2-Extract air unit",
+                "3": "3-Only window ventilation"
+            }
         },
         "wind_coeff_e": {
             "locator_col": "I",

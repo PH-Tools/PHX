@@ -152,8 +152,9 @@ class PhxLayerDivisionGrid:
     | R2 | 0,2 | 1,2 | 2,2 | ...
 
     Attributes:
-        is_a_steel_stud_cavity (bool): If True, the layer represents a steel-stud cavity
-            (equivalence checking skips division comparison). Default: False.
+        is_a_steel_stud_cavity (bool): If True, the layer represents a steel-stud cavity. The grid
+            then has no cells: the layer's material is one equivalent material that already
+            includes the studs. Default: False.
     """
 
     _row_heights: list[float] = field(default_factory=list)

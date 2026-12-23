@@ -421,10 +421,10 @@ class PhxApertureElement(PhxComponentBase):
         display_name (str): User-facing name. Default: "".
         polygon (PhxPolygonRectangular | PhxPolygon | None): The element's planar
             geometry. None if not yet assigned. Default: None.
-        winter_shading_factor (float): External shading reduction factor for the
-            heating season (0-1). Default: 0.75.
-        summer_shading_factor (float): External shading reduction factor for the
-            cooling season (0-1). Default: 0.75.
+        winter_shading_factor (float | None): Additional shading reduction factor for the
+            heating season (0-1), or None if it is not set. Default: None.
+        summer_shading_factor (float | None): Additional shading reduction factor for the
+            cooling season (0-1), or None if it is not set. Default: None.
         shading_dimensions (PhxApertureShadingDimensions): PHPP-style horizon, reveal,
             and overhang dimensions. Default: new PhxApertureShadingDimensions().
         install_psi (PhxApertureElementPsiInstall | None): The element's resolved
@@ -438,8 +438,8 @@ class PhxApertureElement(PhxComponentBase):
         self.host: PhxComponentAperture = _host
         self.display_name: str = ""
         self.polygon: geometry.PhxPolygonRectangular | geometry.PhxPolygon | None = None
-        self.winter_shading_factor: float = 0.75
-        self.summer_shading_factor: float = 0.75
+        self.winter_shading_factor: float | None = None
+        self.summer_shading_factor: float | None = None
         self.shading_dimensions = PhxApertureShadingDimensions()
         self.install_psi: PhxApertureElementPsiInstall | None = None
 
@@ -543,11 +543,15 @@ class PhxApertureElement(PhxComponentBase):
     def is_equivalent(self, other: PhxApertureElement) -> bool:
         """Return True if the two elements are equivalent."""
         TOLERANCE = 0.001
-        if (
-            abs(self.winter_shading_factor - other.winter_shading_factor) > TOLERANCE
-            or abs(self.summer_shading_factor - other.summer_shading_factor) > TOLERANCE
+        for this_factor, other_factor in (
+            (self.winter_shading_factor, other.winter_shading_factor),
+            (self.summer_shading_factor, other.summer_shading_factor),
         ):
-            return False
+            if this_factor is None or other_factor is None:
+                if this_factor is not other_factor:
+                    return False
+            elif abs(this_factor - other_factor) > TOLERANCE:
+                return False
 
         if self.resolved_psi_install.unique_key != other.resolved_psi_install.unique_key:
             return False

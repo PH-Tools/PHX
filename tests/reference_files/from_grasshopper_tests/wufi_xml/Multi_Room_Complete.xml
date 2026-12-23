@@ -1953,12 +1953,7 @@
 					</Material>
 					<ExchangeDivisionHorizontal count="0"/>
 					<ExchangeDivisionVertical count="0"/>
-					<ExchangeMaterialIdentNrs count="1">
-						<MaterialIDNr index="0">
-							<Type>1</Type>
-							<IdentNr_Object>32</IdentNr_Object>
-						</MaterialIDNr>
-					</ExchangeMaterialIdentNrs>
+					<ExchangeMaterialIdentNrs count="0"/>
 				</Layer>
 				<Layer index="3">
 					<Thickness>0.0254</Thickness>
@@ -1982,21 +1977,7 @@
 					<ExchangeMaterialIdentNrs count="0"/>
 				</Layer>
 			</Layers>
-			<ExchangeMaterials count="1">
-				<ExchangeMaterial index="0">
-					<IdentNr>32</IdentNr>
-					<Name>SS_Roxul</Name>
-					<ThermalConductivity>0.038833</ThermalConductivity>
-					<BulkDensity>999.0</BulkDensity>
-					<HeatCapacity>999.0</HeatCapacity>
-					<Color>
-						<Alpha>255</Alpha>
-						<Red>85</Red>
-						<Green>207</Green>
-						<Blue>76</Blue>
-					</Color>
-				</ExchangeMaterial>
-			</ExchangeMaterials>
+			<ExchangeMaterials count="0"/>
 		</Assembly>
 		<Assembly index="4">
 			<IdentNr>5</IdentNr>
