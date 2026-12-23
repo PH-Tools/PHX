@@ -59,7 +59,12 @@ method-level timing. Count round trips (`scripts/perf/profiling.py`), don't time
    only when the output *legitimately* changes.
 4. **Keep `tests/test_PHPP/` green** — it covers `XLConnection` via fakes, `XlItem` merge
    logic, shapes, and sheet IO.
-5. **Windows stays on `.value`.** The `raw_value` write path is macOS-only; so are colored
+5. **Run the blank-template test after changing a shape file or a writer.**
+   `tests/test_PHPP/test_export_to_blank_templates.py` runs the full export, without Excel,
+   against the blank PHPP of every supported version. CI cannot check this: the workbooks are
+   licensed, so they live in the gitignored `_private/phpp-templates/` and the test skips
+   without them. It checks where cells are written, not what PHPP calculates.
+6. **Windows stays on `.value`.** The `raw_value` write path is macOS-only; so are colored
    items, multi-cell block-clears, and empty lists.
 
 ## 5. Environment gotchas

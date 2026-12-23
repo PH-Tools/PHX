@@ -47,17 +47,13 @@ def replaced_template_rows(_shape: shape_model.Electricity, _authored_types: set
     """Return the template rows whose quantity PHX writes 0 because the model authors their category.
 
     Cooking, dishwashing, washing and drying are one row each, which the device's
-    own writer overwrites, so they never appear here. Annual devices replace a
-    template only where the shape has annual rows to write them to; elsewhere
-    the template stays. 'E39' (lighting outside the dwelling unit) is a formula
-    over rows 40-42 and is never replaced.
+    own writer overwrites, so they never appear here. In PHPP 10, 'E39' (lighting
+    outside the dwelling unit) is a formula over rows 40-42 and is never replaced.
     """
     rows = _shape.input_rows
     replaced: list[int] = []
     if _authored_types & REFRIGERATION_TYPES:
         replaced.extend([rows.refrigerator.data, rows.freezer.data, rows.fridge_freezer.data])
-    if _shape.other_devices is None:
-        return replaced
     if _authored_types & INTERIOR_LIGHTING_TYPES:
         replaced.append(rows.lighting_interior.data)
     if _authored_types & (MEL_TYPES | CUSTOM_TYPES):
@@ -67,6 +63,11 @@ def replaced_template_rows(_shape: shape_model.Electricity, _authored_types: set
 
 # -----------------------------------------------------------------------------
 # -- Worksheet Writer
+
+
+def _inside_envelope_flag(_device: elec_equip.PhxElectricalDevice) -> int:
+    """Return PHPP's 'inside the thermal envelope' flag: 0 outside, 1 inside. An unset value counts as inside."""
+    return 1 if _device.in_conditioned_space is None or _device.in_conditioned_space else 0
 
 
 @dataclass
@@ -147,7 +148,7 @@ class ElectricityItemXLWriter:
 
         items: list[tuple[str, xl_data.xl_writable]] = [
             (address_used, 1),
-            (address_inside, str(int(equip.in_conditioned_space or 1))),
+            (address_inside, _inside_envelope_flag(equip)),
             (address_demand, equip.energy_demand_per_use),
             (
                 address_selection,
@@ -162,7 +163,7 @@ class ElectricityItemXLWriter:
             (f"{_shape.input_columns.used}{_shape.input_rows.clothes_washing.data}", 1),
             (
                 f"{_shape.input_columns.in_conditioned_space}{_shape.input_rows.clothes_washing.data}",
-                str(int(equip.in_conditioned_space or 1)),
+                _inside_envelope_flag(equip),
             ),
             (
                 f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_washing.data}",
@@ -181,38 +182,33 @@ class ElectricityItemXLWriter:
             (f"{_shape.input_columns.used}{_shape.input_rows.clothes_drying.data}", 1),
             (
                 f"{_shape.input_columns.in_conditioned_space}{_shape.input_rows.clothes_drying.data}",
-                str(int(equip.in_conditioned_space or 1)),
+                _inside_envelope_flag(equip),
+            ),
+            (
+                f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_drying.data}",
+                equip.energy_demand_per_use,
             ),
             (
                 f"{_shape.input_columns.selection}{_shape.input_rows.clothes_drying.selection}",
                 _shape.input_rows.clothes_drying.selection_options[str(equip.wufi_phpp_dryer_type)],
             ),
+            # -- Gas has its own input, beside the electricity above. Blank it for an electric dryer:
+            # -- PHPP 9 counts a leftover value whatever the dryer type.
+            (
+                f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_drying.gas_data}",
+                equip.gas_consumption if equip.dryer_type == 6 else None,
+            ),
         ]
-
-        # -- Add energy consumption, location depends on fuel type
-        if equip.dryer_type == 6:
-            # Gas dryer
-            items.append(
-                (
-                    f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_drying.selection}",
-                    equip.gas_consumption,
-                )
-            )
-        else:
-            # non-Gas dryer
-            items.append(
-                (
-                    f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_drying.data}",
-                    equip.energy_demand_per_use,
-                ),
-            )
-
         return [xl_data.XlItem(_shape.name, *item) for item in items]
 
     def _refrigerator(self, _shape: shape_model.Electricity) -> list[xl_data.XlItem]:
         equip: elec_equip.PhxDeviceRefrigerator = self.phx_equipment
         items: list[tuple[str, xl_data.xl_writable]] = [
             (f"{_shape.input_columns.used}{_shape.input_rows.refrigerator.data}", 1),
+            (
+                f"{_shape.input_columns.in_conditioned_space}{_shape.input_rows.refrigerator.data}",
+                _inside_envelope_flag(equip),
+            ),
             (
                 f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.refrigerator.data}",
                 equip.energy_demand_per_use,
@@ -224,6 +220,10 @@ class ElectricityItemXLWriter:
         equip: elec_equip.PhxDeviceFridgeFreezer = self.phx_equipment
         items: list[tuple[str, xl_data.xl_writable]] = [
             (f"{_shape.input_columns.used}{_shape.input_rows.fridge_freezer.data}", 1),
+            (
+                f"{_shape.input_columns.in_conditioned_space}{_shape.input_rows.fridge_freezer.data}",
+                _inside_envelope_flag(equip),
+            ),
             (
                 f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.fridge_freezer.data}",
                 equip.energy_demand_per_use,
@@ -237,7 +237,7 @@ class ElectricityItemXLWriter:
             (f"{_shape.input_columns.used}{_shape.input_rows.freezer.data}", 1),
             (
                 f"{_shape.input_columns.in_conditioned_space}{_shape.input_rows.freezer.data}",
-                str(int(equip.in_conditioned_space or 1)),
+                _inside_envelope_flag(equip),
             ),
             (
                 f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.freezer.data}",
@@ -250,6 +250,10 @@ class ElectricityItemXLWriter:
         equip: elec_equip.PhxDeviceCooktop = self.phx_equipment
         items: list[tuple[str, xl_data.xl_writable]] = [
             (f"{_shape.input_columns.used}{_shape.input_rows.cooking.data}", 1),
+            (
+                f"{_shape.input_columns.in_conditioned_space}{_shape.input_rows.cooking.data}",
+                _inside_envelope_flag(equip),
+            ),
             (
                 f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.cooking.data}",
                 equip.energy_demand_per_use,

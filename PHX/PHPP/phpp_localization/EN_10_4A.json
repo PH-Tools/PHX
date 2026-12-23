@@ -1564,6 +1564,7 @@
             "clothes_drying": {
                 "data": 33,
                 "selection": 32,
+                "gas_data": 34,
                 "selection_options": {
                     "1": "1-Clothes line",
                     "2": "2-Drying closet (cold!)",

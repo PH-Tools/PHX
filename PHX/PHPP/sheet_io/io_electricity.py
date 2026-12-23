@@ -18,19 +18,23 @@ class Electricity:
         self.shape = shape
         self.device_map = elec_equip.get_device_type_map()
 
+    def _write_item(self, _item: xl_data.XlItem) -> None:
+        """Write one input to the cell PHPP calculates from, which in the IP editions can be on the SI worksheet."""
+        si_inputs = self.shape.si_inputs
+        if si_inputs is None or _item.xl_range not in si_inputs.cells:
+            self.xl.write_xl_item(_item)
+            return
+
+        self.xl.write_xl_item(xl_data.XlItem(si_inputs.sheet_name, _item.xl_range, _item.write_value))
+        if si_inputs.write_visible_cell:
+            self.xl.write_xl_item(_item)
+
     def _write_annual_rows(self, _devices: list[elec_equip.PhxElectricalDevice]) -> None:
         """Write annual-energy devices onto the 'Other devices' annual rows, one row per category."""
         if not _devices:
             return
 
         other_devices = self.shape.other_devices
-        if other_devices is None:
-            self.xl.output(
-                f"Warning: this PHPP version's '{self.shape.name}' shape has no annual 'Other devices' rows, "
-                f"so {len(_devices)} lighting / MEL / custom device(s) were not written."
-            )
-            return
-
         annual_rows = other_devices.annual_rows.rows
         for offset, (category, device_types) in enumerate(electricity_item.ANNUAL_ROW_CATEGORIES):
             devices = [device for device in _devices if device.device_type in device_types]
@@ -38,7 +42,7 @@ class Electricity:
                 continue
             writer = electricity_item.ElectricityAnnualRowXLWriter(category, devices)
             for item in writer.create_xl_items(self.shape, other_devices.description_column, annual_rows[offset]):
-                self.xl.write_xl_item(item)
+                self._write_item(item)
 
     def write_equipment(self, _equipment_inputs: list[electricity_item.ElectricityItemXLWriter]) -> None:
         """Write the model's devices; each category it authors replaces PHPP's template rows for that category."""
@@ -52,11 +56,11 @@ class Electricity:
 
         authored_types = {equip_input.phx_equipment.device_type for equip_input in _equipment_inputs}
         for row in electricity_item.replaced_template_rows(self.shape, authored_types):
-            self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{self.shape.input_columns.used}{row}", 0))
+            self._write_item(xl_data.XlItem(self.shape.name, f"{self.shape.input_columns.used}{row}", 0))
 
         for equip_input in row_writers:
             for item in equip_input.create_xl_items(self.shape):
-                self.xl.write_xl_item(item)
+                self._write_item(item)
 
         self._write_annual_rows(annual_devices)
 

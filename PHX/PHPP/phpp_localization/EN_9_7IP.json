@@ -1373,6 +1373,7 @@
             "clothes_drying": {
                 "data": 18,
                 "selection": 19,
+                "gas_data": 19,
                 "selection_options": {
                     "1": "1-Clothes line",
                     "2": "2-Drying closet (cold!)",
@@ -1431,6 +1432,31 @@
                 "selection": 0,
                 "selection_options": {}
             }
+        },
+        "other_devices": {
+            "description_column": "D",
+            "standard_rows": {
+                "first": 27,
+                "last": 28
+            },
+            "annual_rows": {
+                "first": 31,
+                "last": 33
+            }
+        },
+        "si_inputs": {
+            "sheet_name": "Electricity SI",
+            "cells": [
+                "F18",
+                "H21",
+                "H23",
+                "F24",
+                "H24",
+                "F26",
+                "F27",
+                "F28"
+            ],
+            "write_visible_cell": true
         }
     },
     "USE_NON_RES": {
