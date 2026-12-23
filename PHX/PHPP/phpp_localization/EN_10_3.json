@@ -1053,7 +1053,12 @@
         "vent_type": {
             "locator_col": "I",
             "locator_string": "Type of ventilation",
-            "input_column": "K"
+            "input_column": "K",
+            "options": {
+                "1": "1-Balanced PH ventilation with HR",
+                "2": "2-Extract air unit",
+                "3": "3-Only window ventilation"
+            }
         },
         "wind_protection_class": {
             "locator_col": "I",
