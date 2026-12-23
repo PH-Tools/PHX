@@ -459,12 +459,14 @@ class PHPPConnection:
         """
         self.u_values.check_constructor_capacity(len(phx_project.assembly_types))
 
-        written_id_nums = {assembly.id_num for assembly in phx_project.assembly_types.values()}
+        # -- An Assembly made for another project can have the same 'id_num', so compare the identifier too.
+        assemblies = {(assembly.id_num, assembly.identifier) for assembly in phx_project.assembly_types.values()}
         without_assembly = [
             polygon.display_name
             for phx_variant in phx_project.variants
             for component in phx_variant.building.opaque_components
-            if not component.is_inner_partition and component.assembly.id_num not in written_id_nums
+            if not component.is_inner_partition
+            and (component.assembly.id_num, component.assembly.identifier) not in assemblies
             for polygon in component.polygons
         ]
         if without_assembly:

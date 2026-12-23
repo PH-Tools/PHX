@@ -188,11 +188,13 @@ def test_a_project_that_fills_every_block_is_exported() -> None:
     assert len(phpp.u_values.get_used_constructor_names()) == 60
 
 
-def test_a_surface_whose_assembly_is_not_in_the_project_stops_before_the_first_write() -> None:
+@pytest.mark.parametrize("same_id_num", [False, True])
+def test_a_surface_whose_assembly_is_not_in_the_project_stops_before_the_first_write(same_id_num: bool) -> None:
     fake_xl, phpp, phx_project = _single_zone_export(1)
     component = phx_project.variants[0].building.opaque_components[0]
     stray = PhxConstructionOpaque()
-    stray.display_name, stray.id_num = component.assembly.display_name, 999
+    stray.display_name = component.assembly.display_name
+    stray.id_num = component.assembly.id_num if same_id_num else 999
     component.assembly = stray  # -- 'assembly_type_id_num' still points at the project's Assembly
 
     with pytest.raises(SurfaceAssemblyException, match=component.polygons[0].display_name):
