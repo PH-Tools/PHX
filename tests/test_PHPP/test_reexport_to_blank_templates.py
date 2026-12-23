@@ -23,6 +23,7 @@ from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
+from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.private_templates import load_fake_workbook, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
@@ -276,6 +277,21 @@ def _add_unit_rows(_book: FakeXLFramework, _shape: PhppShape, _count: int) -> No
     last_number = sheet.range(f"{column}{last_row}").value
     for i in range(1, _count + 1):
         sheet.range(f"{column}{last_row + i}").value = last_number + i
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_more_ventilators_than_unit_rows_is_refused_before_the_first_write(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    book = copy.deepcopy(_blank(shape_filename))
+    phpp = PHPPConnection(XLConnection(xl_framework=book, output=lambda _: None))
+    with pytest.raises(VentilatorCapacityException, match=r"11 ventilators.* 10 \(1 too many\)"):
+        write_phx_project_to_phpp(phpp, _project_with_ventilators(11))
+    assert book.written_state() == {}
+
+    write_phx_project_to_phpp(phpp, _project_with_ventilators(10))
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)

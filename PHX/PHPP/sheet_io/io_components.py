@@ -397,11 +397,14 @@ class Ventilators:
 
     def find_section_first_entry_row(self) -> int:
         """Return the first row of the Ventilators input section."""
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.ventilators.locator_col_entry,
-            _row_start=self.section_header_row,
-            _row_end=self.section_header_row + 25,
+        # -- PHPP 10 has a formula between the header and the entry rows that is an error until the climate
+        # -- is set. xlwings on macOS leaves error cells out of a block read, which shifts the rows below.
+        xl_data = _read_column_with_integrity_guard(
+            self.xl,
+            self.shape.name,
+            self.shape.ventilators.locator_col_entry,
+            self.section_header_row,
+            self.section_header_row + 25,
         )
 
         for i, val in enumerate(xl_data, start=self.section_header_row):

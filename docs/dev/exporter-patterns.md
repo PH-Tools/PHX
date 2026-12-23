@@ -330,9 +330,12 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
-   one Foundation (`GroundExportError`), and more Assemblies than `U-Values` has
-   blocks (`UValuesCapacityException`). Assemblies are refused rather than
-   truncated because every surface that uses a missing one would lose its U-value.
+   one Foundation (`GroundExportError`), more Assemblies than `U-Values` has
+   blocks (`UValuesCapacityException`), and more ventilators than `Components` or
+   `Addl vent` has rows (`VentilatorCapacityException`). Assemblies are refused
+   rather than truncated because every surface that uses a missing one would lose
+   its U-value. Ventilators are refused because PHPP counts the airflow of a room
+   only through its unit, so the ventilation heat loss would be too low.
    A check may only read; one that reads a formula cell must allow for it being an
    error before the climate is set.
 

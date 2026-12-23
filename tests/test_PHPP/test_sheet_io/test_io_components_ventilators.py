@@ -203,6 +203,21 @@ def test_ventilator_id_raises_when_the_id_cell_is_empty(reset_class_counters) ->
         phpp.components.ventilators.get_ventilator_phpp_id_by_name("REF-HRV", _row_start=1, _row_end=500)
 
 
+def test_the_block_is_located_correctly_when_excel_drops_an_error_cell() -> None:
+    # xlwings on macOS leaves error cells out of a block read. LQ9 is an error until the climate is set.
+    _, connection, phpp = connect()
+    read_column = connection.get_single_column_data
+
+    def drop_row_9(_sheet_name: str, _col: str, _row_start: int, _row_end: int) -> list:
+        values = read_column(_sheet_name=_sheet_name, _col=_col, _row_start=_row_start, _row_end=_row_end)
+        return [value for row, value in enumerate(values, start=_row_start) if (_col, row) != ("LQ", 9)]
+
+    connection.get_single_column_data = drop_row_9  # type: ignore[method-assign]
+
+    ventilators = phpp.components.ventilators
+    assert (ventilators.section_first_entry_row, ventilators.section_last_entry_row) == (13, 42)
+
+
 def test_ventilator_id_by_row_num_raises_when_the_id_cell_is_empty(reset_class_counters) -> None:
     _, _, phpp = connect({"LR12": "REF-HRV"})
 

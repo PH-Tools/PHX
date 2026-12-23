@@ -292,6 +292,14 @@ class VentUnits:
         self._section_first_entry_row = self.find_section_first_entry_row()
         self._section_last_entry_row = self.find_section_last_entry_row()
 
+    def count_entry_rows(self) -> int:
+        """Return the number of unit rows on the worksheet, including rows the user added.
+
+        Locates the section again each time, because a user can add rows between two exports.
+        """
+        self.find_section_shape()
+        return self.section_last_entry_row - self.section_first_entry_row + 1
+
     def get_vent_unit_num_by_phpp_id(self, _phpp_id: str) -> xl_writable:
         """Return the phpp-number of the Ventilation unit from the Additional Ventilation worksheet.
 
