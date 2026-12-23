@@ -25,6 +25,8 @@ def _components(_frame_rows: int, _glazing_rows: int) -> Components:
     seed = {"IO8": shape.frames.locator_string_header}
     seed |= {f"IO{12 + i}": f"{i:02d}ud" for i in range(1, _frame_rows + shape.frames.supplied_rows + 1)}
     seed |= {f"IH{12 + i}": f"{i:02d}ud" for i in range(1, _glazing_rows + shape.glazings.supplied_rows + 1)}
+    # -- One of PHPP's own frames, and one of its own glazings, has the name of a type that may not fit.
+    seed |= {f"IP{13 + _frame_rows}": "Second", f"II{13 + _glazing_rows}": "Second"}
     book = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
     return Components(XLConnection(xl_framework=book, output=Mock()), shape)
 
@@ -139,6 +141,22 @@ def test_two_types_that_share_a_name_keep_their_own_values(second_type: dict[str
 
     assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same")]
     connection.xl.output.assert_not_called()
+
+
+def test_two_types_with_the_same_identifier_keep_their_own_rows() -> None:
+    # -- A copied type keeps the identifier of the original. PHX gives it an 'id_num' of its own.
+    windows = [_window_with_type("W1", "First"), _window_with_type("W2", "Second")]
+    windows[1].host.window_type.identifier = windows[0].host.window_type.identifier
+    connection = _connection()
+    phx_project = _project_with(*windows)
+    phx_project.window_types = {window.polygon.display_name: window.host.window_type for window in windows}
+
+    connection.write_project_window_components(phx_project)
+    connection.write_project_window_surfaces(phx_project)
+
+    rows = connection.windows.write_windows.call_args.args[0]
+    assert [row.phpp_id_frame for row in rows] == ["01ud-First", "02ud-Second"]
+    assert [row.phpp_id_glazing for row in rows] == ["01ud-First", "02ud-Second"]
 
 
 @pytest.mark.parametrize(

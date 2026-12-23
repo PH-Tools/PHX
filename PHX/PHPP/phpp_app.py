@@ -767,8 +767,8 @@ class PHPPConnection:
         phx_project: project.PhxProject,
         _block: io_components.Frames | io_components.Glazings,
         _entry: Callable[[constructions.PhxConstructionWindow], tuple],
-    ) -> dict[str, str | None]:
-        """Return the PHPP ID of the frame, or of the glazing, of each window type, by window type identifier.
+    ) -> dict[int, str | None]:
+        """Return the PHPP ID of the frame, or of the glazing, of each window type, by window type 'id_num'.
 
         'write_project_window_components' writes one row for each window type, in this order. Two types can
         share a name and have different values, so an ID comes from the row and not from the name. A type past
@@ -781,7 +781,7 @@ class PHPPConnection:
         for entry, phpp_id in zip(entries, phpp_ids):  # -- shorter than 'entries' if some did not fit
             id_by_entry.setdefault(entry, phpp_id)
         return {
-            window_type.identifier: phpp_ids[i] if i < len(phpp_ids) else id_by_entry.get(entry)
+            window_type.id_num: phpp_ids[i] if i < len(phpp_ids) else id_by_entry.get(entry)
             for i, (window_type, entry) in enumerate(zip(window_types, entries, strict=True))
         }
 
@@ -790,6 +790,7 @@ class PHPPConnection:
 
         A window is left out, with a warning, when its host surface did not fit on the 'Areas' worksheet.
         It is written without a frame or glazing, with a warning, when that did not fit on 'Components'.
+        Call 'write_project_window_components' first, with the same project: frames and glazings are found by row.
         """
 
         windows, windows_without_host = self._windows_in_worksheet_order(phx_project)
@@ -806,8 +807,8 @@ class PHPPConnection:
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
 
-        frame_ids: dict[str, str | None] = {}
-        glazing_ids: dict[str, str | None] = {}
+        frame_ids: dict[int, str | None] = {}
+        glazing_ids: dict[int, str | None] = {}
         if windows:
             frame_ids = self._component_ids_by_window_type(phx_project, self.components.frames, _frame_entry)
             glazing_ids = self._component_ids_by_window_type(phx_project, self.components.glazings, _glazing_entry)
@@ -818,7 +819,7 @@ class PHPPConnection:
             phpp_host_surface_id_name = self.areas.surfaces.get_surface_phpp_id_by_name(
                 window.host_surface.display_name, _use_cache=True
             )
-            window_type_identifier = window.aperture.window_type.identifier
+            window_type_id_num = window.aperture.window_type.id_num
 
             # TODO: Convert PhxPolygon to PhxPolygonRectangular
             phpp_windows.append(
@@ -827,8 +828,8 @@ class PHPPConnection:
                     phx_polygon=window.polygon,
                     phx_aperture_element=window.element,
                     phpp_host_surface_id_name=phpp_host_surface_id_name,
-                    phpp_id_frame=frame_ids.get(window_type_identifier),
-                    phpp_id_glazing=glazing_ids.get(window_type_identifier),
+                    phpp_id_frame=frame_ids.get(window_type_id_num),
+                    phpp_id_glazing=glazing_ids.get(window_type_id_num),
                     phpp_id_variant_type=variant_type.phpp_id if variant_type else None,
                 )
             )
