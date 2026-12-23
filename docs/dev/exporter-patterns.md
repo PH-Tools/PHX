@@ -326,18 +326,22 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    formulas (152 window rows on a standard blank). A window whose host surface did
    not fit is left out too. `Windows` and `Shading` take their rows from one
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
-   A `Components` block ends above PHPP's own entries (see below). A window whose
-   frame or glazing did not fit there uses the row of a type with the same name and
-   values, or is written without it, with a warning.
+   A `Components` block ends above PHPP's own entries (see below). A window type
+   that did not fit there uses the row of a type with the same name and values.
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
    one Foundation (`GroundExportError`), more Assemblies than `U-Values` has
-   blocks (`UValuesCapacityException`), and more ventilators than `Components` or
-   `Addl vent` has rows (`VentilatorCapacityException`). Assemblies are refused
+   blocks (`UValuesCapacityException`), windows that would get no frame or glazing
+   because `Components` has too few rows (`WindowTypeCapacityException`), and more
+   ventilators than `Components` or `Addl vent` has rows
+   (`VentilatorCapacityException`). Assemblies are refused
    rather than truncated because every surface that uses a missing one would lose
    its U-value. Ventilators are refused because PHPP counts the airflow of a room
-   only through its unit, so the ventilation heat loss would be too low.
+   only through its unit, so the ventilation heat loss would be too low. Window
+   types are refused because a warning about a window with no frame is easy to miss.
+   A type that no window uses, or that matches a type with a row, is not a reason to
+   refuse.
    A check may only read; one that reads a formula cell must allow for it being an
    error before the climate is set.
 

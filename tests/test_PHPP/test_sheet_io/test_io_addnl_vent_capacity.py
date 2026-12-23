@@ -148,3 +148,12 @@ def test_spaces_locator_class_returns_last_entry_row_directly():
     connection = XLConnection(xl_framework=fake_xl)
 
     assert Spaces(connection, shape).find_section_last_entry_row() == 60
+
+
+def test_unit_rows_added_after_a_refused_export_are_counted():
+    fake_xl, addnl_vent, _ = _connect({"C64": "Venti-", **_numbered_rows(70, 10)})
+    assert addnl_vent.vent_units.count_entry_rows() == 10
+
+    fake_xl.books.active.sheets["Addl vent"].cells[parse_cell("C80")] = 11
+
+    assert addnl_vent.vent_units.count_entry_rows() == 11

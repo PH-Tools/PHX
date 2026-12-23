@@ -303,6 +303,7 @@ class VentUnits:
 
         Locates the section again each time, because a user can add rows between two exports.
         """
+        self.xl.forget_column_reads(self.shape.name)
         self.find_section_shape()
         return self.section_last_entry_row - self.section_first_entry_row + 1
 

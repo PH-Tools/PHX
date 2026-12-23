@@ -100,6 +100,12 @@ class Glazings:
         rows = self.section_last_entry_row - self.section_first_entry_row + 1
         return rows - self.shape.glazings.supplied_rows
 
+    def measure_row_capacity(self) -> int:
+        """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self.xl.forget_column_reads(self.shape.name)
+        self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
+        return self.row_capacity
+
     def find_first_empty_row(self) -> int:
         """Return the first empty row in the glazing input section."""
         search_col = str(self.shape.glazings.inputs.description.column)
@@ -263,6 +269,12 @@ class Frames:
         rows = self.section_last_entry_row - self.section_first_entry_row + 1
         return rows - self.shape.frames.supplied_rows
 
+    def measure_row_capacity(self) -> int:
+        """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self.xl.forget_column_reads(self.shape.name)
+        self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
+        return self.row_capacity
+
     def find_first_empty_row(self) -> int:
         """Return the first empty row in the frames input section."""
         search_col = str(self.shape.frames.inputs.description.column)
@@ -377,6 +389,7 @@ class Ventilators:
 
     def measure_row_capacity(self) -> int:
         """Return 'row_capacity' after locating the section again, because a user can add rows between two exports."""
+        self.xl.forget_column_reads(self.shape.name)
         self._section_header_row = self._section_first_entry_row = self._section_last_entry_row = None
         return self.row_capacity
 

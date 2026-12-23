@@ -33,7 +33,7 @@ from PHX.PHPP.phpp_model import (
     windows_rows,
 )
 from PHX.PHPP.sheet_io import io_components
-from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
+from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException, WindowTypeCapacityException
 from PHX.xl import xl_app
 from PHX.xl.xl_data import xl_writable
 from PHX.xl.xl_typing import xl_Sheet_Protocol
@@ -79,6 +79,9 @@ def get_ap_element_from_dict(
 # -- Users can only add rows, so a project with no more ventilators than this needs no check of the workbook.
 _MIN_VENTILATOR_ROWS = 10
 
+# -- The same for window types, on 'Components': 50 frame rows, and 89 or 91 glazing rows.
+_MIN_WINDOW_TYPE_ROWS = 50
+
 
 def _frame_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
     """Return the name and values that make two window types the same entry in the PHPP frame list."""
@@ -91,6 +94,17 @@ def _frame_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
 def _glazing_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
     """Return the name and values that make two window types the same entry in the PHPP glazing list."""
     return _window_type.glazing_type_display_name, _window_type.glass_g_value, _window_type.u_value_glass
+
+
+def _find_entry_rows(_entries: list[tuple], _row_count: int) -> list[int | None]:
+    """Return the index of the PHPP row each entry uses, when only the first '_row_count' entries are written.
+
+    An entry past the last row uses the row of an identical entry. It is None if there is none.
+    """
+    first_row: dict[tuple, int] = {}
+    for i, entry in enumerate(_entries[:_row_count]):
+        first_row.setdefault(entry, i)
+    return [i if i < _row_count else first_row.get(entry) for i, entry in enumerate(_entries)]
 
 
 def _worksheet_order(_display_name: str) -> str:
@@ -536,8 +550,46 @@ class PHPPConnection:
 
         return lengths_by_construction
 
+    def check_project_window_types(self, phx_project: project.PhxProject) -> None:
+        """Refuse, before anything is written, a project with windows that would get no frame or glazing.
+
+        Raises WindowTypeCapacityException. Each window type takes a frame row and a glazing row on 'Components'.
+        A type past the last row is allowed if it can use the row of an identical one, or if no window uses it.
+        """
+        window_types = list(phx_project.window_types.values())
+        if len(window_types) <= _MIN_WINDOW_TYPE_ROWS:
+            return None
+
+        used_type_ids = {
+            aperture.window_type.id_num
+            for phx_variant in phx_project.variants
+            for phx_component in phx_variant.building.opaque_components
+            if not phx_component.is_inner_partition
+            for aperture in phx_component.apertures
+            if any(element.polygon is not None for element in aperture.elements)
+        }
+        for list_name, block, entry_of in (
+            ("frame", self.components.frames, _frame_entry),
+            ("glazing", self.components.glazings, _glazing_entry),
+        ):
+            available = block.measure_row_capacity()
+            rows = _find_entry_rows([entry_of(window_type) for window_type in window_types], available)
+            without_row = sum(
+                1
+                for window_type, row in zip(window_types, rows, strict=True)
+                if row is None and window_type.id_num in used_type_ids
+            )
+            if without_row:
+                raise WindowTypeCapacityException(
+                    self.shape.COMPONENTS.name, list_name, len(window_types), available, without_row
+                )
+        return None
+
     def write_project_window_components(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
-        """Write all of the frame and glass constructions from a PhxProject to the PHPP 'Components' worksheet."""
+        """Write all of the frame and glass constructions from a PhxProject to the PHPP 'Components' worksheet.
+
+        Raises WindowTypeCapacityException (see check_project_window_types).
+        """
 
         if getattr(phx_project, "_window_type_psi_variants_synthesized", False):
             raise ValueError(
@@ -547,6 +599,7 @@ class PHPPConnection:
                 "window types - re-build the PhxProject from the HBJSON for the PHPP export."
             )
 
+        self.check_project_window_types(phx_project)
         psi_lengths_by_construction = self._collect_window_psi_lengths(phx_project)
         glazing_component_rows: list[component_glazing.GlazingRow] = []
         frame_component_rows: list[component_frame.FrameRow] = []
@@ -779,24 +832,22 @@ class PHPPConnection:
 
         'write_project_window_components' writes one row for each window type, in this order. Two types can
         share a name and have different values, so an ID comes from the row and not from the name. A type past
-        the last row uses the row of a type with the same name and values. Its ID is None if there is none.
+        the last row uses the row of a type with the same name and values. Its ID is None if there is none, which
+        'check_project_window_types' allows only for a type that no window uses.
         """
         window_types = phx_project.window_types.values()
         entries = [_entry(window_type) for window_type in window_types]
         phpp_ids = self.components.get_phpp_ids_in_row_order(_block, [name for name, *_ in entries])
-        id_by_entry: dict[tuple, str] = {}
-        for entry, phpp_id in zip(entries, phpp_ids):  # -- shorter than 'entries' if some did not fit
-            id_by_entry.setdefault(entry, phpp_id)
+        rows = _find_entry_rows(entries, len(phpp_ids))  # -- 'phpp_ids' is shorter if some did not fit
         return {
-            window_type.id_num: phpp_ids[i] if i < len(phpp_ids) else id_by_entry.get(entry)
-            for i, (window_type, entry) in enumerate(zip(window_types, entries, strict=True))
+            window_type.id_num: None if row is None else phpp_ids[row]
+            for window_type, row in zip(window_types, rows, strict=True)
         }
 
     def write_project_window_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
 
         A window is left out, with a warning, when its host surface did not fit on the 'Areas' worksheet.
-        It is written without a frame or glazing, with a warning, when that did not fit on 'Components'.
         Call 'write_project_window_components' first, with the same project: frames and glazings are found by row.
         """
 
@@ -841,6 +892,7 @@ class PHPPConnection:
                 )
             )
 
+        # -- Too many types is refused before this. A type that is not in the project's 'window_types' is not.
         written = phpp_windows[: len(self._windows_that_fit(windows))]
         incomplete = [row for row in written if not (row.phpp_id_frame and row.phpp_id_glazing)]
         if incomplete:

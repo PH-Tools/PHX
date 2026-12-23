@@ -23,7 +23,7 @@ from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
-from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
+from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException, WindowTypeCapacityException
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.private_templates import load_fake_workbook, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
@@ -224,27 +224,33 @@ def test_each_window_uses_the_component_rows_of_its_own_type(shape_filename: str
             assert component_id == f"{row_id}-Same"
 
 
-def test_a_project_with_more_frame_types_than_rows_is_exported_in_full_otherwise() -> None:
-    path = template_path("EN_10_6.json")
+def _project_with_window_types(_count: int) -> PhxProject:
+    """A window uses the last type."""
+    phx_project = _project()
+    window_types = [_add_window_type(phx_project, i) for i in range(_count - 1)]  # -- the model has one of its own
+    _apertures(phx_project)[-1].window_type = window_types[-1]
+    return phx_project
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_more_window_types_than_frame_rows_is_refused_before_the_first_write(shape_filename: str) -> None:
+    path = template_path(shape_filename)
     if not path.exists():
         pytest.skip(f"licensed workbook absent: {path}")
 
-    phx_project = _project()
-    window_types = [_add_window_type(phx_project, i) for i in range(50)]  # -- 51 with the model's own
-    _apertures(phx_project)[-1].window_type = window_types[-1]
+    book = copy.deepcopy(_blank(shape_filename))
     messages: list[str] = []
-    book = copy.deepcopy(_blank("EN_10_6.json"))
-    write_phx_project_to_phpp(PHPPConnection(XLConnection(xl_framework=book, output=messages.append)), phx_project)
+    phpp = PHPPConnection(XLConnection(xl_framework=book, output=messages.append))
+    with pytest.raises(WindowTypeCapacityException, match=r"51 window types.* frame list .* room for 50"):
+        write_phx_project_to_phpp(phpp, _project_with_window_types(51))
+    assert book.written_state() == {}
 
-    warnings = [message for message in messages if "CapacityWarning" in message]
-    assert ["section 'frames' has 51 entries but capacity is 50" in warnings[0], len(warnings)] == [True, 2]
-    assert "1 windows are written without a frame or glazing" in warnings[1]
-
-    inputs = load_shape("EN_10_6.json").WINDOWS.window_rows.inputs
-    sheet = book.books.active.sheets["Windows"]
-    first_row = PHPPConnection(XLConnection(xl_framework=book)).windows.first_entry_row
-    frames = sheet.range(f"{inputs.frame_id.column}{first_row}:{inputs.frame_id.column}{first_row + 4}").value
-    assert frames.count(None) == 1
+    write_phx_project_to_phpp(phpp, _project_with_window_types(50))
+    assert [message for message in messages if "CapacityWarning" in message] == []
+    inputs, first_row = load_shape(shape_filename).WINDOWS.window_rows.inputs, phpp.windows.first_entry_row
+    for column in (inputs.frame_id.column, inputs.glazing_id.column):
+        ids = book.books.active.sheets["Windows"].range(f"{column}{first_row}:{column}{first_row + 4}").value
+        assert None not in ids
 
 
 def _project_with_ventilators(_count: int) -> PhxProject:

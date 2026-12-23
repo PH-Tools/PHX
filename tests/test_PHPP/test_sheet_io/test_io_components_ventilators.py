@@ -219,13 +219,12 @@ def test_the_block_is_located_correctly_when_excel_drops_an_error_cell() -> None
 
 
 def test_rows_added_after_a_refused_export_are_counted() -> None:
-    fake_xl, connection, phpp = connect()
+    fake_xl, _, phpp = connect()
     ventilators = phpp.components.ventilators
     rows = ventilators.measure_row_capacity()
 
     column, last_row = parse_cell(f"LQ{LAST_ENTRY_ROW}")
     fake_xl.books.active.sheets["Components"].cells[(column, last_row + 1)] = "31ud"
-    connection.calculate()
 
     assert ventilators.measure_row_capacity() == rows + 1
 
