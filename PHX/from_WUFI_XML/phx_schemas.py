@@ -1235,12 +1235,16 @@ def _PhxPhBuildingData(_data: wufi_xml.WufiPH_Building, _phx_building: PhxBuildi
     # -- are not present, figure them out from the PHX-Building.
 
     if _data.EnvelopeAirtightnessCoefficient is not None:
-        # -- If there is a q50 in the XML, use that to set both q50 and n50
-        m3h = _data.EnvelopeAirtightnessCoefficient * _phx_building.get_total_gross_envelope_area()
-        n50 = m3h / _phx_building.net_volume
-
+        # -- If there is a q50 in the XML, use it. Only work out the n50 if the XML does not have one.
         phx_obj.airtightness_q50 = _data.EnvelopeAirtightnessCoefficient
-        phx_obj.airtightness_n50 = _data.InfiltrationACH50 if _data.InfiltrationACH50 is not None else n50
+        if _data.InfiltrationACH50 is not None:
+            phx_obj.airtightness_n50 = _data.InfiltrationACH50
+        elif _phx_building.net_volume:
+            m3h = _data.EnvelopeAirtightnessCoefficient * _phx_building.get_total_gross_envelope_area()
+            phx_obj.airtightness_n50 = m3h / _phx_building.net_volume
+        else:
+            # -- No net volume (no Spaces), so no n50. Use the same value as the HBJSON converter.
+            phx_obj.airtightness_n50 = 1.0
     elif _data.InfiltrationACH50 is not None:
         # --  If there is an n50 in the XML, use that to set both q50 and n50
         gross_area = _phx_building.get_total_gross_envelope_area()
