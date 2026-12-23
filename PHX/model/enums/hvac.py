@@ -72,9 +72,11 @@ def fuel_type_from_input(
     fuels = _numbers or {fuel.value: fuel for fuel in PhxFuelType}
     if isinstance(_input, PhxFuelType):
         _input = _input.name
+    elif isinstance(_input, float) and _input.is_integer():
+        _input = int(_input)
     number, label = re.fullmatch(r"(\d*)(.*)", re.sub(r"[\s_-]+", "_", str(_input).strip()).lower()).groups()
     label = label.strip("_")
-    found = {fuels.get(int(number))} if number else set()
+    found = {{str(n): fuel for n, fuel in fuels.items()}.get(number)} if number else set()
     if label:
         found.add(_FUEL_LABELS.get(label))
     if len(found) == 1 and found <= set(fuels.values()):

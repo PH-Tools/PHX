@@ -88,6 +88,7 @@ def test_default_PhxHeaterDistrictHeat(reset_class_counters):
         (" natural gas ", hvac.PhxFuelType.NATURAL_GAS),
         (1, hvac.PhxFuelType.NATURAL_GAS),
         ("1", hvac.PhxFuelType.NATURAL_GAS),
+        (1.0, hvac.PhxFuelType.NATURAL_GAS),
         ("2-Oil", hvac.PhxFuelType.OIL),
         ("3-Logs", hvac.PhxFuelType.WOOD_LOG),
         ("4-Pellets", hvac.PhxFuelType.WOOD_PELLET),
@@ -100,7 +101,7 @@ def test_boiler_fuel_accepts_the_documented_inputs(params_class, fuel_input, fue
 
 
 @pytest.mark.parametrize("params_class", [heating.PhxHeaterBoilerFossilParams, heating.PhxHeaterBoilerWoodParams])
-@pytest.mark.parametrize("fuel_input", ["5", 0, "coal", "1-Coal", "1-Pellets", "", None, 1.5])
+@pytest.mark.parametrize("fuel_input", ["5", 0, "coal", "1-Coal", "1-Pellets", "", None, 1.5, "9" * 5000])
 def test_boiler_fuel_error_names_the_input_and_the_options(params_class, fuel_input):
     with pytest.raises(ValueError) as error:
         params_class().fuel = fuel_input
