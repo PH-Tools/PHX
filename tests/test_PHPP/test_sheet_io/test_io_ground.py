@@ -5,11 +5,14 @@
 See: https://github.com/PH-Tools/PHX/issues/120
 """
 
+import math
 from types import SimpleNamespace
 
 import pytest
 
+from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model import ground
+from PHX.model.enums.foundations import FoundationType
 from PHX.model.phx_site import PhxSite
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model.ground_data import GroundExportError, GroundFoundationBlock
@@ -17,6 +20,7 @@ from PHX.PHPP.sheet_io.io_exceptions import FindSectionMarkerException
 from PHX.PHPP.sheet_io.io_ground import Ground
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
+from tests.test_PHPP.test_sheet_io.test_io_u_values_capacity import _single_zone_export
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 MAPPED_SHAPES = ("EN_10_3.json", "EN_10_4A.json", "EN_10_6.json")
@@ -122,11 +126,70 @@ def test_two_variants_each_with_a_foundation_are_refused():
         phpp_conn.write_project_ground(project)
 
 
-def test_unmapped_layout_warns_and_writes_nothing():
+@pytest.mark.parametrize("foundation", [_slab(), ground.PhxHeatedBasement()], ids=["valid", "refused-if-mapped"])
+def test_unmapped_layout_warns_and_writes_nothing(foundation):
     fake_xl, phpp_conn, outputs = _phpp_connection("EN_10_6.json")
     phpp_conn.shape = load_shape("EN_9_6A.json")
 
-    phpp_conn.write_project_ground(_project(_slab()))
+    phpp_conn.check_project_ground(_project(foundation))
+    phpp_conn.write_project_ground(_project(foundation))
 
     assert _written(fake_xl) == {}
     assert any("not mapped" in _ for _ in outputs)
+
+
+def test_easyph_writes_no_foundation_so_it_refuses_none():
+    fake_xl, phpp_conn, _ = _phpp_connection()
+    phpp_conn.easyPh = True
+
+    phpp_conn.check_project_ground(_project(ground.PhxHeatedBasement()))
+    phpp_conn.write_project_ground(_project(ground.PhxHeatedBasement()))
+
+    assert _written(fake_xl) == {}
+
+
+# -----------------------------------------------------------------------------
+# -- The full export
+
+
+def _slab_marked_as_a_basement() -> ground.PhxSlabOnGrade:
+    slab = _slab()
+    slab.foundation_type_num = FoundationType.HEATED_BASEMENT
+    return slab
+
+
+def _basement(_wall_u_value: float) -> ground.PhxHeatedBasement:
+    basement = ground.PhxHeatedBasement()
+    basement.floor_slab_exposed_perimeter_m = 40.0
+    basement.basement_wall_u_value = _wall_u_value
+    return basement
+
+
+@pytest.mark.parametrize(
+    "foundation, message",
+    [
+        # -- A new heated basement has no perimeter, so it has no wall area below grade.
+        (ground.PhxHeatedBasement(), "Ground!S31"),
+        (_basement(0.0), "Ground!S31"),
+        (_basement(math.nan), "Ground!S31"),
+        (_basement(math.inf), "Ground!S31"),
+        (ground.PhxFoundation(), "it is not one of"),
+        (_slab_marked_as_a_basement(), "HEATED_BASEMENT"),
+    ],
+    ids=[
+        "basement-without-wall",
+        "wall-u-value-zero",
+        "wall-u-value-nan",
+        "wall-u-value-inf",
+        "bare-foundation",
+        "type-mismatch",
+    ],
+)
+def test_a_foundation_phpp_cannot_use_stops_before_the_first_write_to_any_worksheet(foundation, message):
+    fake_xl, phpp, phx_project = _single_zone_export(1)
+    phx_project.variants[0].phius_cert.ph_building_data.foundations.append(foundation)
+
+    with pytest.raises(GroundExportError, match=message):
+        write_phx_project_to_phpp(phpp, phx_project)
+
+    assert fake_xl.written_state() == {}

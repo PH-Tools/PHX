@@ -451,8 +451,9 @@ writer refuses a heated basement whose below-grade wall area or U-value is not a
 flags `Ground!S31`), a bare `PhxFoundation`, a `foundation_type_num` that contradicts the class,
 and more than one foundation in the project: sections 2 and 3 have no `Areas` link, so a second
 foundation would count its floor area twice, and a second Variant's would overwrite section 1.
-`check_project_ground` makes that last refusal before anything is written, naming each Variant
-and Foundation identifier. `H48` (phase shift) is never written.
+`check_project_ground` makes all of these refusals before anything is written; the last one names each
+Variant and Foundation identifier. A PHPP whose `Ground` layout is not mapped gets no foundation, so none of
+them apply there. `H48` (phase shift) is never written.
 
 WUFI XML writes every foundation once, under `PH_Building` (no count limit is enforced). METr JSON writes them in `lFoundPH` on
 the heated zone; an attached zone's `lFoundPH` is empty.
