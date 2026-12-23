@@ -1564,6 +1564,7 @@
             "clothes_drying": {
                 "data": 33,
                 "selection": 32,
+                "gas_data": 34,
                 "selection_options": {
                     "1": "1-Clothes line",
                     "2": "2-Drying closet (cold!)",
@@ -1621,6 +1622,17 @@
                 "data": 68,
                 "selection": 0,
                 "selection_options": {}
+            }
+        },
+        "other_devices": {
+            "description_column": "D",
+            "standard_rows": {
+                "first": 45,
+                "last": 52
+            },
+            "annual_rows": {
+                "first": 64,
+                "last": 66
             }
         }
     },

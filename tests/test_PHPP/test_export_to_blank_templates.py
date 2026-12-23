@@ -15,6 +15,7 @@ from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.xl.xl_app import XLConnection
+from PHX.xl.xl_data import col_offset
 from tests.test_PHPP.private_templates import load_fake_workbook, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 
@@ -48,3 +49,12 @@ def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
     window_type_ids = phpp.variants.get_window_type_phpp_ids()
     assert [window_type_ids[f"Type {i}"].prefix for i in range(len(apertures))] == list("abcdef"[: len(apertures)])
     assert len(phpp.variants.get_window_type_slots()) == 26
+
+    # -- The rows PHX uses for gas and for annual energy are the workbook's own kWh rows.
+    electricity = phpp.shape.ELECTRICITY
+    unit_col = col_offset(electricity.input_columns.energy_demand_per_use, 1)
+    cells = fake_xl.books.active.sheets[electricity.name]
+    for row in electricity.other_devices.annual_rows.rows:
+        assert cells.range(f"{unit_col}{row}").value in ("kWh/a", "kWh/yr")
+    if phpp.version.number_major == "10":  # -- PHPP 9 leaves the unit off its gas row
+        assert cells.range(f"{unit_col}{electricity.input_rows.clothes_drying.gas_data}").value == "kWh/Use"

@@ -993,10 +993,16 @@ class ElectricityInputRow(BaseModel):
     selection_options: dict
 
 
+class ElectricityDryerInputRow(ElectricityInputRow):
+    """The clothes dryer rows. A gas dryer enters its gas use on a row of its own."""
+
+    gas_data: int
+
+
 class ElectricityInputRows(BaseModel):
     dishwasher: ElectricityInputRow
     clothes_washing: ElectricityInputRow
-    clothes_drying: ElectricityInputRow
+    clothes_drying: ElectricityDryerInputRow
     refrigerator: ElectricityInputRow
     freezer: ElectricityInputRow
     fridge_freezer: ElectricityInputRow
@@ -1022,8 +1028,10 @@ class ElectricityOtherDevices(BaseModel):
     """PHPP's 'Other devices' block.
 
     ``standard_rows`` are the prefilled PHI standard devices (batteries, router,
-    TV ...). ``annual_rows`` are the blank rows where ``Y = E·N`` with ``N`` in
-    kWh/a, the only residential input that takes a device's annual energy.
+    TV ... in PHPP 10; consumer electronics and small appliances in PHPP 9).
+    ``annual_rows`` are the blank rows where the result is quantity x energy, with
+    the energy in kWh/a. They are the only residential input that takes a device's
+    annual energy. The unit is kWh in the IP editions too.
     """
 
     description_column: str
@@ -1035,8 +1043,7 @@ class Electricity(BaseModel):
     name: str
     input_columns: ElectricityInputColumns
     input_rows: ElectricityInputRows
-    # -- Only on shapes whose rows were verified against a workbook (10.4a, 10.6).
-    other_devices: ElectricityOtherDevices | None = None
+    other_devices: ElectricityOtherDevices
 
 
 # -----------------------------------------------------------------------------

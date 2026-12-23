@@ -24,13 +24,6 @@ class Electricity:
             return
 
         other_devices = self.shape.other_devices
-        if other_devices is None:
-            self.xl.output(
-                f"Warning: this PHPP version's '{self.shape.name}' shape has no annual 'Other devices' rows, "
-                f"so {len(_devices)} lighting / MEL / custom device(s) were not written."
-            )
-            return
-
         annual_rows = other_devices.annual_rows.rows
         for offset, (category, device_types) in enumerate(electricity_item.ANNUAL_ROW_CATEGORIES):
             devices = [device for device in _devices if device.device_type in device_types]
