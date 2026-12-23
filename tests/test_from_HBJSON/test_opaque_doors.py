@@ -21,8 +21,11 @@ from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
+from PHX.PHPP.phpp_localization import shape_model
+from PHX.PHPP.phpp_model import areas_surface, version
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
-from PHX.to_PPP.ppp_schemas import _surface_dims
+from PHX.to_PPP.ppp_builder import build_ppp_file
+from PHX.to_PPP.ppp_schemas import exported_surface_components
 from PHX.to_WUFI_XML import xml_builder
 
 GROSS_WALL_M2 = 108.0
@@ -69,12 +72,13 @@ def doors_of(project) -> list:
     return [c for c in building_of(project).opaque_components if c.assembly.display_name.startswith("door")]
 
 
-def metr_components(project) -> list[dict]:
+def metr_rows(project, key: str) -> list[dict]:
+    """Every object in the written METr JSON which has the key."""
     found: list[dict] = []
 
     def walk(item) -> None:
         if isinstance(item, dict):
-            if "areaC" in item:
+            if key in item:
                 found.append(item)
             for value in item.values():
                 walk(value)
@@ -171,15 +175,16 @@ def test_the_bare_project_reads_doors() -> None:
 
 def test_metr_marks_the_door_and_lists_it_in_its_host() -> None:
     project = convert_hb_model_to_PhxProject(model(box(door("entry", 2))))
-    rows = metr_components(project)
+    rows = metr_rows(project, "areaC")
 
     (metr_door,) = [row for row in rows if row["eDoorC"]]
     assert metr_door["areaC"] == pytest.approx(DOOR_M2)
     assert metr_door["Uph"] == pytest.approx(1 / DOOR_R)
     wall = next(row for row in rows if row["areaC"] == pytest.approx(GROSS_WALL_M2 - DOOR_M2))
     assert not wall["eDoorC"]
-    hosts = [p for p in building_of(project).polygons if metr_door["idPolyC"][0] in p.child_polygon_ids]
-    assert [p.id_num in wall["idPolyC"] for p in hosts] == [True]
+    polygons = metr_rows(project, "idPolyI")
+    (host,) = [p for p in polygons if metr_door["idPolyC"][0] in p["idPolyI"]]
+    assert host["id"] in wall["idPolyC"]
 
 
 def test_wufi_round_trip_keeps_the_flag_and_the_areas(tmp_path: pathlib.Path) -> None:
@@ -197,8 +202,47 @@ def test_wufi_round_trip_keeps_the_flag_and_the_areas(tmp_path: pathlib.Path) ->
     assert building_of(read).get_total_net_wall_area() == pytest.approx(GROSS_WALL_M2)
 
 
-def test_ppp_writes_the_wall_area_without_the_door() -> None:
-    project = convert_hb_model_to_PhxProject(model(box(door("entry", 2))), _group_components=False)
-    host = next(c for c in building_of(project).above_grade_wall_components if c.polygons[0].child_polygon_ids)
+def values_of(ppp_file, name: str) -> list[str]:
+    return next(section for section in ppp_file.sections if section.name.endswith(name)).values
 
-    assert float(_surface_dims(host)[2]) == pytest.approx(30.0 - DOOR_M2)
+
+@pytest.mark.parametrize("group", (True, False))
+def test_ppp_writes_a_row_for_the_door_and_the_wall_without_it(group: bool) -> None:
+    room = box(door("entry", 2), Aperture("window", rectangle(5)))
+    project = convert_hb_model_to_PhxProject(model(room), _group_components=group)
+    rows = exported_surface_components(project.variants[0])
+    ppp_file = build_ppp_file(project)
+
+    door_row = next(i for i, c in enumerate(rows) if c.is_exterior_door)
+    host_row = next(i for i, c in enumerate(rows) if c.apertures)
+    # -- These sections start with a blank row, which the names do not have.
+    areas = values_of(ppp_file, "Flaecheneingabe_Eigene_Ermittlung")[1:]
+    widths, heights = (values_of(ppp_file, f"Flaecheneingabe_{side}")[1:] for side in "ab")
+    door_area = float(areas[door_row]) if areas[door_row] else float(widths[door_row]) * float(heights[door_row])
+    assert door_area == pytest.approx(DOOR_M2)
+    # -- PPP takes the window out of its host itself, so only the door is gone here.
+    assert float(areas[host_row]) == pytest.approx((GROSS_WALL_M2 if group else 30.0) - DOOR_M2)
+    assert values_of(ppp_file, "Flaecheneingabe_Bauteil_Bezeichnung")[door_row] == rows[door_row].display_name
+
+
+@pytest.mark.parametrize("group", (True, False))
+def test_phpp_writes_a_row_for_the_door_and_the_wall_without_it(group: bool) -> None:
+    room = box(door("entry", 2), Aperture("window", rectangle(5)))
+    project = convert_hb_model_to_PhxProject(model(room), _group_components=group)
+    shape_file = pathlib.Path(shape_model.__file__).parent / "EN_10_6.json"
+    shape = shape_model.Areas(**json.loads(shape_file.read_text(encoding="utf-8"))["AREAS"])
+    area_cell = f"{shape.surface_rows.inputs.area.column}50"
+
+    def written_area(component, polygon) -> float:
+        row = areas_surface.SurfaceRow(shape, polygon, component, None, version.PHPPVersion("10", "6", "EN"))
+        (item,) = [item for item in row.create_xl_items("Areas", 50) if item.xl_range == area_cell]
+        return item.write_value
+
+    written = {
+        polygon.display_name: written_area(component, polygon)
+        for component in building_of(project).above_grade_wall_components
+        for polygon in component.polygons
+    }
+    assert written["entry"] == pytest.approx(DOOR_M2)
+    assert sum(written.values()) == pytest.approx(GROSS_WALL_M2)
+    assert pytest.approx(30.0 - DOOR_M2) in written.values()

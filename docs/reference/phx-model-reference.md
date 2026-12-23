@@ -104,7 +104,8 @@ PhxProject
 |---------------------|----------------|
 | Wall/floor/roof surfaces | `PhxBuilding._components` (list of `PhxComponentOpaque`) |
 | Windows in a wall | `PhxComponentOpaque.apertures` (list of `PhxComponentAperture`) |
-| Opaque doors | `PhxBuilding._components`, where `PhxComponentOpaque.is_exterior_door` is True |
+| Exterior doors | `PhxBuilding._components`, where `PhxComponentOpaque.is_exterior_door` is True |
+| Any opaque door, louver or panel | A `PhxComponentOpaque` whose polygon is in another opaque Component's `PhxPolygon.child_polygon_ids`. The Bare PHX Model sets no exterior door flag |
 | Construction/U-value | `PhxComponentOpaque.assembly` → `PhxConstructionOpaque` |
 | Material layers | `PhxConstructionOpaque.layers` → `PhxLayer` → `PhxMaterial` |
 | Mixed-material layers | `PhxLayer.divisions` → `PhxLayerDivisionGrid` → `PhxLayerDivisionCell` |
