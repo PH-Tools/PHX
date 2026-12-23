@@ -101,6 +101,45 @@ def test_a_shorter_list_leaves_no_trace_of_the_longer_one(shape_filename: str) -
     assert not [value for value in _cells(fake_xl).values() if "layer" in str(value)]
 
 
+def test_a_shorter_list_clears_the_variants_links_and_ids_of_the_longer_one() -> None:
+    fake_xl, u_values = _connect("EN_10_6.json", _blocks=12)
+    (sheet,) = fake_xl.books.active.sheets
+    for i in range(12):
+        sheet.cells[(17, 8 + i * ROWS_PER_BLOCK)] = f"{i + 1:02d}ud"  # -- PHPP's own block IDs, in Q
+    blocks = _blocks(u_values, 10)
+    u_values.write_constructor_blocks(blocks)
+    u_values.activate_variants([VariantAssemblyLayerName(f"{i:02d}", f"Assembly {i:02d}") for i in range(10)])
+    link_column = u_values.shape.constructor.inputs.variants_layer_name
+    assert len([value for value in sheet.range(f"{link_column}1:{link_column}260").value if value]) == 10
+    assert u_values.get_constructor_phpp_id_by_name("Assembly 09", _use_cache=True) == "10ud-Assembly 09"
+
+    u_values.write_constructor_blocks(blocks[7:])
+
+    assert not any(sheet.range(f"{link_column}1:{link_column}260").value)
+    assert u_values.get_constructor_phpp_id_by_name("Assembly 09", _use_cache=True) == "03ud-Assembly 09"
+
+
+def test_blocks_are_located_correctly_when_excel_drops_an_error_cell() -> None:
+    # xlwings on macOS leaves error cells out of a block read, which shifts every row below them.
+    _, u_values = _connect("EN_10_6.json", _blocks=3)
+    read_column = u_values.xl.get_single_column_data
+    u_values.xl.get_single_column_data = lambda **kwargs: read_column(**kwargs)[1:]  # type: ignore[method-assign]
+
+    assert u_values.get_start_rows() == [6, 27, 48]
+
+
+def test_blocks_are_counted_again_after_a_recalculation() -> None:
+    fake_xl, u_values = _connect("EN_10_6.json", _blocks=2)
+    with pytest.raises(UValuesCapacityException):
+        u_values.check_constructor_capacity(3)
+
+    (sheet,) = fake_xl.books.active.sheets
+    sheet.cells[(12, 7 + 2 * ROWS_PER_BLOCK)] = u_values.shape.constructor.locator_string_header
+    u_values.xl.calculate()
+
+    u_values.check_constructor_capacity(3)
+
+
 def test_a_worksheet_with_no_blocks_has_nothing_to_clear() -> None:
     fake_xl, u_values = _connect("EN_10_6.json", _blocks=0)
     u_values.write_constructor_blocks([])

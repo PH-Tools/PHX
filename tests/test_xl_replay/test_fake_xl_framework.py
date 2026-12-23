@@ -230,3 +230,15 @@ def test_xl_connection_end_to_end_on_fake():
 
     with conn.in_silent_mode():
         pass  # toggles + exit-calculate must not raise on the fake
+
+
+def test_clearing_a_range_clears_every_cell_and_a_recalculation_does_not_restore_them():
+    framework = _framework(seed={"Areas": {"A1": 1.0, "B1": 2.0}}, epoch_deltas=[{"Areas": {"B1": 3.0, "C1": 4.0}}])
+    book = framework.books.active
+    sheet = book.sheets["Areas"]
+
+    sheet.range("A1:B1").value = None
+    book.app.calculate()
+
+    assert sheet.range("A1:C1").value == [None, None, 4.0]
+    assert framework.written_state() == {"Areas": {"A1": None}}

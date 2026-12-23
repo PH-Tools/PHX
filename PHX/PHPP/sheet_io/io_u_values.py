@@ -84,18 +84,14 @@ class UValues:
         """
 
         # -- Get the data from Excel in one operation
-        col_data = self.xl.get_multiple_column_data(
-            _sheet_name=self.shape.name,
-            _col_start=self.shape.constructor.locator_col_header,
-            _col_end=col_offset(self.shape.constructor.locator_col_header, 1),
-            _row_start=_row_start,
-            _row_end=_row_end,
+        col_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.constructor.locator_col_header, _row_start, _row_end
         )
 
         # -- Find the starting row numbers
         constructors: list[int] = []
-        for i, column_val in enumerate(col_data):
-            if column_val[0] == self.shape.constructor.locator_string_header or column_val[0] == "Bauteil Nr.":
+        for i, value in enumerate(col_data):
+            if value in (self.shape.constructor.locator_string_header, "Bauteil Nr."):
                 constructors.append(i)
 
         return constructors
@@ -241,7 +237,11 @@ class UValues:
             self.xl.write_xl_item(item)
 
     def check_constructor_capacity(self, _required: int) -> None:
-        """Raise UValuesCapacityException if the worksheet has fewer than '_required' constructor blocks."""
+        """Raise UValuesCapacityException if the worksheet has fewer than '_required' constructor blocks.
+
+        Locates the blocks again each time, so a write never relies on positions found before a recalculation.
+        """
+        self._constructor_start_rows = self.get_start_rows()
         available = len(self.all_constructor_start_rows)
         if _required > available:
             raise UValuesCapacityException(self.shape.name, _required, available)
@@ -253,6 +253,7 @@ class UValues:
         """
         self.check_constructor_capacity(len(_const_blocks))
         self.clear_all_constructor_data(_clear_name=True)
+        self.cache.clear()  # -- an Assembly can move to another block, which changes its PHPP id
 
         for construction, start_row in zip(_const_blocks, self.all_constructor_start_rows, strict=False):
             self.write_single_constructor_block(construction, start_row)
@@ -303,21 +304,23 @@ class UValues:
         """Remove all of the existing input data from all of the constructors in the PHPP."""
         for row_num in self.all_constructor_start_rows:
             self.clear_single_constructor_data(row_num, _clear_name)
-        self._clear_section_percentages()
+        self._clear_inputs_outside_the_layer_rows()
 
-    def _clear_section_percentages(self) -> None:
-        """Clear the section 2 and 3 percentages, which sit below the layer rows, wherever one is filled in."""
+    def _clear_inputs_outside_the_layer_rows(self) -> None:
+        """Clear the section 2 and 3 percentages and the Variants layer link, wherever one is filled in."""
         inputs = self.shape.constructor.inputs
-        for percentage in (inputs.sec_2_percentage, inputs.sec_3_percentage):
-            rows = [start_row + percentage.row for start_row in self.all_constructor_start_rows]
+        for column, row_offset in (
+            (str(inputs.sec_2_percentage.column), inputs.sec_2_percentage.row),
+            (str(inputs.sec_3_percentage.column), inputs.sec_3_percentage.row),
+            (inputs.variants_layer_name, inputs.first_layer_row_offset),
+        ):
+            rows = [start_row + row_offset for start_row in self.all_constructor_start_rows]
             if not rows:
                 return
-            values = _read_column_with_integrity_guard(
-                self.xl, self.shape.name, str(percentage.column), rows[0], rows[-1]
-            )
+            values = _read_column_with_integrity_guard(self.xl, self.shape.name, column, rows[0], rows[-1])
             for row in rows:
                 if _cell_has_value(values[row - rows[0]]):
-                    self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{percentage.column}{row}", None))
+                    self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{column}{row}", None))
 
     # -------------------------------------------------------------------------
 

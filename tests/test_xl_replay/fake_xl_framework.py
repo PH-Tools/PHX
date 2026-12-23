@@ -282,6 +282,7 @@ class FakeRange:
                 # -- Excel clears the whole range. 'written' logs only the anchor cell, like the recorder.
                 for key in self.iter_cells():
                     self.sheet.cells.pop(key, None)
+                    self.sheet.cleared.add(key)
             written = decompose_write(self.span, value, self.transpose)
             self.sheet.write_cells(written)
             return
@@ -365,6 +366,8 @@ class FakeSheet:
         self.cells: dict[tuple[int, int], Any] = {}
         # -- {(col, row): value} - only the cells written DURING the run
         self.written: dict[tuple[int, int], Any] = {}
+        # -- every cell of a range cleared during the run: 'written' has only its anchor
+        self.cleared: set[tuple[int, int]] = set()
         self.cell_colors: dict[tuple[int, int], Any] = {}
         self.font_colors: dict[tuple[int, int], Any] = {}
         for addr, value in (seed or {}).items():
@@ -387,7 +390,7 @@ class FakeSheet:
         """Overlay recorded post-recalc values onto cells this run has NOT written."""
         for addr, value in _delta.items():
             key = parse_cell(addr)
-            if key not in self.written:
+            if key not in self.written and key not in self.cleared:
                 self.cells[key] = value
 
     @property
