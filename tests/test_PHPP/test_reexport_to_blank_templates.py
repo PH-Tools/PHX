@@ -18,7 +18,7 @@ import pytest
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model.components import PhxComponentAperture, PhxComponentOpaque
-from PHX.model.constructions import PhxConstructionWindow
+from PHX.model.constructions import PhxConstructionWindow, PhxWindowFrameElement
 from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import PHPPConnection
@@ -177,6 +177,50 @@ def test_a_shorter_export_with_clear_stale_leaves_what_a_first_export_would(shap
             for cell in after.keys() | expected.keys()
             if after.get(cell) != expected.get(cell) and not _is_known_difference(shape, cell, after, expected)
         } == {}
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_each_window_uses_the_component_rows_of_its_own_type(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    phx_project = _project()
+    window_types = [_add_window_type(phx_project, i) for i in range(2)]
+    phx_project.window_types = {window_type.identifier: window_type for window_type in window_types}
+    for u_value, window_type in zip((0.8, 9.9), window_types, strict=True):
+        window_type.display_name = window_type._glazing_type_display_name = window_type._frame_type_display_name = (
+            "Same"
+        )
+        window_type.u_value_glass = u_value
+        for side in ("frame_top", "frame_right", "frame_bottom", "frame_left"):
+            # -- '_add_window_type' makes a shallow copy, so the two types would share these objects
+            setattr(window_type, side, PhxWindowFrameElement(u_value=u_value))
+    apertures = _apertures(phx_project)
+    for i, aperture in enumerate(apertures):
+        aperture.window_type = window_types[i % 2]
+
+    book = copy.deepcopy(_blank(shape_filename))
+    phpp = PHPPConnection(XLConnection(xl_framework=book, output=lambda _: None))
+    write_phx_project_to_phpp(phpp, phx_project)
+
+    shape = load_shape(shape_filename)
+    cells = _cells(book)
+    window_inputs, components = shape.WINDOWS.window_rows.inputs, shape.COMPONENTS
+    type_by_window = {e.polygon.display_name: a.window_type for a in apertures for e in a.elements}
+    assert len(type_by_window) == 5
+    for block, inputs, u_value_column, window_column in (
+        (phpp.components.frames, components.frames.inputs, components.frames.inputs.u_value_left, "frame_id"),
+        (phpp.components.glazings, components.glazings.inputs, components.glazings.inputs.u_value, "glazing_id"),
+    ):
+        first_row = block.section_first_entry_row
+        written = [cells[f"{components.name}!{u_value_column.column}{first_row + i}"] for i in range(2)]
+        assert written[0] != written[1]
+        for row in range(phpp.windows.first_entry_row, phpp.windows.first_entry_row + 5):
+            window_type = type_by_window[cells[f"{shape.WINDOWS.name}!{window_inputs.description.column}{row}"]]
+            row_id = cells[f"{components.name}!{inputs.id.column}{first_row + window_types.index(window_type)}"]
+            component_id = cells[f"{shape.WINDOWS.name}!{getattr(window_inputs, window_column).column}{row}"]
+            assert component_id == f"{row_id}-Same"
 
 
 def test_a_project_with_more_frame_types_than_rows_is_exported_in_full_otherwise() -> None:

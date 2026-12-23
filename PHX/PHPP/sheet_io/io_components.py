@@ -14,7 +14,7 @@ from PHX.PHPP.phpp_model.component_frame import FrameRow
 from PHX.PHPP.phpp_model.component_glazing import GlazingRow
 from PHX.PHPP.phpp_model.component_vent import VentilatorRow
 from PHX.PHPP.sheet_io._row_capacity import find_last_user_defined_row, rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import warn_or_clear_stale_rows
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard, warn_or_clear_stale_rows
 from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
 from PHX.xl import xl_app
 from PHX.xl.xl_data import col_offset, merge_xl_item_rows
@@ -563,6 +563,22 @@ class Components:
             _clear_stale=_clear_stale,
             _stop_at_empty_row=True,
         )
+
+    def get_phpp_ids_in_row_order(self, _block: Glazings | Frames, _names: Sequence[str]) -> list[str]:
+        """Return the PHPP ID ("01ud-MyFrame", etc..) of each entry, from the first entry row down.
+
+        '_names' are the names of the entries in the order they were written. The result is shorter
+        than '_names' if they do not all fit in the block.
+        """
+        names = _names[: _block.row_capacity]
+        if not names:
+            return []
+        inputs = self.shape.glazings.inputs if isinstance(_block, Glazings) else self.shape.frames.inputs
+        start = _block.section_first_entry_row
+        prefixes = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, str(inputs.id.column), start, start + len(names) - 1
+        )
+        return [f"{prefix}-{name}" for prefix, name in zip(prefixes, names, strict=True)]
 
     def write_single_glazing(self, _row_num: int, _glazing_row: GlazingRow) -> str:
         """Write a single GlazingRow object to the PHPP "Components" worksheet.
