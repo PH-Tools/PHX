@@ -181,7 +181,7 @@ def _heater_value(_ph_hvac_heater: hot_water_devices.PhHvacHotWaterHeater, _attr
     """Return a heater's attribute value, with a boiler's fuel as a PhxFuelType."""
     value = getattr(_ph_hvac_heater, _attr_name)
     fuels = _BOILER_FUELS.get(_ph_hvac_heater.__class__.__name__)
-    if _attr_name != "fuel" or fuels is None:
+    if _attr_name != "fuel" or fuels is None or value is None:
         return value
     try:
         return fuel_type_from_input(value, fuels)
@@ -236,6 +236,7 @@ def build_phx_hw_heater(
                 _ph_hvac_heater.identifier,
                 source_name,
             )
+            continue
         value = _heater_value(_ph_hvac_heater, source_name)
         if value is None:
             continue  # -- Left blank: keep PHX's default

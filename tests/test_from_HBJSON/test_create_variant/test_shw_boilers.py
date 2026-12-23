@@ -129,7 +129,18 @@ def test_boiler_performance_reaches_the_targets(heater_class, field, value, wufi
 def test_a_blank_heater_field_keeps_the_phx_default():
     heater = PhHvacHotWaterHeaterBoilerWood()
     heater.avg_frac_heat_released = None
-    assert build_phx_hw_heater(heater).params.avg_frac_heat_output == 0.4
+    heater.fuel = None
+    params = build_phx_hw_heater(heater).params
+    assert (params.avg_frac_heat_output, params.fuel.name) == (0.4, "WOOD_LOG")
+
+
+def test_condensing_and_location_reach_the_targets():
+    heater = PhHvacHotWaterHeaterBoiler()
+    heater.condensing = False
+    heater.in_conditioned_space = False
+    wufi, metr = _export(heater)
+    assert (wufi.findtext("CondensingBoiler"), wufi.findtext("InConditionedSpace")) == ("false", "false")
+    assert (metr["condB"], metr["inCondSp"]) == (False, False)
 
 
 @pytest.mark.parametrize("heater_class", PhHvacHotWaterHeater.__subclasses__(), ids=lambda c: c.__name__)
@@ -140,10 +151,11 @@ def test_every_heater_field_has_a_phx_field_or_is_known_not_to(heater_class, cap
     assert not caplog.records
 
 
-def test_an_unknown_heater_field_is_reported(caplog):
+@pytest.mark.parametrize("field", ["new_field", "_new_field"])
+def test_an_unknown_heater_field_is_reported(field, caplog):
     heater = PhHvacHotWaterHeaterBoiler()
     heater.display_name = "Boiler A"
-    heater.new_field = 1
+    setattr(heater, field, 1)
     with caplog.at_level(logging.WARNING):
         build_phx_hw_heater(heater)
     assert "Hot water heater 'Boiler A'" in caplog.text and "'new_field'" in caplog.text
