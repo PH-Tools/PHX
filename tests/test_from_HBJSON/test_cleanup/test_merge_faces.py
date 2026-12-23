@@ -2,6 +2,8 @@
 
 """Tests that merging coplanar Faces keeps the envelope area when they cannot become one Face (PHX#255)."""
 
+import math
+
 import pytest
 from honeybee.aperture import Aperture
 from honeybee.door import Door
@@ -134,6 +136,20 @@ def test_sub_faces_are_put_back_beside_a_hole():
 
     assert merged.geometry.has_holes
     assert _sub_face_names([merged]) == ["beside_hole", "clear"]
+
+
+@pytest.mark.parametrize("tilt_degrees, face_count", [(0.5, 1), (2.0, 2)])
+def test_angle_tolerance_is_read_in_degrees(tilt_degrees: float, face_count: int):
+    faces = [_wall("west", 0, 4, 0, 3), _wall("east", 4, 8, 0, 3)]
+    # -- 0.25 m wide, so at 2 degrees every vertex is still inside the distance tolerance.
+    geometry = _rectangle(5, 5.25, 1, 2)
+    tilted = geometry.rotate_xy(math.radians(tilt_degrees), geometry[0])
+    faces[1].add_aperture(Aperture("window", tilted))
+
+    merged = merge_hb_faces(faces, 0.01, 1.0)
+
+    assert len(merged) == face_count
+    assert _sub_face_names(merged) == ["window"]
 
 
 @pytest.mark.parametrize("extents", [(1, 3, 2.5, 3.5), (-1, 1, 2.5, 3.5)], ids=["over_hole", "past_the_boundary"])
