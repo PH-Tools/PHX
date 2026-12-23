@@ -546,6 +546,7 @@ class Components:
             _section_name=_section_name,
             _capacity=_block.row_capacity,
         )
+        _block.cache.clear()  # -- an entry can move to another row, which changes its PHPP id
         start = _block.section_first_entry_row
         row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, start=start)]
         for item in merge_xl_item_rows(row_items):

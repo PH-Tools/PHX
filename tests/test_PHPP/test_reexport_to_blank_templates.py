@@ -126,17 +126,30 @@ def _cells(_book: FakeXLFramework) -> dict[str, Any]:
     }
 
 
-def _is_known_difference(_shape: PhppShape, _cell: str, _after: Any) -> bool:
-    """Two differences have no effect on the PHPP results, and 'clear_stale' leaves them."""
+def _is_known_difference(_shape: PhppShape, _cell: str, _after: dict[str, Any], _expected: dict[str, Any]) -> bool:
+    """Two differences that 'clear_stale' leaves behind, both in rows that no window uses."""
     sheet, address = _cell.split("!")
     column = address.rstrip("0123456789")
     if sheet == _shape.VARIANTS.name:
-        # -- A window type name that no window uses any more.
-        return column == _shape.VARIANTS.windows.input_col
-    # -- Some IP blanks hold psi-install values on frame rows with no name. A clear empties them.
+        # -- A window type name that no window uses any more. A window refers to its type as 'a-<name>'.
+        type_column = _shape.WINDOWS.window_rows.inputs.variant_input.column
+        used = {
+            str(value).split("-", 1)[-1]
+            for cell, value in _after.items()
+            if cell.startswith(f"{_shape.WINDOWS.name}!{type_column}") and cell.split("!")[1][1:].isdigit()
+        }
+        return column == _shape.VARIANTS.windows.input_col and _after.get(_cell) not in used
+    # -- The 10.4 IP and 10.6 IP blanks hold psi-install values on some frame rows with no name. A clear empties them.
     inputs = _shape.COMPONENTS.frames.inputs
     psi_install = (inputs.psi_i_left, inputs.psi_i_right, inputs.psi_i_bottom, inputs.psi_i_top)
-    return sheet == _shape.COMPONENTS.name and column in {item.column for item in psi_install} and _after is None
+    name_cell = f"{sheet}!{inputs.description.column}{address[len(column) :]}"
+    return (
+        sheet == _shape.COMPONENTS.name
+        and column in {item.column for item in psi_install}
+        and _after.get(_cell) is None
+        and name_cell not in _after
+        and name_cell not in _expected
+    )
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
@@ -160,7 +173,7 @@ def test_a_shorter_export_with_clear_stale_leaves_what_a_first_export_would(shap
         assert {
             cell: (after.get(cell), expected.get(cell))
             for cell in after.keys() | expected.keys()
-            if after.get(cell) != expected.get(cell) and not _is_known_difference(shape, cell, after.get(cell))
+            if after.get(cell) != expected.get(cell) and not _is_known_difference(shape, cell, after, expected)
         } == {}
 
 

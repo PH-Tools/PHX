@@ -362,3 +362,25 @@ def test_rows_the_user_inserted_add_capacity(name: str) -> None:
     # -- 99 rows + 20 added, so the last IDs are '100ud' and up.
     block = Block("EN_10_6.json", name, user_added_rows=20)
     assert block.export(99 + 20 - SUPPLIED_ROWS["EN_10_6.json"][name], clear_stale=True) == []
+
+
+@each_block
+def test_an_entry_that_moved_up_is_looked_up_again(name: str) -> None:
+    block = Block("EN_10_6.json", name)
+    components = Components(XLConnection(xl_framework=block.book), block.shape)
+    look_up = {
+        "glazings": components.glazings.get_glazing_phpp_id_by_name,
+        "frames": components.frames.get_frame_phpp_id_by_name,
+        "ventilators": components.ventilators.get_ventilator_phpp_id_by_name,
+    }[name]
+    rows = {
+        "glazings": lambda n: GlazingRow(block.shape, _window_type(n)),
+        "frames": lambda n: FrameRow(block.shape, _window_type(n)),
+        "ventilators": lambda n: VentilatorRow(block.shape, _ventilator(n)),
+    }[name]
+    write = getattr(components, f"write_{name}")
+
+    write([rows("Removed"), rows("Kept")], clear_stale=True)
+    assert look_up("Kept", _use_cache=True) == "02ud-Kept"
+    write([rows("Kept")], clear_stale=True)
+    assert look_up("Kept", _use_cache=True) == "01ud-Kept"

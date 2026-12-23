@@ -214,3 +214,15 @@ def test_shading_left_without_its_seasonal_factors_is_still_stale() -> None:
     new = _workbook(section, shape)
     _export(section, shape, new, 1)
     assert _cells(section, shape, book) == _cells(section, shape, new)
+
+
+def test_a_surface_that_moved_up_is_looked_up_again() -> None:
+    shape = load_shape()
+    areas = Areas(XLConnection(xl_framework=_workbook(SECTIONS["surfaces"], shape)), shape.AREAS)
+    areas.surfaces._section_header_row = FIRST_ROW - 5
+    rows = _surface_rows(shape, 2)
+
+    areas.write_surfaces(rows, clear_stale=True)
+    assert areas.surfaces.get_surface_phpp_id_by_name("Wall 1", _use_cache=True) == "2-Wall 1"
+    areas.write_surfaces(rows[1:], clear_stale=True)
+    assert areas.surfaces.get_surface_phpp_id_by_name("Wall 1", _use_cache=True) == "1-Wall 1"

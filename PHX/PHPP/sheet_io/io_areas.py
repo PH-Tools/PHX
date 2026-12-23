@@ -387,6 +387,7 @@ class Areas:
         Surfaces past the last entry row are left out, with a warning. Also warns if filled
         rows remain below the written ones; pass clear_stale=True to clear those rows as well.
         """
+        self.surfaces.surface_cache.clear()  # -- a surface can move to another row, which changes its PHPP id
         self._write_block_rows(_surfaces, self.surfaces, "Surfaces", self.shape.surface_rows.inputs, clear_stale)
 
     def _create_input_location_object(self, _phpp_model_obj: areas_data.AreasInput) -> AreasInputLocation:

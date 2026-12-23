@@ -5,6 +5,8 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 from PHX.model.constructions import PhxConstructionWindow
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_variants import VariantWindowTypeName
@@ -23,7 +25,7 @@ def _connection(_surface_rows: int = 100, _window_rows: int = 152) -> PHPPConnec
     )
     connection.components = SimpleNamespace(
         frames=SimpleNamespace(get_frame_phpp_id_by_name=Mock(return_value="01ud-F"), row_capacity=50),
-        glazings=SimpleNamespace(get_glazing_phpp_id_by_name=Mock(return_value="01ud-G")),
+        glazings=SimpleNamespace(get_glazing_phpp_id_by_name=Mock(return_value="01ud-G"), row_capacity=90),
     )
     connection.windows = SimpleNamespace(write_windows=Mock(), row_capacity=_window_rows)
     connection.xl = SimpleNamespace(output=Mock())
@@ -86,7 +88,12 @@ def test_only_the_types_of_windows_that_get_a_row_take_a_slot_on_the_variants_wo
     assert list(connection.variants.write_window_types.call_args.args[0]) == ["Kept"]
 
 
-def test_a_window_whose_frame_type_did_not_fit_is_written_without_a_frame() -> None:
+@pytest.mark.parametrize(
+    "block, expected",
+    [("frames", [("01ud-F", "01ud-G"), (None, "01ud-G")]), ("glazings", [("01ud-F", "01ud-G"), ("01ud-F", None)])],
+)
+def test_a_window_whose_type_did_not_fit_is_written_without_it(block: str, expected: list) -> None:
+    # -- The lookups always find an ID here, as they would if one of PHPP's own entries had the same name.
     fits, too_many = _aperture_element(_polygon_name="W1"), _aperture_element(_polygon_name="W2")
     phx_project = _project_with(fits, too_many)
     for element, name in ((fits, "First"), (too_many, "Second")):
@@ -94,12 +101,13 @@ def test_a_window_whose_frame_type_did_not_fit_is_written_without_a_frame() -> N
         element.host.window_type = window_type
         phx_project.window_types[name] = window_type
     connection = _connection()
-    connection.components.frames.row_capacity = 1
+    getattr(connection.components, block).row_capacity = 1
 
     connection.write_project_window_surfaces(phx_project)
 
     rows = connection.windows.write_windows.call_args.args[0]
-    assert [(row.phx_polygon.display_name, row.phpp_id_frame) for row in rows] == [("W1", "01ud-F"), ("W2", None)]
+    assert [row.phx_polygon.display_name for row in rows] == ["W1", "W2"]
+    assert [(row.phpp_id_frame, row.phpp_id_glazing) for row in rows] == expected
     (warning,) = connection.xl.output.call_args.args
     assert "PHPPWindowsCapacityWarning: 1 windows are written without a frame or glazing" in warning
     assert "'Components'" in warning

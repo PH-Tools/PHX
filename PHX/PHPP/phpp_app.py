@@ -748,11 +748,13 @@ class PHPPConnection:
         """Return the windows that get a row on the PHPP 'Windows' worksheet."""
         return _windows[: self.windows.row_capacity] if _windows else []
 
-    def _frames_left_out(self, phx_project: project.PhxProject) -> set[str]:
-        """Return the name of each frame type that does not fit on the PHPP 'Components' worksheet."""
-        names = [window_type.frame_type_display_name for window_type in phx_project.window_types.values()]
-        row_capacity = self.components.frames.row_capacity
-        return set(names[row_capacity:]) - set(names[:row_capacity])
+    @staticmethod
+    def _names_left_out(_names: list[str], _row_capacity: int) -> set[str]:
+        """Return the names that get no row on the PHPP 'Components' worksheet.
+
+        Do not look these up on the worksheet: one of PHPP's own entries can have the same name.
+        """
+        return set(_names[_row_capacity:]) - set(_names[:_row_capacity])
 
     def write_project_window_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
@@ -775,7 +777,18 @@ class PHPPConnection:
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
 
-        frames_left_out = self._frames_left_out(phx_project) if windows else set()
+        frames_left_out: set[str] = set()
+        glazings_left_out: set[str] = set()
+        if windows:
+            window_types = phx_project.window_types.values()
+            frames_left_out = self._names_left_out(
+                [window_type.frame_type_display_name for window_type in window_types],
+                self.components.frames.row_capacity,
+            )
+            glazings_left_out = self._names_left_out(
+                [window_type.glazing_type_display_name for window_type in window_types],
+                self.components.glazings.row_capacity,
+            )
         phpp_windows: list[windows_rows.WindowRow] = []
         for window in windows:
             # -- None if the Variants worksheet had no room for the type
@@ -789,9 +802,11 @@ class PHPPConnection:
                 if frame_name in frames_left_out
                 else self.components.frames.get_frame_phpp_id_by_name(frame_name, _use_cache=True)
             )
-            phpp_id_glazing = self.components.glazings.get_glazing_phpp_id_by_name(
-                window.aperture.window_type.glazing_type_display_name,
-                _use_cache=True,
+            glazing_name = window.aperture.window_type.glazing_type_display_name
+            phpp_id_glazing = (
+                None
+                if glazing_name in glazings_left_out
+                else self.components.glazings.get_glazing_phpp_id_by_name(glazing_name, _use_cache=True)
             )
 
             # TODO: Convert PhxPolygon to PhxPolygonRectangular
