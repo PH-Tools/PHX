@@ -13,7 +13,7 @@ from PHX.model.constructions import PhxConstructionOpaque
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import uvalues_constructor
 from PHX.PHPP.sheet_io._stale_rows import _cell_has_value, _read_column_with_integrity_guard
-from PHX.PHPP.sheet_io.io_exceptions import UValuesCapacityException
+from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException, UValuesCapacityException
 from PHX.PHPP.sheet_io.io_variants import VariantAssemblyLayerName
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
@@ -47,9 +47,12 @@ class UValues:
         self.shape = _shape
         self._constructor_start_rows: list[int] = []
         self.cache = {}
-        # -- {assembly display-name: (Rsi-selector, Rse-selector)} as written, so that
+        # -- {block start row: (Rsi-selector, Rse-selector)} as written, so that
         # -- 'activate_variants' can restore them after it clears the constructor blocks.
-        self._surface_resistance_selectors: dict[str, tuple[str, str]] = {}
+        self._surface_resistance_selectors: dict[int, tuple[str, str]] = {}
+        # -- The block and the PHPP ID of each Assembly, by its 'id_num'.
+        self._start_row_by_id_num: dict[int, int] = {}
+        self._phpp_ids: dict[int, str] = {}
 
     # -------------------------------------------------------------------------
     # -- Getters
@@ -96,6 +99,33 @@ class UValues:
 
         return constructors
 
+    def get_constructor_phpp_id_by_row_num(self, _start_row: int) -> str:
+        """Return the PHPP ID ("01ud-Exterior Wall") of the constructor block that starts at '_start_row'.
+
+        Raises ResolveComponentIDException if the ID cell is empty: PHPP cannot resolve "None-Exterior Wall",
+        and leaves the U-value of every surface that uses it blank.
+        """
+        inputs = self.shape.constructor.inputs
+        row = _start_row + inputs.name_row_offset
+        name_column = str(inputs.display_name.column)
+        id_address = f"{col_offset(name_column, inputs.phpp_id_num_col_offset)}{row}"
+        name = self.xl.get_data(self.shape.name, f"{name_column}{row}")
+        prefix = self.xl.get_data(self.shape.name, id_address)
+        if prefix is None or not str(prefix).strip():
+            raise ResolveComponentIDException(name, self.shape.name, id_address)
+        return f"{prefix}-{name}"
+
+    def get_constructor_phpp_id(self, _phx_construction: PhxConstructionOpaque) -> str:
+        """Return the PHPP ID of an Assembly written by 'write_constructor_blocks'.
+
+        The ID comes from the Assembly's own block, so Assemblies that share a name keep their own U-values.
+        Raises KeyError if the Assembly was not written.
+        """
+        id_num = _phx_construction.id_num
+        if id_num not in self._phpp_ids:
+            self._phpp_ids[id_num] = self.get_constructor_phpp_id_by_row_num(self._start_row_by_id_num[id_num])
+        return self._phpp_ids[id_num]
+
     def get_constructor_phpp_id_by_name(
         self,
         _name: str,
@@ -103,9 +133,12 @@ class UValues:
         _row_end: int = 1730,
         _use_cache: bool = False,
     ) -> str | None:
-        """Returns the full PHPP-style value for the constructor with a specified name.
+        """Returns the full PHPP-style value for the first constructor with a specified name.
 
         ie: "Exterior Wall" in constructor 1 will return "01ud-Exterior Wall"
+
+        Only the name cell of each block is searched, because the layer names are in the same column.
+        Assemblies can share a name: use 'get_constructor_phpp_id' for one that PHX has written.
 
         Argument:
         ---------
@@ -124,24 +157,26 @@ class UValues:
             except KeyError:
                 pass
 
-        row = self.xl.get_row_num_of_value_in_column(
-            sheet_name=self.shape.name,
-            row_start=_row_start,
-            row_end=_row_end,
-            col=str(self.shape.constructor.inputs.display_name.column),
-            find=_name,
+        for start_row, name in self._get_constructor_names():
+            if name == _name and _row_start <= start_row + self.shape.constructor.inputs.name_row_offset <= _row_end:
+                self.cache[_name] = self.get_constructor_phpp_id_by_row_num(start_row)
+                return self.cache[_name]
+        return None
+
+    def _get_constructor_names(self) -> list[tuple[int, object]]:
+        """Return the (start row, name) of every constructor block, from the top down. An unused block has no name."""
+        if not (start_rows := self.all_constructor_start_rows):
+            return []
+        inputs = self.shape.constructor.inputs
+        first_row = start_rows[0] + inputs.name_row_offset
+        names = _read_column_with_integrity_guard(
+            self.xl,
+            self.shape.name,
+            str(inputs.display_name.column),
+            first_row,
+            start_rows[-1] + inputs.name_row_offset,
         )
-
-        if not row:
-            return
-
-        id_num_offset = self.shape.constructor.inputs.phpp_id_num_col_offset
-        if_num_column = col_offset(str(self.shape.constructor.inputs.display_name.column), id_num_offset)
-        prefix = self.xl.get_data(self.shape.name, f"{if_num_column}{row}")
-        name_with_id = f"{prefix}-{_name}"
-        self.cache[_name] = name_with_id
-
-        return name_with_id
+        return [(row, names[row - start_rows[0]]) for row in start_rows]
 
     def get_used_constructor_names(self) -> list[str]:
         """Return a list of the used construction names."""
@@ -228,7 +263,7 @@ class UValues:
         self, _construction: uvalues_constructor.ConstructorBlock, _start_row: int
     ) -> None:
         """Write a single Construction with all the layers to the PHPP worksheet."""
-        self._surface_resistance_selectors[_construction.phx_construction.display_name] = (
+        self._surface_resistance_selectors[_start_row] = (
             _construction.r_si_selector,
             _construction.r_se_selector,
         )
@@ -253,10 +288,15 @@ class UValues:
         """
         self.check_constructor_capacity(len(_const_blocks))
         self.clear_all_constructor_data(_clear_name=True)
-        self.cache.clear()  # -- an Assembly can move to another block, which changes its PHPP id
+        # -- An Assembly can move to another block, which changes its PHPP id.
+        self.cache.clear()
+        self._phpp_ids.clear()
+        self._start_row_by_id_num.clear()
+        self._surface_resistance_selectors.clear()
 
         for construction, start_row in zip(_const_blocks, self.all_constructor_start_rows, strict=False):
             self.write_single_constructor_block(construction, start_row)
+            self._start_row_by_id_num[construction.phx_construction.id_num] = start_row
 
     def add_new_phx_construction(self, _phx_construction: PhxConstructionOpaque) -> str:
         """Add a new PHX Construction to the PHPP worksheet in the first empty slot found.
@@ -266,9 +306,10 @@ class UValues:
             * (str): The PHPP-id of the new construction.
         """
         new_constructor = uvalues_constructor.ConstructorBlock(self.shape, _phx_construction)
-        self.write_single_constructor_block(new_constructor, self.get_first_empty_constructor_start_row())
+        start_row = self.get_first_empty_constructor_start_row()
+        self.write_single_constructor_block(new_constructor, start_row)
 
-        return self.get_constructor_phpp_id_by_name(_phx_construction.display_name)
+        return self.get_constructor_phpp_id_by_row_num(start_row)
 
     # -------------------------------------------------------------------------
     # -- Removers
@@ -304,17 +345,17 @@ class UValues:
         """Remove all of the existing input data from all of the constructors in the PHPP."""
         for row_num in self.all_constructor_start_rows:
             self.clear_single_constructor_data(row_num, _clear_name)
-        self._clear_inputs_outside_the_layer_rows()
+        self._clear_inputs_outside_the_layer_rows(self.all_constructor_start_rows)
 
-    def _clear_inputs_outside_the_layer_rows(self) -> None:
-        """Clear the section 2 and 3 percentages and the Variants layer link, wherever one is filled in."""
+    def _clear_inputs_outside_the_layer_rows(self, _start_rows: list[int]) -> None:
+        """Clear the section 2 and 3 percentages and the Variants layer link of the blocks at '_start_rows'."""
         inputs = self.shape.constructor.inputs
         for column, row_offset in (
             (str(inputs.sec_2_percentage.column), inputs.sec_2_percentage.row),
             (str(inputs.sec_3_percentage.column), inputs.sec_3_percentage.row),
             (inputs.variants_layer_name, inputs.first_layer_row_offset),
         ):
-            rows = [start_row + row_offset for start_row in self.all_constructor_start_rows]
+            rows = [start_row + row_offset for start_row in _start_rows]
             if not rows:
                 return
             values = _read_column_with_integrity_guard(self.xl, self.shape.name, column, rows[0], rows[-1])
@@ -324,55 +365,52 @@ class UValues:
 
     # -------------------------------------------------------------------------
 
-    def activate_variants(self, _assembly_phpp_ids: list[VariantAssemblyLayerName]) -> None:
-        """Connect all the links to make the 'Variants' page drive the input values."""
+    def activate_variants(self, _assembly_phpp_ids: list[VariantAssemblyLayerName]) -> list[str]:
+        """Connect all the links to make the 'Variants' page drive the input values.
 
-        self.clear_all_constructor_data(_clear_name=False)
+        An Assembly with no entry in '_assembly_phpp_ids' is not linked, and keeps its own layers. Assemblies
+        that share a name take the entries with that name in order, from the top of the worksheet down.
 
-        name_col = self.shape.constructor.inputs.display_name.column
+        Returns:
+        --------
+            * list[str]: The names of the Assemblies that were not linked.
+        """
+        inputs = self.shape.constructor.inputs
+        ids_by_name: dict[str, list[str]] = {}
+        for variant_layer_id in _assembly_phpp_ids:
+            ids_by_name.setdefault(variant_layer_id.display_name, []).append(variant_layer_id.phpp_id)
 
-        for row_num in self.all_constructor_start_rows:
-            assembly_name = self.xl.get_data(
-                _sheet_name=self.shape.name,
-                _range=f"{name_col}{row_num + self.shape.constructor.inputs.name_row_offset}",
-            )
+        links: dict[int, str] = {}
+        not_linked: dict[int, str] = {}
+        for start_row, name in self._get_constructor_names():
+            if not _cell_has_value(name):
+                continue
+            if phpp_ids := ids_by_name.get(str(name)):
+                links[start_row] = phpp_ids.pop(0)
+            else:
+                not_linked[start_row] = str(name)
 
-            # -- Find the matching PHPP-ID name from the Variants
-            # -- worksheet and make the link
-            for variant_layer_id in _assembly_phpp_ids:
-                if variant_layer_id.display_name == assembly_name:
-                    # -- Link to the variants layer name
-                    self.xl.write_xl_item(
-                        xl_data.XlItem(
-                            self.shape.name,
-                            f"{self.shape.constructor.inputs.variants_layer_name}{row_num + self.shape.constructor.inputs.first_layer_row_offset}",
-                            variant_layer_id.phpp_id,
-                        )
-                    )
+        rows_to_clear = [row for row in self.all_constructor_start_rows if row not in not_linked]
+        for start_row in rows_to_clear:
+            self.clear_single_constructor_data(start_row, _clear_name=False)
+        self._clear_inputs_outside_the_layer_rows(rows_to_clear)
 
-                    # -- Link the variants layer conductivity
-                    self.xl.write_xl_item(
-                        xl_data.XlItem(
-                            self.shape.name,
-                            f"{self.shape.constructor.inputs.sec_1_conductivity.column}{row_num + self.shape.constructor.inputs.first_layer_row_offset}",
-                            f"={self.shape.constructor.inputs.variants_conductivity}{row_num + self.shape.constructor.inputs.first_layer_row_offset}",
-                        )
-                    )
+        for start_row, phpp_id in links.items():
+            layer_row = start_row + inputs.first_layer_row_offset
+            for column, value in (
+                (inputs.variants_layer_name, phpp_id),
+                (inputs.sec_1_conductivity.column, f"={inputs.variants_conductivity}{layer_row}"),
+                (inputs.thickness.column, f"={inputs.variants_thickness}{layer_row}"),
+            ):
+                self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{column}{layer_row}", value))
 
-                    # -- Link the variants layer thickness
-                    self.xl.write_xl_item(
-                        xl_data.XlItem(
-                            self.shape.name,
-                            f"{self.shape.constructor.inputs.thickness.column}{row_num + self.shape.constructor.inputs.first_layer_row_offset}",
-                            f"={self.shape.constructor.inputs.variants_thickness}{row_num + self.shape.constructor.inputs.first_layer_row_offset}",
-                        )
-                    )
+            # -- Restore the surface-resistance selectors cleared above. Without
+            # -- them PHPP leaves the block's U-value blank.
+            self.write_surface_resistance_selectors(start_row)
 
-                    # -- Restore the surface-resistance selectors cleared above. Without
-                    # -- them PHPP leaves the block's U-value blank.
-                    self.write_surface_resistance_selectors(row_num, str(assembly_name))
+        return list(not_linked.values())
 
-    def write_surface_resistance_selectors(self, _row_num: int, _assembly_name: str) -> None:
+    def write_surface_resistance_selectors(self, _row_num: int) -> None:
         """Write the Rsi / Rse selectors for a single constructor block.
 
         Uses the selectors recorded when the block was written. An assembly which was
@@ -380,7 +418,7 @@ class UValues:
         """
         inputs = self.shape.constructor.inputs
         r_si_selector, r_se_selector = self._surface_resistance_selectors.get(
-            _assembly_name, (inputs.r_si_selectors.wall, inputs.r_se_selectors.exterior)
+            _row_num, (inputs.r_si_selectors.wall, inputs.r_se_selectors.exterior)
         )
 
         self.xl.write_xl_item(

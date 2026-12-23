@@ -666,9 +666,7 @@ class PHPPConnection:
                             self.shape.AREAS,
                             phx_polygon,
                             opaque_component,
-                            self.u_values.get_constructor_phpp_id_by_name(
-                                opaque_component.assembly.display_name, _use_cache=True
-                            ),
+                            self.u_values.get_constructor_phpp_id(opaque_component.assembly),
                             self.version,
                         )
                     )
@@ -1348,22 +1346,29 @@ class PHPPConnection:
         return
 
     def activate_variant_assemblies(self) -> None:
-        """Remove all existing U-Value information and link assemblies to the Variants worksheet."""
+        """Link the Assemblies to the Variants worksheet, in place of their own layers.
+
+        Warns if there are more Assemblies than slots. Those past the last slot keep their own layers.
+        """
         if self.easyPh:
             return None
 
         # -- Collect all the assemblies from the U-Values page
         # -- and add each one to the Variants assembly-layers section
-        for i, assembly_name in enumerate(self.u_values.get_used_constructor_names(), start=0):
-            if i > 25:
-                continue
+        assembly_names = self.u_values.get_used_constructor_names()[: self.variants.ASSEMBLY_LAYER_SLOTS]
+        for i, assembly_name in enumerate(assembly_names):
             self.variants.write_assembly_layer(assembly_name, i)
 
         # -- Get all the Variant assembly names with prefix
         assembly_phpp_ids = self.variants.get_assembly_layer_phpp_ids()
 
         # -- Make all Variants--->U-Values links
-        self.u_values.activate_variants(assembly_phpp_ids)
+        if not_linked := self.u_values.activate_variants(assembly_phpp_ids):
+            self.xl.output(
+                f"\nPHPPVariantsCapacityWarning: {len(not_linked)} Assemblies are not linked to worksheet "
+                f"'{self.shape.VARIANTS.name}', which has room for {self.variants.ASSEMBLY_LAYER_SLOTS}. They keep "
+                f"their own layers on '{self.shape.UVALUES.name}': {', '.join(not_linked)}.\n"
+            )
 
         return None
 
