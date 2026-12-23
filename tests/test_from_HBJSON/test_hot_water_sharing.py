@@ -284,6 +284,37 @@ def test_a_tank_and_another_systems_heater_under_one_identifier_are_refused():
         convert_hb_model_to_PhxProject(Model("m", rooms))
 
 
+@pytest.mark.parametrize("read", [lambda model: model, _from_file], ids=["live", "file"])
+@pytest.mark.parametrize("blank", ["", "  ", None])
+@pytest.mark.parametrize("kind", ["tank", "heater"])
+def test_a_blank_tank_or_heater_identifier_is_refused(read, blank, kind):
+    """Two alike with blank identifiers, one in each system, passed as one shared device (#288)."""
+    first, second = _system("One"), _system("Two")
+    for system in (first, second):
+        child = system.tank_1 if kind == "tank" else PhHvacHotWaterHeaterElectric()
+        child.display_name = "Unit"
+        child.identifier = blank
+        if kind == "heater":
+            system.clear_heaters()
+            system.add_heater(child)
+    rooms = _rooms(None, "AB")
+    for room, system in zip(rooms, (first, second), strict=True):
+        room.properties.ph_hvac.set_hot_water_system(system)
+
+    message = f"The {kind} 'Unit' of Hot Water System 'One' on HB Room 'A' has a blank identifier"
+    with pytest.raises(ValueError, match=message):
+        convert_hb_model_to_PhxProject(read(Model("m", rooms)))
+
+
+def test_two_alike_tanks_with_blank_identifiers_in_one_system_are_refused():
+    system = _system("One")
+    system.tank_1.identifier = ""
+    system.tank_2 = system.tank_1.duplicate()
+
+    with pytest.raises(ValueError, match="Hot Water System 'One' on HB Room 'A' has a blank identifier"):
+        convert_hb_model_to_PhxProject(Model("m", _rooms(system, "A")))
+
+
 # -----------------------------------------------------------------------------
 # -- One setting per Variant
 
