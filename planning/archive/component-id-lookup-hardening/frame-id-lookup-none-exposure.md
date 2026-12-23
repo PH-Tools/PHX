@@ -1,10 +1,10 @@
 # Components: `get_frame_phpp_id_by_name` can build `None-<name>`
 
-**Status:** To investigate — lowest-risk of the three, and the closest analogue to the fixed ventilator case
+**Status:** Complete — PR [#377](https://github.com/PH-Tools/PHX/pull/377), PHX 2.1.18 (2026-12-23)
 **Opened:** 2026-08-15
 **Owner:** `PHX/PHPP/sheet_io/io_components.py` → `Frames.get_frame_phpp_id_by_name`
 **Umbrella:** [`component-id-lookup-hardening.md`](component-id-lookup-hardening.md)
-**Predecessor:** [`archive/phpp-ventilator-id-lookup/`](../archive/phpp-ventilator-id-lookup/README.md)
+**Predecessor:** [`archive/phpp-ventilator-id-lookup/`](../phpp-ventilator-id-lookup/README.md)
 
 ## The exposure
 

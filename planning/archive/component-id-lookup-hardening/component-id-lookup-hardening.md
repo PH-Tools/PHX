@@ -2,10 +2,10 @@
 
 **Issue:** [#109](https://github.com/PH-Tools/PHX/issues/109)
 
-**Status:** Filed — needs a scope decision before implementing
+**Status:** Complete — PR [#377](https://github.com/PH-Tools/PHX/pull/377), PHX 2.1.18 (2026-12-23)
 **Opened:** 2026-08-15
 **Owners:** `PHX/PHPP/sheet_io/io_components.py`, `PHX/PHPP/sheet_io/io_u_values.py`, `PHX/PHPP/sheet_io/io_areas.py`
-**Predecessor:** [`archive/phpp-ventilator-id-lookup/`](../archive/phpp-ventilator-id-lookup/README.md)
+**Predecessor:** [`archive/phpp-ventilator-id-lookup/`](../phpp-ventilator-id-lookup/README.md)
 
 ## What
 

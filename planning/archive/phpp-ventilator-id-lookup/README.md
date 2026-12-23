@@ -284,7 +284,7 @@ fix's semantics:
    `f"{prefix}-{_name}"` unguarded. Deliberately left out of scope here (this
    ticket was ventilator-scoped and each carries its own behaviour-change risk on
    a released package). Filed as
-   [`bug-fix/component-id-lookup-hardening.md`](../../bug-fix/component-id-lookup-hardening.md).
+   [`component-id-lookup-hardening`](../component-id-lookup-hardening/component-id-lookup-hardening.md).
 3. **Extract the shared marker-scan helper.** Eight `find_section_header_row`-family
    methods across four files re-implement "read a column block, scan for a marker,
    return its row". This bug had to be fixed in five of those copies. A single
