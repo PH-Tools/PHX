@@ -1334,7 +1334,7 @@ class PHPPConnection:
         return None
 
     def activate_variant_additional_vent(self) -> None:
-        """Set the Ventilator, duct length and insulation to link to the Variants worksheet."""
+        """Link the ventilator of the 'Additional Vent' unit to the Variants worksheet, if there is only one unit."""
         if self.easyPh:
             return None
 

@@ -328,6 +328,33 @@ def test_ventilators_that_share_a_name_keep_their_own_values_and_spaces(shape_fi
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_activating_variants_links_a_single_ventilation_unit_only(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename)
+    column = shape.ADDNL_VENT.units.inputs.unit_selected.column
+    for count in (1, 3):
+        phx_project = _project_with_ventilators(count)
+        messages: list[str] = []
+        book = copy.deepcopy(_blank(shape_filename))
+        phpp = PHPPConnection(XLConnection(xl_framework=book, output=messages.append))
+        write_phx_project_to_phpp(phpp, phx_project, activate_variants=True)
+
+        first_row = phpp.addnl_vent.vent_units.section_first_entry_row
+        sheet = book.books.active.sheets[shape.ADDNL_VENT.name]
+        selected = sheet.range(f"{column}{first_row}:{column}{first_row + 9}").value
+        assert selected[count:] == [None] * (10 - count)
+        if count == 1:
+            assert selected[0].startswith(f"={shape.VARIANTS.name}!")
+        else:
+            names = [ventilator.display_name for ventilator in phpp._iter_project_ventilators(phx_project)]
+            assert selected[:count] == [f"{i:02d}ud-{name}" for i, name in enumerate(names, start=1)]
+        assert len([message for message in messages if "PHPPVariantsWarning" in message]) == (count > 1)
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
 def test_more_ventilators_than_unit_rows_is_refused_before_the_first_write(shape_filename: str) -> None:
     path = template_path(shape_filename)
     if not path.exists():
