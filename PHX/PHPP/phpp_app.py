@@ -35,6 +35,7 @@ from PHX.PHPP.phpp_model import (
 from PHX.PHPP.sheet_io import io_components
 from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
 from PHX.xl import xl_app
+from PHX.xl.xl_data import xl_writable
 from PHX.xl.xl_typing import xl_Sheet_Protocol
 
 
@@ -889,20 +890,30 @@ class PHPPConnection:
         return None
 
     def write_project_ventilators(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
-        """Write all of the used Ventilator Units from a PhxProject to the PHPP 'Additional Vent' worksheet."""
+        """Write all of the used Ventilator Units from a PhxProject to the PHPP 'Additional Vent' worksheet.
+
+        Call 'write_project_ventilation_components' first, with the same project. Two ventilators can share a
+        name and have different values, so a unit takes its component ID from the row and not from the name.
+
+        Raises VentilatorCapacityException (see check_project_ventilators).
+        """
         if self.easyPh:
             return None
 
+        self.check_project_ventilators(phx_project)
         self._warn_ventilators_serving_no_space(phx_project)
-        phpp_vent_unit_rows: list[vent_units.VentUnitRow] = []
-        for phx_ventilator in self._iter_project_ventilators(phx_project):
-            phpp_id_ventilator = self.components.ventilators.get_ventilator_phpp_id_by_name(phx_ventilator.display_name)
-            new_vent_row = vent_units.VentUnitRow(
+        phx_ventilators = list(self._iter_project_ventilators(phx_project))
+        phpp_ids = self.components.get_phpp_ids_in_row_order(
+            self.components.ventilators, [phx_ventilator.display_name for phx_ventilator in phx_ventilators]
+        )
+        phpp_vent_unit_rows = [
+            vent_units.VentUnitRow(
                 shape=self.shape.ADDNL_VENT,
                 phx_vent_sys=phx_ventilator,
-                phpp_id_ventilator=phpp_id_ventilator,
+                phpp_id_ventilator=phpp_id,
             )
-            phpp_vent_unit_rows.append(new_vent_row)
+            for phx_ventilator, phpp_id in zip(phx_ventilators, phpp_ids, strict=True)
+        ]
 
         self.addnl_vent.write_vent_units(phpp_vent_unit_rows, clear_stale=clear_stale)
         return None
@@ -915,21 +926,42 @@ class PHPPConnection:
         for phx_variant in phx_project.variants:
             yield from phx_variant.mech_collections
 
+    def _unit_numbers_by_ventilator(self, phx_project: project.PhxProject) -> dict[tuple[int, int], xl_writable]:
+        """Return the 'Additional Vent' unit number of each ventilator, by variant 'id()' and ventilator 'id_num'.
+
+        'write_project_ventilators' writes one unit row for each ventilator, in this order.
+        """
+        keys = [
+            (id(phx_variant), ventilator.id_num)
+            for phx_variant in phx_project.variants
+            for _, ventilator in self._iter_variant_collection_ventilators(phx_variant)
+        ]
+        if not keys:
+            return {}
+        return dict(zip(keys, self.addnl_vent.vent_units.get_unit_numbers_in_row_order(len(keys)), strict=True))
+
     @staticmethod
-    def _iter_project_collection_ventilators(
-        phx_project: project.PhxProject, *, serving_a_space: bool = True
+    def _iter_variant_collection_ventilators(
+        phx_variant: project.PhxVariant, *, serving_a_space: bool = True
     ) -> Iterator[tuple[hvac.PhxMechanicalSystemCollection, hvac.PhxDeviceVentilator]]:
         """Yield each ventilator with its collection, in PHPP worksheet order.
 
         PHPP writes only the ventilators that serve a Space. With `serving_a_space=False`,
         yield the ones it leaves out instead.
         """
+        serving_ids = phx_variant.ventilation_device_ids_serving_spaces()
+        for mech_collection in phx_variant.mech_collections:
+            for ventilator in mech_collection.ventilation_devices:
+                if (ventilator.id_num in serving_ids) == serving_a_space:
+                    yield mech_collection, ventilator
+
+    @classmethod
+    def _iter_project_collection_ventilators(
+        cls, phx_project: project.PhxProject, *, serving_a_space: bool = True
+    ) -> Iterator[tuple[hvac.PhxMechanicalSystemCollection, hvac.PhxDeviceVentilator]]:
+        """Yield the ventilators of each variant in turn (see _iter_variant_collection_ventilators)."""
         for phx_variant in phx_project.variants:
-            serving_ids = phx_variant.ventilation_device_ids_serving_spaces()
-            for mech_collection in phx_variant.mech_collections:
-                for ventilator in mech_collection.ventilation_devices:
-                    if (ventilator.id_num in serving_ids) == serving_a_space:
-                        yield mech_collection, ventilator
+            yield from cls._iter_variant_collection_ventilators(phx_variant, serving_a_space=serving_a_space)
 
     def _warn_ventilators_serving_no_space(self, phx_project: project.PhxProject) -> None:
         """Warn once for each ventilator left out of PHPP because no Space references it."""
@@ -1027,10 +1059,17 @@ class PHPPConnection:
         return None
 
     def write_project_spaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
-        """Write all of the PH-Spaces from a PhxProject to the PHPP 'Additional Vent' worksheet."""
+        """Write all of the PH-Spaces from a PhxProject to the PHPP 'Additional Vent' worksheet.
+
+        Call 'write_project_ventilators' first, with the same project: the unit of a Space is found by row.
+
+        Raises VentilatorCapacityException (see check_project_ventilators).
+        """
         if self.easyPh:
             return None
 
+        self.check_project_ventilators(phx_project)
+        unit_numbers = self._unit_numbers_by_ventilator(phx_project)
         phpp_vent_rooms: list[vent_space.VentSpaceRow] = []
         for phx_variant in phx_project.variants:
             ventilation_device_index = phx_variant.ventilation_device_index()
@@ -1040,18 +1079,11 @@ class PHPPConnection:
                     if room.vent_unit_id_num is None:
                         phpp_row_ventilator = None
                     else:
+                        # -- Raises if the ID is unknown, or is not unique in the variant
                         phx_mech_ventilator = phx_variant.get_ventilation_device_by_id(
                             room.vent_unit_id_num, ventilation_device_index
                         )
-                        # -- One lookup per room, but only a handful of distinct
-                        # -- ventilators: the 'Components' section is already
-                        # -- written and does not change again during this pass.
-                        phpp_id_ventilator = self.components.ventilators.get_ventilator_phpp_id_by_name(
-                            phx_mech_ventilator.display_name, _use_cache=True
-                        )
-                        phpp_row_ventilator = self.addnl_vent.vent_units.get_vent_unit_num_by_phpp_id(
-                            phpp_id_ventilator
-                        )
+                        phpp_row_ventilator = unit_numbers[id(phx_variant), phx_mech_ventilator.id_num]
 
                     phx_vent_pattern = phx_project.utilization_patterns_ventilation.get_pattern_by_id_num(
                         room.ventilation.schedule.id_num

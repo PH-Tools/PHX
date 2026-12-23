@@ -12,7 +12,12 @@ from ph_units.unit_type import Unit
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import vent_ducts, vent_space, vent_units
 from PHX.PHPP.sheet_io._row_capacity import ROW_SEARCH_LIMIT, rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import clear_rows, input_columns, warn_or_clear_stale_rows
+from PHX.PHPP.sheet_io._stale_rows import (
+    _read_column_with_integrity_guard,
+    clear_rows,
+    input_columns,
+    warn_or_clear_stale_rows,
+)
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset, xl_writable
 
@@ -299,6 +304,13 @@ class VentUnits:
         """
         self.find_section_shape()
         return self.section_last_entry_row - self.section_first_entry_row + 1
+
+    def get_unit_numbers_in_row_order(self, _count: int) -> list[xl_writable]:
+        """Return the PHPP number of the first '_count' unit rows, or of all of them if there are fewer."""
+        last_row = min(self.section_first_entry_row + _count - 1, self.section_last_entry_row)
+        return _read_column_with_integrity_guard(  # type: ignore[return-value]
+            self.xl, self.shape.name, self.shape.units.locator_col_entry, self.section_first_entry_row, last_row
+        )
 
     def get_vent_unit_num_by_phpp_id(self, _phpp_id: str) -> xl_writable:
         """Return the phpp-number of the Ventilation unit from the Additional Ventilation worksheet.

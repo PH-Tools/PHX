@@ -29,7 +29,7 @@ from PHX.model.building import PhxZone
 from PHX.model.spaces import PhxSpace
 from PHX.PHPP import phpp_app
 from PHX.PHPP.sheet_io.io_components import Frames, Ventilators
-from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
+from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException, VentilatorCapacityException
 from PHX.xl import xl_data
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
@@ -344,8 +344,57 @@ def test_full_ventilator_round_trip_survives_a_name_in_the_label_row(reset_class
     assert fake_xl.written_state()["Addl vent"][f"{UNIT_SELECTION_COL}{FIRST_UNIT_ROW}"] == "01ud-REF-HRV"
 
 
+def test_ventilators_that_share_a_name_and_id_in_two_variants_keep_their_own_rows(reset_class_counters) -> None:
+    fake_xl, connection, phpp = connect()
+    phx_project = build_project([["Same"], ["Same"]])
+    for variant, heat_recovery in zip(phx_project.variants, (0.75, 0.5), strict=True):
+        [ventilator] = variant.mech_collections[0].ventilation_devices
+        [space] = variant.building.zones[0].spaces
+        ventilator.params.sensible_heat_recovery = heat_recovery
+        ventilator.id_num = space.vent_unit_id_num = 1  # -- an ID is only unique in its Variant
+    phx_project.utilization_patterns_ventilation = Mock()
+    phpp.addnl_vent.write_spaces = Mock()  # type: ignore[method-assign]
+
+    with connection.in_silent_mode():
+        phpp.write_project_ventilation_components(phx_project)
+        phpp.write_project_ventilators(phx_project)
+        phpp.write_project_spaces(phx_project)
+
+    written = fake_xl.written_state()
+    assert [written["Components"][cell] for cell in ("LS13", "LS14")] == [0.75, 0.5]
+    assert [written["Addl vent"][cell] for cell in ("F70", "F71")] == ["01ud-Same", "02ud-Same"]
+    assert [row.phpp_row_ventilator for row in phpp.addnl_vent.write_spaces.call_args.args[0]] == [1, 2]
+
+
+@pytest.mark.parametrize("writer", ["write_project_ventilators", "write_project_spaces"])
+def test_ventilators_with_no_room_on_the_worksheets_are_refused_before_a_writer_starts(
+    reset_class_counters, writer: str
+) -> None:
+    fake_xl, connection, phpp = connect()  # -- 10 unit rows
+    phx_project = build_project([[f"Unit {i:02d}" for i in range(11)]])
+
+    with connection.in_silent_mode(), pytest.raises(VentilatorCapacityException):
+        getattr(phpp, writer)(phx_project)
+
+    assert fake_xl.written_state() == {}
+
+
+@pytest.mark.parametrize("empty_id", [None, "  "])
+def test_a_unit_is_not_linked_to_a_component_row_with_no_id(reset_class_counters, empty_id: str | None) -> None:
+    fake_xl, connection, phpp = connect()
+    phx_project = build_project([["Alpha", "Beta"]])
+
+    with connection.in_silent_mode():
+        phpp.write_project_ventilation_components(phx_project)
+        connection.write_xl_item(xl_data.XlItem("Components", "LQ14", empty_id))
+        with pytest.raises(ResolveComponentIDException, match="LQ14"):
+            phpp.write_project_ventilators(phx_project)
+
+    assert "Addl vent" not in fake_xl.written_state()
+
+
 def test_ventilator_id_lookup_can_be_cached(reset_class_counters) -> None:
-    """The per-room write path asks for the same few names once per room.
+    """A cached lookup is an option for a caller that asks for the same names again and again.
 
     Proven by making the worksheet lie after the first lookup: a cached call
     must return the original answer, an uncached one must see the new sheet.

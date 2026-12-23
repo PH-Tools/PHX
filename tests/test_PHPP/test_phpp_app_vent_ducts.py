@@ -177,7 +177,7 @@ def test_unit_rows_leave_out_a_same_name_ventilator_that_serves_no_space(reset_c
     connection = _connection()
     connection.addnl_vent.write_vent_units = Mock()
     connection.components = SimpleNamespace(
-        ventilators=SimpleNamespace(get_ventilator_phpp_id_by_name=Mock(return_value="01ud-Same"))
+        ventilators=object(), get_phpp_ids_in_row_order=lambda _block, names: [f"01ud-{name}" for name in names]
     )
     spare, serving = _collection((1,)), _collection((1,))
     for collection in (spare, serving):
@@ -218,7 +218,9 @@ def test_spare_ventilator_warns_exactly_once(reset_class_counters, easy_ph, writ
     connection = _connection()
     connection.easyPh = easy_ph
     connection.addnl_vent.write_vent_units = Mock()
-    connection.components = SimpleNamespace(write_ventilators=Mock())
+    connection.components = SimpleNamespace(
+        ventilators=object(), write_ventilators=Mock(), get_phpp_ids_in_row_order=Mock(return_value=[])
+    )
     connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object())
     spare = _collection((1,))
     spare.ventilation_devices[0].display_name = "Spare"
