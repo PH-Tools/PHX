@@ -341,6 +341,10 @@ energy with the energy in kWh/a (`ANNUAL_ROW_CATEGORIES`). Every shape file maps
 in its `other_devices` block: 64-66 in PHPP 10, 31-33 in PHPP 9. They take kWh in the IP
 editions too.
 
+The IP editions calculate on an SI copy of the worksheet. Most visible inputs feed it, but a
+few do not, and a value typed there changes nothing. The IP shapes list those cells in
+`si_inputs`, and the writer puts them on the SI worksheet.
+
 ### Climate: library data set or user-defined block
 
 PHPP computes with whatever `Climate!D9`/`D10`/`D12` select; filling the

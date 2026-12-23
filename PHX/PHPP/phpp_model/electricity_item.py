@@ -192,17 +192,13 @@ class ElectricityItemXLWriter:
                 f"{_shape.input_columns.selection}{_shape.input_rows.clothes_drying.selection}",
                 _shape.input_rows.clothes_drying.selection_options[str(equip.wufi_phpp_dryer_type)],
             ),
+            # -- Gas has its own input, beside the electricity above. Blank it for an electric dryer:
+            # -- PHPP 9 counts a leftover value whatever the dryer type.
+            (
+                f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_drying.gas_data}",
+                equip.gas_consumption if equip.dryer_type == 6 else None,
+            ),
         ]
-
-        # -- A gas dryer has two inputs: its auxiliary electricity goes above, its gas on a separate row
-        if equip.dryer_type == 6:
-            items.append(
-                (
-                    f"{_shape.input_columns.energy_demand_per_use}{_shape.input_rows.clothes_drying.gas_data}",
-                    equip.gas_consumption,
-                )
-            )
-
         return [xl_data.XlItem(_shape.name, *item) for item in items]
 
     def _refrigerator(self, _shape: shape_model.Electricity) -> list[xl_data.XlItem]:

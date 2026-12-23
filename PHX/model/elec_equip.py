@@ -175,7 +175,7 @@ class PhxDeviceClothesDryer(PhxElectricalDevice):
     """A clothes dryer appliance (electric or gas).
 
     Attributes:
-        gas_consumption (float | None): Annual gas consumption [kWh]. Default: 0.0.
+        gas_consumption (float | None): Gas consumption per use cycle, gas dryers only [kWh/use]. Default: 0.0.
         gas_efficiency_factor (float | None): Gas energy efficiency factor. Default: 2.67.
         field_utilization_factor (float | None): Field utilization factor for in-situ performance. Default: 1.18.
     """
@@ -186,7 +186,7 @@ class PhxDeviceClothesDryer(PhxElectricalDevice):
         self._dryer_type: int = 4  # Condensation dryer
         self._field_utilization_factor_type: int = 1  # Timer
 
-        self.gas_consumption: float | None = 0.0  # kWh
+        self.gas_consumption: float | None = 0.0  # kWh/use
         self.gas_efficiency_factor: float | None = 2.67
         self.field_utilization_factor: float | None = 1.18
         self.device_type = ElectricEquipmentType.CLOTHES_DRYER

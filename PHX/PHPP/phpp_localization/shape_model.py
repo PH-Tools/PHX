@@ -1039,11 +1039,24 @@ class ElectricityOtherDevices(BaseModel):
     annual_rows: ElectricityRowSpan
 
 
+class ElectricitySIInputs(BaseModel):
+    """Inputs that an IP edition calculates from its SI worksheet and not from the visible one.
+
+    Most visible IP inputs feed the SI worksheet. These do not: PHPP 10 shows the SI input
+    through a formula on the visible worksheet, and PHPP 9 has an unconnected input on both.
+    """
+
+    sheet_name: str
+    cells: list[str]
+    write_visible_cell: bool
+
+
 class Electricity(BaseModel):
     name: str
     input_columns: ElectricityInputColumns
     input_rows: ElectricityInputRows
     other_devices: ElectricityOtherDevices
+    si_inputs: ElectricitySIInputs | None = None
 
 
 # -----------------------------------------------------------------------------

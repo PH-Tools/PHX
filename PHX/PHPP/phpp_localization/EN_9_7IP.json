@@ -1443,6 +1443,20 @@
                 "first": 31,
                 "last": 33
             }
+        },
+        "si_inputs": {
+            "sheet_name": "Electricity SI",
+            "cells": [
+                "F18",
+                "H21",
+                "H23",
+                "F24",
+                "H24",
+                "F26",
+                "F27",
+                "F28"
+            ],
+            "write_visible_cell": true
         }
     },
     "USE_NON_RES": {

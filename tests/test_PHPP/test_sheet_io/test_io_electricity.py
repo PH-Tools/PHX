@@ -19,12 +19,18 @@ STANDARD_DEVICE_QUANTITY_CELLS = {f"E{row}": 0 for row in range(45, 53)}
 
 
 def _write(_shape_filename: str, *_devices: elec_equip.PhxElectricalDevice) -> tuple[dict, list[str]]:
+    """Write the devices; return the value PHPP would calculate with for each cell, and the messages.
+
+    In the IP editions some inputs count only on the SI worksheet, so its cells take precedence.
+    """
     shape = load_shape(_shape_filename).ELECTRICITY
-    fake_xl = FakeXLFramework(sheet_names=[shape.name])
+    sheet_names = [shape.name] + ([shape.si_inputs.sheet_name] if shape.si_inputs else [])
+    fake_xl = FakeXLFramework(sheet_names=sheet_names)
     outputs: list[str] = []
     connection = XLConnection(xl_framework=fake_xl, output=outputs.append)
     Electricity(connection, shape).write_equipment([ElectricityItemXLWriter(device) for device in _devices])
-    return fake_xl.written_state().get(shape.name, {}), outputs
+    written = fake_xl.written_state()
+    return {cell: value for name in sheet_names for cell, value in written.get(name, {}).items()}, outputs
 
 
 def _annual_device(_cls: type, _name: str, _kwh: float) -> elec_equip.PhxElectricalDevice:
@@ -91,8 +97,10 @@ def test_annual_devices_fill_one_row_per_category_and_replace_their_template_row
 def test_every_version_writes_annual_devices_and_turns_off_their_template_rows(shape_filename):
     lighting = _annual_device(elec_equip.PhxDeviceCustomLighting, "REF-LIGHTING", 400.0)
     mel = _annual_device(elec_equip.PhxDeviceCustomMEL, "REF-MEL", 1200.0)
+    custom = _annual_device(elec_equip.PhxDeviceCustomElec, "REF-CUSTOM", 150.0)
+    custom.quantity = 2
 
-    written, _ = _write(shape_filename, lighting, mel)
+    written, _ = _write(shape_filename, lighting, mel, custom)
 
     if shape_filename.startswith("EN_9"):
         assert {cell: value for cell, value in written.items() if value == 0} == {"F26": 0, "F27": 0, "F28": 0}
@@ -103,15 +111,29 @@ def test_every_version_writes_annual_devices_and_turns_off_their_template_rows(s
             1,
             1200,
         )
+        assert (written["D33"], written["F33"], written["H33"], written["J33"]) == (
+            "User defined: REF-CUSTOM",
+            1,
+            1,
+            300,
+        )
     else:
         assert {cell: value for cell, value in written.items() if value == 0} == {
             "E38": 0,
             **STANDARD_DEVICE_QUANTITY_CELLS,
         }
         assert (written["E64"], written["N64"], written["E65"], written["N65"]) == (1, 400, 1, 1200)
+        assert (written["D66"], written["E66"], written["F66"], written["N66"]) == (
+            "User defined: REF-CUSTOM",
+            1,
+            1,
+            300,
+        )
 
 
-@pytest.mark.parametrize("shape_filename, column", [("EN_10_6.json", "F"), ("EN_9_6A.json", "H")])
+@pytest.mark.parametrize(
+    "shape_filename, column", [(name, "H" if name.startswith("EN_9") else "F") for name in SHAPE_FILENAMES]
+)
 @pytest.mark.parametrize("in_conditioned_space, flag", [(True, 1), (None, 1), (False, 0)])
 @pytest.mark.parametrize(
     "device_class, row_name",
@@ -149,3 +171,24 @@ def test_gas_dryer_writes_auxiliary_electricity_and_gas_to_their_own_rows(shape_
         assert written == {"D19": "6-Gas exhaust air dryer", "F18": 1, "H18": 1, "J18": 0.3, "J19": 2.5}
     else:
         assert written == {"E32": "6-Gas exhaust air dryer", "E33": 1, "F33": 1, "N33": 0.3, "N34": 2.5}
+
+
+@pytest.mark.parametrize("shape_filename, gas_cell", [("EN_9_6A.json", "J19"), ("EN_10_6.json", "N34")])
+def test_an_electric_dryer_clears_the_gas_of_an_earlier_export(shape_filename, gas_cell):
+    # -- PHPP 9 counts the gas input whatever the dryer type.
+    written, _ = _write(shape_filename, elec_equip.PhxDeviceClothesDryer())
+
+    assert gas_cell in written and written[gas_cell] is None
+
+
+def test_ip_inputs_that_count_only_on_the_si_worksheet_are_written_there():
+    shape = load_shape("EN_10_6IP.json").ELECTRICITY
+    fake_xl = FakeXLFramework(sheet_names=[shape.name, "Electricity SI"])
+    cooktop = elec_equip.PhxDeviceCooktop()
+
+    Electricity(XLConnection(xl_framework=fake_xl), shape).write_equipment([ElectricityItemXLWriter(cooktop)])
+
+    written = fake_xl.written_state()
+    assert set(written["Electricity SI"]) == {"E21", "F21"}
+    # -- In PHPP 10 the visible cells are formulas that show the SI input.
+    assert not {"E21", "F21"} & set(written["Electricity"])

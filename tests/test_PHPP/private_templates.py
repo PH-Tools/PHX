@@ -87,3 +87,18 @@ def load_fake_workbook(_path: pathlib.Path, _sheet_names: set[str]) -> FakeXLFra
             named_ranges[match[1]][str(name.get("name"))] = match[2].replace("$", "")
 
     return FakeXLFramework(sheet_names=list(seed), seed=seed, named_ranges=named_ranges)
+
+
+def load_formulas(_path: pathlib.Path, _sheet_name: str) -> dict[str, str]:
+    """Return {cell: formula} for one worksheet of a workbook."""
+    with zipfile.ZipFile(_path) as archive:
+        workbook = ET.fromstring(archive.read("xl/workbook.xml"))
+        relations = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+        targets = {relation.get("Id"): str(relation.get("Target")) for relation in relations}
+        [target] = [
+            targets[sheet.get(_REL_ID)] for sheet in workbook.iter(f"{_MAIN}sheet") if sheet.get("name") == _sheet_name
+        ]
+        cells = ET.fromstring(archive.read(f"xl/{target}")).iter(f"{_MAIN}c")
+        return {
+            str(cell.get("r")): formula.text or "" for cell in cells if (formula := cell.find(f"{_MAIN}f")) is not None
+        }

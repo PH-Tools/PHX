@@ -13,11 +13,15 @@ import pytest
 
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
+from PHX.model import elec_equip
 from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.phpp_model.electricity_item import ElectricityItemXLWriter
+from PHX.PHPP.sheet_io.io_electricity import Electricity
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import col_offset
-from tests.test_PHPP.private_templates import load_fake_workbook, template_path
+from tests.test_PHPP.private_templates import load_fake_workbook, load_formulas, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 HBJSON_FILE = pathlib.Path("tests", "reference_files", "from_grasshopper_tests", "hbjson", "Multi_Room_Complete.hbjson")
 
@@ -58,3 +62,30 @@ def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
         assert cells.range(f"{unit_col}{row}").value in ("kWh/a", "kWh/yr")
     if phpp.version.number_major == "10":  # -- PHPP 9 leaves the unit off its gas row
         assert cells.range(f"{unit_col}{electricity.input_rows.clothes_drying.gas_data}").value == "kWh/Use"
+
+
+@pytest.mark.parametrize("shape_filename", [name for name in SHAPE_FILENAMES if name.endswith("IP.json")])
+def test_every_ip_appliance_input_reaches_the_si_calculation(shape_filename: str) -> None:
+    """The IP editions calculate on SI worksheets, and not every visible input is linked to them."""
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename).ELECTRICITY
+    fake_xl = FakeXLFramework(sheet_names=[shape.name, f"{shape.name} SI"])
+    devices = [device_class() for device_class in elec_equip.get_device_type_map().values()]
+    Electricity(XLConnection(xl_framework=fake_xl), shape).write_equipment(
+        [ElectricityItemXLWriter(device) for device in devices]
+    )
+
+    written = fake_xl.written_state()
+    visible_formulas, si_formulas = load_formulas(path, shape.name), load_formulas(path, f"{shape.name} SI")
+    written_to_si = set(written.get(f"{shape.name} SI", {}))
+    not_linked = {
+        cell
+        for cell in written[shape.name]
+        if cell not in written_to_si and f"{shape.name}!{cell}" not in si_formulas.get(cell, "").replace("$", "")
+    }
+    replaced_links = {cell for cell in written[shape.name] if f"{shape.name} SI" in visible_formulas.get(cell, "")}
+    assert not_linked == set(), "map these in the shape file's 'si_inputs'"
+    assert replaced_links == set(), "the visible cell shows the SI input: set 'write_visible_cell' to false"

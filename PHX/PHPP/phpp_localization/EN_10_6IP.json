@@ -1448,6 +1448,15 @@
                 "first": 64,
                 "last": 66
             }
+        },
+        "si_inputs": {
+            "sheet_name": "Electricity SI",
+            "cells": [
+                "E21",
+                "F21",
+                "E38"
+            ],
+            "write_visible_cell": false
         }
     },
     "USE_NON_RES": {
