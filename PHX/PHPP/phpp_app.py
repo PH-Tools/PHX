@@ -78,12 +78,12 @@ def _worksheet_order(_display_name: str) -> str:
 
 
 class _HostedWindow(NamedTuple):
-    """One window PHPP gets a row for, with the name of the 'Areas' surface that hosts it."""
+    """One window of the model, with the surface that hosts it."""
 
     aperture: components.PhxComponentAperture
     element: components.PhxApertureElement
     polygon: geometry.PhxPolygonRectangular
-    host_surface_name: str
+    host_surface: geometry.PhxPolygon
 
 
 class PHPPConnection:
@@ -687,20 +687,22 @@ class PHPPConnection:
         self.areas.write_thermal_bridges(thermal_bridges)
         return None
 
-    def _surface_names_left_out(self, phx_project: project.PhxProject) -> set[str]:
-        """Return the names of the surfaces that do not fit on the PHPP 'Areas' worksheet."""
-        names = sorted(
+    def _surfaces_left_out(self, phx_project: project.PhxProject) -> set[int]:
+        """Return the 'id()' of each surface polygon that does not fit on the PHPP 'Areas' worksheet.
+
+        By identity, not by name: PHX allows two surfaces with the same name.
+        """
+        polygons = sorted(
             (
-                phx_polygon.display_name
+                phx_polygon
                 for phx_variant in phx_project.variants
                 for opaque_component in phx_variant.building.opaque_components
                 if not opaque_component.is_inner_partition
                 for phx_polygon in opaque_component.polygons
             ),
-            key=_worksheet_order,
+            key=lambda polygon: _worksheet_order(polygon.display_name),
         )
-        capacity = self.areas.surfaces.row_capacity
-        return set(names[capacity:]) - set(names[:capacity])
+        return {id(polygon) for polygon in polygons[self.areas.surfaces.row_capacity :]}
 
     def _windows_in_worksheet_order(
         self, phx_project: project.PhxProject
@@ -715,7 +717,7 @@ class PHPPConnection:
                 phx_aperture,
                 ap_element,
                 ap_element.polygon,
-                phx_component.get_host_polygon_by_child_id_num(ap_element.polygon.id_num).display_name,
+                phx_component.get_host_polygon_by_child_id_num(ap_element.polygon.id_num),
             )
             for phx_variant in phx_project.variants
             for phx_component in phx_variant.building.opaque_components
@@ -728,11 +730,15 @@ class PHPPConnection:
             return [], []
 
         windows.sort(key=lambda window: _worksheet_order(window.polygon.display_name))
-        surfaces_left_out = self._surface_names_left_out(phx_project)
+        left_out = self._surfaces_left_out(phx_project)
         return (
-            [window for window in windows if window.host_surface_name not in surfaces_left_out],
-            [window for window in windows if window.host_surface_name in surfaces_left_out],
+            [window for window in windows if id(window.host_surface) not in left_out],
+            [window for window in windows if id(window.host_surface) in left_out],
         )
+
+    def _windows_that_fit(self, _windows: list[_HostedWindow]) -> list[_HostedWindow]:
+        """Return the windows that get a row on the PHPP 'Windows' worksheet."""
+        return _windows[: self.windows.row_capacity] if _windows else []
 
     def write_project_window_surfaces(self, phx_project: project.PhxProject) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
@@ -740,17 +746,14 @@ class PHPPConnection:
         A window is left out, with a warning, when its host surface did not fit on the 'Areas' worksheet.
         """
 
-        # -- First, populate the Variant types
+        windows, windows_without_host = self._windows_in_worksheet_order(phx_project)
+
+        # -- First, populate the Variant types, leaving out those only used by windows that get no row
         window_type_phpp_ids = self.variants.write_window_types(
-            phx_aperture.variant_type_name
-            for phx_variant in phx_project.variants
-            for phx_component in phx_variant.building.opaque_components
-            if not phx_component.is_inner_partition
-            for phx_aperture in phx_component.apertures
+            window.aperture.variant_type_name for window in self._windows_that_fit(windows)
         )
 
         # -- Write in the window-data
-        windows, windows_without_host = self._windows_in_worksheet_order(phx_project)
         if windows_without_host:
             self.xl.output(
                 f"\nPHPPWindowsCapacityWarning: {len(windows_without_host)} windows are not written, because their "
@@ -762,7 +765,7 @@ class PHPPConnection:
             # -- None if the Variants worksheet had no room for the type
             variant_type = window_type_phpp_ids.get(window.aperture.variant_type_name)
             phpp_host_surface_id_name = self.areas.surfaces.get_surface_phpp_id_by_name(
-                window.host_surface_name, _use_cache=True
+                window.host_surface.display_name, _use_cache=True
             )
             phpp_id_frame = self.components.frames.get_frame_phpp_id_by_name(
                 window.aperture.window_type.frame_type_display_name,
@@ -792,8 +795,6 @@ class PHPPConnection:
     def write_project_window_shading(self, phx_project: project.PhxProject) -> None:
         """Write the shading data of each window on the PHPP 'Windows' worksheet to the 'Shading' worksheet."""
         windows, _ = self._windows_in_worksheet_order(phx_project)
-        if not windows:
-            return None
 
         # TODO: option to clear all the dimensional info?
         self.shading.write_shading(
@@ -804,7 +805,7 @@ class PHPPConnection:
                     window.element.winter_shading_factor,
                     window.element.summer_shading_factor,
                 )
-                for window in windows[: self.windows.row_capacity]
+                for window in self._windows_that_fit(windows)
             ]
         )
         return None

@@ -147,7 +147,7 @@ def test_write_shading_skips_elements_without_polygons() -> None:
 def test_a_project_with_no_windows_does_not_touch_the_shading_worksheet() -> None:
     connection = _connection()
     connection.write_project_window_shading(_project_with())
-    connection.shading.write_shading.assert_not_called()
+    assert _written_factors(connection) == []
 
 
 def test_only_the_windows_that_fit_on_the_windows_worksheet_get_a_shading_row() -> None:

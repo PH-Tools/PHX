@@ -38,6 +38,11 @@ def rows_that_fit(
     _capacity: int,
 ) -> Sequence[T]:
     """Return the rows an entry block has room for, with a warning when some are left out."""
+    if _capacity < 1:
+        raise ValueError(
+            f"The '{_section_name}' section of worksheet '{_sheet_name}' ends above its first entry row. "
+            "Its first-row or end marker has been moved or overwritten; please restore it from a blank PHPP."
+        )
     if len(_rows) <= _capacity:
         return _rows
     _xl.output(

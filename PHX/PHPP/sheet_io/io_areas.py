@@ -162,7 +162,7 @@ class Surfaces:
         row = self.xl.get_row_num_of_value_in_column(
             sheet_name=self.shape.name,
             row_start=self.section_first_entry_row,
-            row_end=self.section_first_entry_row + 500,
+            row_end=self.section_last_entry_row,
             col=str(self.shape.surface_rows.inputs.description.column),
             find=_name,
         )
@@ -218,7 +218,7 @@ class Surfaces:
             * Tuple[int, ExistingSurfaceRow]: The row-number and the surface row object.
         """
 
-        for i in range(self.section_first_entry_row, self.section_last_entry_row):
+        for i in range(self.section_first_entry_row, self.section_last_entry_row + 1):
             existing_surface_row = areas_surface.ExistingSurfaceRow(
                 self.shape,
                 self.xl.get_single_row_data(self.shape.name, i),

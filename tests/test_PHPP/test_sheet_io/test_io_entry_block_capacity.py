@@ -134,3 +134,21 @@ def test_a_numbered_block_with_no_end_is_an_error() -> None:
     fake_xl = FakeXLFramework(sheet_names=["Areas"], seed={"Areas": {f"K{row}": 1.0 for row in range(1, 10_600)}})
     with pytest.raises(Exception, match="last numbered row below K41 on the 'Areas'"):
         find_last_numbered_row(XLConnection(xl_framework=fake_xl), "Areas", "K", 41)
+
+
+@pytest.mark.parametrize("section", ["windows", "shading"])
+def test_an_end_marker_above_the_first_row_is_an_error_and_writes_nothing(section: str) -> None:
+    with pytest.raises(ValueError, match="ends above its first entry row"):
+        _export(SECTIONS[section], load_shape(), _capacity=0, _n_rows=3)
+
+
+def test_the_last_surface_of_an_extended_block_can_be_looked_up_and_listed() -> None:
+    shape = load_shape().AREAS
+    seed = _numbered_block(shape.surface_rows, 620)
+    seed[f"{shape.surface_rows.inputs.description.column}{FIRST_ROW + 619}"] = "Last Wall"
+    fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
+    areas = Areas(XLConnection(xl_framework=fake_xl), shape)
+    areas.surfaces._section_header_row = FIRST_ROW - 5
+
+    assert areas.surfaces.get_surface_phpp_id_by_name("Last Wall") == "620-Last Wall"
+    assert [row for row, _ in areas.surfaces.all_surface_rows][-1] == FIRST_ROW + 619
