@@ -109,6 +109,7 @@ PhxProject
 | Construction/U-value | `PhxComponentOpaque.assembly` → `PhxConstructionOpaque` |
 | Material layers | `PhxConstructionOpaque.layers` → `PhxLayer` → `PhxMaterial` |
 | Mixed-material layers | `PhxLayer.divisions` → `PhxLayerDivisionGrid` → `PhxLayerDivisionCell` |
+| Steel-stud layers | One equivalent `PhxLayer` material that already includes the studs. `divisions` has no cells; only `is_a_steel_stud_cavity` is set |
 | Heat-flow pathways | `PhxConstructionOpaque.heat_flow_pathways` → `list[PhxHeatFlowPathway]` |
 | Window properties | `PhxComponentAperture.window_type` → `PhxConstructionWindow` |
 | Window frames | `PhxConstructionWindow.frame_top/right/bottom/left` → `PhxWindowFrameElement` |

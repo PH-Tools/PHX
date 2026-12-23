@@ -939,7 +939,7 @@
       "TtCondGen": false
     },
     {
-      "id": 34,
+      "id": 32,
       "idDB": 0,
       "n": "Steel-Stud Layer [SS_Roxul]",
       "tConD": 0.08299769007974327,
@@ -999,67 +999,7 @@
       "TtCondGen": false
     },
     {
-      "id": 32,
-      "idDB": 0,
-      "n": "SS_Roxul",
-      "tConD": 0.038833,
-      "densB": 999.0,
-      "poros": 0.95,
-      "hCapS": 999.0,
-      "difRes": 1.0,
-      "refWC": 0.0,
-      "freeWSat": "NaN",
-      "wACoef": "NaN",
-      "tConSupM": "NaN",
-      "tConSupT": "NaN",
-      "typMC": "NaN",
-      "typeSA": 1,
-      "color": [
-        255,
-        85,
-        207,
-        76
-      ],
-      "lRHWC": [
-        [
-          0.0,
-          0.0
-        ]
-      ],
-      "lnWCSuc": [
-        [
-          0.0,
-          0.0
-        ]
-      ],
-      "lnWCRed": [
-        [
-          0.0,
-          0.0
-        ]
-      ],
-      "lnWCTCond": [
-        [
-          0.0,
-          0.038833
-        ]
-      ],
-      "lRHDiffRes": [
-        [
-          0.0,
-          1.0
-        ]
-      ],
-      "lTEnth": [],
-      "lTtCond": [],
-      "RHWCGen": false,
-      "nWCSucGen": false,
-      "nWCRedGen": false,
-      "nWCtCondGen": false,
-      "TtCondGen": false
-    },
-    {
-      "id": 36,
+      "id": 34,
       "idDB": 0,
       "n": "SS_GWB",
       "tConD": 0.257565,
@@ -1119,7 +1059,7 @@
       "TtCondGen": false
     },
     {
-      "id": 38,
+      "id": 36,
       "idDB": 0,
       "n": "Generic 50mm Insulation",
       "tConD": 0.03,
@@ -1179,7 +1119,7 @@
       "TtCondGen": false
     },
     {
-      "id": 40,
+      "id": 38,
       "idDB": 0,
       "n": "Generic HW Concrete",
       "tConD": 1.95,
@@ -1239,7 +1179,7 @@
       "TtCondGen": false
     },
     {
-      "id": 42,
+      "id": 40,
       "idDB": 0,
       "n": "Generic LW Concrete",
       "tConD": 0.53,
@@ -1299,7 +1239,7 @@
       "TtCondGen": false
     },
     {
-      "id": 44,
+      "id": 42,
       "idDB": 0,
       "n": "Generic Ceiling Air Gap",
       "tConD": 0.556,
@@ -1359,7 +1299,7 @@
       "TtCondGen": false
     },
     {
-      "id": 46,
+      "id": 44,
       "idDB": 0,
       "n": "Generic Acoustic Tile",
       "tConD": 0.06,
@@ -1554,8 +1494,8 @@
       "tAss": 9,
       "orderL": 2,
       "typeGr": 2,
-      "tRes": 2.498848800948938,
-      "tRes6946": 2.498848800948938,
+      "tRes": 1.2806729109711545,
+      "tRes6946": 1.2806729109711545,
       "lLayer": [
         {
           "thick": 0.0254,
@@ -1573,20 +1513,14 @@
         },
         {
           "thick": 0.0889,
-          "idMat": 34,
+          "idMat": 32,
           "lExDivH": [],
           "lExDivV": [],
-          "lExMat": [
-            [
-              0,
-              0,
-              32
-            ]
-          ]
+          "lExMat": []
         },
         {
           "thick": 0.0254,
-          "idMat": 36,
+          "idMat": 34,
           "lExDivH": [],
           "lExDivV": [],
           "lExMat": []
@@ -1605,14 +1539,14 @@
       "lLayer": [
         {
           "thick": 0.05,
-          "idMat": 38,
+          "idMat": 36,
           "lExDivH": [],
           "lExDivV": [],
           "lExMat": []
         },
         {
           "thick": 0.2,
-          "idMat": 40,
+          "idMat": 38,
           "lExDivH": [],
           "lExDivV": [],
           "lExMat": []
@@ -1631,21 +1565,21 @@
       "lLayer": [
         {
           "thick": 0.1,
-          "idMat": 42,
+          "idMat": 40,
           "lExDivH": [],
           "lExDivV": [],
           "lExMat": []
         },
         {
           "thick": 0.1,
-          "idMat": 44,
+          "idMat": 42,
           "lExDivH": [],
           "lExDivV": [],
           "lExMat": []
         },
         {
           "thick": 0.02,
-          "idMat": 46,
+          "idMat": 44,
           "lExDivH": [],
           "lExDivV": [],
           "lExMat": []
@@ -3539,8 +3473,8 @@
             "idEC": -2,
             "typeC": 1,
             "areaC": 108.9,
-            "Uph": 0.400184,
-            "Uhom": 0.400184,
+            "Uph": 0.78084,
+            "Uhom": 0.78084,
             "inclC": 90.0,
             "orient": 1,
             "azimN": 180.0,

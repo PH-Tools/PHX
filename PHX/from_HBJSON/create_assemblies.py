@@ -289,10 +289,15 @@ def build_phx_division_grid_from_hb_division_grid(
     if _hb_div_grid.cell_count == 0:
         return new_div_grid
 
+    # -- A steel-stud Material's conductivity already includes the studs. Its grid holds only the
+    # -- cavity insulation, so keeping the cells would replace the whole Layer with insulation.
+    new_div_grid.is_a_steel_stud_cavity = _hb_div_grid.is_a_steel_stud_cavity
+    if new_div_grid.is_a_steel_stud_cavity:
+        return new_div_grid
+
     # -- Setup the grid
     new_div_grid.set_column_widths(_hb_div_grid.column_widths)
     new_div_grid.set_row_heights(_hb_div_grid.row_heights)
-    new_div_grid.is_a_steel_stud_cavity = _hb_div_grid.is_a_steel_stud_cavity
 
     # -- Collect all the Materials first, otherwise they get duplicated for each cell
     materials: dict[str, constructions.PhxMaterial] = {}
@@ -330,10 +335,7 @@ def build_layer_from_hb_material(
     # -- Build the division grid first, so we can check for the 'base' material
     hbph_props: EnergyMaterialPhProperties = _hb_material.properties.ph
     div_grid = build_phx_division_grid_from_hb_division_grid(hbph_props.divisions)
-    if mat := div_grid.get_base_material():
-        source_material = _hb_material if div_grid.is_a_steel_stud_cavity else mat
-    else:
-        source_material = _hb_material
+    source_material = div_grid.get_base_material() or _hb_material
 
     # -- Set the new PhxLayer attributes
     if isinstance(source_material, EnergyMaterial):
