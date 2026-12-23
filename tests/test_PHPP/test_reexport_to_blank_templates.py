@@ -9,6 +9,7 @@ export alone. The workbooks are licensed, so each case skips when its file is ab
 
 import copy
 import pathlib
+import re
 from functools import lru_cache
 from typing import Any
 
@@ -131,14 +132,15 @@ def _is_known_difference(_shape: PhppShape, _cell: str, _after: dict[str, Any], 
     sheet, address = _cell.split("!")
     column = address.rstrip("0123456789")
     if sheet == _shape.VARIANTS.name:
-        # -- A window type name that no window uses any more. A window refers to its type as 'a-<name>'.
+        # -- A leftover window type name. Neither it nor the name it should be is used by a window ('a-<name>').
         type_column = _shape.WINDOWS.window_rows.inputs.variant_input.column
-        used = {
-            str(value).split("-", 1)[-1]
-            for cell, value in _after.items()
-            if cell.startswith(f"{_shape.WINDOWS.name}!{type_column}") and cell.split("!")[1][1:].isdigit()
-        }
-        return column == _shape.VARIANTS.windows.input_col and _after.get(_cell) not in used
+        type_cell = re.compile(rf"{re.escape(_shape.WINDOWS.name)}!{type_column}\d+")
+        used = {str(value).split("-", 1)[-1] for cell, value in _after.items() if type_cell.fullmatch(cell)}
+        return (
+            column == _shape.VARIANTS.windows.input_col
+            and _after.get(_cell) is not None
+            and used.isdisjoint({_after.get(_cell), _expected.get(_cell)})
+        )
     # -- The 10.4 IP and 10.6 IP blanks hold psi-install values on some frame rows with no name. A clear empties them.
     inputs = _shape.COMPONENTS.frames.inputs
     psi_install = (inputs.psi_i_left, inputs.psi_i_right, inputs.psi_i_bottom, inputs.psi_i_top)
@@ -198,3 +200,14 @@ def test_a_project_with_more_frame_types_than_rows_is_exported_in_full_otherwise
     first_row = PHPPConnection(XLConnection(xl_framework=book)).windows.first_entry_row
     frames = sheet.range(f"{inputs.frame_id.column}{first_row}:{inputs.frame_id.column}{first_row + 4}").value
     assert frames.count(None) == 1
+
+
+def test_a_lost_window_type_name_that_a_window_uses_is_not_a_known_difference() -> None:
+    shape = load_shape("EN_10_6.json")
+    name_cell = f"{shape.VARIANTS.name}!{shape.VARIANTS.windows.input_col}600"
+    windows = {f"{shape.WINDOWS.name}!{shape.WINDOWS.window_rows.inputs.variant_input.column}23": "a-Casement"}
+    expected = windows | {name_cell: "Casement"}
+
+    assert not _is_known_difference(shape, name_cell, windows, expected)
+    assert not _is_known_difference(shape, name_cell, windows | {name_cell: "Other"}, expected)
+    assert _is_known_difference(shape, name_cell, windows | {name_cell: "Other"}, windows)
