@@ -12,6 +12,7 @@ from PHX.model.constructions import PhxConstructionWindow
 from PHX.model.geometry import PhxVertix
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_components import Components
+from PHX.PHPP.sheet_io.io_exceptions import WindowTypeCapacityException
 from PHX.PHPP.sheet_io.io_variants import VariantWindowTypeName
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_phpp_app_window_shading import _aperture_element, _project_with
@@ -159,24 +160,6 @@ def test_two_types_with_the_same_identifier_keep_their_own_rows() -> None:
     assert [row.phpp_id_glazing for row in rows] == ["01ud-First", "02ud-Second"]
 
 
-@pytest.mark.parametrize(
-    "rows, expected",
-    [
-        ({"_frame_rows": 1}, [("01ud-First", "01ud-First"), (None, "02ud-Second")]),
-        ({"_glazing_rows": 1}, [("01ud-First", "01ud-First"), ("02ud-Second", None)]),
-    ],
-)
-def test_a_window_whose_type_did_not_fit_is_written_without_it(rows: dict[str, int], expected: list) -> None:
-    connection = _connection(**rows)
-
-    ids = _written_component_ids(connection, _window_with_type("W1", "First"), _window_with_type("W2", "Second"))
-
-    assert ids == expected
-    (warning,) = connection.xl.output.call_args.args
-    assert "PHPPWindowsCapacityWarning: 1 windows are written without a frame or glazing" in warning
-    assert "'Components'" in warning
-
-
 def test_a_type_that_did_not_fit_uses_the_row_of_a_type_with_the_same_name_and_values() -> None:
     connection = _connection(_frame_rows=2, _glazing_rows=2)
 
@@ -191,20 +174,66 @@ def test_a_type_that_did_not_fit_uses_the_row_of_a_type_with_the_same_name_and_v
     connection.xl.output.assert_not_called()
 
 
+def _51_windows(_last_type: PhxApertureElement) -> list[PhxApertureElement]:
+    """50 windows with a type each, 'Type 1' to 'Type 50', and one more."""
+    return [_window_with_type(f"W{i}", f"Type {i}") for i in range(1, 51)] + [_last_type]
+
+
 @pytest.mark.parametrize(
-    "third_type, expected", [({"u_frame": 9.9}, (None, "01ud-Same")), ({"u_glass": 9.9}, ("01ud-Same", None))]
+    "rows, last_type, refused_by",
+    [
+        ({"_frame_rows": 50, "_glazing_rows": 51}, {"_type_name": "Type 51"}, "frame"),
+        ({"_frame_rows": 51, "_glazing_rows": 50}, {"_type_name": "Type 51"}, "glazing"),
+        # -- The name of a type that has a row, but other values.
+        ({"_frame_rows": 50, "_glazing_rows": 50}, {"_type_name": "Type 1", "u_frame": 9.9}, "frame"),
+        ({"_frame_rows": 50, "_glazing_rows": 50}, {"_type_name": "Type 1", "u_glass": 9.9}, "glazing"),
+    ],
 )
-def test_a_type_that_did_not_fit_does_not_use_a_row_with_other_values(
-    third_type: dict[str, float], expected: tuple
-) -> None:
-    connection = _connection(_frame_rows=2, _glazing_rows=2)
+def test_a_project_is_refused_if_a_window_would_have_no_frame_or_glazing(rows, last_type, refused_by) -> None:
+    connection = _connection(**rows)
+    phx_project = _project_with(*_51_windows(_window_with_type("W51", **last_type)))
+    cells = connection.components.xl.wb.sheets["Components"].cells
+    cells_before = dict(cells)
 
-    ids = _written_component_ids(
-        connection,
-        _window_with_type("W1", "Same"),
-        _window_with_type("W2", "Other"),
-        _window_with_type("W3", "Same", **third_type),
-    )
+    message = rf"51 window types.* {refused_by} list .*'Components'.* room for 50.* 1 of them"
+    for refuse in (connection.check_project_window_types, connection.write_project_window_components):
+        with pytest.raises(WindowTypeCapacityException, match=message):
+            refuse(phx_project)
 
-    assert ids[-1] == expected
-    assert "1 windows are written without a frame or glazing" in connection.xl.output.call_args.args[0]
+    assert cells == cells_before
+
+
+def test_a_project_is_not_refused_for_a_type_that_can_use_the_row_of_an_identical_one() -> None:
+    connection = _connection(_frame_rows=50, _glazing_rows=50)
+
+    connection.check_project_window_types(_project_with(*_51_windows(_window_with_type("W51", "Type 1"))))
+
+
+def test_a_project_is_not_refused_for_a_type_that_no_window_uses() -> None:
+    connection = _connection(_frame_rows=50, _glazing_rows=50)
+    phx_project = _project_with(*_51_windows(_window_with_type("W51", "Type 51")))
+    phx_project.variants[0].building.opaque_components.pop()
+
+    connection.check_project_window_types(phx_project)
+
+
+def test_rows_added_after_a_refused_export_are_counted() -> None:
+    connection = _connection(_frame_rows=50, _glazing_rows=50)
+    phx_project = _project_with(*_51_windows(_window_with_type("W51", "Type 51")))
+    with pytest.raises(WindowTypeCapacityException):
+        connection.check_project_window_types(phx_project)
+
+    sheet = connection.components.xl.wb.sheets["Components"]
+    supplied = connection.shape.COMPONENTS
+    sheet.range(f"IO{13 + 50 + supplied.frames.supplied_rows}").value = "100ud"
+    sheet.range(f"IH{13 + 50 + supplied.glazings.supplied_rows}").value = "100ud"
+    connection.components.xl.calculate()
+
+    connection.check_project_window_types(phx_project)
+
+
+def test_window_types_that_fit_in_every_blank_workbook_need_no_check_of_the_rows() -> None:
+    connection = _connection()
+    connection.components = None  # -- has no worksheet to read
+
+    connection.check_project_window_types(_project_with(*_51_windows(_window_with_type("W51", "Type 51"))[:50]))

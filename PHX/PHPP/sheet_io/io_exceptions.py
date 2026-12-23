@@ -82,6 +82,23 @@ class VentilatorCapacityException(Exception):
         super().__init__(self.msg)
 
 
+class WindowTypeCapacityException(Exception):
+    """Raised when windows would be written without a frame or glazing, because the PHPP list is too short."""
+
+    def __init__(self, _sheet_name: str, _list_name: str, _required: int, _available: int, _without_row: int):
+        """Raised before any frame or glazing is written."""
+        self.required = _required
+        self.available = _available
+        self.without_row = _without_row
+        self.msg = (
+            f"\n\tError: This project has {_required} window types, but the {_list_name} list on the PHPP "
+            f"'{_sheet_name}' worksheet has room for {_available}. Windows that use {_without_row} of them would have "
+            f"no {_list_name}. Nothing was written to the workbook. Please add {_list_name} rows with PHPP's Tools "
+            "workbook, or combine window types in the model, then export again."
+        )
+        super().__init__(self.msg)
+
+
 class PHPPDataMissingException(Exception):
     """Raised when a required PHPP field returns None."""
 
