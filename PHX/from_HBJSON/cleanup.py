@@ -35,6 +35,7 @@ except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee_ph:\n\t{e}")
 
 try:
+    from honeybee_energy_ph.boundarycondition import PhAdditionalZone
     from honeybee_energy_ph.dwellings import total_dwelling_count
     from honeybee_energy_ph.load.ph_equipment import PhEquipment
     from honeybee_energy_ph.properties.load.lighting import LightingPhProperties
@@ -634,13 +635,16 @@ def merge_rooms(
     # -------------------------------------------------------------------------
     # -- Try and merge the Faces to simplify the geometry.
     # -- Keep certified-boundary Surface faces separate from non-certified / other
-    # -- faces so coplanar faces with differing resolved outer exposures never merge.
+    # -- faces, and faces to different attached Zones apart, so coplanar faces with
+    # -- differing resolved outer exposures never merge.
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
         own_certified = resolve_room_is_certified(reference_room, _room_certification_map)
-        buckets: dict[bool, list[face.Face]] = {}
+        buckets: dict[tuple[bool, str | None], list[face.Face]] = {}
         for hb_face in exposed_faces:
-            key = face_is_certified_boundary(hb_face, own_certified, _room_certification_map)
+            bc = hb_face.boundary_condition
+            attached_zone = bc.identifier if isinstance(bc, PhAdditionalZone) else None
+            key = (face_is_certified_boundary(hb_face, own_certified, _room_certification_map), attached_zone)
             buckets.setdefault(key, []).append(hb_face)
         merged_faces = []
         for bucket in buckets.values():
