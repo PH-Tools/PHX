@@ -55,11 +55,9 @@ def test_full_export_fits_the_blank_workbook(shape_filename: str) -> None:
     shape = load_shape(shape_filename)
     fake_xl = load_fake_workbook(path, {"Data"} | {worksheet.name for _, worksheet in shape})
     phpp = PHPPConnection(XLConnection(xl_framework=fake_xl))
-    write_phx_project_to_phpp(phpp, phx_project)
+    write_phx_project_to_phpp(phpp, phx_project, activate_variants=True)
 
     # -- Every window type name sits beside one of the workbook's own type IDs.
-    variants_sheet = fake_xl.books.active.sheets[phpp.shape.VARIANTS.name]
-    written_ids = {
-        name: variants_sheet.cells.get((col - 1, row)) for (col, row), name in variants_sheet.written.items()
-    }
-    assert written_ids == {f"Type {i}": "abcdefghijklmnopqrstuvwxyz"[i] for i in range(len(apertures))}
+    window_type_ids = phpp.variants.get_window_type_phpp_ids()
+    assert [window_type_ids[f"Type {i}"].prefix for i in range(len(apertures))] == list("abcdef"[: len(apertures)])
+    assert len(phpp.variants.get_window_type_slots()) == 26

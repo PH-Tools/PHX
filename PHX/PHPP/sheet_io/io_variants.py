@@ -148,11 +148,12 @@ class Variants:
 
     def get_ventilation_start(self, _row_start: int | None = None, _rows: int = 300) -> int:
         """Return the row number of the start of the Ventilation input section."""
-        if not self.start_window_types:
-            self.start_window_types = self.get_window_types_start()
+        # -- Search below the last window type: its name is free text and could match the header.
+        slots = self.get_window_type_slots()
+        section_start = slots[-1][1] if slots else self.get_window_types_start()
 
         # -- Get the data from Excel in one operation
-        row_start = _row_start or self.start_window_types
+        row_start = _row_start or section_start + 1
         col_data = self.xl.get_single_column_data(
             _sheet_name=self.shape.name,
             _col=self.shape.ventilation.locator_col_header,

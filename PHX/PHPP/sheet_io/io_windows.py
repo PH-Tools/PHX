@@ -261,15 +261,18 @@ class Windows:
 
         # -- A window with no type keeps its own glazing and frame: PHPP returns blanks for a blank type.
         # -- This happens when the model has more window types than the Variants worksheet has room for.
-        type_column = _read_column_with_integrity_guard(
-            self.xl,
-            self.shape.name,
-            str(self.shape.window_rows.inputs.variant_input.column),
-            self.first_entry_row,
-            self.last_entry_row,
+        inputs = self.shape.window_rows.inputs
+        quantities, types = (
+            _read_column_with_integrity_guard(
+                self.xl, self.shape.name, str(column), self.first_entry_row, self.last_entry_row
+            )
+            for column in (inputs.quantity.column, inputs.variant_input.column)
         )
-        has_no_type = {row for row, value in enumerate(type_column, start=self.first_entry_row) if not value}
-        keeps_own_components = has_no_type.intersection(self.used_window_row_numbers)
+        keeps_own_components = {
+            row
+            for row, (quantity, type_) in enumerate(zip(quantities, types, strict=True), start=self.first_entry_row)
+            if quantity and not type_
+        }
 
         for row_num in range(self.first_entry_row, self.last_entry_row):
             if row_num in keeps_own_components:

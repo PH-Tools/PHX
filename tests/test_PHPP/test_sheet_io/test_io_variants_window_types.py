@@ -82,13 +82,14 @@ def test_ids_match_the_names_as_excel_stores_them() -> None:
     assert stored == {"C21": "'Quoted", "C30": "1-2"}
 
 
-def test_a_type_named_like_the_next_section_does_not_hide_later_slots() -> None:
+def test_a_type_named_like_the_next_section_is_not_taken_for_its_header() -> None:
     variants, fake_xl, _ = _variants("EN_10_6.json", 9)
     variants.write_window_types(["Casement", "Ventilation"])
 
     second_export = Variants(XLConnection(xl_framework=fake_xl), variants.shape)
 
     assert second_export.get_window_type_slots() == [("a", 21), ("b", 30), ("c", 39)]
+    assert second_export.get_ventilation_start() == 48
 
 
 @pytest.mark.parametrize("shape_filename, row_step, name_col", [("EN_9_6A.json", 8, "B"), ("EN_10_6.json", 9, "C")])
@@ -112,12 +113,12 @@ def test_single_type_outside_the_slots_raises() -> None:
 def test_activating_variants_leaves_a_window_without_a_type_on_its_own_components() -> None:
     shape = load_shape("EN_10_6.json").WINDOWS
     inputs = shape.window_rows.inputs
-    description, type_, glazing = inputs.description.column, inputs.variant_input.column, inputs.glazing_id.column
+    quantity, type_, glazing = inputs.quantity.column, inputs.variant_input.column, inputs.glazing_id.column
     seed = {
         f"{shape.window_rows.locator_col_entry}8": shape.window_rows.locator_string_entry,
         f"{shape.window_rows_end.locator_col_entry}20": shape.window_rows_end.locator_string_entry,
-        **{f"{description}10": "W1", f"{type_}10": "a-Casement", f"{glazing}10": "01ud-G"},
-        **{f"{description}11": "W2", f"{glazing}11": "02ud-G"},
+        **{f"{quantity}10": 1.0, f"{type_}10": "a-Casement", f"{glazing}10": "01ud-G"},
+        **{f"{quantity}11": 1.0, f"{glazing}11": "02ud-G"},
     }
     fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
 
