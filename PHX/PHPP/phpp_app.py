@@ -726,17 +726,21 @@ class PHPPConnection:
         ]
 
     def check_project_ground(self, phx_project: project.PhxProject) -> None:
-        """Refuse, before anything is written, a project whose Foundations the PHPP 'Ground' worksheet cannot hold.
+        """Refuse, before anything is written, a project whose Foundations the PHPP 'Ground' worksheet cannot take.
 
         PHX writes one Foundation, to building section 1: 'Ground!H18' reads the single
         'Areas' floor-slab total, so a second Foundation in section 2 would count its floor
         area twice, and a second Variant's Foundation would overwrite the first. Raise
         GroundExportError naming every Variant and Foundation identifier when the project
-        has more than one Foundation. (easyPH and unmapped layouts write no Foundation.)
+        has more than one Foundation, or for a single Foundation whose type or values PHPP
+        cannot use (see GroundFoundationBlock.check). (easyPH and unmapped layouts write no Foundation.)
         """
         if self.easyPh or not self.shape.GROUND.input_block:
             return None
-        if len(pairs := self._ground_foundations(phx_project)) <= 1:
+        pairs = self._ground_foundations(phx_project)
+        if len(pairs) <= 1:
+            for variant, foundation in pairs:
+                self._ground_foundation_block(variant, foundation).check()
             return None
         variant_numbers = {id(v): i for i, v in enumerate(phx_project.variants, start=1)}
         listed = "; ".join(
@@ -748,10 +752,15 @@ class PHPPConnection:
             "the other ground interfaces in PHPP by hand."
         )
 
+    def _ground_foundation_block(
+        self, _variant: project.PhxVariant, _foundation: ground.PhxFoundation
+    ) -> ground_data.GroundFoundationBlock:
+        return ground_data.GroundFoundationBlock(self.shape.GROUND, _variant.site.ground, _foundation)
+
     def write_project_ground(self, phx_project: project.PhxProject) -> None:
         """Write the project's single Foundation to building section 1 of the PHPP 'Ground' worksheet.
 
-        Raises GroundExportError for more than one Foundation (see check_project_ground).
+        Raises GroundExportError (see check_project_ground).
         """
         if self.easyPh:
             return None
@@ -767,9 +776,7 @@ class PHPPConnection:
 
         self.check_project_ground(phx_project)
         variant, foundation = pairs[0]
-        self.ground.write_foundation(
-            ground_data.GroundFoundationBlock(self.shape.GROUND, variant.site.ground, foundation)
-        )
+        self.ground.write_foundation(self._ground_foundation_block(variant, foundation))
         return None
 
     def write_project_thermal_bridges(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:

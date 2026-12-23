@@ -42,6 +42,12 @@ class GroundFoundationBlock:
     phx_ground: PhxGround
     phx_foundation: ground.PhxFoundation
 
+    def check(self) -> None:
+        """Raise GroundExportError if the 'Ground' worksheet cannot take this foundation. Reads no workbook."""
+        self._type_writer()
+        if isinstance(self.phx_foundation, ground.PhxHeatedBasement):
+            self._check_heated_basement(self.phx_foundation)
+
     def create_xl_items(self, _sheet_name: str, _header_row: int) -> list[xl_data.XlItem]:
         """Return the XlItems for the foundation, located relative to the 'Floor slab type' header row.
 
@@ -56,6 +62,7 @@ class GroundFoundationBlock:
         """
         if not (block := self.shape.input_block):
             raise GroundExportError(f"The '{self.shape.name}' worksheet layout is not mapped for this PHPP.")
+        self.check()
         section = block.sections[0]
 
         def address(_name: str) -> str:
@@ -69,7 +76,7 @@ class GroundFoundationBlock:
             target_unit = getattr(block.inputs, _name).unit
             return xl_data.XlItem(_sheet_name, address(_name), _value, _input_unit, target_unit)
 
-        selector, type_items = self._type_inputs(item)
+        selector, write_type = self._type_writer()
         soil = self.phx_ground
         return [
             item("soil_conductivity", soil.ground_thermal_conductivity, "W/MK"),
@@ -78,11 +85,11 @@ class GroundFoundationBlock:
             item("groundwater_depth", soil.depth_groundwater, "M"),
             item("groundwater_flow_rate", soil.flow_rate_groundwater, "M/D"),
             *checkbox_group_items(_sheet_name, [address(_) for _ in TYPE_SELECTORS], TYPE_SELECTORS.index(selector)),
-            *type_items,
+            *write_type(self.phx_foundation, item),
         ]
 
-    def _type_inputs(self, item: ItemBuilder) -> tuple[str, list[xl_data.XlItem]]:
-        """Return the selector name and type-specific XlItems for the concrete foundation class.
+    def _type_writer(self) -> tuple[str, Callable[..., list[xl_data.XlItem]]]:
+        """Return the selector name and the type-specific XlItem builder for the concrete foundation class.
 
         Dispatches on the class, not on 'foundation_type_num': the subclasses do not set
         the enum themselves, so a directly constructed one reports NONE.
@@ -112,7 +119,7 @@ class GroundFoundationBlock:
                 f"foundation_type_num is '{foundation.foundation_type_num.name}'. The model reader that "
                 "built it is inconsistent."
             )
-        return selector, write_type(foundation, item)
+        return selector, write_type
 
     def _slab_on_grade(self, _slab: ground.PhxSlabOnGrade, item: ItemBuilder) -> list[xl_data.XlItem]:
         # -- 'P25' is the horizontal check; PHPP derives the vertical check 'P26' from it.
@@ -127,8 +134,8 @@ class GroundFoundationBlock:
             item("slab_interior_wall_u_value", _slab.interior_wall_to_heated_u_value, "W/M2K"),
         ]
 
-    def _heated_basement(self, _basement: ground.PhxHeatedBasement, item: ItemBuilder) -> list[xl_data.XlItem]:
-        # -- PHX: perimeter [m] x depth below grade [m]; PHPP: wall area below ground 'Awb' [m2]
+    @staticmethod
+    def _check_heated_basement(_basement: ground.PhxHeatedBasement) -> None:
         wall_below_area = _area(_basement.floor_slab_exposed_perimeter_m, _basement.slab_depth_below_grade_m)
         if wall_below_area <= 0 or (_basement.basement_wall_u_value or 0.0) <= 0:
             raise GroundExportError(
@@ -138,9 +145,13 @@ class GroundFoundationBlock:
                 f"({_basement.basement_wall_u_value}) above zero. PHPP flags 'Data missing' at "
                 "'Ground!S31' and drops the detailed ground calculation otherwise."
             )
+
+    def _heated_basement(self, _basement: ground.PhxHeatedBasement, item: ItemBuilder) -> list[xl_data.XlItem]:
+        perimeter = _basement.floor_slab_exposed_perimeter_m
         return [
-            item("perimeter", _basement.floor_slab_exposed_perimeter_m, "M"),
-            item("heated_basement_wall_below_area", wall_below_area, "M2"),
+            item("perimeter", perimeter, "M"),
+            # -- PHX: perimeter [m] x depth below grade [m]; PHPP: wall area below ground 'Awb' [m2]
+            item("heated_basement_wall_below_area", _area(perimeter, _basement.slab_depth_below_grade_m), "M2"),
             item("heated_basement_wall_below_u_value", _basement.basement_wall_u_value, "W/M2K"),
         ]
 

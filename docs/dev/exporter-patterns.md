@@ -337,7 +337,8 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
-   one Foundation (`GroundExportError`), more Assemblies than `U-Values` has
+   one Foundation, or one whose type or values PHPP cannot use, such as a heated
+   basement with no wall below grade (`GroundExportError`), more Assemblies than `U-Values` has
    blocks (`UValuesCapacityException`), a surface whose Assembly is not in the project
    (`SurfaceAssemblyException`), windows that would get no frame or glazing
    because `Components` has too few rows (`WindowTypeCapacityException`), and more
