@@ -410,7 +410,7 @@ Worksheet key: `VENTILATION`
 
 | Field Key | Label (`locator_string`) | Locator Col | Input Col | Row Offset | Unit | Options |
 |-----------|-------------------------|-------------|-----------|------------|------|---------|
-| `vent_type` | Type of ventilation | I | K |  |  |  |
+| `vent_type` | Type of ventilation | I | K |  |  | From `sys_type`: `1` = "1-Balanced PH ventilation with HR", `2` = "2-Extract air unit", `3` = "3-Only window ventilation". One type for the whole workbook: if the ventilators differ, balanced is written with a warning |
 | `wind_coeff_e` | Wind protection coefficient, e | I | J |  |  |  |
 | `wind_coeff_f` | Wind protection coefficient, f | I | J |  |  |  |
 | `airtightness_n50` | Air change rate from pressurisation test | I | M |  |  |  |

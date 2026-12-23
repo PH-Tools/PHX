@@ -1153,22 +1153,46 @@ class PHPPConnection:
         return None
 
     def write_project_ventilation_type(self, phx_project: project.PhxProject) -> None:
-        """Set the Ventilation-Type to the PHPP 'Ventilation' worksheet."""
-        if self.easyPh:
+        """Write the ventilation type (balanced, extract air or window) to the PHPP 'Ventilation' worksheet."""
+        if self.easyPh or not phx_project.variants:
             return None
 
-        for _variant in phx_project.variants:
-            self.ventilation.write_ventilation_type(
-                # TODO: Get the actual type from the model someplace?
-                # TODO: How to combine Variants?
-                ventilation_data.VentilationInputItem.vent_type(
-                    self.shape.VENTILATION, "1-Balanced PH ventilation with HR"
-                )
+        self.ventilation.write_ventilation_type(
+            ventilation_data.VentilationInputItem.vent_type(
+                self.shape.VENTILATION, self._ventilation_type_option(phx_project)
             )
-            self.ventilation.write_multi_vent_worksheet_on(
-                ventilation_data.VentilationInputItem.multi_unit_on(self.shape.VENTILATION, "x")
-            )
+        )
+        self.ventilation.write_multi_vent_worksheet_on(
+            ventilation_data.VentilationInputItem.multi_unit_on(self.shape.VENTILATION, "x")
+        )
         return None
+
+    def _ventilation_type_option(self, phx_project: project.PhxProject) -> str:
+        """Return the PHPP option for the system type of the ventilators that serve a Space.
+
+        PHPP has one ventilation type for the whole workbook. Returns the balanced option if no ventilator
+        serves a Space. Warns, and also returns it, if they differ or PHPP has no option for their type.
+        """
+        options = self.shape.VENTILATION.vent_type.options or {}
+        balanced = options["1"]
+
+        names_by_type: dict[str, list[str]] = {}
+        for _, ventilator in self._iter_project_collection_ventilators(phx_project):
+            names_by_type.setdefault(str(ventilator.params.sys_type), []).append(ventilator.display_name)
+
+        if not names_by_type:
+            return balanced
+        if len(names_by_type) == 1 and (option := options.get(next(iter(names_by_type)))):
+            return option
+
+        found = "; ".join(
+            f"{options.get(key, f'unknown type {key}')}: {', '.join(names_by_type[key])}" for key in names_by_type
+        )
+        self.xl.output(
+            f"\nPHPPVentilationTypeWarning: worksheet '{self.shape.VENTILATION.name}' has one ventilation type for "
+            f"the whole building, but the model has {found}. '{balanced}' is written. Please check it.\n"
+        )
+        return balanced
 
     def write_project_summer_ventilation(self, phx_project: project.PhxProject) -> None:
         """Write each Variant's summer heat-recovery mode to the PHPP 'SummVent' worksheet."""
