@@ -310,9 +310,14 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    overflowing write measures the damage), warn through `xl.output` with the
    section, the count and the capacity, and truncate at the last entry row: rows
    past a block sit outside the workbook's own `SUMIF` ranges and overwrite the
-   labels below it. `AddnlVent._write_section_rows` does this for rooms,
-   ventilation units and ducts, and every `find_section_last_entry_row` returns
-   the last entry row, not the empty row after it.
+   labels below it. `sheet_io/_row_capacity.py::rows_that_fit` does the check for
+   surfaces, thermal bridges, windows, shading, rooms, ventilation units and
+   ducts, and every `find_section_last_entry_row` returns the last entry row, not
+   the empty row after it. On `Windows` and `Shading` the end marker sits a few
+   rows below the last row that has formulas; the last entry row is the one with
+   formulas (152 window rows on a standard blank). A window whose host surface did
+   not fit is left out too. `Windows` and `Shading` take their rows from one
+   ordered list in `PHPPConnection`, never from names read back off the worksheet.
 
 ### Electricity: an authored category replaces the template
 

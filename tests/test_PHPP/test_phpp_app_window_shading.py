@@ -47,16 +47,29 @@ def _aperture_element(
 
 
 def _project_with(*elements: components.PhxApertureElement) -> SimpleNamespace:
-    opaque_components = [element.host.host for element in elements]
+    """Return a project whose windows each sit in a Wall of their own."""
+    opaque_components = []
+    for i, element in enumerate(elements):
+        host_component = element.host.host
+        wall = _rect_polygon(f"Wall {i}")
+        wall.child_polygon_ids = [e.polygon.id_num for a in host_component.apertures for e in a.elements if e.polygon]
+        host_component.add_polygons(wall)
+        opaque_components.append(host_component)
     return SimpleNamespace(variants=[SimpleNamespace(building=SimpleNamespace(opaque_components=opaque_components))])
 
 
-def _connection(window_names: list[str]) -> PHPPConnection:
+def _connection(_window_rows: int = 152) -> PHPPConnection:
     connection = object.__new__(PHPPConnection)
     connection.shape = SimpleNamespace(SHADING=object())
-    connection.windows = SimpleNamespace(get_all_window_names=Mock(return_value=window_names))
+    connection.areas = SimpleNamespace(surfaces=SimpleNamespace(row_capacity=100))
+    connection.windows = SimpleNamespace(row_capacity=_window_rows)
     connection.shading = SimpleNamespace(write_shading=Mock())
     return connection
+
+
+def _written_factors(_connection: PHPPConnection) -> list[tuple[float, float]]:
+    (rows,) = _connection.shading.write_shading.call_args.args
+    return [(row.winter_shading_factor, row.summer_shading_factor) for row in rows]
 
 
 # -----------------------------------------------------------------------------
@@ -93,48 +106,61 @@ def test_lookup_missing_non_numeric_name_raises_key_error_not_value_error() -> N
 # -- PHPPConnection.write_project_window_shading
 
 
-def test_write_shading_matches_unnamed_apertures_by_polygon_id_fallback() -> None:
-    # An aperture with no display-name: the Windows sheet gets the polygon's
-    # display-name (which falls back to the polygon id-number, e.g. '100'), so
-    # the shading write-back must key on that same name.
+def test_shading_rows_follow_the_order_of_the_windows_worksheet() -> None:
+    # 'Windows' rows are sorted by window name, ignoring case, whatever order the model has.
+    elements = [_aperture_element(_polygon_name=name) for name in ("w-3", "W-1", "106", "W-2")]
+    for i, element in enumerate(elements):
+        element.winter_shading_factor, element.summer_shading_factor = i / 10, i / 100
+
+    connection = _connection()
+    connection.write_project_window_shading(_project_with(*elements))
+
+    assert _written_factors(connection) == [(0.2, 0.02), (0.1, 0.01), (0.3, 0.03), (0.0, 0.0)]
+
+
+def test_windows_with_the_same_name_keep_their_own_shading() -> None:
+    first, second = _aperture_element(_polygon_name="W-1"), _aperture_element(_polygon_name="W-1")
+    first.winter_shading_factor, second.winter_shading_factor = 0.1, 0.9
+
+    connection = _connection()
+    connection.write_project_window_shading(_project_with(first, second))
+
+    assert [winter for winter, _ in _written_factors(connection)] == [0.1, 0.9]
+
+
+def test_write_shading_includes_apertures_with_no_display_name() -> None:
     element = _aperture_element(_element_name="", _polygon_name="")
-    element.winter_shading_factor = 0.5
-    element.summer_shading_factor = 0.25
+    element.winter_shading_factor, element.summer_shading_factor = 0.5, 0.25
 
-    assert element.polygon is not None
-    sheet_name = element.polygon.display_name
-    assert sheet_name == str(element.polygon.id_num)
-
-    connection = _connection(window_names=[sheet_name])
+    connection = _connection()
     connection.write_project_window_shading(_project_with(element))
 
-    (rows,) = connection.shading.write_shading.call_args.args
-    assert len(rows) == 1
-    assert rows[0].winter_shading_factor == 0.5
-    assert rows[0].summer_shading_factor == 0.25
-
-
-def test_write_shading_matches_named_numeric_apertures() -> None:
-    element = _aperture_element(_element_name="100", _polygon_name="100")
-    connection = _connection(window_names=["100"])
-    connection.write_project_window_shading(_project_with(element))
-
-    (rows,) = connection.shading.write_shading.call_args.args
-    assert len(rows) == 1
+    assert _written_factors(connection) == [(0.5, 0.25)]
 
 
 def test_write_shading_skips_elements_without_polygons() -> None:
-    # Elements with no polygon are never written to the Windows sheet, so they
-    # must be excluded from the shading name-lookup as well.
-    element = _aperture_element(_element_name="100", _polygon_name="100")
+    # Elements with no polygon get no row on the Windows sheet.
+    element = _aperture_element(_polygon_name="100")
     no_polygon_element = _aperture_element(_element_name="200")
     no_polygon_element.polygon = None
 
-    connection = _connection(window_names=["100"])
+    connection = _connection()
     connection.write_project_window_shading(_project_with(element, no_polygon_element))
 
-    (rows,) = connection.shading.write_shading.call_args.args
-    assert len(rows) == 1
+    assert len(_written_factors(connection)) == 1
+
+
+def test_a_project_with_no_windows_does_not_touch_the_shading_worksheet() -> None:
+    connection = _connection()
+    connection.write_project_window_shading(_project_with())
+    assert _written_factors(connection) == []
+
+
+def test_only_the_windows_that_fit_on_the_windows_worksheet_get_a_shading_row() -> None:
+    elements = [_aperture_element(_polygon_name=name) for name in ("W-1", "W-2", "W-3")]
+    connection = _connection(_window_rows=2)
+    connection.write_project_window_shading(_project_with(*elements))
+    assert len(_written_factors(connection)) == 2
 
 
 # -----------------------------------------------------------------------------
@@ -181,6 +207,7 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
     connection = object.__new__(PHPPConnection)
     connection.shape = shape
     connection.xl = XLConnection(xl_framework=fake_xl)
+    connection.areas = SimpleNamespace(surfaces=SimpleNamespace(row_capacity=100))
     connection.windows = Windows(connection.xl, windows)
     connection.shading = Shading(connection.xl, shading)
 

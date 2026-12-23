@@ -10,9 +10,14 @@ from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model.windows_rows import WindowRow, get_name_from_glazing_id
+from PHX.PHPP.sheet_io._row_capacity import rows_that_fit
 from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
 from PHX.xl import xl_app
 from PHX.xl.xl_data import XlItem, col_offset, merge_xl_item_rows
+
+# -- The end marker sits this many rows below the last row with window formulas, in every supported
+# -- version (checked by 'test_export_to_blank_templates.py'). Rows a user inserts go above both.
+END_MARKER_OFFSET = 3
 
 
 class Windows:
@@ -41,10 +46,15 @@ class Windows:
 
     @property
     def last_entry_row(self) -> int:
-        """Return the ending row for the window data entry block."""
+        """Return the last usable row of the window data entry block."""
         if not self._last_entry_row:
             self._last_entry_row = self.find_last_entry_row()
         return self._last_entry_row
+
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of window rows on the open worksheet, including rows the user added."""
+        return self.last_entry_row - self.first_entry_row + 1
 
     @property
     def entry_range_start(self) -> str:
@@ -120,7 +130,7 @@ class Windows:
         )
 
     def find_last_entry_row(self, _start_row: int | None = None) -> int:
-        """Return the last row of the Window input section."""
+        """Return the last usable row of the Window input section: the last one PHPP calculates."""
         if not _start_row:
             _start_row = self.first_entry_row
         elif _start_row > 10_000:
@@ -129,16 +139,13 @@ class Windows:
             )
 
         _row_end = _start_row + 500
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.window_rows_end.locator_col_entry,
-            _row_start=_start_row,
-            _row_end=_row_end,
+        xl_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.window_rows_end.locator_col_entry, _start_row, _row_end
         )
 
         for i, val in enumerate(xl_data, start=_start_row):
             if self.shape.window_rows_end.locator_string_entry in str(val):
-                return i + 2
+                return i - END_MARKER_OFFSET
         else:
             return self.find_last_entry_row(_row_end)
 
@@ -177,11 +184,23 @@ class Windows:
             self.xl.write_xl_item(item)
 
     def write_windows(self, _window_rows: list[WindowRow]) -> None:
-        """Write a list of WindowRow objects to the Windows worksheet."""
+        """Write a list of WindowRow objects to the Windows worksheet.
+
+        Windows past the last entry row are left out, with a warning.
+        """
+        if not _window_rows:
+            return
+
+        rows = rows_that_fit(
+            self.xl,
+            _window_rows,
+            _warning="PHPPWindowsCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name="Windows",
+            _capacity=self.row_capacity,
+        )
         start = self.first_entry_row
-        row_items = [
-            row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(_window_rows, start=start)
-        ]
+        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, start=start)]
         for item in merge_xl_item_rows(row_items):
             self.xl.write_xl_item(item)
 
@@ -274,7 +293,7 @@ class Windows:
             if quantity and not type_
         }
 
-        for row_num in range(self.first_entry_row, self.last_entry_row):
+        for row_num in self.windows_row_numbers:
             if row_num in keeps_own_components:
                 continue
 

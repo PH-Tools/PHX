@@ -10,6 +10,7 @@ from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import areas_data, areas_surface, areas_thermal_bridges
+from PHX.PHPP.sheet_io._row_capacity import find_last_numbered_row, rows_that_fit
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
 
@@ -89,6 +90,11 @@ class Surfaces:
             self._section_last_entry_row = self.find_section_last_entry_row()
         return self._section_last_entry_row
 
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of surface rows on the open worksheet, including rows the user added."""
+        return self.section_last_entry_row - self.section_first_entry_row + 1
+
     def find_section_header_row(self, _row_start: int = 1, _row_end: int = 100) -> int:
         """Return the row number of the 'Area input' section header."""
 
@@ -136,28 +142,12 @@ class Surfaces:
     def find_section_last_entry_row(self, _start_row: int | None = None) -> int:
         """Return the row number of the last user-input entry row in the 'Area input' section."""
 
-        if not _start_row:
-            _start_row = self.section_first_entry_row
-        elif _start_row > 10_000:
-            raise Exception('\n\tError: Not able to find the last surface entry row in the "Areas input" section?')
-
-        _row_end = _start_row + 500
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.surface_rows.locator_col_entry,
-            _row_start=_start_row,
-            _row_end=_row_end,
+        return find_last_numbered_row(
+            self.xl,
+            self.shape.name,
+            self.shape.surface_rows.locator_col_entry,
+            _start_row or self.section_first_entry_row,
         )
-
-        for i, val in enumerate(xl_data, start=_start_row):
-            try:
-                # -- See if the row has a number
-                int(val)  # type: ignore
-            except:
-                # -- if not, that is the end of the input block
-                return i - 1
-        else:
-            return self.find_section_last_entry_row(_row_end)
 
     def get_surface_phpp_id_by_name(self, _name: str, _use_cache: bool = False) -> str:
         """Return the PHPP-Style id ("1-NorthRoofSurface", ...) when given the surface name."""
@@ -172,7 +162,7 @@ class Surfaces:
         row = self.xl.get_row_num_of_value_in_column(
             sheet_name=self.shape.name,
             row_start=self.section_first_entry_row,
-            row_end=self.section_first_entry_row + 500,
+            row_end=self.section_last_entry_row,
             col=str(self.shape.surface_rows.inputs.description.column),
             find=_name,
         )
@@ -228,7 +218,7 @@ class Surfaces:
             * Tuple[int, ExistingSurfaceRow]: The row-number and the surface row object.
         """
 
-        for i in range(self.section_first_entry_row, self.section_last_entry_row):
+        for i in range(self.section_first_entry_row, self.section_last_entry_row + 1):
             existing_surface_row = areas_surface.ExistingSurfaceRow(
                 self.shape,
                 self.xl.get_single_row_data(self.shape.name, i),
@@ -245,6 +235,7 @@ class ThermalBridges:
         self.shape = _shape
         self._section_header_row: int | None = None
         self._section_first_entry_row: int | None = None
+        self._section_last_entry_row: int | None = None
 
     @property
     def section_header_row(self) -> int:
@@ -257,6 +248,18 @@ class ThermalBridges:
         if not self._section_first_entry_row:
             self._section_first_entry_row = self.find_section_first_entry_row()
         return self._section_first_entry_row
+
+    @property
+    def section_last_entry_row(self) -> int:
+        """Return the row number of the last user-input entry row in the 'Thermal Bridge input' section."""
+        if not self._section_last_entry_row:
+            self._section_last_entry_row = self.find_section_last_entry_row()
+        return self._section_last_entry_row
+
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of thermal bridge rows on the open worksheet, including rows the user added."""
+        return self.section_last_entry_row - self.section_first_entry_row + 1
 
     def find_section_header_row(self, _row_start: int = 100, _row_end: int = 500) -> int:
         """Return the row number of the 'Thermal Bridge input' section header."""
@@ -309,6 +312,15 @@ class ThermalBridges:
             '\n\tError: Not able to find the first Thermal Bridge entry row in the "Thermal Bridge input" section?'
         )
 
+    def find_section_last_entry_row(self) -> int:
+        """Return the row number of the last user-input entry row in the 'Thermal Bridge input' section."""
+        return find_last_numbered_row(
+            self.xl,
+            self.shape.name,
+            self.shape.thermal_bridge_rows.locator_col_entry,
+            self.section_first_entry_row,
+        )
+
 
 class Areas:
     """IO Controller for the PHPP Areas worksheet."""
@@ -321,16 +333,44 @@ class Areas:
         self.thermal_bridges = ThermalBridges(self.xl, self.shape)
 
     def write_thermal_bridges(self, _tbs: list[areas_thermal_bridges.ThermalBridgeRow]) -> None:
-        """Write all of the the thermal bridge data to the PHPP Areas worksheet."""
+        """Write the thermal bridge data to the PHPP Areas worksheet.
+
+        Thermal bridges past the last entry row are left out, with a warning.
+        """
+        if not _tbs:
+            return
+
+        rows = rows_that_fit(
+            self.xl,
+            _tbs,
+            _warning="PHPPAreasCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name="Thermal bridges",
+            _capacity=self.thermal_bridges.row_capacity,
+        )
         start = self.thermal_bridges.section_first_entry_row
-        row_items = [tb.create_xl_items(self.shape.name, _row_num=i) for i, tb in enumerate(_tbs, start=start)]
+        row_items = [tb.create_xl_items(self.shape.name, _row_num=i) for i, tb in enumerate(rows, start=start)]
         for item in xl_data.merge_xl_item_rows(row_items):
             self.xl.write_xl_item(item)
 
     def write_surfaces(self, _surfaces: list[areas_surface.SurfaceRow]) -> None:
-        """Write all of the the surface data to the PHPP Areas worksheet."""
+        """Write the surface data to the PHPP Areas worksheet.
+
+        Surfaces past the last entry row are left out, with a warning.
+        """
+        if not _surfaces:
+            return
+
+        rows = rows_that_fit(
+            self.xl,
+            _surfaces,
+            _warning="PHPPAreasCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name="Surfaces",
+            _capacity=self.surfaces.row_capacity,
+        )
         start = self.surfaces.section_first_entry_row
-        row_items = [srf.create_xl_items(self.shape.name, _row_num=i) for i, srf in enumerate(_surfaces, start=start)]
+        row_items = [srf.create_xl_items(self.shape.name, _row_num=i) for i, srf in enumerate(rows, start=start)]
         for item in xl_data.merge_xl_item_rows(row_items):
             self.xl.write_xl_item(item)
 
