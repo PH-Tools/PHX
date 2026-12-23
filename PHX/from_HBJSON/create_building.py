@@ -44,6 +44,9 @@ from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Ventilation,
 )
 
+# -- The factor honeybee-ph gives an Aperture for both seasons when none is authored.
+HBPH_DEFAULT_SHADING_FACTOR = 0.75
+
 
 def _hb_face_opacity_to_phx_enum(_hb_face: face.Face) -> ComponentFaceOpacity:
     """Return the PHX ComponentFaceOpacity enum for a Honeybee Face type."""
@@ -235,8 +238,11 @@ def create_component_from_hb_aperture(
         new_phx_ap_element.shading_dimensions.d_reveal = shading_dims.d_reveal
         new_phx_ap_element.shading_dimensions.o_over = shading_dims.o_over
         new_phx_ap_element.shading_dimensions.d_over = shading_dims.d_over
-    new_phx_ap_element.winter_shading_factor = hb_ap_prop_ph.winter_shading_factor
-    new_phx_ap_element.summer_shading_factor = hb_ap_prop_ph.summer_shading_factor
+    # -- honeybee-ph gives an Aperture with no authored factors 0.75 for both seasons. PHPP would take
+    # -- that as an additional reduction that the user typed in, so read the pair as 'not set'.
+    factors = (hb_ap_prop_ph.winter_shading_factor, hb_ap_prop_ph.summer_shading_factor)
+    if factors != (HBPH_DEFAULT_SHADING_FACTOR, HBPH_DEFAULT_SHADING_FACTOR):
+        new_phx_ap_element.winter_shading_factor, new_phx_ap_element.summer_shading_factor = factors
 
     # -- Set the element's resolved per-edge psi-install values (aperture-level
     # -- Install Types over construction frame defaults, resolved upstream).

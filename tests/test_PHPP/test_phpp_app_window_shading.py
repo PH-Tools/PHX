@@ -175,7 +175,9 @@ PHPP_9_COLUMNS = dict(zip(FIELDS, ("Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG"
 PHPP_10_COLUMNS = dict(zip(FIELDS, ("AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI"), strict=True))
 
 
-def _shaded_element(_name: str, _winter: float, _summer: float, **_dims: float) -> components.PhxApertureElement:
+def _shaded_element(
+    _name: str, _winter: float | None, _summer: float | None, **_dims: float
+) -> components.PhxApertureElement:
     element = _aperture_element(_name, _name)
     element.winter_shading_factor = _winter
     element.summer_shading_factor = _summer
@@ -202,7 +204,7 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
                 f"{shading.shading_rows.locator_col_entry}30": shading.shading_rows.locator_string_entry,
                 f"{shading.shading_rows_end.locator_col_entry}40": shading.shading_rows_end.locator_string_entry,
                 # -- An earlier export, whose values must not show through where a window has none.
-                **{f"{column}{row}": 9.9 for column in columns.values() for row in (32, 33, 34)},
+                **{f"{column}{row}": 9.9 for column in columns.values() for row in (32, 33, 34, 35)},
             },
         },
     )
@@ -218,8 +220,9 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
     )
     unshaded = _aperture_element("W-2", "W-2")
     reveal_only = _shaded_element("W-3", 0.83, 0.56, o_reveal=0.16, d_reveal=0.09)
+    reveal_no_factors = _shaded_element("W-4", None, None, o_reveal=0.13, d_reveal=0.08)
 
-    for element in (shaded, unshaded, reveal_only):
+    for element in (shaded, unshaded, reveal_only, reveal_no_factors):
         element.polygon.vertix_upper_left = geometry.PhxVertix(0, 1, 0)
         element.polygon.vertix_lower_left = geometry.PhxVertix(0, 0, 0)
         element.polygon.vertix_lower_right = geometry.PhxVertix(1, 0, 0)
@@ -227,17 +230,21 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
 
     # -- The worksheet order differs from the model order.
     connection.windows.write_windows(
-        [WindowRow(windows, e.polygon, e, None, None, None, None) for e in (shaded, unshaded, reveal_only)]
+        [
+            WindowRow(windows, e.polygon, e, None, None, None, None)
+            for e in (shaded, unshaded, reveal_only, reveal_no_factors)
+        ]
     )
-    connection.write_project_window_shading(_project_with(reveal_only, shaded, unshaded))
+    connection.write_project_window_shading(_project_with(reveal_no_factors, reveal_only, shaded, unshaded))
 
     is_ip = shape_filename.endswith("IP.json")
     horizon, edge = (FEET, INCHES) if is_ip else (1.0, 1.0)
     expected = {
         12: ("W-1", 4.5 * horizon, 21.0 * horizon, 0.11 * edge, 0.07 * edge, 0.95 * edge, 0.31 * edge, 0.61, 0.42),
-        # -- What PHX writes today; a blank factor would mean 1.0 in summer (issue #359).
-        13: ("W-2", None, None, None, None, None, None, 0.75, 0.75),
+        # -- An empty factor is PHPP's own 'not set': 0.75 in winter and 1.0 in summer.
+        13: ("W-2", None, None, None, None, None, None, None, None),
         14: ("W-3", None, None, 0.16 * edge, 0.09 * edge, None, None, 0.83, 0.56),
+        15: ("W-4", None, None, 0.13 * edge, 0.08 * edge, None, None, None, None),
     }
     sheets = fake_xl.books.active.sheets
     for window_row, (name, *values) in expected.items():

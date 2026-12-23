@@ -12,7 +12,11 @@ from PHX.xl import xl_data
 
 @dataclass
 class ShadingRow:
-    """Model class for a single Window's Shading entry row."""
+    """Model class for a single Window's Shading entry row.
+
+    A factor of None is written as an empty cell. PHPP then uses the shading dimensions, or its
+    own default if there are none.
+    """
 
     __slots__ = (
         "shape",
@@ -22,8 +26,8 @@ class ShadingRow:
     )
     shape: shape_model.Shading
     shading_dims: components.PhxApertureShadingDimensions
-    winter_shading_factor: float
-    summer_shading_factor: float
+    winter_shading_factor: float | None
+    summer_shading_factor: float | None
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the XL Range ("P12",...) for the specific field name."""
