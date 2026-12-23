@@ -3,6 +3,7 @@
 """Functions to allow the merging of HB-Faces which are used to simplify HB-Models."""
 
 import logging
+import math
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -44,19 +45,20 @@ def _add_sub_face(_face: Face, _aperture: Aperture):
     return _face
 
 
-def _check_and_add_sub_face(
-    _face: Face,
-    _apertures: list[Aperture],
-    _tolerance: float,
-    _angle_tolerance: float,
-) -> None:
-    """Check whether a HB-sub-face is valid for an HB-face and, if so, add it.
+def _sub_face_fits(_face3d: Face3D, _sub_face3d: Face3D, _tolerance: float, _angle_tolerance_degrees: float) -> bool:
+    """Return True if a sub-face lies in the plane of a Face3D, inside its boundary and clear of its holes.
 
-    NOTE: this method is copied from honeybee's Grasshopper component "HB Add Sub-face"
+    Unlike `Face3D.is_sub_face()`, a sub-face on the edge of the Face3D fits (a door at floor level).
     """
-    for aperture in _apertures:
-        if _face.geometry.is_sub_face(aperture.geometry, _tolerance, _angle_tolerance):
-            _add_sub_face(_face, aperture)
+    plane = _face3d.plane
+    if not plane.is_coplanar_tolerance(_sub_face3d.plane, _tolerance, math.radians(_angle_tolerance_degrees)):
+        return False
+
+    sub_polygon = Polygon2D(tuple(plane.xyz_to_xy(v) for v in _sub_face3d.boundary))
+    if _face3d.boundary_polygon2d.polygon_relationship(sub_polygon, _tolerance) != 1:
+        return False
+
+    return all(hole.polygon_relationship(sub_polygon, _tolerance) == -1 for hole in _face3d.hole_polygon2d or ())
 
 
 def _create_new_HB_Face(_face3d: Face3D, _ref_face: Face) -> Face:
@@ -149,6 +151,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
 
     Preserves apertures (windows/doors) by removing them before the merge and
     re-adding them to the resulting faces. Handles surfaces with holes (punched geometry).
+    If any aperture does not fit the merged face, the input faces are returned unmerged.
 
     Arguments:
     ----------
@@ -158,7 +161,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
 
     Returns:
     --------
-        * (list[Face]): The merged HB Faces with apertures restored.
+        * (list[Face]): The merged HB Faces with every aperture restored, or the input HB Faces.
     """
 
     if not _faces:
@@ -209,13 +212,24 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
         faces = [_create_new_HB_Face(f3d, ref_face) for f3d in face_3ds]
 
     # -------------------------------------------------------------------------
-    # -- Add the apertures back in
-    faces_with_apertures_: list[Face] = []
-    for _face in faces:
-        _check_and_add_sub_face(_face, apertures, _tolerance, _angle_tolerance_degrees)
-        faces_with_apertures_.append(_face)
+    # -- Add the apertures back in, or give up the merge: a dropped aperture would count as wall.
+    (merged_face,) = faces
+    misfits = [
+        a.display_name
+        for a in apertures
+        if not _sub_face_fits(merged_face.geometry, a.geometry, _tolerance, _angle_tolerance_degrees)
+    ]
+    if misfits:
+        logger.warning(
+            f"{len(_faces)} touching Faces, starting with '{ref_face.display_name}', are not merged: these Apertures "
+            f"or Doors do not fit the merged Face within the tolerance of {_tolerance}: {', '.join(misfits)}."
+        )
+        return list(_faces)
 
-    return faces_with_apertures_
+    for aperture in apertures:
+        _add_sub_face(merged_face, aperture)
+
+    return [merged_face]
 
 
 def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_degrees: float) -> list[Shade]:
