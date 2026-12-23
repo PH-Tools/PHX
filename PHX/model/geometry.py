@@ -317,6 +317,8 @@ class PhxPolygon:
         normal_vector (PhxVector): The polygon's outward-facing surface normal.
         plane (PhxPlane): The plane on which the polygon lies, used for area calculations.
         child_polygon_ids (list[int]): IDs of child polygons (e.g., window openings in a wall).
+        opaque_children_area (float): The area of the child polygons which are opaque Components
+            of their own (e.g., a door in a wall). Default: 0.0.
     """
 
     _count: ClassVar[int] = 0
@@ -329,6 +331,7 @@ class PhxPolygon:
 
     _vertices: list[PhxVertix] = field(init=False, default_factory=list)
     child_polygon_ids: list[int] = field(init=False, default_factory=list)
+    opaque_children_area: float = field(init=False, default=0.0)
 
     id_num: int = field(init=False, default=0)
 
@@ -357,6 +360,14 @@ class PhxPolygon:
     def area(self, _in: float | None):
         if _in:
             self._area = _in
+
+    @property
+    def component_area(self) -> float:
+        """The area this polygon gives its Component: its own, less any opaque children's.
+
+        Aperture children are not taken out. The Component does that for its net area.
+        """
+        return self.area - self.opaque_children_area
 
     @property
     def center(self) -> PhxVertix:
@@ -492,6 +503,16 @@ class PhxPolygon:
 
         for child_id in _child_ids:
             self.child_polygon_ids.append(child_id)
+
+    def add_opaque_child(self, _child: "PhxPolygon") -> None:
+        """Register the polygon of an opaque Component (e.g., a door) which sits inside this one.
+
+        Arguments:
+        ----------
+            * _child (PhxPolygon): The child polygon. Its area is no longer part of this one's Component.
+        """
+        self.add_child_poly_id(_child.id_num)
+        self.opaque_children_area += _child.area
 
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
         """Set a vertex at a specific index."""

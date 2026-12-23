@@ -174,7 +174,7 @@ def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: Collection[s
         if is_intra_segment_surface(original_face, _all_room_ids):
             continue
 
-        # -- Copy the Face, and explicitly set both Face and child Aperture constructions
+        # -- Copy the Face, and explicitly set the Face and child Aperture and Door constructions
         # -- so ConstructionSet-inherited constructions are not lost when reparented onto
         # -- the merged Segment Room.
         dup_face = _dup_face(original_face)
@@ -186,6 +186,11 @@ def _get_thermal_envelope_faces(_hb_room: room.Room, _all_room_ids: Collection[s
             dup_ap_prop_e = getattr(dup_ap.properties, "energy", None)
             if original_ap_prop_e is not None and dup_ap_prop_e is not None:
                 dup_ap_prop_e.construction = original_ap_prop_e.construction
+        for original_door, dup_door in zip(original_face.doors, dup_face.doors):
+            original_door_prop_e = getattr(original_door.properties, "energy", None)
+            dup_door_prop_e = getattr(dup_door.properties, "energy", None)
+            if original_door_prop_e is not None and dup_door_prop_e is not None:
+                dup_door_prop_e.construction = original_door_prop_e.construction
         exposed_faces.append(dup_face)
 
     return exposed_faces
@@ -645,8 +650,8 @@ def merge_rooms(
         buckets: dict[tuple[bool, str | None], list[face.Face]] = {}
         for hb_face in exposed_faces:
             bc = hb_face.boundary_condition
-            if isinstance(bc, Surface) and hb_face.apertures:
-                # -- Honeybee refuses to add the Apertures back to a merged Surface Face
+            if isinstance(bc, Surface) and hb_face.sub_faces:
+                # -- Honeybee refuses to add the Apertures or Doors back to a merged Surface Face
                 merged_faces.append(hb_face)
                 continue
             attached_zone = bc.identifier if isinstance(bc, PhAdditionalZone) else None

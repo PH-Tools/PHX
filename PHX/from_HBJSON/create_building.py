@@ -6,7 +6,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
 
-from honeybee import aperture, face, room
+from honeybee import aperture, door, face, room
 from honeybee_energy.construction import window
 from honeybee_energy.properties.aperture import ApertureEnergyProperties
 from honeybee_energy.properties.face import FaceEnergyProperties
@@ -19,7 +19,7 @@ from honeybee_ph_utils import aperture_psi_install
 from PHX.from_HBJSON import create_geometry
 from PHX.from_HBJSON._certification_scope import face_is_certified_boundary, room_segment_is_certified
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
-from PHX.from_HBJSON._type_utils import MissingEnergyPropertiesError, get_room_people
+from PHX.from_HBJSON._type_utils import MissingEnergyPropertiesError, get_opaque_doors, get_room_people
 from PHX.from_HBJSON.create_process_loads import (
     annual_full_load_hours,
     build_process_loads_from_hb_rooms,
@@ -319,6 +319,41 @@ def create_components_from_hb_face(
     return opaque_compo
 
 
+def create_component_from_hb_door(
+    _host_compo: components.PhxComponentOpaque,
+    _hb_door: door.Door,
+    _assembly_dict: dict[str, constructions.PhxConstructionOpaque],
+) -> components.PhxComponentOpaque:
+    """Create a new Opaque Component from an opaque Honeybee Door, and take its area out of its host.
+
+    Arguments:
+    ----------
+        * _host_compo (components.PhxComponentOpaque): The Component of the Door's parent Face. The
+            Door takes its face type, exposures and colors.
+        * _hb_door (door.Door): The Honeybee-Door to use as the source.
+        * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
+
+    Returns:
+    --------
+        * (components.PhxComponentOpaque): The new Opaque Component.
+    """
+    phx_door = components.PhxComponentOpaque()
+    phx_door.display_name = _hb_door.display_name
+    phx_door.is_exterior_door = _hb_door.properties.ph.is_exterior_door
+    phx_door.set_assembly_type(_assembly_dict[_hb_door.properties.energy.construction.identifier])
+    phx_door.face_type = _host_compo.face_type
+    phx_door.face_opacity = _host_compo.face_opacity
+    phx_door.exposure_exterior = _host_compo.exposure_exterior
+    phx_door.exposure_interior = _host_compo.exposure_interior
+    phx_door.color_interior = _host_compo.color_interior
+    phx_door.color_exterior = _host_compo.color_exterior
+
+    phx_polygon = create_geometry.create_PhxPolygon_from_hb_Face(_hb_door)
+    phx_door.add_polygons(phx_polygon)
+    _host_compo.polygons[0].add_opaque_child(phx_polygon)
+    return phx_door
+
+
 def create_components_from_hb_room(
     _hb_room: room.Room,
     _assembly_dict: dict[str, constructions.PhxConstructionOpaque],
@@ -338,8 +373,9 @@ def create_components_from_hb_room(
     --------
         * (List[components.PhxComponentOpaque]): A list of the new opaque PhxComponents.
     """
-    return [
-        create_components_from_hb_face(
+    room_components: list[components.PhxComponentOpaque] = []
+    for hb_face in _hb_room:
+        host = create_components_from_hb_face(
             hb_face,
             _hb_room,
             _assembly_dict,
@@ -347,8 +383,10 @@ def create_components_from_hb_room(
             _tolerance,
             _room_certification_map=_room_certification_map,
         )
-        for hb_face in _hb_room
-    ]
+        room_components.append(host)
+        for hb_door in get_opaque_doors(hb_face):
+            room_components.append(create_component_from_hb_door(host, hb_door, _assembly_dict))
+    return room_components
 
 
 def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.PhxZone:

@@ -104,6 +104,7 @@ PhxProject
 |---------------------|----------------|
 | Wall/floor/roof surfaces | `PhxBuilding._components` (list of `PhxComponentOpaque`) |
 | Windows in a wall | `PhxComponentOpaque.apertures` (list of `PhxComponentAperture`) |
+| Opaque doors | `PhxBuilding._components`, where `PhxComponentOpaque.is_exterior_door` is True |
 | Construction/U-value | `PhxComponentOpaque.assembly` → `PhxConstructionOpaque` |
 | Material layers | `PhxConstructionOpaque.layers` → `PhxLayer` → `PhxMaterial` |
 | Mixed-material layers | `PhxLayer.divisions` → `PhxLayerDivisionGrid` → `PhxLayerDivisionCell` |
@@ -377,6 +378,7 @@ Some enums use `_missing_()` to handle unknown values at runtime rather than rai
 | `Room` (sub-space) | `PhxSpace` | Each HB Room → one or more PhxSpaces within a zone. |
 | `Face` (Wall/Floor/Roof) | `PhxComponentOpaque` | Each HB Face → component with geometry + assembly ref. |
 | `Aperture` | `PhxComponentAperture` / `PhxApertureElement` | Windows within opaque components. Each element carries resolved per-edge psi-install values (aperture-level Install Types over window-type defaults); WUFI/METr exports synthesize content-keyed window-type variants from them (`model/transforms.py`), PHPP writes them per-row. |
+| `Door` (opaque) | `PhxComponentOpaque` | A Component of its own, beside its host's. `is_exterior_door` comes from honeybee-ph. The host polygon lists the door's polygon as a child and `opaque_children_area` takes its area out of the host. A glass `Door` is not converted, and PHX logs a warning. |
 | `OpaqueConstruction` | `PhxConstructionOpaque` | Reusable assembly in `PhxProject.assembly_types`. |
 | `WindowConstruction` | `PhxConstructionWindow` | Reusable window type in `PhxProject.window_types`. |
 | `EnergyMaterial` | `PhxMaterial` | Part of construction layers. |

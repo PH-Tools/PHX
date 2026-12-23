@@ -112,7 +112,7 @@ class SurfaceRow:
             XLItemAreas(create_range("quantity"), 1),
             XLItemAreas(
                 create_range("area"),
-                self.phx_polygon.area,
+                self.phx_polygon.component_area,
                 "M2",
                 self._get_target_unit("area"),
             ),

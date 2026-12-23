@@ -41,8 +41,8 @@ the domain's name disagree, the "Aliases to avoid" column names the loser and th
 
 | Term | Definition | Aliases to avoid |
 | ---- | ---------- | ---------------- |
-| **Component** | An opaque envelope surface (wall, floor, roof) carrying geometry, an **Assembly** reference, and its **Apertures**. | face, surface, element, certified component |
-| **Aperture** | A window or door opening hosted by a **Component** and typed by a **Window Type**. | window, glazing, opening |
+| **Component** | An opaque envelope surface (wall, floor, roof, or an opaque door in one) carrying geometry, an **Assembly** reference, and its **Apertures**. | face, surface, element, certified component |
+| **Aperture** | A window or glazed door opening hosted by a **Component** and typed by a **Window Type**. | window, glazing, opening |
 | **Aperture Element** | One individually-framed sash or lite within an **Aperture**, carrying its own polygon and resolved per-edge **Psi-Install** values. | pane, unit, sub-window |
 | **Assembly** | A reusable opaque construction (ordered **Layers** yielding a U-value) held in the **Project** library and referenced by **Components**. | construction, buildup, type |
 | **Layer** | One thickness of an **Assembly**, holding a single **Material** or a **Division Grid** of them. | course, ply |

@@ -1060,9 +1060,16 @@ def _PhxComponentOpaque(
     # -- aperture element associated with the child polygon, and add it to the component.
     for poly in phx_obj.polygons:
         for child_id in poly.child_polygon_ids:
+            hosts_an_aperture = False
             for k, v in _aperture_dict.items():
                 if child_id in k:
                     phx_obj.add_aperture(v)
+                    hosts_an_aperture = True
+            if not hosts_an_aperture and child_id in _polygons:
+                # -- An opaque child (a door) is a Component of its own.
+                poly.opaque_children_area += _polygons[child_id].area
+
+    phx_obj.is_exterior_door = bool(_data.ExteriorDoor)
 
     if _data.IdentNrAssembly:
         phx_obj.assembly_type_id_num = _data.IdentNrAssembly
