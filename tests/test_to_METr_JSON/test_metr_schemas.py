@@ -822,3 +822,12 @@ def test_zone_with_multiple_foundations_and_empty_foundations():
     ]
     assert exported_empty["typFoundSel"] == 6
     assert exported_empty["lFoundPH"] == []
+
+
+@pytest.mark.parametrize("value, metr_value", [(0.0, 0.0), (12.5, 12.5), (None, "NaN")])
+def test_boiler_writes_an_explicit_zero_as_zero(value, metr_value):
+    wood, fossil = heating.PhxHeaterBoilerWood(), heating.PhxHeaterBoilerFossil()
+    wood.params.power_standard_run = wood.params.area_mech_room = value
+    fossil.params.standby_loss_at_70C = value
+    wood_device, fossil_device = _PhxMechanicalDevice(wood), _PhxMechanicalDevice(fossil)
+    assert (wood_device["uHbcB"], wood_device["areaMRB"], fossil_device["hl70B"]) == (metr_value,) * 3

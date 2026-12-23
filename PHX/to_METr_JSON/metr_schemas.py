@@ -1994,7 +1994,7 @@ def _overlay_boiler_fossil(_d: heating.PhxHeaterBoilerFossil, dev: dict) -> None
     dev["t7055B"] = p.avg_temp_at_70C_55C
     dev["t5545B"] = p.avg_temp_at_55C_45C
     dev["t3528B"] = p.avg_temp_at_32C_28C
-    dev["hl70B"] = p.standby_loss_at_70C or NaN
+    dev["hl70B"] = NaN if p.standby_loss_at_70C is None else p.standby_loss_at_70C
     dev["mPowB"] = p.rated_capacity
     dev["inCondSp"] = p.in_conditioned_space
 
@@ -2011,10 +2011,10 @@ def _overlay_boiler_wood(_d: heating.PhxHeaterBoilerWood, dev: dict) -> None:
     dev["mPowB"] = p.rated_capacity
     dev["demCycB"] = p.demand_basic_cycle
     dev["psRunB"] = p.power_stationary_run
-    dev["uHbcB"] = p.power_standard_run or NaN
+    dev["uHbcB"] = NaN if p.power_standard_run is None else p.power_standard_run
     dev["nTrPB"] = p.no_transport_pellets or False
     dev["ccB"] = p.only_control or False
-    dev["areaMRB"] = p.area_mech_room or NaN
+    dev["areaMRB"] = NaN if p.area_mech_room is None else p.area_mech_room
 
 
 def _overlay_heater_user_defined(_d: heating.PhxHeaterUserDefined, dev: dict) -> None:

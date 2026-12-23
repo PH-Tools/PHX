@@ -1785,6 +1785,28 @@ def _PhxHeaterBoilerWood(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerWood:
         return phx_obj
 
     phx_obj.display_name = _data.Name or "unnamed_wood_boiler"
+    data = _data.PH_Parameters
+    values = {
+        "fuel": data.EnergySourceBoilerType,
+        "in_conditioned_space": data.InConditionedSpace,
+        "rated_capacity": data.MaximalBoilerPower,
+        "solar_fraction": data.SolarFractionBoilerSpaceHeating,
+        "effic_in_basic_cycle": data.EfficiencyHeatGeneratorBasicCycle,
+        "effic_in_const_operation": data.EfficiencyHeatGeneratorConstantOperation,
+        "avg_frac_heat_output": data.AverageFractionHeatOutputReleasedHeatingCircuit,
+        "temp_diff_on_off": data.TemperatureDifferencePowerOnPowerOff,
+        "demand_basic_cycle": data.DemandBasicCycle,
+        # -- The value PHX writes to this element (#296 may change it: change both together).
+        "power_standard_run": data.PowerConsumptionStationarRun,
+        "no_transport_pellets": data.NoTransportPellets,
+        "only_control": data.OnlyControl,
+        "area_mech_room": data.AreaMechanicalRoom,
+        "aux_energy": data.AuxiliaryEnergy,
+        "aux_energy_dhw": data.AuxiliaryEnergyDHW,
+    }
+    for name, value in values.items():
+        if value is not None:  # -- Blank: keep the default
+            setattr(phx_obj.params, name, value)
     return phx_obj
 
 

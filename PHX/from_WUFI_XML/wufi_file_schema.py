@@ -647,7 +647,19 @@ class WufiPH_Parameters(WufiBaseModel):
     AverageBoilerTemperatureDesign55_45: float | None = None
     AverageBoilerTemperatureDesign35_28: float | None = None
     StandbyHeatLossBoiler70: float | None = None
-    MaximalBoilerPower: float | None = None
+    MaximalBoilerPower: wufi_unit.KiloWatt | None = None
+    SolarFractionBoilerSpaceHeating: wufi_unit._Percentage | None = None
+
+    # -- Wood Boilers
+    EfficiencyHeatGeneratorBasicCycle: wufi_unit._Percentage | None = None
+    EfficiencyHeatGeneratorConstantOperation: wufi_unit._Percentage | None = None
+    AverageFractionHeatOutputReleasedHeatingCircuit: wufi_unit._Percentage | None = None
+    TemperatureDifferencePowerOnPowerOff: wufi_unit.DegreeDeltaK | None = None
+    DemandBasicCycle: wufi_unit.kWh | None = None
+    PowerConsumptionStationarRun: wufi_unit.Watts | None = None
+    NoTransportPellets: bool | None = None
+    OnlyControl: bool | None = None
+    AreaMechanicalRoom: wufi_unit.M2 | None = None
 
     # -- User Defined Heater
     PerformanceRatioHeatGenerator: wufi_unit._Percentage | None = None
