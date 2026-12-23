@@ -23,6 +23,7 @@ def _make_frames_shape(psi_g_columns: dict[str, str], psi_i_columns: dict[str, s
         locator_string_header="x",
         locator_col_entry="A",
         locator_string_entry="x",
+        supplied_rows=0,
         inputs=ComponentsFramesInputs(
             id=InputItem(column="A"),
             description=InputItem(column="B"),

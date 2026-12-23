@@ -11,13 +11,17 @@ from ph_units.unit_type import Unit
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model.windows_rows import WindowRow, get_name_from_glazing_id
 from PHX.PHPP.sheet_io._row_capacity import rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard, warn_or_clear_stale_rows
 from PHX.xl import xl_app
 from PHX.xl.xl_data import XlItem, col_offset, merge_xl_item_rows
 
 # -- The end marker sits this many rows below the last row with window formulas, in every supported
 # -- version (checked by 'test_export_to_blank_templates.py'). Rows a user inserts go above both.
 END_MARKER_OFFSET = 3
+
+# -- The inputs 'WindowRow' writes. The others in the shape file are PHPP formulas, and must not be cleared.
+WRITTEN_FIELDS = ("variant_input", "quantity", "description", "host", "glazing_id", "frame_id", "width", "height")
+PSI_INSTALL_FIELDS = ("psi_i_left", "psi_i_right", "psi_i_bottom", "psi_i_top")
 
 
 class Windows:
@@ -183,12 +187,13 @@ class Windows:
         for item in _window_row.create_xl_items(self.shape.name, _row_num=_row_num):
             self.xl.write_xl_item(item)
 
-    def write_windows(self, _window_rows: list[WindowRow]) -> None:
+    def write_windows(self, _window_rows: list[WindowRow], *, clear_stale: bool = False) -> None:
         """Write a list of WindowRow objects to the Windows worksheet.
 
-        Windows past the last entry row are left out, with a warning.
+        Windows past the last entry row are left out, with a warning. Also warns if filled
+        rows remain below the written ones; pass clear_stale=True to clear those rows as well.
         """
-        if not _window_rows:
+        if not _window_rows and not clear_stale:
             return
 
         rows = rows_that_fit(
@@ -203,6 +208,28 @@ class Windows:
         row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, start=start)]
         for item in merge_xl_item_rows(row_items):
             self.xl.write_xl_item(item)
+
+        cleared_rows = warn_or_clear_stale_rows(
+            self.xl,
+            _sheet_name=self.shape.name,
+            _section_name="Windows",
+            _search_columns=self._columns("quantity"),
+            _clear_columns=self._columns(*WRITTEN_FIELDS, *PSI_INSTALL_FIELDS),
+            _row_start=start + len(rows),
+            _row_end=self.last_entry_row,
+            _clear_stale=clear_stale,
+        )
+        if (psi_install := self.shape.window_rows.empty_row_psi_install) is not None:
+            columns = self._columns(*PSI_INSTALL_FIELDS)
+            row_items = [
+                [XlItem(self.shape.name, f"{col}{row}", psi_install) for col in columns] for row in cleared_rows
+            ]
+            for item in merge_xl_item_rows(row_items):
+                self.xl.write_xl_item(item)
+
+    def _columns(self, *_field_names: str) -> list[str]:
+        """Return the column letter of each window-row input."""
+        return [str(getattr(self.shape.window_rows.inputs, name).column) for name in _field_names]
 
     def get_all_window_names(self) -> list[str]:
         """Return a list of all the window names found in the worksheet."""

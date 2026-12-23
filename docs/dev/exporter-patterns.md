@@ -311,13 +311,15 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    section, the count and the capacity, and truncate at the last entry row: rows
    past a block sit outside the workbook's own `SUMIF` ranges and overwrite the
    labels below it. `sheet_io/_row_capacity.py::rows_that_fit` does the check for
-   surfaces, thermal bridges, windows, shading, rooms, ventilation units and
-   ducts, and every `find_section_last_entry_row` returns the last entry row, not
+   surfaces, thermal bridges, windows, shading, rooms, ventilation units, ducts,
+   and the three `Components` lists, and every `find_section_last_entry_row` returns the last entry row, not
    the empty row after it. On `Windows` and `Shading` the end marker sits a few
    rows below the last row that has formulas; the last entry row is the one with
    formulas (152 window rows on a standard blank). A window whose host surface did
    not fit is left out too. `Windows` and `Shading` take their rows from one
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
+   A `Components` block ends above PHPP's own entries (see below). A window whose
+   frame or glazing did not fit there is written without it, with a warning.
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
@@ -326,6 +328,26 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    truncated because every surface that uses a missing one would lose its U-value.
    A check may only read; one that reads a formula cell must allow for it being an
    error before the climate is set.
+
+### Rows left by an earlier, longer export
+
+PHX writes over an open workbook, so a shorter second export leaves rows of the first one below
+its own, and PHPP still counts them. Every list writer checks the rows below the ones it wrote with
+`sheet_io/_stale_rows.py::warn_or_clear_stale_rows`. It warns by default, because a user may have
+typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on the command line).
+
+- **Clear only what a blank row does not hold.** Leave out PHPP's formulas (`Windows` angles, areas
+  and U-values) and its defaults on empty rows (`_TEMPLATE_DEFAULT_FIELDS_BY_SECTION` for `Addl vent`).
+  PHX overwrites the four psi-install cells of a `Windows` row, so a clear puts back what the blank
+  has there: `empty_row_psi_install` in the shape file.
+- **`Components` holds PHPP's own entries.** They fill the last rows of each user-defined block.
+  `supplied_rows` in the shape file counts them, from the end of the block because users insert rows
+  above them. PHX never writes to or clears them. Above them, only the unbroken run of filled rows
+  straight below PHX's rows is stale, so entries a user keeps below an empty row are safe.
+- **An empty list still counts.** With `clear_stale=True` it clears the section. With `False` it does
+  not touch the worksheet at all (`Components` still reads and warns).
+- **A row that is written again can keep old cells** if its row class leaves some out. Only
+  `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
 
 ### Electricity: an authored category replaces the template
 

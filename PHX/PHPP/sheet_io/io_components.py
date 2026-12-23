@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ph_units.unit_type import Unit
@@ -12,14 +13,8 @@ from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model.component_frame import FrameRow
 from PHX.PHPP.phpp_model.component_glazing import GlazingRow
 from PHX.PHPP.phpp_model.component_vent import VentilatorRow
-from PHX.PHPP.sheet_io._stale_rows import (
-    _cell_has_value,
-    _contiguous_column_groups,
-    _contiguous_row_groups,
-    _format_stale_rows,
-    _range_address,
-    _read_column_with_integrity_guard,
-)
+from PHX.PHPP.sheet_io._row_capacity import find_last_user_defined_row, rows_that_fit
+from PHX.PHPP.sheet_io._stale_rows import warn_or_clear_stale_rows
 from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
 from PHX.xl import xl_app
 from PHX.xl.xl_data import col_offset, merge_xl_item_rows
@@ -95,27 +90,15 @@ class Glazings:
 
     def find_section_last_entry_row(self, _start_row: int | None = None) -> int:
         """Return the last row of the glazing input section."""
-        if not _start_row:
-            _start_row = self.section_first_entry_row
-        elif _start_row > 10_000:
-            raise Exception(
-                f"Error: Cannot find the last row in the '{self.shape.name}'"
-                f"sheet, column {self.shape.glazings.entry_column}?"
-            )
-
-        _row_end = _start_row + 500
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.glazings.entry_column,
-            _row_start=_start_row,
-            _row_end=_row_end,
+        return find_last_user_defined_row(
+            self.xl, self.shape.name, self.shape.glazings.entry_column, _start_row or self.section_first_entry_row
         )
 
-        for i, val in enumerate(xl_data, start=_start_row):
-            if not val:
-                return i - 1
-        else:
-            return self.find_section_last_entry_row(_row_end)
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of rows PHX can fill: those above PHPP's own entries, including rows the user added."""
+        rows = self.section_last_entry_row - self.section_first_entry_row + 1
+        return rows - self.shape.glazings.supplied_rows
 
     def find_first_empty_row(self) -> int:
         """Return the first empty row in the glazing input section."""
@@ -270,28 +253,15 @@ class Frames:
 
     def find_section_last_entry_row(self, _start_row: int | None = None) -> int:
         """Return the last row of the Frames input section."""
-        if not _start_row:
-            _start_row = self.section_first_entry_row
-        elif _start_row > 10_000:
-            raise Exception(
-                f"Error: Cannot find the last row in the '{self.shape.name}' sheet, column {self.shape.frames.locator_col_entry}?"
-            )
-
-        _row_end = _start_row + 500
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.frames.locator_col_entry,
-            _row_start=_start_row,
-            _row_end=_row_end,
+        return find_last_user_defined_row(
+            self.xl, self.shape.name, self.shape.frames.locator_col_entry, _start_row or self.section_first_entry_row
         )
 
-        # -- The data begins at '_start_row', which is NOT the section start
-        # -- once the search has recursed into the next 500-row block.
-        for i, val in enumerate(xl_data, start=_start_row):
-            if not val:
-                return i - 1
-
-        return self.find_section_last_entry_row(_row_end)
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of rows PHX can fill: those above PHPP's own entries, including rows the user added."""
+        rows = self.section_last_entry_row - self.section_first_entry_row + 1
+        return rows - self.shape.frames.supplied_rows
 
     def find_first_empty_row(self) -> int:
         """Return the first empty row in the frames input section."""
@@ -392,28 +362,18 @@ class Ventilators:
 
     def find_section_last_entry_row(self, _start_row: int | None = None) -> int:
         """Return the last row of the Ventilators input section."""
-        if not _start_row:
-            _start_row = self.section_first_entry_row
-        elif _start_row > 10_000:
-            raise Exception(
-                f"Error: Cannot find the last row in the '{self.shape.name}' sheet, column {self.shape.ventilators.locator_col_entry}?"
-            )
-
-        _row_end = _start_row + 500
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.ventilators.locator_col_entry,
-            _row_start=_start_row,
-            _row_end=_row_end,
+        return find_last_user_defined_row(
+            self.xl,
+            self.shape.name,
+            self.shape.ventilators.locator_col_entry,
+            _start_row or self.section_first_entry_row,
         )
 
-        # -- The data begins at '_start_row', which is NOT the section start
-        # -- once the search has recursed into the next 500-row block.
-        for i, val in enumerate(xl_data, start=_start_row):
-            if not val:
-                return i - 1
-
-        return self.find_section_last_entry_row(_row_end)
+    @property
+    def row_capacity(self) -> int:
+        """Return the number of rows PHX can fill: those above PHPP's own entries, including rows the user added."""
+        rows = self.section_last_entry_row - self.section_first_entry_row + 1
+        return rows - self.shape.ventilators.supplied_rows
 
     def find_section_header_row(self, _row_start: int = 1, _row_end: int = 100) -> int:
         """Return the row number of the 'Ventilators' section header."""
@@ -564,6 +524,46 @@ class Components:
         """Return the row number of the first empty row in the Frames section."""
         return self.frames.find_first_empty_row()
 
+    def _write_block_rows(
+        self,
+        _rows: Sequence[GlazingRow | FrameRow | VentilatorRow],
+        _block: Glazings | Frames | Ventilators,
+        _section_name: str,
+        _clear_columns: list[str],
+        _clear_stale: bool,
+    ) -> None:
+        """Write the rows that fit above PHPP's own entries, then check the rows below them.
+
+        PHX fills a block from its first row down with no gaps, so what a longer earlier export left is the
+        unbroken run of filled rows straight below the new ones. Rows below a gap were added by someone else.
+        '_clear_columns' starts with the name column.
+        """
+        rows = rows_that_fit(
+            self.xl,
+            _rows,
+            _warning="PHPPComponentsCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name=_section_name,
+            _capacity=_block.row_capacity,
+        )
+        _block.cache.clear()  # -- an entry can move to another row, which changes its PHPP id
+        start = _block.section_first_entry_row
+        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, start=start)]
+        for item in merge_xl_item_rows(row_items):
+            self.xl.write_xl_item(item)
+
+        warn_or_clear_stale_rows(
+            self.xl,
+            _sheet_name=self.shape.name,
+            _section_name=_section_name,
+            _search_columns=_clear_columns[:1],
+            _clear_columns=_clear_columns,
+            _row_start=start + len(rows),
+            _row_end=start + _block.row_capacity - 1,
+            _clear_stale=_clear_stale,
+            _stop_at_empty_row=True,
+        )
+
     def write_single_glazing(self, _row_num: int, _glazing_row: GlazingRow) -> str:
         """Write a single GlazingRow object to the PHPP "Components" worksheet.
 
@@ -579,26 +579,20 @@ class Components:
     def write_glazings(self, _glazing_rows: list[GlazingRow], *, clear_stale: bool = False) -> None:
         """Write a list of GlazingRow objects to the PHPP "Components" worksheet.
 
-        Warns if filled rows remain below the written block in the glazings section;
-        pass clear_stale=True to blank those rows' input columns as well.
+        Rows that would reach PHPP's own entries at the end of the block are left out, with a warning.
+        Also warns if an earlier export left filled rows straight below the written ones; pass
+        clear_stale=True to clear those rows' input columns as well.
         """
-        start = self.glazings.section_first_entry_row
-        row_items = [
-            row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(_glazing_rows, start=start)
-        ]
-        for item in merge_xl_item_rows(row_items):
-            self.xl.write_xl_item(item)
-        self._warn_or_clear_stale_rows(
-            _section_name="glazings",
-            _search_col=str(self.shape.glazings.inputs.description.column),
-            _row_start=start + len(_glazing_rows),
-            _row_end=self.glazings.section_last_entry_row,
-            _clear_stale=clear_stale,
+        self._write_block_rows(
+            _glazing_rows,
+            self.glazings,
+            "glazings",
             _clear_columns=[
                 str(self.shape.glazings.inputs.description.column),
                 str(self.shape.glazings.inputs.g_value.column),
                 str(self.shape.glazings.inputs.u_value.column),
             ],
+            _clear_stale=clear_stale,
         )
 
     def write_single_frame(self, _row_num: int, _frame_row: FrameRow) -> str:
@@ -615,19 +609,14 @@ class Components:
     def write_frames(self, _frame_row: list[FrameRow], *, clear_stale: bool = False) -> None:
         """Write a list of FrameRow objects to the PHPP "Components" worksheet.
 
-        Warns if filled rows remain below the written block in the frames section;
-        pass clear_stale=True to blank those rows' input columns as well.
+        Rows that would reach PHPP's own entries at the end of the block are left out, with a warning.
+        Also warns if an earlier export left filled rows straight below the written ones; pass
+        clear_stale=True to clear those rows' input columns as well.
         """
-        start = self.frames.section_first_entry_row
-        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(_frame_row, start=start)]
-        for item in merge_xl_item_rows(row_items):
-            self.xl.write_xl_item(item)
-        self._warn_or_clear_stale_rows(
-            _section_name="frames",
-            _search_col=str(self.shape.frames.inputs.description.column),
-            _row_start=start + len(_frame_row),
-            _row_end=self.frames.section_last_entry_row,
-            _clear_stale=clear_stale,
+        self._write_block_rows(
+            _frame_row,
+            self.frames,
+            "frames",
             _clear_columns=[
                 str(self.shape.frames.inputs.description.column),
                 str(self.shape.frames.inputs.u_value_left.column),
@@ -647,6 +636,7 @@ class Components:
                 str(self.shape.frames.inputs.psi_i_bottom.column),
                 str(self.shape.frames.inputs.psi_i_top.column),
             ],
+            _clear_stale=clear_stale,
         )
 
     def write_single_ventilator(self, _row_num: int, _ventilator_row: VentilatorRow) -> str:
@@ -663,19 +653,14 @@ class Components:
     def write_ventilators(self, _ventilator_row: list[VentilatorRow], *, clear_stale: bool = False) -> None:
         """Write a list of VentilatorRow objects to the PHPP "Components" worksheet.
 
-        Warns if filled rows remain below the written block in the ventilators section;
-        pass clear_stale=True to blank those rows' input columns as well.
+        Rows that would reach PHPP's own entries at the end of the block are left out, with a warning.
+        Also warns if an earlier export left filled rows straight below the written ones; pass
+        clear_stale=True to clear those rows' input columns as well.
         """
-        start = self.ventilators.section_first_entry_row
-        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(_ventilator_row, start)]
-        for item in merge_xl_item_rows(row_items):
-            self.xl.write_xl_item(item)
-        self._warn_or_clear_stale_rows(
-            _section_name="ventilators",
-            _search_col=str(self.shape.ventilators.inputs.display_name.column),
-            _row_start=start + len(_ventilator_row),
-            _row_end=self.ventilators.section_last_entry_row,
-            _clear_stale=clear_stale,
+        self._write_block_rows(
+            _ventilator_row,
+            self.ventilators,
+            "ventilators",
             _clear_columns=[
                 str(self.shape.ventilators.inputs.display_name.column),
                 str(self.shape.ventilators.inputs.sensible_heat_recovery.column),
@@ -683,38 +668,5 @@ class Components:
                 str(self.shape.ventilators.inputs.electric_efficiency.column),
                 str(self.shape.ventilators.inputs.frost_protection_reqd.column),
             ],
+            _clear_stale=clear_stale,
         )
-
-    def _warn_or_clear_stale_rows(
-        self,
-        _section_name: str,
-        _search_col: str,
-        _row_start: int,
-        _row_end: int,
-        _clear_stale: bool,
-        _clear_columns: list[str],
-    ) -> None:
-        """Warn about, and optionally clear, stale trailing Components rows."""
-        if _row_start > _row_end:
-            return
-
-        data = _read_column_with_integrity_guard(self.xl, self.shape.name, _search_col, _row_start, _row_end)
-        stale_rows = [row for row, value in enumerate(data, start=_row_start) if _cell_has_value(value)]
-        if not stale_rows:
-            return
-
-        self.xl.output(
-            f"Warning: '{self.shape.name}' worksheet {_section_name} section contains stale "
-            f"{_format_stale_rows(stale_rows)}. These are leftover entries from a previous export "
-            "that should be cleared or verified."
-        )
-
-        if not _clear_stale:
-            return
-
-        for row_start, row_end in _contiguous_row_groups(stale_rows):
-            for col_start, col_end in _contiguous_column_groups(_clear_columns):
-                self.xl.clear_range_data(
-                    self.shape.name,
-                    _range_address(col_start, col_end, row_start, row_end),
-                )

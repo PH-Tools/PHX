@@ -4,13 +4,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 
 from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import areas_data, areas_surface, areas_thermal_bridges
 from PHX.PHPP.sheet_io._row_capacity import find_last_numbered_row, rows_that_fit
+from PHX.PHPP.sheet_io._stale_rows import input_columns, warn_or_clear_stale_rows
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
 
@@ -332,47 +333,62 @@ class Areas:
         self.surfaces = Surfaces(self.xl, self.shape, self.group_type_exposures)
         self.thermal_bridges = ThermalBridges(self.xl, self.shape)
 
-    def write_thermal_bridges(self, _tbs: list[areas_thermal_bridges.ThermalBridgeRow]) -> None:
+    def _write_block_rows(
+        self,
+        _rows: Sequence[areas_surface.SurfaceRow | areas_thermal_bridges.ThermalBridgeRow],
+        _block: Surfaces | ThermalBridges,
+        _section_name: str,
+        _inputs: shape_model.AreasSurfaceInputs | shape_model.AreasThermalBridgeInputs,
+        _clear_stale: bool,
+    ) -> None:
+        """Write the rows that fit in an entry block, then check the rows below them."""
+        if not _rows and not _clear_stale:
+            return
+
+        rows = rows_that_fit(
+            self.xl,
+            _rows,
+            _warning="PHPPAreasCapacityWarning",
+            _sheet_name=self.shape.name,
+            _section_name=_section_name,
+            _capacity=_block.row_capacity,
+        )
+        start = _block.section_first_entry_row
+        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, start=start)]
+        for item in xl_data.merge_xl_item_rows(row_items):
+            self.xl.write_xl_item(item)
+
+        warn_or_clear_stale_rows(
+            self.xl,
+            _sheet_name=self.shape.name,
+            _section_name=_section_name,
+            _search_columns=[str(_inputs.quantity.column)],
+            _clear_columns=input_columns(_inputs),
+            _row_start=start + len(rows),
+            _row_end=_block.section_last_entry_row,
+            _clear_stale=_clear_stale,
+        )
+
+    def write_thermal_bridges(
+        self, _tbs: list[areas_thermal_bridges.ThermalBridgeRow], *, clear_stale: bool = False
+    ) -> None:
         """Write the thermal bridge data to the PHPP Areas worksheet.
 
-        Thermal bridges past the last entry row are left out, with a warning.
+        Thermal bridges past the last entry row are left out, with a warning. Also warns if filled
+        rows remain below the written ones; pass clear_stale=True to clear those rows as well.
         """
-        if not _tbs:
-            return
-
-        rows = rows_that_fit(
-            self.xl,
-            _tbs,
-            _warning="PHPPAreasCapacityWarning",
-            _sheet_name=self.shape.name,
-            _section_name="Thermal bridges",
-            _capacity=self.thermal_bridges.row_capacity,
+        self._write_block_rows(
+            _tbs, self.thermal_bridges, "Thermal bridges", self.shape.thermal_bridge_rows.inputs, clear_stale
         )
-        start = self.thermal_bridges.section_first_entry_row
-        row_items = [tb.create_xl_items(self.shape.name, _row_num=i) for i, tb in enumerate(rows, start=start)]
-        for item in xl_data.merge_xl_item_rows(row_items):
-            self.xl.write_xl_item(item)
 
-    def write_surfaces(self, _surfaces: list[areas_surface.SurfaceRow]) -> None:
+    def write_surfaces(self, _surfaces: list[areas_surface.SurfaceRow], *, clear_stale: bool = False) -> None:
         """Write the surface data to the PHPP Areas worksheet.
 
-        Surfaces past the last entry row are left out, with a warning.
+        Surfaces past the last entry row are left out, with a warning. Also warns if filled
+        rows remain below the written ones; pass clear_stale=True to clear those rows as well.
         """
-        if not _surfaces:
-            return
-
-        rows = rows_that_fit(
-            self.xl,
-            _surfaces,
-            _warning="PHPPAreasCapacityWarning",
-            _sheet_name=self.shape.name,
-            _section_name="Surfaces",
-            _capacity=self.surfaces.row_capacity,
-        )
-        start = self.surfaces.section_first_entry_row
-        row_items = [srf.create_xl_items(self.shape.name, _row_num=i) for i, srf in enumerate(rows, start=start)]
-        for item in xl_data.merge_xl_item_rows(row_items):
-            self.xl.write_xl_item(item)
+        self.surfaces.surface_cache.clear()  # -- a surface can move to another row, which changes its PHPP id
+        self._write_block_rows(_surfaces, self.surfaces, "Surfaces", self.shape.surface_rows.inputs, clear_stale)
 
     def _create_input_location_object(self, _phpp_model_obj: areas_data.AreasInput) -> AreasInputLocation:
         """Create and setup the AreasInputLocation object with the correct data."""

@@ -32,7 +32,8 @@ def write_phx_project_to_phpp(
         * phx_project (PhxProject): The PhxProject to write to the PHPP.
         * activate_variants (bool): Set True to activate the PHPP 'Variants'
             inputs after writing. Default=False.
-        * clear_stale (bool): Clear stale PHPP list rows after writing. Default=False.
+        * clear_stale (bool): Clear the rows that an earlier, longer export left in the PHPP
+            lists. Set False to only warn about them. Default=False.
 
     Returns:
     --------
@@ -49,12 +50,12 @@ def write_phx_project_to_phpp(
     phpp_conn.calculate()
     phpp_conn.write_project_constructions(phx_project)
     phpp_conn.write_project_tfa(phx_project)
-    phpp_conn.write_project_opaque_surfaces(phx_project)
+    phpp_conn.write_project_opaque_surfaces(phx_project, clear_stale=clear_stale)
     phpp_conn.write_project_ground(phx_project)
-    phpp_conn.write_project_thermal_bridges(phx_project)
+    phpp_conn.write_project_thermal_bridges(phx_project, clear_stale=clear_stale)
     phpp_conn.write_project_window_components(phx_project, clear_stale=clear_stale)
-    phpp_conn.write_project_window_surfaces(phx_project)
-    phpp_conn.write_project_window_shading(phx_project)
+    phpp_conn.write_project_window_surfaces(phx_project, clear_stale=clear_stale)
+    phpp_conn.write_project_window_shading(phx_project, clear_stale=clear_stale)
     phpp_conn.write_project_ventilation_components(phx_project, clear_stale=clear_stale)
     phpp_conn.write_project_ventilators(phx_project, clear_stale=clear_stale)
     phpp_conn.write_project_vent_ducting(phx_project, clear_stale=clear_stale)
