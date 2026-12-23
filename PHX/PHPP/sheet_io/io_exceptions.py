@@ -51,6 +51,21 @@ class ResolveComponentIDException(Exception):
         super().__init__(self.msg)
 
 
+class UValuesCapacityException(Exception):
+    """Raised when a project has more Assemblies than the PHPP 'U-Values' worksheet has blocks for."""
+
+    def __init__(self, _sheet_name: str, _required: int, _available: int):
+        """Raised before any Assembly block is cleared or written."""
+        self.required = _required
+        self.available = _available
+        self.msg = (
+            f"\n\tError: This project has {_required} Assemblies, but the PHPP '{_sheet_name}' worksheet has room "
+            f"for {_available} ({_required - _available} too many). The Assemblies already in the workbook were not "
+            "changed. Please combine or remove Assemblies in the model, then export again."
+        )
+        super().__init__(self.msg)
+
+
 class PHPPDataMissingException(Exception):
     """Raised when a required PHPP field returns None."""
 
