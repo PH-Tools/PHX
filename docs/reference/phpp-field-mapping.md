@@ -786,6 +786,13 @@ Worksheet key: `ELECTRICITY`
 | `consumer_elec` | 68 |  |  |
 | `small_appliances` | 68 |  |  |
 
+A gas dryer (`6`) writes its auxiliary electricity to the `clothes_drying` data row and its gas use to row 34.
+
+### other_devices
+
+- Description column: `D`
+- Standard devices: rows 45-52. Annual energy rows (kWh/a): 64-66.
+
 ---
 
 ## Use non-res
