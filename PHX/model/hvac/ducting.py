@@ -195,8 +195,8 @@ class PhxDuctElement:
 
     @property
     def assigned_vent_unit_ids(self) -> list[int]:
-        """List of ventilation unit IDs this duct element is assigned to."""
-        return [self.vent_unit_id, *self.other_vent_unit_ids]
+        """List of ventilation unit IDs this duct element is assigned to, each once."""
+        return list(dict.fromkeys([self.vent_unit_id, *self.other_vent_unit_ids]))
 
     def add_segment(self, _s: PhxDuctSegment) -> None:
         """Add a duct segment to this element.

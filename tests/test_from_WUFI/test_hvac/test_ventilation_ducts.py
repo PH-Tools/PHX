@@ -10,7 +10,9 @@ from PHX.from_WUFI_XML import phx_schemas
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WufiDuct, WUFIplusProject
+from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.ducting import PhxDuctElement
+from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML import xml_builder, xml_schemas, xml_txt_to_file
 from tests.test_from_WUFI._round_trip import read_wufi_xml
 
@@ -117,6 +119,18 @@ def test_duct_quantity_and_units_round_trip(unit_ids, reset_class_counters):
         )
         for d in written.iter("Duct")
     ] == [(2, pytest.approx(3.048), unit_ids)] * 2
+
+    systems = [s for v in generate_metr_json_dict(phx_project)["lVariant"] for s in v["HVAC"]["lSystem"]]
+    metr_ducts = [d for s in systems for d in s["distrib"]["lVentDuct"]]
+    assert [(d["quantity"], d["lDuct"], d["lassVU"]) for d in metr_ducts] == [(2, pytest.approx(3.048), unit_ids)] * 2
+
+
+@pytest.mark.parametrize("units", [([5, 6], [6]), ([6, 5], [6]), ([6], [5, 6])])
+def test_two_ducts_with_one_identifier_on_one_unit_are_refused(units):
+    collection = PhxMechanicalSystemCollection()
+    collection.add_vent_ducting(PhxDuctElement("d", "First", units[0][0], other_vent_unit_ids=units[0][1:]))
+    with pytest.raises(ValueError, match="on ventilation unit 6 share the identifier 'd'"):
+        collection.add_vent_ducting(PhxDuctElement("d", "Second", units[1][0], other_vent_unit_ids=units[1][1:]))
 
 
 def test_duct_with_no_quantity_reads_as_one():

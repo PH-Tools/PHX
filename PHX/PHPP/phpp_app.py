@@ -880,18 +880,19 @@ class PHPPConnection:
         for mech_collection in self._iter_project_mech_collections(phx_project):
             for phx_duct in mech_collection.vent_ducting:
                 unit_numbers: list[int] = []
+                skipped = "assignment" if len(phx_duct.assigned_vent_unit_ids) > 1 else "duct"
                 for vent_unit_id in phx_duct.assigned_vent_unit_ids:
                     key = (id(mech_collection), vent_unit_id)
                     if key in unwritten_keys:
                         self.xl.output(
                             f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' belongs to ventilator ID "
-                            f"{vent_unit_id}, which serves no Space and is not written; skipping this duct.\n"
+                            f"{vent_unit_id}, which serves no Space and is not written; skipping this {skipped}.\n"
                         )
                         continue
                     if key not in unit_number_by_collection_and_id:
                         self.xl.output(
                             f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' references unknown "
-                            f"ventilator ID {vent_unit_id}; skipping this duct.\n"
+                            f"ventilator ID {vent_unit_id}; skipping this {skipped}.\n"
                         )
                         continue
 
@@ -901,7 +902,7 @@ class PHPPConnection:
                     if unit_number > 10:
                         self.xl.output(
                             f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' is assigned to PHPP "
-                            f"ventilator {unit_number}, beyond the 10-unit duct limit; skipping this duct.\n"
+                            f"ventilator {unit_number}, beyond the 10-unit duct limit; skipping this {skipped}.\n"
                         )
                         continue
                     unit_numbers.append(unit_number)

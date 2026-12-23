@@ -876,18 +876,21 @@ class PhxMechanicalSystemCollection:
         """Add a ventilation duct element to the system.
 
         A duct is keyed by its (first) ventilation unit and its identifier: two units may each
-        own a copy of one source duct (a duct reused on two systems). Raises ValueError if a different duct already uses
-        the identifier on the same unit, rather than silently replacing it.
+        own a copy of one source duct (a duct reused on two systems). Raises ValueError if a
+        different duct already uses the identifier on any of the same units, rather than
+        silently replacing it.
         """
-        key = (_d.vent_unit_id, _d.identifier)
-        existing = self._distribution_ducting.get(key)
-        if existing is not None and existing is not _d:
-            raise ValueError(
-                f"Two ventilation ducts on ventilation unit {_d.vent_unit_id} share the identifier "
-                f"'{_d.identifier}' ('{existing.display_name}' and '{_d.display_name}'). Give each Duct "
-                "Element its own identifier."
-            )
-        self._distribution_ducting[key] = _d
+        for existing in self._distribution_ducting.values():
+            if existing is _d or existing.identifier != _d.identifier:
+                continue
+            for vent_unit_id in _d.assigned_vent_unit_ids:
+                if vent_unit_id in existing.assigned_vent_unit_ids:
+                    raise ValueError(
+                        f"Two ventilation ducts on ventilation unit {vent_unit_id} share the identifier "
+                        f"'{_d.identifier}' ('{existing.display_name}' and '{_d.display_name}'). Give each Duct "
+                        "Element its own identifier."
+                    )
+        self._distribution_ducting[(_d.vent_unit_id, _d.identifier)] = _d
 
     @property
     def vent_ducting(self) -> list[hvac.PhxDuctElement]:

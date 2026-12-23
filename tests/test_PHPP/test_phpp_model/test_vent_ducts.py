@@ -93,3 +93,15 @@ def test_vent_unit_assignment_must_be_between_one_and_ten(vent_unit_number, rese
 
     with pytest.raises(ValueError, match="phpp_vent_unit_number must be between 1 and 10"):
         VentDuctRow(_load_addnl_vent_shape("EN_10_6.json"), duct, vent_unit_number)
+
+
+def test_shared_duct_writes_its_quantity_once_and_marks_each_unit(reset_class_counters):
+    duct = PhxDuctElement("shared", "Shared duct", 7, quantity=2, other_vent_unit_ids=[8])
+    duct.add_segment(_segment("a", 3.048, 0.1, None, None, 0.02, 0.04, False))
+
+    row = VentDuctRow(_load_addnl_vent_shape("EN_10_6.json"), duct, 1, (2,))
+    items = _items_by_range(row)
+
+    assert len(row.create_xl_items("Addl vent", 95)) == len(items)
+    assert (items["D95"].write_value, items["L95"].write_value) == (2, pytest.approx(3.048))
+    assert (items["Q95"].write_value, items["R95"].write_value) == (1, 1)
