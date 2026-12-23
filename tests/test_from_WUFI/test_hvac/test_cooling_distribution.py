@@ -12,6 +12,7 @@ from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_phhvac.heat_pumps import PhHeatPumpAnnual
 
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from PHX.from_WUFI_XML.read_WUFI_XML_file import string_to_xml_dict
 from PHX.model.hvac.cooling_params import PhxCoolingParams
 from PHX.model.project import PhxProject
 from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _wall_construction
@@ -56,6 +57,14 @@ def test_wufi_file_with_two_cops_reads_them_in_order(panel_cop, expected):
         xml_text,
     )
     assert count == 1
+    if panel_cop:
+        xml_text = xml_text.replace("<PanelCooling>false</PanelCooling>", "<PanelCooling>true</PanelCooling>")
     (device,) = read_wufi_xml(xml_text).variants[0].default_mech_collection.cooling_devices
     assert device.params_cooling.dehumidification.annual_COP == 2.0
     assert device.params_cooling.panel.annual_COP == expected
+    assert device.params_cooling.panel.used == bool(panel_cop)
+
+
+def test_xml_text_with_two_cops_keeps_both():
+    xml_text = "<A><DehumdificationCOP>2</DehumdificationCOP><DehumdificationCOP>4.9</DehumdificationCOP></A>"
+    assert string_to_xml_dict(xml_text) == {"DehumdificationCOP": "2", "PanelCoolingCOP": "4.9"}

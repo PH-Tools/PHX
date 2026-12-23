@@ -144,4 +144,7 @@ def string_to_xml_dict(xml_str: str) -> dict:
     """Take a string, and convert it to a dict of XML elements."""
     parser = etree.XMLParser(remove_comments=True)
     root = etree.fromstring(xml_str, parser=parser)
-    return {child.tag: child.text for child in root}
+    found: dict = {}
+    for child in root:
+        found[_unique_key(child.tag, found)] = child.text
+    return found
