@@ -578,7 +578,7 @@ class PHPPConnection:
             )
         return None
 
-    def write_project_opaque_surfaces(self, phx_project: project.PhxProject) -> None:
+    def write_project_opaque_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the opaque surfaces from a PhxProject to the PHPP 'Areas' worksheet."""
 
         surfaces: list[areas_surface.SurfaceRow] = []
@@ -600,7 +600,7 @@ class PHPPConnection:
                     )
 
         phpp_surfaces_rows_sorted = sorted(surfaces, key=lambda x: _worksheet_order(x.phx_polygon.display_name))
-        self.areas.write_surfaces(phpp_surfaces_rows_sorted)
+        self.areas.write_surfaces(phpp_surfaces_rows_sorted, clear_stale=clear_stale)
 
         # -- Configure summary rows for any custom groups that were used.
         # WHY: Custom groups 12-14 need their temperature zone letter set in the
@@ -683,7 +683,7 @@ class PHPPConnection:
         )
         return None
 
-    def write_project_thermal_bridges(self, phx_project: project.PhxProject) -> None:
+    def write_project_thermal_bridges(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the thermal-bridge elements of a PhxProject to the PHPP 'Areas' worksheet."""
 
         thermal_bridges: list[areas_thermal_bridges.ThermalBridgeRow] = []
@@ -692,7 +692,7 @@ class PHPPConnection:
                 for phx_tb in zone.thermal_bridges:
                     thermal_bridges.append(areas_thermal_bridges.ThermalBridgeRow(self.shape.AREAS, phx_tb))
 
-        self.areas.write_thermal_bridges(thermal_bridges)
+        self.areas.write_thermal_bridges(thermal_bridges, clear_stale=clear_stale)
         return None
 
     def _surfaces_left_out(self, phx_project: project.PhxProject) -> set[int]:
@@ -748,10 +748,17 @@ class PHPPConnection:
         """Return the windows that get a row on the PHPP 'Windows' worksheet."""
         return _windows[: self.windows.row_capacity] if _windows else []
 
-    def write_project_window_surfaces(self, phx_project: project.PhxProject) -> None:
+    def _frames_left_out(self, phx_project: project.PhxProject) -> set[str]:
+        """Return the name of each frame type that does not fit on the PHPP 'Components' worksheet."""
+        names = [window_type.frame_type_display_name for window_type in phx_project.window_types.values()]
+        row_capacity = self.components.frames.row_capacity
+        return set(names[row_capacity:]) - set(names[:row_capacity])
+
+    def write_project_window_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
 
         A window is left out, with a warning, when its host surface did not fit on the 'Areas' worksheet.
+        It is written without a frame or glazing, with a warning, when that did not fit on 'Components'.
         """
 
         windows, windows_without_host = self._windows_in_worksheet_order(phx_project)
@@ -768,6 +775,7 @@ class PHPPConnection:
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
 
+        frames_left_out = self._frames_left_out(phx_project) if windows else set()
         phpp_windows: list[windows_rows.WindowRow] = []
         for window in windows:
             # -- None if the Variants worksheet had no room for the type
@@ -775,9 +783,11 @@ class PHPPConnection:
             phpp_host_surface_id_name = self.areas.surfaces.get_surface_phpp_id_by_name(
                 window.host_surface.display_name, _use_cache=True
             )
-            phpp_id_frame = self.components.frames.get_frame_phpp_id_by_name(
-                window.aperture.window_type.frame_type_display_name,
-                _use_cache=True,
+            frame_name = window.aperture.window_type.frame_type_display_name
+            phpp_id_frame = (
+                None
+                if frame_name in frames_left_out
+                else self.components.frames.get_frame_phpp_id_by_name(frame_name, _use_cache=True)
             )
             phpp_id_glazing = self.components.glazings.get_glazing_phpp_id_by_name(
                 window.aperture.window_type.glazing_type_display_name,
@@ -797,10 +807,18 @@ class PHPPConnection:
                 )
             )
 
-        self.windows.write_windows(phpp_windows)
+        written = phpp_windows[: len(self._windows_that_fit(windows))]
+        incomplete = [row for row in written if not (row.phpp_id_frame and row.phpp_id_glazing)]
+        if incomplete:
+            self.xl.output(
+                f"\nPHPPWindowsCapacityWarning: {len(incomplete)} windows are written without a frame or glazing, "
+                f"because their type is not on worksheet '{self.shape.COMPONENTS.name}'.\n"
+            )
+
+        self.windows.write_windows(phpp_windows, clear_stale=clear_stale)
         return None
 
-    def write_project_window_shading(self, phx_project: project.PhxProject) -> None:
+    def write_project_window_shading(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write the shading data of each window on the PHPP 'Windows' worksheet to the 'Shading' worksheet."""
         windows, _ = self._windows_in_worksheet_order(phx_project)
 
@@ -814,7 +832,8 @@ class PHPPConnection:
                     window.element.summer_shading_factor,
                 )
                 for window in self._windows_that_fit(windows)
-            ]
+            ],
+            clear_stale=clear_stale,
         )
         return None
 
@@ -885,7 +904,7 @@ class PHPPConnection:
         Arguments:
         ----------
             * phx_project (project.PhxProject): Project containing the ventilation ducting.
-            * clear_stale (bool): Clear stale duct rows after writing. Default=False.
+            * clear_stale (bool): Clear earlier duct rows, below the new ones and in them. Default=False.
         """
         if self.easyPh:
             return None
@@ -950,7 +969,7 @@ class PHPPConnection:
                         )
                     )
 
-        if not phpp_vent_duct_rows:
+        if not phpp_vent_duct_rows and not clear_stale:
             return None
 
         self.addnl_vent.write_vent_ducts(phpp_vent_duct_rows, clear_stale=clear_stale)

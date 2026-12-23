@@ -533,6 +533,7 @@
             "entry_column": "IH",
             "entry_start_row": 13,
             "header_start_row": 8,
+            "supplied_rows": 8,
             "inputs": {
                 "id": {
                     "column": "IH",
@@ -557,6 +558,7 @@
             "locator_string_header": "Window and door frames",
             "locator_col_entry": "IO",
             "locator_string_entry": "01ud",
+            "supplied_rows": 49,
             "inputs": {
                 "id": {
                     "column": "IO",
@@ -637,6 +639,7 @@
             "locator_string_header": "Ventilation units",
             "locator_col_entry": "LQ",
             "locator_string_entry": "01ud",
+            "supplied_rows": 4,
             "inputs": {
                 "id": {
                     "column": "LQ",
@@ -704,6 +707,7 @@
             "locator_string_header": "Windows and entrance doors",
             "locator_col_entry": "L",
             "locator_string_entry": "Quan-",
+            "empty_row_psi_install": null,
             "inputs": {
                 "quantity": {
                     "column": "L",

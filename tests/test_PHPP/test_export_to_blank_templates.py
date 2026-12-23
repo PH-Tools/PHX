@@ -18,6 +18,7 @@ from PHX.model import elec_equip
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model.electricity_item import ElectricityItemXLWriter
 from PHX.PHPP.sheet_io.io_areas import Areas
+from PHX.PHPP.sheet_io.io_components import Components
 from PHX.PHPP.sheet_io.io_electricity import Electricity
 from PHX.PHPP.sheet_io.io_shading import Shading
 from PHX.PHPP.sheet_io.io_windows import Windows
@@ -102,6 +103,35 @@ def test_the_last_entry_row_is_the_last_one_phpp_calculates(shape_filename: str,
         (areas.thermal_bridges, shape.AREAS.thermal_bridge_rows),
     ):
         assert cells.range(f"{rows.locator_col_entry}{block.section_last_entry_row}").value == block.row_capacity
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_the_shape_file_describes_what_a_blank_workbook_already_holds(shape_filename: str) -> None:
+    """PHPP's own 'Components' entries fill the last rows of each block, and nothing above them is named."""
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename)
+    fake_xl = load_fake_workbook(path, {shape.COMPONENTS.name, shape.WINDOWS.name})
+    xl = XLConnection(xl_framework=fake_xl)
+    components, windows = Components(xl, shape.COMPONENTS), Windows(xl, shape.WINDOWS)
+
+    cells = fake_xl.books.active.sheets[shape.COMPONENTS.name]
+    for block, name_column in (
+        (components.glazings, shape.COMPONENTS.glazings.inputs.description.column),
+        (components.frames, shape.COMPONENTS.frames.inputs.description.column),
+        (components.ventilators, shape.COMPONENTS.ventilators.inputs.display_name.column),
+    ):
+        rows = range(block.section_first_entry_row, block.section_last_entry_row + 1)
+        assert len(rows) == 99
+        named = [row for row in rows if cells.range(f"{name_column}{row}").value]
+        assert named == list(rows[block.row_capacity :])
+
+    cells, inputs = fake_xl.books.active.sheets[shape.WINDOWS.name], shape.WINDOWS.window_rows.inputs
+    for column in (inputs.psi_i_left, inputs.psi_i_right, inputs.psi_i_bottom, inputs.psi_i_top):
+        values = cells.range(f"{column.column}{windows.first_entry_row}:{column.column}{windows.last_entry_row}").value
+        assert set(values) == {shape.WINDOWS.window_rows.empty_row_psi_install}
 
 
 @pytest.mark.parametrize("shape_filename", [name for name in SHAPE_FILENAMES if name.endswith("IP.json")])

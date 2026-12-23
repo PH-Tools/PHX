@@ -130,6 +130,14 @@ def test_duct_free_project_has_zero_sheet_interaction():
     connection.addnl_vent.vent_ducts.find_section_last_entry_row.assert_not_called()
 
 
+def test_duct_free_project_with_clear_stale_still_checks_the_section():
+    connection = _connection()
+
+    connection.write_project_vent_ducting(_project(_collection((1,), ())), clear_stale=True)
+
+    connection.addnl_vent.write_vent_ducts.assert_called_once_with([], clear_stale=True)
+
+
 def test_duct_rows_are_passed_to_shared_capacity_guard(reset_class_counters):
     connection = _connection(first_entry_row=95, last_entry_row=96)
     ducts = (_duct("one", 1), _duct("two", 1), _duct("three", 1))

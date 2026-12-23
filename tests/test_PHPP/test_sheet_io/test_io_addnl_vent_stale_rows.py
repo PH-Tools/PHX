@@ -8,9 +8,13 @@ from unittest.mock import Mock
 
 import pytest
 
+from PHX.model.enums.hvac import PhxVentDuctType
+from PHX.model.hvac.ducting import PhxDuctElement
+from PHX.PHPP.phpp_model.vent_ducts import VentDuctRow
 from PHX.PHPP.sheet_io.io_addnl_vent import AddnlVent
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import XlItem
+from tests.test_PHPP.test_phpp_model.test_vent_ducts import _segment
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
@@ -38,6 +42,13 @@ class SectionCase:
     def capacity(self) -> int:
         return self.last_entry_row - self.first_entry_row + 1
 
+    def rewritten_clear_ranges(self, _rows_written: int) -> tuple[str, ...]:
+        """With clear_stale=True, only the duct rows are cleared before they are written again."""
+        if self.section_name != "Ducts":
+            return ()
+        first, last = self.first_entry_row, self.first_entry_row + _rows_written - 1
+        return tuple(f"{start}{first}:{end}{last}" for start, end in (("D", "J"), ("L", "N"), ("Q", "Z")))
+
 
 def _numbered_rows(_start: int, _count: int) -> dict[str, int]:
     return {f"C{row}": row - _start + 1 for row in range(_start, _start + _count)}
@@ -64,6 +75,10 @@ def _connect(_seed: dict[str, object]) -> tuple[FakeXLFramework, XLConnection, A
     fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: _seed})
     connection = XLConnection(xl_framework=fake_xl, output=output.append)
     return fake_xl, connection, AddnlVent(connection, shape), output
+
+
+def _cleared_ranges(_connection: XLConnection) -> list[tuple[str, str]]:
+    return [call.args for call in _connection.clear_range_data.call_args_list]  # type: ignore[attr-defined]
 
 
 def _synthetic_rows(_count: int) -> list[SyntheticRow]:
@@ -145,9 +160,11 @@ def test_addnl_vent_write_can_clear_stale_rows_with_opt_in_flag(section_case: Se
 
     section_case.write_rows(addnl_vent, _synthetic_rows(section_case.rows_written), True)
 
-    assert [call.args for call in connection.clear_range_data.call_args_list] == [
-        ("Addl vent", expected_range) for expected_range in section_case.expected_clear_ranges
-    ]
+    expected_ranges = (
+        *section_case.rewritten_clear_ranges(section_case.rows_written),
+        *section_case.expected_clear_ranges,
+    )
+    assert _cleared_ranges(connection) == [("Addl vent", expected_range) for expected_range in expected_ranges]
     worksheet = fake_xl._book.sheets["Addl vent"]
     for address in section_case.untouched_cells:
         assert worksheet.range(address).value is not None
@@ -162,7 +179,9 @@ def test_addnl_vent_write_on_clean_section_does_not_warn_or_clear(section_case: 
 
     warnings = [message for message in output if "leftover entries from a previous export" in message]
     assert warnings == []
-    connection.clear_range_data.assert_not_called()
+    assert _cleared_ranges(connection) == [
+        ("Addl vent", cleared) for cleared in section_case.rewritten_clear_ranges(section_case.rows_written)
+    ]
 
 
 @pytest.mark.parametrize("section_case", _section_cases(), ids=lambda section_case: section_case.section_name)
@@ -176,4 +195,71 @@ def test_addnl_vent_over_capacity_write_does_not_report_stale_rows(section_case:
     stale_warnings = [message for message in output if "leftover entries from a previous export" in message]
     assert len(capacity_warnings) == 1
     assert stale_warnings == []
+    assert _cleared_ranges(connection) == [
+        ("Addl vent", cleared) for cleared in section_case.rewritten_clear_ranges(section_case.capacity)
+    ]
+
+
+# -----------------------------------------------------------------------------
+# -- An empty list, and rows that are written again
+
+
+@pytest.mark.parametrize("section_case", _section_cases(), ids=lambda section_case: section_case.section_name)
+def test_an_empty_list_with_clear_stale_clears_the_whole_section(section_case: SectionCase) -> None:
+    seed = _base_seed()
+    rows = range(section_case.first_entry_row, section_case.first_entry_row + 3)
+    fake_xl, _, addnl_vent, output = _connect(seed | {f"D{row}": 1 for row in rows})
+
+    section_case.write_rows(addnl_vent, [], True)
+
+    assert len([message for message in output if "leftover entries from a previous export" in message]) == 1
+    blank, _, _, _ = _connect(seed)
+    assert fake_xl._book.sheets["Addl vent"].cells == blank._book.sheets["Addl vent"].cells
+
+
+@pytest.mark.parametrize("section_case", _section_cases(), ids=lambda section_case: section_case.section_name)
+def test_an_empty_list_without_clear_stale_touches_nothing(section_case: SectionCase) -> None:
+    fake_xl, _, addnl_vent, output = _connect(_stale_seed(section_case))
+    output.clear()  # -- the message about the connection itself
+
+    section_case.write_rows(addnl_vent, [], False)
+
+    assert output == []  # -- every read and write is reported
+    assert fake_xl.written_state() == {}
+
+
+def _duct_row(_type: PhxVentDuctType, _units: tuple[int, ...], *, rectangular: bool, reflective: bool) -> VentDuctRow:
+    duct = PhxDuctElement("duct", "Duct", 1)
+    duct.duct_type = _type
+    height, width = (0.2, 0.3) if rectangular else (None, None)
+    duct.add_segment(_segment("a", 2.0, 0.16, height, width, 0.02, 0.04, reflective))
+    return VentDuctRow(load_shape("EN_10_6.json").ADDNL_VENT, duct, _units[0], _units[1:])
+
+
+def _export_ducts(_fake_xl: FakeXLFramework, *_rows: VentDuctRow, clear_stale: bool) -> dict[tuple[int, int], object]:
+    connection = XLConnection(xl_framework=_fake_xl)
+    AddnlVent(connection, load_shape("EN_10_6.json").ADDNL_VENT).write_vent_ducts(list(_rows), clear_stale=clear_stale)
+    return _fake_xl._book.sheets["Addl vent"].cells
+
+
+def test_a_rewritten_duct_row_keeps_nothing_of_the_earlier_duct(reset_class_counters) -> None:
+    supply = _duct_row(PhxVentDuctType.SUPPLY, (1, 3), rectangular=True, reflective=True)
+    exhaust = _duct_row(PhxVentDuctType.EXHAUST, (2,), rectangular=False, reflective=False)
+    formulas = {"K95": "FORMULA", "O95": "FORMULA", "P95": "FORMULA"}
+    reused, new = _connect(_base_seed() | formulas)[0], _connect(_base_seed() | formulas)[0]
+
+    _export_ducts(reused, supply, clear_stale=True)
+    cells = _export_ducts(reused, exhaust, clear_stale=True)
+
+    assert cells == _export_ducts(new, exhaust, clear_stale=False)
+
+
+def test_a_rewritten_duct_row_is_not_cleared_without_clear_stale(reset_class_counters) -> None:
+    fake_xl, connection, addnl_vent, _ = _connect(_base_seed())
+    connection.clear_range_data = Mock(wraps=connection.clear_range_data)  # type: ignore[method-assign]
+    for units in ((1,), (2,)):
+        row = _duct_row(PhxVentDuctType.SUPPLY, units, rectangular=False, reflective=False)
+        addnl_vent.write_vent_ducts([row], clear_stale=False)
+
     connection.clear_range_data.assert_not_called()
+    assert fake_xl._book.sheets["Addl vent"].range("Q95:R95").value == [1.0, 1.0]

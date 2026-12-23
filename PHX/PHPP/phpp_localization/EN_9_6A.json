@@ -528,6 +528,7 @@
             "entry_column": "ID",
             "entry_start_row": 15,
             "header_start_row": 10,
+            "supplied_rows": 8,
             "inputs": {
                 "id": {
                     "column": "ID",
@@ -552,6 +553,7 @@
             "locator_string_header": "Window frames",
             "locator_col_entry": "IK",
             "locator_string_entry": "01ud",
+            "supplied_rows": 49,
             "inputs": {
                 "id": {
                     "column": "IK",
@@ -632,6 +634,7 @@
             "locator_string_header": "Ventilation units with heat recovery",
             "locator_col_entry": "JG",
             "locator_string_entry": "01ud",
+            "supplied_rows": 3,
             "inputs": {
                 "id": {
                     "column": "JG",
@@ -699,6 +702,7 @@
             "locator_string_header": "Windows",
             "locator_col_entry": "L",
             "locator_string_entry": "Quan",
+            "empty_row_psi_install": null,
             "inputs": {
                 "quantity": {
                     "column": "L",

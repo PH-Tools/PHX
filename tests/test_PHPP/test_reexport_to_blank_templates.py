@@ -1,0 +1,187 @@
+# -*- Python Version: 3.10 -*-
+
+"""Export twice into the blank PHPP of every supported version, without Excel.
+
+A long export, then a shorter one with 'clear_stale=True', must leave the same cells as the shorter
+export alone. The workbooks are licensed, so each case skips when its file is absent (see
+'private_templates.py'); run them locally after any change to a shape file or a writer.
+"""
+
+import copy
+import pathlib
+from functools import lru_cache
+from typing import Any
+
+import pytest
+
+from PHX.from_HBJSON import create_project, read_HBJSON_file
+from PHX.hbjson_to_phpp import write_phx_project_to_phpp
+from PHX.model.components import PhxComponentAperture, PhxComponentOpaque
+from PHX.model.constructions import PhxConstructionWindow
+from PHX.model.hvac import PhxDeviceVentilator
+from PHX.model.project import PhxProject
+from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.phpp_localization.shape_model import PhppShape
+from PHX.xl.xl_app import XLConnection
+from tests.test_PHPP.private_templates import load_fake_workbook, template_path
+from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, cell_name
+
+HBJSON_FILE = pathlib.Path("tests", "test_xl_replay", "fixtures", "Multi_Room_Apertures.hbjson")
+
+
+def _project() -> PhxProject:
+    """5 windows of one type, 10 surfaces, 7 thermal bridges, 2 spaces, 1 ventilator and 2 ducts."""
+    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(read_HBJSON_file.read_hb_json_from_file(HBJSON_FILE))
+    return create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True)
+
+
+def _apertures(_phx_project: PhxProject) -> list[PhxComponentAperture]:
+    components = _phx_project.variants[0].building.opaque_components
+    return [aperture for component in components for aperture in component.apertures]
+
+
+def _add_window_type(_phx_project: PhxProject, _number: int) -> PhxConstructionWindow:
+    window_type = copy.copy(next(iter(_phx_project.window_types.values())))
+    window_type.id_num, window_type._identifier = 100 + _number, f"type-{_number}"
+    window_type._glazing_type_display_name = f"Glazing {_number}"
+    window_type._frame_type_display_name = f"Frame {_number}"
+    _phx_project.window_types[f"type-{_number}"] = window_type
+    return window_type
+
+
+def _long_project() -> PhxProject:
+    """Every window has a type of its own, and a second ventilator shares the first duct."""
+    phx_project = _project()
+    [variant] = phx_project.variants
+    for i, aperture in enumerate(_apertures(phx_project)):
+        aperture.window_type = _add_window_type(phx_project, i)
+
+    [collection] = variant.mech_collections
+    ventilator = PhxDeviceVentilator(display_name="Second Unit")
+    ventilator.id_num = 2
+    collection.add_new_mech_device("second-unit", ventilator)
+    [space, *_] = [space for zone in variant.building.zones for space in zone.spaces]
+    space.vent_unit_id_num = ventilator.id_num
+    collection.vent_ducting[0].other_vent_unit_ids = [ventilator.id_num]
+    return phx_project
+
+
+def _keep_apertures(_component: PhxComponentOpaque, _count: int) -> None:
+    removed = {e.polygon.id_num for aperture in _component.apertures[_count:] for e in aperture.elements}
+    del _component.apertures[_count:]
+    for polygon in _component.polygons:
+        polygon.child_polygon_ids = [id_num for id_num in polygon.child_polygon_ids if id_num not in removed]
+
+
+def _short_project() -> PhxProject:
+    phx_project = _project()
+    [variant] = phx_project.variants
+    components = variant.building.opaque_components
+    del components[-1].polygons[2:]
+    _keep_apertures(components[-2], 1)
+    for zone in variant.building.zones:
+        del zone.spaces[1:]
+        for key in list(zone._thermal_bridges)[2:]:
+            del zone._thermal_bridges[key]
+    [collection] = variant.mech_collections
+    for key, duct in list(collection._distribution_ducting.items()):
+        if duct.duct_type.name == "SUPPLY":
+            del collection._distribution_ducting[key]
+    return phx_project
+
+
+def _project_without_lists() -> PhxProject:
+    """No windows, thermal bridges, spaces, ventilators or ducts."""
+    phx_project = _short_project()
+    phx_project.window_types.clear()
+    for component in phx_project.variants[0].building.opaque_components:
+        _keep_apertures(component, 0)
+    for zone in phx_project.variants[0].building.zones:
+        zone.spaces.clear()
+        zone._thermal_bridges.clear()
+    phx_project.variants[0].mech_collections[0]._distribution_ducting.clear()
+    return phx_project
+
+
+@lru_cache(maxsize=1)
+def _blank(_shape_filename: str) -> FakeXLFramework:
+    shape = load_shape(_shape_filename)
+    return load_fake_workbook(template_path(_shape_filename), {"Data"} | {worksheet.name for _, worksheet in shape})
+
+
+def _export(_book: FakeXLFramework, _phx_project: PhxProject, *, clear_stale: bool) -> list[str]:
+    """Run a full export with a new connection, as a new export does. Return the stale-row warnings."""
+    messages: list[str] = []
+    phpp = PHPPConnection(XLConnection(xl_framework=_book, output=messages.append))
+    write_phx_project_to_phpp(phpp, _phx_project, clear_stale=clear_stale)
+    return [message for message in messages if "leftover entries from a previous export" in message]
+
+
+def _cells(_book: FakeXLFramework) -> dict[str, Any]:
+    return {
+        f"{sheet.name}!{cell_name(*key)}": value
+        for sheet in _book.books.active.sheets
+        for key, value in sheet.cells.items()
+    }
+
+
+def _is_known_difference(_shape: PhppShape, _cell: str, _after: Any) -> bool:
+    """Two differences have no effect on the PHPP results, and 'clear_stale' leaves them."""
+    sheet, address = _cell.split("!")
+    column = address.rstrip("0123456789")
+    if sheet == _shape.VARIANTS.name:
+        # -- A window type name that no window uses any more.
+        return column == _shape.VARIANTS.windows.input_col
+    # -- Some IP blanks hold psi-install values on frame rows with no name. A clear empties them.
+    inputs = _shape.COMPONENTS.frames.inputs
+    psi_install = (inputs.psi_i_left, inputs.psi_i_right, inputs.psi_i_bottom, inputs.psi_i_top)
+    return sheet == _shape.COMPONENTS.name and column in {item.column for item in psi_install} and _after is None
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_a_shorter_export_with_clear_stale_leaves_what_a_first_export_would(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename)
+    blank = _blank(shape_filename)
+    for build_project in (_short_project, _project_without_lists):
+        reused, new = copy.deepcopy(blank), copy.deepcopy(blank)
+        assert _export(reused, _long_project(), clear_stale=False) == [], "a blank workbook has no stale rows"
+        warnings = _export(reused, build_project(), clear_stale=True)
+        assert _export(new, build_project(), clear_stale=True) == [], "a blank workbook has no stale rows"
+
+        # -- Every list got shorter: 3 in Components, 2 in Areas, 3 in Addl vent, Windows and Shading.
+        assert len(warnings) == 10, warnings
+
+        after, expected = _cells(reused), _cells(new)
+        assert {
+            cell: (after.get(cell), expected.get(cell))
+            for cell in after.keys() | expected.keys()
+            if after.get(cell) != expected.get(cell) and not _is_known_difference(shape, cell, after.get(cell))
+        } == {}
+
+
+def test_a_project_with_more_frame_types_than_rows_is_exported_in_full_otherwise() -> None:
+    path = template_path("EN_10_6.json")
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    phx_project = _project()
+    window_types = [_add_window_type(phx_project, i) for i in range(50)]  # -- 51 with the model's own
+    _apertures(phx_project)[-1].window_type = window_types[-1]
+    messages: list[str] = []
+    book = copy.deepcopy(_blank("EN_10_6.json"))
+    write_phx_project_to_phpp(PHPPConnection(XLConnection(xl_framework=book, output=messages.append)), phx_project)
+
+    warnings = [message for message in messages if "CapacityWarning" in message]
+    assert ["section 'frames' has 51 entries but capacity is 50" in warnings[0], len(warnings)] == [True, 2]
+    assert "1 windows are written without a frame or glazing" in warnings[1]
+
+    inputs = load_shape("EN_10_6.json").WINDOWS.window_rows.inputs
+    sheet = book.books.active.sheets["Windows"]
+    first_row = PHPPConnection(XLConnection(xl_framework=book)).windows.first_entry_row
+    frames = sheet.range(f"{inputs.frame_id.column}{first_row}:{inputs.frame_id.column}{first_row + 4}").value
+    assert frames.count(None) == 1

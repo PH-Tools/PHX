@@ -499,6 +499,8 @@ class ComponentsGlazings(BaseModel):
     entry_column: str
     entry_start_row: int
     header_start_row: int
+    # -- PHPP's own entries, in the last rows of the user-defined block. PHX neither overwrites nor clears them.
+    supplied_rows: int
     inputs: ComponentsGlazingsInputs
 
 
@@ -507,6 +509,7 @@ class ComponentsFrames(BaseModel):
     locator_string_header: str
     locator_col_entry: str
     locator_string_entry: str
+    supplied_rows: int  # -- see ComponentsGlazings
     inputs: ComponentsFramesInputs
 
 
@@ -515,6 +518,7 @@ class ComponentsVentilators(BaseModel):
     locator_string_header: str
     locator_col_entry: str
     locator_string_entry: str
+    supplied_rows: int  # -- see ComponentsGlazings
     inputs: ComponentsVentilatorsInputs
 
 
@@ -558,6 +562,8 @@ class WindowWindowRows(BaseModel):
     locator_string_header: str
     locator_col_entry: str
     locator_string_entry: str
+    # -- What the four psi-install cells of an empty row hold: 1 ("use the value from Components"), or None.
+    empty_row_psi_install: int | None
     inputs: WindowWindowRowsColumns
 
 

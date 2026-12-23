@@ -64,6 +64,8 @@ method-level timing. Count round trips (`scripts/perf/profiling.py`), don't time
    against the blank PHPP of every supported version. CI cannot check this: the workbooks are
    licensed, so they live in the gitignored `_private/phpp-templates/` and the test skips
    without them. It checks where cells are written, not what PHPP calculates.
+   `test_reexport_to_blank_templates.py` beside it exports twice into the same blanks: a long model,
+   then a shorter one with `clear_stale=True`, compared cell by cell with the shorter one alone.
 6. **Windows stays on `.value`.** The `raw_value` write path is macOS-only; so are colored
    items, multi-cell block-clears, and empty lists.
 

@@ -7,7 +7,11 @@ from __future__ import annotations
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import shading_rows
 from PHX.PHPP.sheet_io._row_capacity import rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
+from PHX.PHPP.sheet_io._stale_rows import (
+    _read_column_with_integrity_guard,
+    input_columns,
+    warn_or_clear_stale_rows,
+)
 from PHX.xl import xl_app
 
 # -- The end marker sits this many rows below the last row with a full set of shading formulas, in every
@@ -111,12 +115,13 @@ class Shading:
             f"marker on the '{self.shape.name}' sheet, column {self.shape.shading_rows_end.locator_col_entry}?"
         )
 
-    def write_shading(self, _shading_rows: list[shading_rows.ShadingRow]) -> None:
+    def write_shading(self, _shading_rows: list[shading_rows.ShadingRow], *, clear_stale: bool = False) -> None:
         """Write a list of ShadingRow objects to the Shading worksheet.
 
-        Rows past the last entry row are left out, with a warning.
+        Rows past the last entry row are left out, with a warning. Also warns if filled
+        rows remain below the written ones; pass clear_stale=True to clear those rows as well.
         """
-        if not _shading_rows:
+        if not _shading_rows and not clear_stale:
             return
 
         rows = rows_that_fit(
@@ -130,3 +135,16 @@ class Shading:
         for i, shading_row in enumerate(rows, start=self.entry_row_start):
             for item in shading_row.create_xl_items(self.shape.name, _row_num=i):
                 self.xl.write_xl_item(item)
+
+        # -- A shading row has no quantity, and a user may fill in any of its inputs, so search them all.
+        columns = input_columns(self.shape.shading_rows.inputs)
+        warn_or_clear_stale_rows(
+            self.xl,
+            _sheet_name=self.shape.name,
+            _section_name="Shading",
+            _search_columns=columns,
+            _clear_columns=columns,
+            _row_start=self.entry_row_start + len(rows),
+            _row_end=self.entry_row_end,
+            _clear_stale=clear_stale,
+        )

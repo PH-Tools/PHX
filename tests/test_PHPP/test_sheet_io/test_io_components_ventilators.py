@@ -155,15 +155,15 @@ def test_last_entry_row_is_located_in_a_pristine_phpp(reset_class_counters) -> N
 
 @pytest.mark.parametrize("io_type", (Ventilators, Frames))
 def test_last_entry_row_is_correct_when_the_section_exceeds_one_read_block(io_type) -> None:
-    """The 500-row recursion must report rows relative to the block it just read.
+    """A second 500-row read must report rows relative to the block it just read.
 
     Frames reaches this method live via 'first_empty_frame_row_num'; Ventilators
     reaches it via the entry-section bounds of the component-ID lookup.
     """
     xl = Mock()
     xl.get_single_column_data.side_effect = (
-        ["01ud"] * 501,  # -- rows 13..513, no gap: recurse
-        ["01ud"] * 10 + [None] * 491,  # -- rows 513..1013, first gap on row 523
+        ["01ud"] * 500,  # -- rows 13..512, no gap: read on
+        ["01ud"] * 10 + [None] * 490,  # -- rows 513..1012, first gap on row 523
     )
 
     io_class = io_type(xl, components_shape())
