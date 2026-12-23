@@ -5,6 +5,7 @@
 See: https://github.com/PH-Tools/PHX/issues/120
 """
 
+import math
 from types import SimpleNamespace
 
 import pytest
@@ -137,6 +138,16 @@ def test_unmapped_layout_warns_and_writes_nothing(foundation):
     assert any("not mapped" in _ for _ in outputs)
 
 
+def test_easyph_writes_no_foundation_so_it_refuses_none():
+    fake_xl, phpp_conn, _ = _phpp_connection()
+    phpp_conn.easyPh = True
+
+    phpp_conn.check_project_ground(_project(ground.PhxHeatedBasement()))
+    phpp_conn.write_project_ground(_project(ground.PhxHeatedBasement()))
+
+    assert _written(fake_xl) == {}
+
+
 # -----------------------------------------------------------------------------
 # -- The full export
 
@@ -147,15 +158,32 @@ def _slab_marked_as_a_basement() -> ground.PhxSlabOnGrade:
     return slab
 
 
+def _basement(_wall_u_value: float) -> ground.PhxHeatedBasement:
+    basement = ground.PhxHeatedBasement()
+    basement.floor_slab_exposed_perimeter_m = 40.0
+    basement.basement_wall_u_value = _wall_u_value
+    return basement
+
+
 @pytest.mark.parametrize(
     "foundation, message",
     [
         # -- A new heated basement has no perimeter, so it has no wall area below grade.
         (ground.PhxHeatedBasement(), "Ground!S31"),
+        (_basement(0.0), "Ground!S31"),
+        (_basement(math.nan), "Ground!S31"),
+        (_basement(math.inf), "Ground!S31"),
         (ground.PhxFoundation(), "it is not one of"),
         (_slab_marked_as_a_basement(), "HEATED_BASEMENT"),
     ],
-    ids=["basement-without-wall", "bare-foundation", "type-mismatch"],
+    ids=[
+        "basement-without-wall",
+        "wall-u-value-zero",
+        "wall-u-value-nan",
+        "wall-u-value-inf",
+        "bare-foundation",
+        "type-mismatch",
+    ],
 )
 def test_a_foundation_phpp_cannot_use_stops_before_the_first_write_to_any_worksheet(foundation, message):
     fake_xl, phpp, phx_project = _single_zone_export(1)

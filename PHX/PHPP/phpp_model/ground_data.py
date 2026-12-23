@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -137,7 +138,8 @@ class GroundFoundationBlock:
     @staticmethod
     def _check_heated_basement(_basement: ground.PhxHeatedBasement) -> None:
         wall_below_area = _area(_basement.floor_slab_exposed_perimeter_m, _basement.slab_depth_below_grade_m)
-        if wall_below_area <= 0 or (_basement.basement_wall_u_value or 0.0) <= 0:
+        # -- The upper bound also refuses NaN, which compares False: neither can be written to a cell.
+        if not (0 < wall_below_area < math.inf and 0 < (_basement.basement_wall_u_value or 0.0) < math.inf):
             raise GroundExportError(
                 f"The heated basement '{_basement.display_name}' needs a below-grade wall area "
                 f"(perimeter {_basement.floor_slab_exposed_perimeter_m} m x depth "
