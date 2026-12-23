@@ -68,3 +68,24 @@ def test_wufi_file_with_two_cops_reads_them_in_order(panel_cop, expected):
 def test_xml_text_with_two_cops_keeps_both():
     xml_text = "<A><DehumdificationCOP>2</DehumdificationCOP><DehumdificationCOP>4.9</DehumdificationCOP></A>"
     assert string_to_xml_dict(xml_text) == {"DehumdificationCOP": "2", "PanelCoolingCOP": "4.9"}
+
+
+def test_wufi_system_without_cooling_keeps_everything_else():
+    """WUFI-Passive always writes <DistributionCooling>. With nothing to cool, the whole system used to be dropped (#340)."""
+    xml_text = (WUFI_XML / "School.xml").read_text(encoding="utf-8")
+    (original,) = read_wufi_xml(xml_text).variants[0].mech_collections
+
+    xml_text, count = re.subn(
+        r'(<Cooling_Parameters>\s*<CoverageWithinSystem unit="-">)1<',
+        r"\g<1>0<",
+        xml_text.replace("<UsedFor_Cooling>true<", "<UsedFor_Cooling>false<"),
+    )
+    assert count == 1
+    (system,) = read_wufi_xml(xml_text).variants[0].mech_collections
+
+    assert system.cooling_devices == []
+    assert [d.display_name for d in system.heat_pump_devices if d.usage_profile.space_heating]
+    assert system.ventilation_devices
+    assert [d.display_name for d in system.devices] == [d.display_name for d in original.devices]
+    assert len(system.vent_ducting) == len(original.vent_ducting) == 2
+    assert len(system.dhw_recirc_piping) == len(original.dhw_recirc_piping) == 1
