@@ -4,9 +4,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from string import ascii_lowercase
 
 from PHX.PHPP.phpp_localization import shape_model
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
 
@@ -145,11 +148,12 @@ class Variants:
 
     def get_ventilation_start(self, _row_start: int | None = None, _rows: int = 300) -> int:
         """Return the row number of the start of the Ventilation input section."""
-        if not self.start_window_types:
-            self.start_window_types = self.get_window_types_start()
+        # -- Search below the last window type: its name is free text and could match the header.
+        slots = self.get_window_type_slots()
+        section_start = slots[-1][1] if slots else self.get_window_types_start()
 
         # -- Get the data from Excel in one operation
-        row_start = _row_start or self.start_window_types
+        row_start = _row_start or section_start + 1
         col_data = self.xl.get_single_column_data(
             _sheet_name=self.shape.name,
             _col=self.shape.ventilation.locator_col_header,
@@ -199,22 +203,96 @@ class Variants:
 
         return None
 
-    def write_window_type(self, _window_type_name: str, _window_type_num: int) -> None:
-        """Write a new Window Type name to the Variants worksheet."""
+    def get_window_type_slots(self, _rows: int = 300) -> list[tuple[str, int]]:
+        """Return the (ID letter, row number) of every slot in the Window Types input section, in order.
+
+        PHPP marks the slots 'a', 'b', 'c' ... in the column left of the name. They are read from
+        the workbook because their spacing is not fixed: 8 rows in PHPP 9, 9 rows in PHPP 10.
+        """
         if not self.start_window_types:
             self.start_window_types = self.get_window_types_start()
 
-        # -- Window types are input every 8th row
-        row_offset = (_window_type_num * 8) + 1
-        self.xl.write_xl_item(
-            xl_data.XlItem(
-                self.shape.name,
-                f"{self.shape.assemblies.input_col}{self.start_window_types + row_offset}",
-                str(_window_type_name),
-            )
+        first_row = self.start_window_types + 1
+        id_column = _read_column_with_integrity_guard(
+            self.xl,
+            self.shape.name,
+            col_offset(self.shape.windows.input_col, -1),
+            first_row,
+            first_row + _rows,
         )
 
-        return None
+        slots: list[tuple[str, int]] = []
+        for row, value in enumerate(id_column, start=first_row):
+            if not (isinstance(value, str) and value in ascii_lowercase and len(value) == 1):
+                continue
+            if value != ascii_lowercase[len(slots)]:
+                break  # -- a letter out of sequence belongs to the next section
+            slots.append((value, row))
+            if len(slots) == len(ascii_lowercase):
+                break
+        return slots
+
+    def write_window_type(self, _window_type_name: str, _window_type_num: int) -> None:
+        """Write a Window Type name to one slot on the Variants worksheet, counting slots from 0."""
+        slots = self.get_window_type_slots()
+        if not 0 <= _window_type_num < len(slots):
+            raise ValueError(
+                f"Cannot write window type '{_window_type_name}' to slot {_window_type_num} of the "
+                f"'{self.shape.name}' worksheet: it has {len(slots)} slots, numbered from 0."
+            )
+        self._write_window_type_name(_window_type_name, slots[_window_type_num][1])
+
+    def _write_window_type_name(self, _window_type_name: str, _row: int) -> None:
+        # -- The leading apostrophe makes Excel keep the name as text, so that it matches the PHPP ID.
+        # -- Without it, a name like '1-2' is stored as a date.
+        self.xl.write_xl_item(
+            xl_data.XlItem(self.shape.name, f"{self.shape.windows.input_col}{_row}", f"'{_window_type_name}")
+        )
+
+    def write_window_types(self, _window_type_names: Iterable[str]) -> dict[str, VariantWindowTypeName]:
+        """Write each distinct Window Type name to its own slot on the Variants worksheet.
+
+        Warns, and leaves out the last names, if there are more names than slots.
+
+        Arguments:
+        ----------
+            * _window_type_names (Iterable[str]): The names to write. Repeats are written once,
+                and blank names are ignored.
+
+        Returns:
+        --------
+            * dict[str, VariantWindowTypeName]: The PHPP ID of each name written, keyed by name.
+                ie: {'Casement': VariantWindowTypeName('a', 'Casement'), ...}
+        """
+        names = sorted({name for name in _window_type_names if name})
+        if not names:
+            return {}
+
+        slots = self.get_window_type_slots()
+        if len(names) > len(slots):
+            self.xl.output(
+                f"\nPHPPVariantsCapacityWarning: the model has {len(names)} window types but worksheet "
+                f"'{self.shape.name}' has room for {len(slots)}. Not written, and left blank on their "
+                f"windows: {', '.join(names[len(slots) :])}.\n"
+            )
+
+        window_type_ids: dict[str, VariantWindowTypeName] = {}
+        for name, (id_letter, row) in zip(names, slots, strict=False):
+            self._write_window_type_name(name, row)
+            window_type_ids[name] = VariantWindowTypeName(id_letter, name)
+        return window_type_ids
+
+    def get_window_type_phpp_ids(self) -> dict[str, VariantWindowTypeName]:
+        """Return the PHPP ID of every Window Type now on the Variants worksheet, keyed by name.
+
+        ie: {'Casement': VariantWindowTypeName('a', 'Casement'), ...}
+        """
+        window_type_ids: dict[str, VariantWindowTypeName] = {}
+        for id_letter, row in self.get_window_type_slots():
+            name = self.xl.get_single_data_item(self.shape.name, f"{self.shape.windows.input_col}{row}")
+            if name:
+                window_type_ids[str(name)] = VariantWindowTypeName(id_letter, str(name))
+        return window_type_ids
 
     def get_assembly_layer_phpp_ids(self) -> list[VariantAssemblyLayerName]:
         """Return a list of the Variants PHPP-ids for all assembly layers."""
@@ -233,28 +311,6 @@ class Variants:
         return [
             VariantAssemblyLayerName(str(data_list[0]), str(data_list[1])) for data_list in col_data if all(data_list)
         ]
-
-    def get_window_type_phpp_ids(self) -> dict[str, VariantWindowTypeName]:
-        if not self.start_window_types:
-            self.start_window_types = self.get_window_types_start()
-
-        # -- Get the data from Excel in one operation
-        col_data = self.xl.get_multiple_column_data(
-            _sheet_name=self.shape.name,
-            _col_start=col_offset(self.shape.assemblies.input_col, -1),
-            _col_end=self.shape.assemblies.input_col,
-            _row_start=self.start_window_types + 1,
-            _row_end=self.start_window_types + 207,
-        )
-
-        # -- Return dict with the PHPP ID objects keyed' by their display-name (no prefix)
-        # -- to allow for faster lookup when entering window surface line-items.
-        # -- ie: {'Type1': VariantWindowTypeName('a-Type1'), 'Type2':VariantWindowTypeName('b-Type2'), ... }
-        return {
-            str(data_list[1]): VariantWindowTypeName(str(data_list[0]), str(data_list[1]))
-            for data_list in col_data
-            if all(data_list)
-        }
 
     def get_variant_results_data(self, _num_variants=5) -> list[list]:
         """Return the data from the Variants worksheet.
