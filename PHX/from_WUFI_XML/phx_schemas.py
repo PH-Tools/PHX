@@ -542,10 +542,7 @@ def _PhxVariant(_xml_variant_data: wufi_xml.WufiVariant, _phx_project_host: PhxP
             # -- good a solution as any I guess....
 
             all_cooling_devices = new_mechanical_collection.cooling_devices
-            number_phx_cooling_devices = len(all_cooling_devices)
-            if number_phx_cooling_devices == 0:
-                continue
-            as_phx_w_num_devices = partial(as_phx_obj, number_phx_cooling_devices=number_phx_cooling_devices)
+            as_phx_w_num_devices = partial(as_phx_obj, number_phx_cooling_devices=len(all_cooling_devices))
 
             # -- Apply the param values to all of the cooling heat-pumps found
             for cooling_device in all_cooling_devices:
