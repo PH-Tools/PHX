@@ -21,8 +21,8 @@ P1, then H1. Everything else is held for Ed.
 | W2 | #226, #344, #396, #337 | 1 | In progress |
 | W3 | #310 | 1 | After W2 |
 | D1 | #43, #45 | 1 | After W3 |
-| P1 | #375, #360 | 2 | In progress |
-| H1 | #291 | 2 | After P1 |
+| P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
+| H1 | #291 | 2 | In progress |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
 
 W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they never run together.
