@@ -10,9 +10,9 @@ from collections.abc import Iterator, Sequence
 from typing import Any
 
 from honeybee import room
+from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.foundations import foundations_for_rooms
 from honeybee_ph.properties.room import get_ph_prop_from_room
-from honeybee_ph.space import Space
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 
 from PHX.from_HBJSON.create_hvac import installed_exhaust_vent_devices
@@ -56,51 +56,49 @@ def _items_counted_in_full(_hb_rooms: Sequence[room.Room]) -> Iterator[tuple[str
                 yield kind, device, device.identifier
 
 
-def spaces_hosted_outside(_hb_rooms: Sequence[room.Room]) -> Iterator[tuple[Space, room.Room, room.Room]]:
-    """Yield (space, host, containing HB Room) for each PH-Space whose host is not one of the segment's HB Rooms.
-
-    `Space.move()` and `add_new_space()` leave a moved Space's host as it was, until an HBJSON round trip.
-    HB Rooms are compared by identifier, since a live host is often a duplicate of the Model's HB Room.
-    """
-    segment_room_ids = {hb_room.identifier for hb_room in _hb_rooms}
-    for hb_room in _hb_rooms:
-        for space in get_ph_prop_from_room(hb_room).spaces:
-            if space.host and space.host.identifier not in segment_room_ids:
-                yield space, space.host, hb_room
-
-
 def _first_few(_names: Sequence[str], _separator: str = ", ") -> str:
     more = f" and {len(_names) - _NAMES_SHOWN} more" if len(_names) > _NAMES_SHOWN else ""
     return _separator.join(_names[:_NAMES_SHOWN]) + more
 
 
-def _warn_of_spaces_hosted_outside(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
-    """Log one warning naming the PH-Spaces which use the HB Room that contains them in place of their old host."""
-    # -- The host may be an outdated duplicate, so its segment is read from the Model's HB Room where there is one
+def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
+    """Log one warning naming the PH-Spaces whose host HB Room is in another Building Segment.
+
+    `Space.move()` and `add_new_space()` leave a moved Space's host as it was, until an HBJSON round trip. PHX
+    reads the HB Room that contains the Space (see `create_variant.from_hb_room`), so its old host's systems
+    stay behind.
+    """
+    # -- A host may be an outdated duplicate, so its segment is read from the Model's HB Room where there is one
     certified_rooms = {hb_room.identifier: hb_room for room_group in _certified_room_groups for hb_room in room_group}
 
-    def place(_hb_room: room.Room) -> str:
-        segment = get_ph_prop_from_room(_hb_room).ph_bldg_segment
-        return f"HB Room '{_hb_room.display_name}' of segment '{segment.display_name}'"
+    def segment(_hb_room: room.Room) -> BldgSegment:
+        return get_ph_prop_from_room(_hb_room).ph_bldg_segment
 
-    moved = [
-        f"'{space.full_name}' (host {place(certified_rooms.get(host.identifier, host))}, now in {place(hb_room)})"
-        for room_group in _certified_room_groups
-        for space, host, hb_room in spaces_hosted_outside(room_group)
-    ]
+    def place(_hb_room: room.Room) -> str:
+        return f"HB Room '{_hb_room.display_name}' of segment '{segment(_hb_room).display_name}'"
+
+    moved: list[str] = []
+    for hb_room in certified_rooms.values():
+        for space in get_ph_prop_from_room(hb_room).spaces:
+            host: room.Room | None = space.host
+            if host is None:
+                continue
+            host = certified_rooms.get(host.identifier) or host
+            if segment(host).identifier != segment(hb_room).identifier:
+                moved.append(f"'{space.full_name}' (host {place(host)}, now in {place(hb_room)})")
     if moved:
         logger.warning(
-            "Some PH-Spaces have a host HB Room which is not one of their Building Segment's HB Rooms. They use the "
-            "HVAC and program of the HB Room that now contains them, and no longer follow their old host's ventilation "
-            f"system: {_first_few(moved, '; ')}. If a Space should keep its old host's system, check that the HB Room "
-            "that contains the Space has it too."
+            "Some PH-Spaces have a host HB Room in another Building Segment. They use the HVAC and program of the HB "
+            "Room that now contains them, and no longer follow their old host's ventilation system: "
+            f"{_first_few(moved, '; ')}. If a Space should keep its old host's system, check that the HB Room that "
+            "contains the Space has it too."
         )
 
 
 def warn_of_items_in_several_variants(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
     """Log one warning naming the items which more than one certified Variant counts in full.
 
-    A second warning names the PH-Spaces whose host HB Room is outside their Building Segment.
+    A second warning names the PH-Spaces moved here from another Building Segment.
 
     Certified Building Segments may be alternative versions of one building, where each version should
     count the item, or parts of one building, where that counts it twice. PHX cannot tell which.
@@ -110,7 +108,7 @@ def warn_of_items_in_several_variants(_certified_room_groups: Sequence[Sequence[
         * _certified_room_groups (Sequence[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
     """
-    _warn_of_spaces_hosted_outside(_certified_room_groups)
+    _warn_of_spaces_moved_between_segments(_certified_room_groups)
 
     first_use: dict[tuple[str, str], tuple[int, Any]] = {}
     shared: dict[str, dict[str, str]] = defaultdict(dict)

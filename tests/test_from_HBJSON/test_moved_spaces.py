@@ -1,6 +1,6 @@
 # -*- Python Version: 3.10 -*-
 
-"""A PH-Space moved to an HB Room of another Building Segment, with its old HB Room still its host.
+"""A PH-Space moved to another HB Room, of its own or another Building Segment, with its old HB Room still its host.
 
 `Space.move()` and `add_new_space()` keep the old host on a live model. An HBJSON file gives the Space the
 HB Room that contains it, so the live model must read HVAC and program from that HB Room too.
@@ -122,19 +122,50 @@ def test_copies_of_one_space_in_two_hb_rooms_each_get_their_own_hb_rooms_ventila
     }
 
 
-def test_a_space_moved_within_one_segment_keeps_the_ventilator_of_its_host(caplog):
+def _one_segment_model() -> Model:
+    """A's Space is in B, in the same segment. Each HB Room has its own ERV, program and 20 or 40 kWh/yr device."""
     segment = _segment("Building")
-    a, b = _room("A", 0, segment), _room("B", 10, segment)
-    for room in (a, b):
+    rooms = [_room("A", 0, segment), _room("B", 10, segment)]
+    for i, (room, program) in enumerate(zip(rooms, ("Plenum", "Generic Office Program"))):
         room.properties.ph_hvac.set_ventilation_system(_system(f"ERV-{room.display_name}"))
-    moved = _move_space(a, b)
-    moved.host = a.duplicate()  # -- A live host is often a copy of the Model's HB Room
+        room.properties.ph_hvac.add_supportive_device(_device(quantity=2 + 2 * i))
+        room.properties.energy.program_type = program_type_by_identifier(program)
+        room.properties.ph.spaces[0].properties.ph._v_sup = None  # -- The program sets the airflow
+    _move_space(*rooms)
+    return Model("m", rooms)
 
-    project = convert_hb_model_to_PhxProject(Model("m", [a, b]))
 
-    units = {name: space.vent_unit_display_name for name, space in _spaces(project, 0).items()}
-    assert units == {"A": "ERV-A", "B": "ERV-B"}
+@pytest.mark.parametrize("read", READ)
+def test_a_space_moved_within_one_segment_uses_the_hb_room_that_contains_it(caplog, read):
+    project = convert_hb_model_to_PhxProject(READ[read](_one_segment_model()))
+
+    a, b = (_spaces(project, 0)[name] for name in "AB")
+    assert a.vent_unit_display_name == b.vent_unit_display_name == "ERV-B"
+    assert a.ventilation.load.flow_supply == pytest.approx(b.ventilation.load.flow_supply) != 0
+    assert a.peak_occupancy == pytest.approx(b.peak_occupancy) != 0
+    assert _kwh(project) == 60.0  # -- HB Room A is still in the segment, with its device
     assert _warnings(caplog) == []
+
+
+@pytest.mark.parametrize("read", READ)
+def test_a_space_without_a_host_uses_the_hb_room_that_contains_it(read):
+    model = _moved_space_model()
+    model.rooms[1].properties.ph.spaces[1].host = None
+
+    project = convert_hb_model_to_PhxProject(READ[read](model))
+
+    assert _spaces(project, 1)["A"].vent_unit_display_name == "ERV-B"
+
+
+def test_a_host_which_is_a_duplicate_of_the_containing_hb_room_stays():
+    """A live host is often a copy of the Model's HB Room. Its Space was never moved."""
+    room = _room("A", 0, _segment("Building"))
+    duplicate = room.properties.ph.spaces[0].host = room.duplicate()
+    merged = cleanup.merge_rooms([room], 0.01, 1.0)
+
+    create_variant._host_spaces_in_containing_rooms(merged, [room])
+
+    assert merged.properties.ph.spaces[0].host is duplicate
 
 
 def test_one_warning_names_the_space_its_old_host_and_both_segments(caplog):
@@ -142,8 +173,8 @@ def test_one_warning_names_the_space_its_old_host_and_both_segments(caplog):
 
     # -- And only one: the segments share no device, so the warning about shared items is not logged
     assert _warnings(caplog) == [
-        "Some PH-Spaces have a host HB Room which is not one of their Building Segment's HB Rooms. They use the HVAC "
-        "and program of the HB Room that now contains them, and no longer follow their old host's ventilation system: "
+        "Some PH-Spaces have a host HB Room in another Building Segment. They use the HVAC and program of the HB Room "
+        "that now contains them, and no longer follow their old host's ventilation system: "
         "'-A' (host HB Room 'A' of segment 'North', now in HB Room 'B' of segment 'South'). If a Space should "
         "keep its old host's system, check that the HB Room that contains the Space has it too."
     ]
@@ -203,8 +234,11 @@ def test_spaces_change_host_on_the_merged_hb_room_only():
     a, b = model.rooms
     merged = cleanup.merge_rooms([b], model.tolerance, model.angle_tolerance)
 
-    create_variant._host_spaces_in_segment(b, [b])  # -- The user's own HB Room, unmerged
+    create_variant._host_spaces_in_containing_rooms(b, [b])  # -- The user's own HB Room, unmerged
     assert [space.host for space in b.properties.ph.spaces] == [b, a]
 
-    create_variant._host_spaces_in_segment(merged, [b])
+    create_variant._host_spaces_in_containing_rooms(merged, [a])  # -- HB Rooms which contain none of the Spaces
+    assert [space.host for space in merged.properties.ph.spaces] == [b, a]
+
+    create_variant._host_spaces_in_containing_rooms(merged, [b])
     assert [space.host for space in merged.properties.ph.spaces] == [b, b]
