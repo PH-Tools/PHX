@@ -302,8 +302,8 @@ PH-Space moved into an HB Room of another segment (`Space.move()`, then
 gives the merged HB Room's copy of that Space the HB Room that contains it as host, as
 an HBJSON round trip does, so the Space takes its ventilation device, airflow and
 occupancy from there. The same applies when the old host is outside certification or no
-longer in the Model. A second warning per conversion names each such Space, its old host
-and both segments. A Space moved between HB Rooms of one segment keeps its host.
+longer in the Model. A second warning per conversion names the first three such Spaces,
+each with its old host and both segments, and counts the rest. A Space moved between HB Rooms of one segment keeps its host.
 
 PHX makes no shading between segments on its own. `shade_between_segments` adds the
 exterior faces of every other segment, certified or not, to each Variant, which is right

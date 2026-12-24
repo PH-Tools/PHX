@@ -143,10 +143,24 @@ def test_one_warning_names_the_space_its_old_host_and_both_segments(caplog):
     # -- And only one: the segments share no device, so the warning about shared items is not logged
     assert _warnings(caplog) == [
         "Some PH-Spaces have a host HB Room which is not one of their Building Segment's HB Rooms. They use the HVAC "
-        "and program of the HB Room that now contains them, so their original ventilation system no longer serves "
-        "them: '-A' (host HB Room 'A' of segment 'North', now in HB Room 'B' of segment 'South'). If a Space should "
-        "keep that system, assign the system to the HB Room that contains the Space."
+        "and program of the HB Room that now contains them, and no longer follow their old host's ventilation system: "
+        "'-A' (host HB Room 'A' of segment 'North', now in HB Room 'B' of segment 'South'). If a Space should "
+        "keep its old host's system, check that the HB Room that contains the Space has it too."
     ]
+
+
+def test_the_warning_names_the_old_hosts_current_segment(caplog):
+    """A host copied while HB Room A was still in 'South'."""
+    model = _moved_space_model()
+    a, b = model.rooms
+    outdated = a.duplicate()
+    outdated.properties.ph.ph_bldg_segment = b.properties.ph.ph_bldg_segment
+    b.properties.ph.spaces[1].host = outdated
+
+    convert_hb_model_to_PhxProject(model)
+
+    (warning,) = _warnings(caplog)
+    assert "(host HB Room 'A' of segment 'North', now in HB Room 'B' of segment 'South')" in warning
 
 
 def test_the_warning_stays_short_and_a_file_gives_none(caplog):
@@ -168,7 +182,9 @@ def test_the_warning_stays_short_and_a_file_gives_none(caplog):
 
 def test_the_source_spaces_keep_their_host_and_a_second_conversion_gives_the_same_result():
     model = _moved_space_model()
-    before = json.dumps(model.to_dict(), sort_keys=True)
+    # -- Not the whole Model: conversion writes ID Numbers onto the source constructions
+    ph_data = lambda: json.dumps([(r.properties.ph.to_dict(), r.properties.ph_hvac.to_dict()) for r in model.rooms])
+    before = ph_data()
 
     results = []
     for _ in range(2):
@@ -179,7 +195,7 @@ def test_the_source_spaces_keep_their_host_and_a_second_conversion_gives_the_sam
     assert results == [([20.0, 0], {"A": "ERV-B", "B": "ERV-B"})] * 2
     a, b = model.rooms
     assert [space.host for space in b.properties.ph.spaces] == [b, a]
-    assert json.dumps(model.to_dict(), sort_keys=True) == before
+    assert ph_data() == before
 
 
 def test_spaces_change_host_on_the_merged_hb_room_only():

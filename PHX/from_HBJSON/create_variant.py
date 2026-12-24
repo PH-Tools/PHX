@@ -579,8 +579,8 @@ def _host_spaces_in_segment(_hb_room: room.Room, _source_hb_rooms: Sequence[room
 
     # -- Copies of one Space share its identifier, so each takes the next Room: the merge keeps the Rooms' order.
     containing_rooms: defaultdict[tuple[str, str], list[room.Room]] = defaultdict(list)
-    for space, containing_room in spaces_hosted_outside(_source_hb_rooms):
-        containing_rooms[space.identifier, space.host.identifier].append(containing_room)
+    for space, host, containing_room in spaces_hosted_outside(_source_hb_rooms):
+        containing_rooms[space.identifier, host.identifier].append(containing_room)
     for space in get_ph_prop_from_room(_hb_room).spaces:
         if space.host and (rooms := containing_rooms.get((space.identifier, space.host.identifier))):
             space.host = rooms.pop(0)
