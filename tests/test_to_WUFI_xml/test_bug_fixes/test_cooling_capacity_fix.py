@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from PHX.model.building import PhxZone
@@ -218,3 +220,63 @@ def test_split_keeps_each_systems_own_dehumidifier() -> None:
     written = [c.combined_cooling_params.dehumidification for c in phx_variant.mech_collections]
     assert [(d.used, d.annual_COP) for d in written[:2]] == [(True, 2.0), (True, 4.0)]
     assert [d.used for d in written[2:]] == [False]
+
+
+# -----------------------------------------------------------------------------
+# -- Supply-air cooling is not split. The user is told to model it as recirculation cooling (PHX#310).
+
+
+def _add_supply_air_device(_collection: PhxMechanicalSystemCollection, _name: str, _capacity: float) -> None:
+    device = PhxHeatPumpAnnual()
+    device.display_name = _name
+    device.usage_profile.cooling = True
+    device.params_cooling.ventilation.used = True
+    device.params_cooling.ventilation.capacity = _capacity
+    _collection.add_new_mech_device(device.identifier, device)
+
+
+def _split_warnings(_caplog, _phx_project: PhxProject) -> list[str]:
+    with _caplog.at_level(logging.WARNING, logger="PHX.to_WUFI_XML._bug_fixes"):
+        split_cooling_into_multiple_systems(_phx_project)
+    return [r.getMessage() for r in _caplog.records if r.name == "PHX.to_WUFI_XML._bug_fixes"]
+
+
+@pytest.mark.parametrize("capacities", [(300.0,), (150.0, 150.0), (200.0,)])
+def test_supply_air_cooling_at_the_wufi_limit_is_reported_and_not_changed(caplog, capacities) -> None:
+    phx_project = _standalone_project()
+    phx_variant = phx_project.variants[0]
+    phx_variant.name = "Tower"
+    phx_variant.default_mech_collection.display_name = "Air Handling"
+    for i, capacity in enumerate(capacities):
+        _add_supply_air_device(phx_variant.default_mech_collection, f"AHU-{i}", capacity)
+    _add_supply_air_device(phx_variant.default_mech_collection, "Standby", 50.0)
+    _cooling_devices(phx_variant)[-1].usage_profile.cooling_percent = 0.0
+
+    (warning,) = _split_warnings(caplog, phx_project)
+
+    for text in ("'Tower'", "'Air Handling'", f"{sum(capacities):.1f} kW", "recirculation cooling"):
+        assert text in warning
+    assert all(f"'AHU-{i}'" in warning for i in range(len(capacities)))
+    assert "Standby" not in warning  # -- It covers none of the cooling, so it is not in the total
+    assert [d.params_cooling.ventilation.capacity for d in _cooling_devices(phx_variant)] == list(capacities)
+
+
+def test_supply_air_cooling_below_the_wufi_limit_in_each_system_is_not_reported(caplog) -> None:
+    phx_project = _standalone_project()
+    phx_variant = phx_project.variants[0]
+    phx_variant.add_mechanical_collection(PhxMechanicalSystemCollection())
+    for collection in phx_variant.mech_collections:
+        _add_supply_air_device(collection, "AHU", 199.0)
+
+    assert _split_warnings(caplog, phx_project) == []
+
+
+def test_supply_air_cooling_is_reported_once_when_the_recirculation_cooling_is_split(caplog) -> None:
+    phx_project = _standalone_project(450.0)
+    phx_variant = phx_project.variants[0]
+    _add_supply_air_device(phx_variant.default_mech_collection, "AHU", 300.0)
+
+    (warning,) = _split_warnings(caplog, phx_project)
+
+    assert len(phx_variant.mech_collections) == 3
+    assert "'AHU'" in warning and "300.0 kW" in warning

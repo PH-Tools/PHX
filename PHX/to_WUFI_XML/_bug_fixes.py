@@ -2,10 +2,37 @@
 
 """Apply bug-fixes to the WUFI-XML."""
 
+import logging
+
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.cooling_params import PhxCoolingParams
 from PHX.model.hvac.heat_pumps import PhxHeatPumpAnnual
 from PHX.model.project import PhxProject
+
+logger = logging.getLogger(__name__)
+
+
+def _warn_of_large_supply_air_cooling(_phx_project: PhxProject) -> None:
+    """Name each system with 200 kW or more of supply-air cooling, as WUFI-Passive will store it.
+
+    WUFI-Passive limits supply-air and recirculation cooling separately. Supply-air cooling is not split,
+    because it depends on the airflow of its own system. Phius asks for all cooling to be modeled as
+    recirculation cooling (2024 Guidebook, 1.4.4.13).
+    """
+    for phx_variant in _phx_project.variants:
+        for collection in phx_variant.mech_collections:
+            supply_air = collection.combined_cooling_params.ventilation
+            if not supply_air.used or supply_air.capacity < 200.0:
+                continue
+            # -- Converted systems all have the same default name, so name their devices too
+            devices = [d.display_name for d in collection.cooling_devices if d.params_cooling.ventilation.used]
+            logger.warning(
+                f"Mechanical System '{collection.display_name}' of Variant '{phx_variant.name}' has "
+                f"{supply_air.capacity:.1f} kW of supply-air cooling, from: "
+                + ", ".join(f"'{name}'" for name in devices)
+                + ". WUFI-Passive limits the supply-air cooling of one system to 200 kW, and PHX does not split it. "
+                "Model it as recirculation cooling, which PHX splits across several systems."
+            )
 
 
 def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
@@ -18,6 +45,8 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
 
     A system's capacity is the sum of its heat pumps (`PhxMechanicalSystemCollection.combined_cooling_params`),
     so the heat pumps of one system divide that system's share between them.
+
+    Supply-air cooling is not split. A system with 200 kW or more of it is reported in a warning.
     """
     for phx_variant in _phx_project.variants:
         collections = [c for c in phx_variant.mech_collections if c.combined_cooling_params.recirculation.used]
@@ -97,4 +126,5 @@ def split_cooling_into_multiple_systems(_phx_project: PhxProject) -> PhxProject:
                 device.params_cooling.recirculation.annual_COP = recirculation.annual_COP
                 device.params_cooling.recirculation.min_coil_temp = min_coil_temp
 
+    _warn_of_large_supply_air_cooling(_phx_project)
     return _phx_project
