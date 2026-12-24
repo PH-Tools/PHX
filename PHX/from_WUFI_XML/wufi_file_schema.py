@@ -124,20 +124,21 @@ def _order_user_def_factors(value: Any, prefix: str) -> Any:
     """
     if not isinstance(value, list) or not any(isinstance(entry, dict) for entry in value):
         return value  # -- Absent, empty, or already-converted factors
-    indexed: list[tuple[int, Any]] = []
+    order = [f"{prefix}{i}" for i in range(16)]
+    tags = []
     for entry in value:
         if not isinstance(entry, dict) or len(entry) != 1:
             raise ValueError(f"Each user-defined {prefix} factor must be a single {prefix}<n> element, got: {entry!r}")
-        tag = next(iter(entry))
-        if not isinstance(tag, str) or not tag.startswith(prefix) or not tag[len(prefix) :].isdigit():
-            raise ValueError(f"Expected user-defined factor tags {prefix}0..{prefix}15, got: {tag!r}")
-        indexed.append((int(tag[len(prefix) :]), entry))
-    if sorted(index for index, _ in indexed) != list(range(16)):
-        tags = ", ".join(sorted(str(next(iter(entry))) for _, entry in indexed))
+        tags.append(next(iter(entry)))
+    unknown = [tag for tag in tags if tag not in order]
+    if unknown:
+        raise ValueError(f"Expected user-defined factor tags {prefix}0..{prefix}15, got: {unknown}")
+    if sorted(tags) != sorted(order):
         raise ValueError(
-            f"User-defined {prefix} factors must include each of {prefix}0..{prefix}15 exactly once, got: {tags}"
+            f"User-defined {prefix} factors must include each of {prefix}0..{prefix}15 exactly once, "
+            f"got: {', '.join(tags)}"
         )
-    return [entry for _, entry in sorted(indexed, key=lambda item: item[0])]
+    return sorted(value, key=lambda entry: order.index(next(iter(entry))))
 
 
 class WufiPH_ClimateLocation(WufiBaseModel):
