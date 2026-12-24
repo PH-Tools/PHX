@@ -108,7 +108,7 @@ def room_zone_violations(path: pathlib.Path, module: ast.Module) -> list[str]:
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
             and node.func.id in ("getattr", "hasattr")
-            and any(isinstance(arg, ast.Constant) and arg.value == "zone" for arg in node.args)
+            and any(isinstance(arg, ast.Constant) and arg.value == "zone" for arg in node.args[1:2])
         )
     ]
 
@@ -208,8 +208,10 @@ def test_grasshopper_shim_parses_on_python_27():
 
 def test_every_module_the_shim_imports_is_checked():
     wanted = {name for _, name in imported_modules(SHIM, tree(SHIM)) if name.startswith("PHX.")}
-    checked = {f"PHX.{path.stem}" for path in IRONPYTHON_FILES}
-    assert wanted <= checked, "Add each PHX module that run.py imports to IRONPYTHON_FILES in _source.py."
+    checked = tuple(f"PHX.{path.stem}" for path in IRONPYTHON_FILES)  # -- or a name inside one of them
+    assert all(
+        f"{name}.".startswith(tuple(f"{module}." for module in checked)) for name in wanted
+    ), "Add each PHX module that run.py imports to IRONPYTHON_FILES in _source.py."
 
 
 def test_new_names_say_ventilator():
@@ -246,6 +248,10 @@ def test_the_reset_covers_declared_and_inherited_counters():
         cls._count = 12
     _reset_phx_class_counters()
     assert [cls._count for cls in counted] == [0, 0]
+
+
+def test_a_default_value_is_not_a_read_of_zone():
+    assert not room_zone_violations(PACKAGE / "seeded.py", ast.parse("x = getattr(room, 'display_name', 'zone')"))
 
 
 # -- Each finder reports a seeded violation --

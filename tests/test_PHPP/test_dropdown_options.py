@@ -12,6 +12,7 @@ from operator import getitem
 
 import pytest
 
+from PHX.model.certification import WIND_COEFFICIENTS_E
 from PHX.model.enums import hvac
 from PHX.model.enums import phi_certification_phpp_9 as phpp_9
 from PHX.model.enums import phi_certification_phpp_10 as phpp_10
@@ -47,6 +48,7 @@ BY_MAJOR_VERSION = {
 
 # -- Selections that the model holds as a plain number or a Boolean.
 WITHOUT_AN_ENUM = {
+    "VENTILATION.vent_type.options": range(1, 4),
     "DHW.tanks.tank_location.options": range(2),
     "ELECTRICITY.input_rows.dishwasher.selection_options": range(1, 3),
     "ELECTRICITY.input_rows.clothes_washing.selection_options": range(1, 3),
@@ -62,7 +64,8 @@ def _cases():
 
 
 def _has_label(options: dict, value: object) -> bool:
-    return bool(str(options.get(str(value), "")).strip())
+    label = options.get(str(value))
+    return label is not None and bool(str(label).strip())
 
 
 def unlabelled_members(shape: dict, name: str, enum: type[Enum]) -> list[str]:
@@ -84,6 +87,14 @@ def test_every_other_selection_has_a_label(file, name, values):
     assert not missing, f"Add these to '{name}' in {file.name}, with the label as PHPP spells it: {missing}"
 
 
+@pytest.mark.parametrize("file", [f for f in SHAPE_FILES if f.stem.startswith("EN_10")], ids=lambda f: f.stem)
+def test_every_wind_protection_class_has_a_label(file):
+    options = json.loads(file.read_text(encoding="utf-8"))["VENTILATION"]["wind_protection_class"]["options"]
+    assert all(
+        _has_label(options, value) for value in WIND_COEFFICIENTS_E.values()
+    ), f"Add the missing class in {file.name}."
+
+
 def test_a_missing_label_is_reported():
-    shape = {"DHW": {"tanks": {"tank_type": {"options": {"0": "0-No storage tank", "1": " "}}}}}
+    shape = {"DHW": {"tanks": {"tank_type": {"options": {"0": "0-No storage tank", "1": " ", "2": None}}}}}
     assert len(unlabelled_members(shape, "DHW.tanks.tank_type", hvac.PhxHotWaterTankType)) == 2
