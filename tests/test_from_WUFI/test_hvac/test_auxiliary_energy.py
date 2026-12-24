@@ -35,10 +35,14 @@ def test_auxiliary_energy_and_location_round_trip(
     device.display_name = "Device A"
     device.params.aux_energy = aux_energy
     device.params.aux_energy_dhw = aux_energy_dhw
-    device.params.in_conditioned_space = in_conditioned_space
+    device.params.in_conditioned_space = in_conditioned_space is not False
 
     xml_text = generate_WUFI_XML_from_object(device, _header="Device", _schema_name=WRITER_SCHEMAS[device_class])
+    if in_conditioned_space is None:
+        assert xml_text.count("<InConditionedSpace>true</InConditionedSpace>") == 1
+        xml_text = xml_text.replace("<InConditionedSpace>true</InConditionedSpace>", "<InConditionedSpace/>")
     wufi_device = WufiDevice.model_validate(xml_to_dict(etree.fromstring(xml_text.encode("utf-8"))))
+    assert wufi_device.PH_Parameters.InConditionedSpace is in_conditioned_space
     read = phx_schemas._PhxMechanicalDevice(wufi_device)
 
     assert isinstance(read, device_class)

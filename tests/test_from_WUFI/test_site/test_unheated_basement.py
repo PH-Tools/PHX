@@ -81,12 +81,14 @@ def test_slab_and_ceiling_areas_round_trip_apart(slab_area):
     )
 
 
-def test_blank_slab_area_stays_blank():
+@pytest.mark.parametrize("element, slab_area", [("<FloorSlabArea/>", None), ("", 85.0)], ids=["blank", "left out"])
+def test_a_blank_slab_area_stays_blank_and_a_left_out_one_is_the_ceiling_area(element, slab_area):
     project = _project(0.35)
     _basement(project).floor_ceiling_area_m2 = 85.0
-    _basement(project).floor_slab_area_m2 = None
-    read = round_trip(project)
-    assert (_basement(read).floor_slab_area_m2, _basement(read).floor_ceiling_area_m2) == (None, 85.0)
+    xml_text = generate_WUFI_XML_from_object(project)
+    assert xml_text.count("<FloorSlabArea>85.0</FloorSlabArea>") == 1
+    read = read_wufi_xml(xml_text.replace("<FloorSlabArea>85.0</FloorSlabArea>", element))
+    assert (_basement(read).floor_slab_area_m2, _basement(read).floor_ceiling_area_m2) == (slab_area, 85.0)
 
 
 def test_honeybee_basement_writes_its_ceiling_area_as_the_slab_area():

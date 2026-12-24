@@ -1143,7 +1143,8 @@ def _PhxUnHeatedBasement(_data: wufi_xml.WufiFoundationInterface) -> PhxUnHeated
 
     phx_obj.slab_depth_below_grade_m = _data.DepthBasementBelowGroundSurface
     phx_obj.basement_wall_height_above_grade_m = _data.HeightBasementWallAboveGrade
-    phx_obj.floor_slab_area_m2 = _data.FloorSlabArea
+    if "FloorSlabArea" in _data.model_fields_set:  # -- Left out: keep the default, the ceiling area
+        phx_obj.floor_slab_area_m2 = _data.FloorSlabArea
     phx_obj.floor_slab_u_value = _data.U_ValueBasementSlab
     phx_obj.floor_ceiling_area_m2 = _data.FloorCeilingArea
     phx_obj.ceiling_u_value = _data.U_ValueCeilingToUnheatedCellar
