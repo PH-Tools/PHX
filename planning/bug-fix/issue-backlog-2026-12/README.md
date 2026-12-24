@@ -12,10 +12,10 @@ One coordinator starts background workers, checks their results, and is the only
 |---|---|---|
 | A1 | #241, #108 | Merged, PR #392, PHX 2.1.27 |
 | B1 | #327, #347, #349, #391 | Merged, PR #393, PHX 2.1.28 |
-| A2 | #296, #297 | In progress |
+| A2 | #296, #297 | Merged, PR #395, PHX 2.1.29. Both stay open for the METr check |
 | B2 | #375, #360, #394 | Next for PHPP and PPP |
-| A3 | #332, #165, #234, #245 | After A2 |
-| A4 | #226, #337, #344 | After A3 |
+| A3 | #332, #165, #234, #245 | Next for WUFI and METr |
+| A4 | #226, #337, #344, #396 | After A3 |
 | A5 | #105 | After A4 |
 | A6 | #310 | After A5 |
 | B3 | #49 | After B2 |
@@ -25,15 +25,20 @@ One coordinator starts background workers, checks their results, and is the only
 | B7 | #64 | After B6 |
 | Any gap | #291; documentation #43, #45 | Only when its files are free |
 | A7 | #240 | Last of all |
-| Blocked | #40, #62, #112 | See each issue |
+| Done elsewhere | #62 | Closed, Honeybee-PH 2.1.0 |
+| Blocked | #40, #112 | See each issue |
 
 A batches share the WUFI and METr writers, and B batches share `phpp_app.py`, so batches with the same letter never
 run together. #291 edits `create_variant.py` and `create_rooms.py`.
 
 ## Owed at the end
 
-- One METr sign-in: #165, #245, #296, #297, #332.
-- One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360.
+- One METr sign-in: #165, #245, #296, #297, #332. Also look up what `solFrB` means (#396). `context/METR.md` marks the
+  fields from #296 and #297 that are not confirmed yet.
+- One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360, and the wind protection classes from
+  #391.
+- The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results, starting with
+  PR #395.
 
 ## What each worker is told
 
@@ -55,5 +60,6 @@ run together. #291 edits `create_variant.py` and `create_rooms.py`.
 - Read the diff, not only the report. Confirm the issues closed and the release reached PyPI.
 - Run the tests that need private PHPP blanks. Workers skip them. In a scratch worktree, link the ignored `_private`
   folders from the main checkout. `test_export_to_blank_templates.py` and `test_reexport_to_blank_templates.py` are the
-  slow ones: split them by workbook with `-k` and keep the rest of `tests/test_PHPP` separate.
+  slow ones: run them split by workbook, for example `-k EN_10_6.json`. With six parts at a time the whole suite takes
+  about 75 seconds. One process takes many minutes.
 - Remove the finished worktree and update the table above.
