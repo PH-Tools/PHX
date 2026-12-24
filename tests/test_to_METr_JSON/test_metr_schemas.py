@@ -920,6 +920,36 @@ def test_wood_boiler_writes_each_power_and_heat_output_to_its_own_key():
     assert 22.0 not in device.values()
 
 
+@pytest.mark.parametrize("inside", [True, False])
+@pytest.mark.parametrize("boiler_class", [heating.PhxHeaterBoilerFossil, heating.PhxHeaterBoilerWood])
+def test_boiler_writes_its_location_to_the_key_metr_reads(boiler_class, inside):
+    boiler = boiler_class()
+    boiler.params.in_conditioned_space = inside
+    device = _PhxMechanicalDevice(boiler)
+    assert (device["inTEnv"], device["inCondSp"]) == (inside, inside)
+
+
+@pytest.mark.parametrize("value, metr_value", [(0.25, 0.25), (0.0, 0.0), (None, NaN)])
+@pytest.mark.parametrize(
+    "boiler_class, metr_key",
+    [(heating.PhxHeaterBoilerFossil, "solFrB"), (heating.PhxHeaterBoilerWood, "solFCHP")],
+)
+def test_boiler_writes_its_solar_fraction_only_to_the_key_metr_reads(boiler_class, metr_key, value, metr_value):
+    boiler = boiler_class()
+    boiler.params.solar_fraction = value
+    device = _PhxMechanicalDevice(boiler)
+    expected = {"solFrB": NaN, "solFCHP": NaN, "solFcHP": NaN, metr_key: metr_value}
+    assert {key: device[key] for key in expected} == expected
+
+
+def test_a_heater_that_is_not_a_boiler_has_no_boiler_location_or_solar_fraction():
+    heater = heating.PhxHeaterElectric()
+    heater.params.solar_fraction = 0.25
+    device = _PhxMechanicalDevice(heater)
+    assert "inTEnv" not in device
+    assert (device["solFrB"], device["solFCHP"]) == (NaN, NaN)
+
+
 @pytest.mark.parametrize("value, solar, station", [(None, 0.0, "NaN"), (0.0, 0.0, 0.0), (0.4, 0.4, 0.4)])
 def test_district_heat_writes_a_blank_and_an_explicit_zero(value, solar, station):
     heater = heating.PhxHeaterDistrictHeat()
