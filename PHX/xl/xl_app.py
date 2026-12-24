@@ -659,6 +659,12 @@ class XLConnection:
         else:
             self._warn(_message)
 
+    def has_unsaved_changes(self) -> bool:
+        """Return True if Excel would ask to save the workbook. A recalculation alone is enough for that."""
+        if self.os_is_windows:
+            return not self.wb.api.Saved
+        return not self.wb.api.saved.get()
+
     def unprotect_all_sheets(self) -> None:
         """Walk through all the sheets and unprotect them all."""
         for sheet in self.wb.sheets:
