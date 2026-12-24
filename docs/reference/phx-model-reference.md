@@ -28,7 +28,7 @@ graph TD
     P -->|"1"| PD["Project Data"]:::meta
     P -->|"0..*"| V["Variant"]:::variant
 
-    V -->|"1 of each"| SITE["Site<br/>Phius Certification<br/>PHI Certification"]:::meta
+    V -->|"1 of each"| SITE["Site<br/>Phius and PHI<br/>Certification"]:::meta
     V -->|"1"| B["Building"]:::env
     V -->|"0..*"| M["Mechanical System<br/>Collection"]:::mech
 
