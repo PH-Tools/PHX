@@ -8,28 +8,40 @@ One coordinator starts background workers, checks their results, and is the only
 
 ## Batches
 
-| Batch | Issues | State |
-|---|---|---|
-| A1 | #241, #108 | Merged, PR #392, PHX 2.1.27 |
-| B1 | #327, #347, #349, #391 | Merged, PR #393, PHX 2.1.28 |
-| A2 | #296, #297 | Merged, PR #395, PHX 2.1.29. Both stay open for the METr check |
-| B2 | #375, #360, #394 | Next for PHPP and PPP |
-| A3 | #332, #165, #234, #245 | Next for WUFI and METr |
-| A4 | #226, #337, #344, #396 | After A3 |
-| A5 | #105 | After A4 |
-| A6 | #310 | After A5 |
-| B3 | #49 | After B2 |
-| B4 | #66 | After B3 |
-| B5 | #65 | After B4 and A3 |
-| B6 | #11 | After B5 |
-| B7 | #64 | After B6 |
-| Any gap | #291; documentation #43, #45 | Only when its files are free |
-| A7 | #240 | Last of all |
-| Done elsewhere | #62 | Closed, Honeybee-PH 2.1.0 |
-| Blocked | #40, #112 | See each issue |
+From 2026-12-24 one unattended run does only the simple issues, in two lanes. Lane 1 is W1, W2, W3, then D1. Lane 2 is
+P1, then H1. Everything else is held for Ed.
 
-A batches share the WUFI and METr writers, and B batches share `phpp_app.py`, so batches with the same letter never
-run together. #291 edits `create_variant.py` and `create_rooms.py`.
+| Batch | Issues | Lane | State |
+|---|---|---|---|
+| A1 | #241, #108 | | Merged, PR #392, PHX 2.1.27 |
+| B1 | #327, #347, #349, #391 | | Merged, PR #393, PHX 2.1.28 |
+| A2 | #296, #297 | | Merged, PR #395, PHX 2.1.29. Both stay open for the METr check |
+| W1 | #234, #165, #245 | 1 | In progress |
+| W2 | #226, #344, #396, #337 | 1 | After W1 |
+| W3 | #310 | 1 | After W2 |
+| D1 | #43, #45 | 1 | After W3 |
+| P1 | #375, #360 | 2 | In progress |
+| H1 | #291 | 2 | After P1 |
+| Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
+
+W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they never run together.
+
+## Held for Ed
+
+Ed takes these one at a time. Do not start them, even where the issue says it is decided.
+
+| Issue | Note |
+|---|---|
+| #394 | `phpp_app.py` and the PPP writer |
+| #332 | METr writer. Also needs the METr sign-in |
+| #105 | WUFI importer |
+| #49 | PHPP Ground |
+| #66 | PHPP SummVent, after #49 |
+| #65 | PHPP Areas, after #66 and #332 |
+| #11 | PHPP Addl vent, after #65 |
+| #64 | PHPP Cooling Units, after #11 |
+| #240 | Waits for #105, and comes last of all |
+| #40, #112 | Blocked. See each issue |
 
 ## Owed at the end
 
