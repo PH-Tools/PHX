@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.read_WUFI_XML_file import Tag, get_WUFI_XML_file_as_dict
@@ -92,3 +93,54 @@ def test_xml_import_preserves_zero_valued_custom_pe_and_co2_factors(tmp_path: Pa
     # Non-default custom siblings confirm non-zero user-defined factors are preserved alongside zeros.
     assert factors.pe_factors["ELECTRICITY_PV"].value == pytest.approx(1.7)
     assert factors.co2_factors["OIL"].value == pytest.approx(341.214, rel=1e-3)
+
+
+def _factor_element(xml_text: str, tag: str) -> str:
+    start = xml_text.index(f"<{tag} ")
+    end = xml_text.index(f"</{tag}>", start) + len(tag) + 3
+    return xml_text[start:end]
+
+
+def test_xml_import_orders_custom_pe_factors_by_tag(tmp_path: Path) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    baseline = convert_WUFI_XML_to_PHX_project(
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(source_xml))
+    )
+    pef0 = _factor_element(xml_text, "PEF0")
+    pef1 = _factor_element(xml_text, "PEF1")
+    patched = xml_text.replace(pef0, "@PEF0@", 1).replace(pef1, pef0, 1).replace("@PEF0@", pef1, 1)
+    patched_xml = tmp_path / "reordered.xml"
+    patched_xml.write_text(patched, encoding="utf-8")
+
+    project = convert_WUFI_XML_to_PHX_project(
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
+    )
+
+    baseline_factors = baseline.variants[0].site.energy_factors.pe_factors
+    patched_factors = project.variants[0].site.energy_factors.pe_factors
+    assert {name: factor.value for name, factor in patched_factors.items()} == {
+        name: factor.value for name, factor in baseline_factors.items()
+    }
+
+
+@pytest.mark.parametrize("tag, prefix", [("PEF1", "PEF"), ("CO2F1", "CO2F")])
+def test_xml_import_rejects_omitted_custom_factor_tag(tmp_path: Path, tag: str, prefix: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    patched_xml = tmp_path / "omitted.xml"
+    patched_xml.write_text(xml_text.replace(_factor_element(xml_text, tag), "", 1), encoding="utf-8")
+
+    with pytest.raises(ValidationError, match=f"must include each of {prefix}0..{prefix}15 exactly once"):
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
+
+
+def test_xml_import_rejects_duplicated_custom_factor_tag(tmp_path: Path) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    patched = xml_text.replace(_factor_element(xml_text, "PEF1"), _factor_element(xml_text, "PEF0"), 1)
+    patched_xml = tmp_path / "duplicated.xml"
+    patched_xml.write_text(patched, encoding="utf-8")
+
+    with pytest.raises(ValidationError, match="must include each of PEF0..PEF15 exactly once"):
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
