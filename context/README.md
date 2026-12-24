@@ -10,10 +10,9 @@ Note the split for PHX: the **deep reference** (full architecture, model graph, 
 |-----|---------------------|
 | [`UBIQUITOUS_LANGUAGE.md`](UBIQUITOUS_LANGUAGE.md) | The canonical domain glossary — the right word for a concept when naming a class, field, doc heading, or commit, plus the terms that are genuinely ambiguous |
 | [`PRD.md`](PRD.md) | What PHX is for, who uses it, what belongs here and what does not |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Short orientation + pointers to the authoritative deep docs |
-| [`TECH_STACK.md`](TECH_STACK.md) | Runtime, deps, packaging, testing, CI, release |
-| [`CODING_STANDARDS.md`](CODING_STANDARDS.md) | Style, commit conventions, and the testing invariants |
-| [`AUTODOC.md`](AUTODOC.md) | Feature spec for the automated API-doc generator feeding ph-docs |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Decisions the code does not show: Zones, dwellings, `Room.zone` |
+| [`TECH_STACK.md`](TECH_STACK.md) | Runtime, dependencies, packaging, CI, release |
+| [`CODING_STANDARDS.md`](CODING_STANDARDS.md) | The rules that need judgment; the rest are checks |
 | [`EXCEL_INTEROP.md`](EXCEL_INTEROP.md) | Why the PHPP write path works the way it does — the live-calc constraint, backends already ruled out, batching invariants, macOS gotchas |
 | [`METR.md`](METR.md) | Testing our JSON in the METr web app (`scripts/metr/metr_web.py`, reading its in-memory model), what METr changes on load, reference cases |
 
