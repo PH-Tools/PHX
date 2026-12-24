@@ -1,29 +1,13 @@
+import importlib
+import pkgutil
+import sys
+
 import pytest
 
+import PHX.model
 from PHX.model import (
-    building,
-    certification,
-    components,
-    constructions,
-    elec_equip,
     geometry,
-    project,
-    shades,
-    spaces,
 )
-from PHX.model.hvac import (
-    _base,
-    collection,
-    ducting,
-    heat_pumps,
-    heating,
-    piping,
-    renewable_devices,
-    ventilation,
-    water,
-)
-from PHX.model.schedules import occupancy as sched_occupancy
-from PHX.model.schedules import ventilation as sched_ventilation
 from tests.reference_exports import WUFI_XML_CASES
 
 
@@ -69,73 +53,25 @@ def polygon_2x2x0() -> geometry.PhxPolygon:
     return p1
 
 
+def classes_with_a_counter() -> list[type]:
+    """Every PHX.model class with a legacy '_count', inherited ones included.
+
+    A subclass that only inherits '_count' starts from its base's current value, so it must be reset too.
+    """
+    for module in pkgutil.walk_packages(PHX.model.__path__, "PHX.model."):
+        importlib.import_module(module.name)
+    return [
+        value
+        for name, module in sorted(sys.modules.items())
+        if name.startswith("PHX.model.")
+        for value in vars(module).values()
+        if isinstance(value, type) and value.__module__ == name and isinstance(getattr(value, "_count", None), int)
+    ]
+
+
 def _reset_phx_class_counters():
-    project.PhxVariant._count = 0
-    geometry.PhxPolygon._count = 0
-    geometry.PhxVertix._count = 0
-    constructions.PhxConstructionOpaque._count = 0
-    constructions.PhxConstructionWindow._count = 0
-    constructions.PhxMaterial._count = 0
-    building.PhxZone._count = 0
-    certification.PhxPhBuildingData._count = 0
-
-    components.PhxComponentBase._count = 0
-    elec_equip.PhxElectricalDevice._count = 0
-    elec_equip.PhxDeviceDishwasher._count = 0
-    elec_equip.PhxDeviceClothesWasher._count = 0
-    elec_equip.PhxDeviceClothesDryer._count = 0
-    elec_equip.PhxDeviceRefrigerator._count = 0
-    elec_equip.PhxDeviceFreezer._count = 0
-    elec_equip.PhxDeviceFridgeFreezer._count = 0
-    elec_equip.PhxDeviceCooktop._count = 0
-    elec_equip.PhxDeviceMEL._count = 0
-    elec_equip.PhxDeviceLightingInterior._count = 0
-    elec_equip.PhxDeviceLightingExterior._count = 0
-    elec_equip.PhxDeviceLightingGarage._count = 0
-    elec_equip.PhxDeviceCustomElec._count = 0
-    elec_equip.PhxDeviceCustomLighting._count = 0
-    elec_equip.PhxDeviceCustomMEL._count = 0
-    # -- Elevators are instantiated by 'get_device_type_map()', which every
-    # -- 'PHPPConnection' builds on init - so their counters leak like any other.
-    elec_equip.PhxElevatorHydraulic._count = 0
-    elec_equip.PhxElevatorGearedTraction._count = 0
-    elec_equip.PhxElevatorGearlessTraction._count = 0
-
-    _base.PhxMechanicalDevice._count = 0
-    collection.PhxMechanicalSystemCollection._count = 0
-
-    spaces.PhxSpace._count = 0
-
-    heating.PhxHeatingDevice._count = 0
-    heating.PhxHeaterElectric._count = 0
-    heating.PhxHeaterBoilerFossil._count = 0
-    heating.PhxHeaterBoilerWood._count = 0
-    heating.PhxHeaterDistrictHeat._count = 0
-    heating.PhxHeaterUserDefined._count = 0
-
-    heat_pumps.PhxHeatPumpAnnual._count = 0
-    heat_pumps.PhxHeatPumpMonthly._count = 0
-    heat_pumps.PhxHeatPumpHotWater._count = 0
-    heat_pumps.PhxHeatPumpCombined._count = 0
-
-    water.PhxHotWaterDevice._count = 0
-    water.PhxHotWaterTank._count = 0
-
-    piping.PhxPipeBranch._count = 0
-    piping.PhxPipeTrunk._count = 0
-
-    ventilation.PhxDeviceVentilation._count = 0
-    ventilation.PhxDeviceVentilator._count = 0
-    ventilation.PhxExhaustVentilatorBase._count = 0
-
-    ducting.PhxDuctElement._count = 0
-
-    shades.PhxWindowShade._count = 0
-
-    renewable_devices.PhxDevicePhotovoltaic._count = 0
-
-    sched_ventilation.PhxScheduleVentilation._count = 0
-    sched_occupancy.PhxScheduleOccupancy._count = 0
+    for cls in classes_with_a_counter():
+        cls._count = 0
 
 
 @pytest.fixture
