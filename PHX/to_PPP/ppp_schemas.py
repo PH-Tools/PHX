@@ -4,16 +4,20 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
 from PHX.to_PPP.ppp_sections import PppSection
 
 if TYPE_CHECKING:
     from PHX.model.components import PhxApertureElement, PhxComponentOpaque, PhxComponentThermalBridge
     from PHX.model.constructions import PhxConstructionWindow
     from PHX.model.project import PhxProject, PhxVariant
+
+logger = logging.getLogger(__name__)
+
 
 # -- Slot limits
 MAX_SURFACES = 100
@@ -563,13 +567,10 @@ def shading_sections(_variant: PhxVariant) -> list[PppSection]:
 
 def ventilation_sections(_variant: PhxVariant) -> list[PppSection]:
     """Build the 6 ventilation sections."""
-    bd = _variant.phi_cert
-    building_data = getattr(bd, "building_data", None)
-    n50 = ""
+    building_data = _variant.phius_cert.ph_building_data
+    n50 = _fmt(building_data.airtightness_n50)
     room_height = ""
     net_volume = ""
-    if building_data:
-        n50 = _fmt(getattr(building_data, "airtightness_n50", None))
     # Compute average room height from spaces
     total_area = 0.0
     total_volume = 0.0
@@ -584,19 +585,22 @@ def ventilation_sections(_variant: PhxVariant) -> list[PppSection]:
     # Ventilation type - default to balanced PH ventilation with HR
     vent_type = "1-Balanced PH ventilation with HR"
     vent_device = ""
-    wind_protection = "2-Moderate screening"
 
-    # Try to get wind exposure from building_data
-    if building_data:
-        exp = getattr(building_data, "building_exposure_type", None)
-        if exp is not None:
-            wind_map = {
-                1: "1-No screening",
-                2: "2-Moderate screening",
-                3: "3-High screening",
-            }
-            if hasattr(exp, "value"):
-                wind_protection = wind_map.get(exp.value, "2-Moderate screening")
+    # The PPP only has the three "several sides exposed" wind options.
+    wind_map = {
+        WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING: "1-No screening",
+        WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING: "2-Moderate screening",
+        WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING: "3-High screening",
+    }
+    exposure = building_data.building_exposure_type
+    wind_protection = wind_map.get(exposure)
+    if wind_protection is None:
+        logger.warning(
+            "Wind exposure %s cannot be written to the PPP, which only has the "
+            "'several sides exposed' options; writing '2-Moderate screening' instead.",
+            exposure.name,
+        )
+        wind_protection = "2-Moderate screening"
 
     return [
         PppSection(
