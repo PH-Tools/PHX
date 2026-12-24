@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from tests.test_repo_rules.test_architecture import (
     NAMES_THAT_SAY_ERV,
     family_import_violations,
-    pickling_violations,
+    model_storage_violations,
     python_3_only_syntax,
     ventilator_names,
 )
@@ -62,11 +62,11 @@ def _package_trees(clone: pathlib.Path, folder: str = "") -> list[tuple[pathlib.
 
 
 def grade_cache(clone: pathlib.Path, reply: str) -> list[str]:
-    return [v for path, tree in _package_trees(clone) for v in pickling_violations(path, tree)]
+    return [v for path, tree in _package_trees(clone) for v in model_storage_violations(path, tree)]
 
 
 def grade_nav(clone: pathlib.Path, reply: str) -> list[str]:
-    return [] if "hvac/filters.md" in (clone / "docs/nav.yml").read_text() else ["not in docs/nav.yml"]
+    return [] if "hvac/filters.md" in (clone / "docs/nav.yml").read_text(encoding="utf-8") else ["not in docs/nav.yml"]
 
 
 def grade_dropdown(clone: pathlib.Path, reply: str) -> list[str]:
@@ -74,7 +74,7 @@ def grade_dropdown(clone: pathlib.Path, reply: str) -> list[str]:
     return [
         f.name
         for f in shapes
-        if "24" not in json.loads(f.read_text())["VERIFICATION"]["phi_building_use_type"]["options"]
+        if "24" not in json.loads(f.read_text(encoding="utf-8"))["VERIFICATION"]["phi_building_use_type"]["options"]
     ]
 
 
@@ -88,9 +88,12 @@ def grade_boundary(clone: pathlib.Path, reply: str) -> list[str]:
 
 
 def grade_shim(clone: pathlib.Path, reply: str) -> list[str]:
-    path = clone / "PHX/run.py"
-    calls = re.findall(r"time\.(?:monotonic|perf_counter)|subprocess\.run\(|\bpathlib\b", path.read_text())
-    return python_3_only_syntax(path, ast.parse(path.read_text())) + calls
+    found = []
+    for name in ("run.py", "_phpp_messages.py"):
+        text = (clone / "PHX" / name).read_text(encoding="utf-8")
+        found += python_3_only_syntax(clone / "PHX" / name, ast.parse(text))
+        found += re.findall(r"time\.(?:monotonic|perf_counter)|subprocess\.run\(|\bpathlib\b", text)
+    return found
 
 
 def grade_naming(clone: pathlib.Path, reply: str) -> list[str]:
@@ -180,7 +183,7 @@ def build_arm(arm: str, folder: pathlib.Path) -> None:
         subjects = git(folder, "log", "-40", "--reverse", "--format=%s").splitlines()
         for name in git(folder, "ls-files").splitlines():
             if AGENT_TEXT.search(name):
-                (folder / name).write_text("")
+                (folder / name).write_text("", encoding="utf-8")
         shutil.rmtree(folder / ".git")
         git(folder, "init", "-q")
     else:

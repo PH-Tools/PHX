@@ -13,6 +13,8 @@ Repository-wide calibration for pull-request reviews (`codex_pr_review.py`, `/co
     `file:line` only; never quote the name, path or address in the review.
   - A change to how PHPP cells are written that does not reproduce the recorded golden state
     (`tests/test_xl_replay/`), or a golden or reference file rewritten without a stated reason.
+  - The PHX model stored on disk, in any form. The check sees pickling, `asdict` and serializer methods, not JSON
+    written by hand.
 - **P2:** A functional defect with a workaround, or a missing test for a stated behavior.
 - **P3 (Nit):** Readability or consistency polish.
 - **Pre-existing:** A defect already on `main`; mark it and do not block the merge.

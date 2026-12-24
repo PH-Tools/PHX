@@ -6,6 +6,7 @@ assembly name) is for the reviewer: see REVIEW.md.
 
 import json
 import re
+from xml.etree import ElementTree
 
 import pytest
 
@@ -28,9 +29,9 @@ METR_NEUTRAL = {"bYCon", "oIsC", "date", "wBkg"}
 
 def private_fields(name: str, text: str) -> list[str]:
     if name.endswith(".xml"):
-        blocks = re.findall(r"<ProjectData\b.*?</ProjectData>", text, re.S)
-        fields = [f for block in blocks for f in re.findall(r"<(\w+)[^<>]*>([^<]*)</\1>", block)]
-        return sorted({key for key, value in fields if value.strip() and key not in WUFI_NEUTRAL})
+        blocks = [ElementTree.fromstring(b) for b in re.findall(r"<ProjectData\b.*?</ProjectData>", text, re.S)]
+        fields = [element for block in blocks for element in block.iter()]
+        return sorted({e.tag for e in fields if (e.text or "").strip() and e.tag not in WUFI_NEUTRAL})
     data = json.loads(text)
     block = data.get("projD") if isinstance(data, dict) else None
     return sorted(key for key, value in (block or {}).items() if value and key not in METR_NEUTRAL)
@@ -45,4 +46,5 @@ def test_project_block_is_blank(name):
 def test_a_filled_field_is_reported():
     xml = "<ProjectData><Customer_Name>A. Client</Customer_Name><Year>2026</Year></ProjectData>"
     assert private_fields("a.xml", xml) == ["Customer_Name"]
+    assert private_fields("a.xml", xml.replace("A. Client", "<![CDATA[A. Client]]>")) == ["Customer_Name"]
     assert private_fields("a.json", '{"projD": {"cN": "A. Client", "bYCon": "0"}}') == ["cN"]

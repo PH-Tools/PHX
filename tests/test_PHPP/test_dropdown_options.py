@@ -45,15 +45,29 @@ BY_MAJOR_VERSION = {
 }
 
 
+# -- Selections that the model holds as a plain number or a Boolean.
+WITHOUT_AN_ENUM = {
+    "DHW.tanks.tank_location.options": range(2),
+    "ELECTRICITY.input_rows.dishwasher.selection_options": range(1, 3),
+    "ELECTRICITY.input_rows.clothes_washing.selection_options": range(1, 3),
+    "ELECTRICITY.input_rows.clothes_drying.selection_options": range(1, 7),
+    "ELECTRICITY.input_rows.cooking.selection_options": range(1, 4),
+}
+
+
 def _cases():
     for file in SHAPE_FILES:
         for name, enum in {**ALL_VERSIONS, **BY_MAJOR_VERSION[file.stem.split("_")[1]]}.items():
             yield pytest.param(file, name, enum, id=f"{file.stem}-{name}")
 
 
+def _has_label(options: dict, value: object) -> bool:
+    return bool(str(options.get(str(value), "")).strip())
+
+
 def unlabelled_members(shape: dict, name: str, enum: type[Enum]) -> list[str]:
     options = reduce(getitem, name.split("."), shape)["options"]
-    return [f"{enum.__name__}.{member.name} = {member.value}" for member in enum if str(member.value) not in options]
+    return [f"{enum.__name__}.{m.name} = {m.value}" for m in enum if not _has_label(options, m.value)]
 
 
 @pytest.mark.parametrize("file, name, enum", _cases())
@@ -62,6 +76,14 @@ def test_every_enum_member_has_a_label(file, name, enum):
     assert not missing, f"Add these to '{name}.options' in {file.name}, with the label as PHPP spells it: {missing}"
 
 
+@pytest.mark.parametrize("file", SHAPE_FILES, ids=lambda f: f.stem)
+@pytest.mark.parametrize("name, values", WITHOUT_AN_ENUM.items())
+def test_every_other_selection_has_a_label(file, name, values):
+    options = reduce(getitem, name.split("."), json.loads(file.read_text(encoding="utf-8")))
+    missing = [value for value in values if not _has_label(options, value)]
+    assert not missing, f"Add these to '{name}' in {file.name}, with the label as PHPP spells it: {missing}"
+
+
 def test_a_missing_label_is_reported():
-    shape = {"DHW": {"tanks": {"tank_type": {"options": {"0": "0-No storage tank"}}}}}
+    shape = {"DHW": {"tanks": {"tank_type": {"options": {"0": "0-No storage tank", "1": " "}}}}}
     assert len(unlabelled_members(shape, "DHW.tanks.tank_type", hvac.PhxHotWaterTankType)) == 2

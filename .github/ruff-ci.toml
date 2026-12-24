@@ -1,6 +1,7 @@
 # Ruff in CI. It uses the rules in pyproject.toml, and lists below what was already in the code when CI started to
-# run Ruff (2026-12-24). A new finding fails. When you clean a file, delete its line. Do not add lines: fix the code,
-# or put '# noqa: <code>' with a reason beside it.
+# run Ruff (2026-12-24). A finding in any other file fails, and so does another kind of finding in a listed file. One
+# more of a listed kind in the same file still passes, so delete a file's line when you clean it. Do not add lines: fix
+# the code, or put '# noqa: <code>' with a reason beside it.
 extend = "../pyproject.toml"
 
 [lint.extend-per-file-ignores]
