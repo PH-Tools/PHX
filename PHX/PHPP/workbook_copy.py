@@ -10,13 +10,15 @@ import contextlib
 import datetime
 import pathlib
 import shutil
+import time
 
 _KEEP = 3
 _TIME_FORMAT = "%Y-%m-%d %H.%M.%S"
 
 
-def _name_copy(_workbook: pathlib.Path, _time: str) -> str:
-    return f"{_workbook.stem} (before PHX export {_time}){_workbook.suffix}"
+def _name_parts(_workbook: pathlib.Path) -> tuple[str, str]:
+    """Return what comes before and after the time in the name of a copy."""
+    return f"{_workbook.stem} (before PHX export ", f"){_workbook.suffix}"
 
 
 def _is_unedited_copy(_path: pathlib.Path, _workbook: pathlib.Path) -> bool:
@@ -25,14 +27,18 @@ def _is_unedited_copy(_path: pathlib.Path, _workbook: pathlib.Path) -> bool:
     A copy keeps the modification time of the workbook, which is before the time in the name. Saving it in Excel
     gives it a later one.
     """
-    before, after = _name_copy(_workbook, "|").split("|")
+    before, after = _name_parts(_workbook)
     if not (_path.name.startswith(before) and _path.name.endswith(after)):
         return False
+    stamp = _path.name[len(before) : -len(after)]
     try:
-        copied_at = datetime.datetime.strptime(_path.name[len(before) : -len(after)], _TIME_FORMAT)
+        copied_at = datetime.datetime.strptime(stamp, _TIME_FORMAT)
     except ValueError:
         return False
-    return _path.is_file() and not _path.is_symlink() and _path.stat().st_mtime <= copied_at.timestamp()
+    if copied_at.strftime(_TIME_FORMAT) != stamp:
+        return False  # -- 'strptime' also takes '2026-1-2 3.4.5', which PHX never writes
+    # -- The time in the name has whole seconds
+    return _path.is_file() and not _path.is_symlink() and int(_path.stat().st_mtime) <= copied_at.timestamp()
 
 
 def _delete_old_copies(_workbook: pathlib.Path, _new_copy: pathlib.Path) -> None:
@@ -60,18 +66,20 @@ def copy_workbook_file(_workbook: pathlib.Path) -> pathlib.Path:
     --------
         * (pathlib.Path): The copy, such as 'House (before PHX export 2026-12-23 14.05.09).xlsx'.
     """
-    time = datetime.datetime.now()
-    while (copy := _workbook.with_name(_name_copy(_workbook, time.strftime(_TIME_FORMAT)))).exists():
-        time += datetime.timedelta(seconds=1)
+    before, after = _name_parts(_workbook)
+    while (copy := _workbook.with_name(f"{before}{datetime.datetime.now():{_TIME_FORMAT}}{after}")).exists():
+        time.sleep(0.1)  # -- Until the next second, so that the time in the name is always true
 
-    with open(_workbook, "rb") as source, open(copy, "xb") as target:  # -- 'x' fails if the file exists
+    with open(_workbook, "rb") as source:
+        target = open(copy, "xb")  # -- 'x' fails if the file exists  # noqa: SIM115
         try:
-            shutil.copyfileobj(source, target)
+            with target:  # -- Closing it can fail too, if the disk is full
+                shutil.copyfileobj(source, target)
         except OSError:
             copy.unlink()  # -- Half a workbook must not look like a copy
             raise
-    shutil.copystat(_workbook, copy)
 
     with contextlib.suppress(OSError):  # -- The copy is made, and one too many does no harm
+        shutil.copystat(_workbook, copy)
         _delete_old_copies(_workbook, copy)
     return copy

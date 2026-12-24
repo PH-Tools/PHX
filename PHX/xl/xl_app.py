@@ -663,11 +663,15 @@ class XLConnection:
         """Return the file of the workbook, or None if it was never saved or is open from a web address.
 
         Asks Excel itself. For a web address (OneDrive, SharePoint), xlwings' 'fullname' looks for a synced file,
-        and can return another one with the same name.
+        and can return another one with the same name. Raises FileNotFoundError if the file is gone.
         """
         full_name = self.wb.api.FullName if self.os_is_windows else self.wb.api.full_name.get()
         path = pathlib.Path(full_name)
-        return path if "://" not in full_name and path.is_absolute() and path.is_file() else None
+        if "://" in full_name or not path.is_absolute():
+            return None
+        if not path.is_file():
+            raise FileNotFoundError(f"'{path}' was moved or deleted while the workbook was open.")
+        return path
 
     def has_unsaved_changes(self) -> bool:
         """Return True if Excel would ask to save the workbook. A recalculation alone is enough for that."""

@@ -7,6 +7,8 @@ See: https://github.com/PH-Tools/PHX/issues/68
 
 import datetime
 import errno
+import io
+import itertools
 import os
 import pathlib
 import shutil
@@ -23,22 +25,25 @@ from PHX.PHPP.sheet_io.io_exceptions import UValuesCapacityException
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.test_io_u_values_capacity import REPLAY_DIR, _single_zone_export
 
+REAL_DATETIME = datetime.datetime
 SAVED_AT = datetime.datetime(2026, 12, 1).timestamp()
 
 
 @pytest.fixture
-def workbook(tmp_path) -> pathlib.Path:
-    path = tmp_path / "House [v2] + (A).xlsx"
+def workbook(tmp_path, request) -> pathlib.Path:
+    path = tmp_path / getattr(request, "param", "House [v2] + (A).xlsx")
     path.write_bytes(b"saved")
     os.utime(path, (SAVED_AT, SAVED_AT))
     return path
 
 
 def _copy_at(_monkeypatch, _workbook: pathlib.Path, _second: int) -> pathlib.Path:
-    class _Clock(workbook_copy.datetime.datetime):
+    seconds = itertools.count(_second)
+
+    class _Clock(REAL_DATETIME):
         @classmethod
         def now(cls):
-            return cls(2026, 12, 23, 14, 5, _second)
+            return cls(2026, 12, 23, 14, 5, next(seconds))
 
     _monkeypatch.setattr(workbook_copy.datetime, "datetime", _Clock)
     return workbook_copy.copy_workbook_file(_workbook)
@@ -50,6 +55,7 @@ def test_the_newest_three_copies_are_kept_and_nothing_else_is_deleted(monkeypatc
         "House [v2] + (A) (before PHX export).xlsx",
         "House (before PHX export 2020-01-01 00.00.00).xlsx",
         "House v + (A) (before PHX export 2020-01-01 00.00.00).xlsx",
+        "House [v2] + (A) (before PHX export 2020-1-1 0.0.0).xlsx",
     ]
     for name in others:
         (workbook.parent / name).write_bytes(b"of the user")
@@ -62,14 +68,46 @@ def test_the_newest_three_copies_are_kept_and_nothing_else_is_deleted(monkeypatc
     assert copies[-1].read_bytes() == b"saved"
 
 
-def test_a_failed_copy_leaves_no_file_and_deletes_no_older_copy(monkeypatch, workbook) -> None:
+@pytest.mark.skipif(os.name == "nt", reason="Windows allows no '|' in a file name")
+@pytest.mark.parametrize("workbook", ["House | Barn.xlsx"], indirect=True)
+def test_any_file_name_works(monkeypatch, workbook) -> None:
+    copies = [_copy_at(monkeypatch, workbook, second) for second in (1, 2, 3, 4)]
+
+    assert set(workbook.parent.iterdir()) == {workbook, *copies[1:]}
+
+
+def test_a_workbook_saved_in_the_second_of_its_copy_is_not_an_edited_copy(monkeypatch, workbook) -> None:
+    saved_at = REAL_DATETIME(2026, 12, 23, 14, 5, 1, 900_000).timestamp()
+    os.utime(workbook, (saved_at, saved_at))
+
+    copies = [_copy_at(monkeypatch, workbook, second) for second in (1, 2, 3, 4)]
+
+    assert set(workbook.parent.iterdir()) == {workbook, *copies[1:]}
+
+
+@pytest.mark.parametrize("fails_on", ["write", "close"])
+def test_a_failed_copy_leaves_no_file_and_deletes_no_older_copy(monkeypatch, workbook, fails_on: str) -> None:
     copies = [_copy_at(monkeypatch, workbook, second) for second in (1, 2, 3)]
 
-    def _disk_full(_source, _target) -> None:
-        _target.write(b"sa")
-        raise OSError(errno.ENOSPC, "No space left on device")
+    error = OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(shutil, "copyfileobj", _disk_full)
+    class _FullDisk(io.FileIO):
+        def close(self) -> None:
+            is_first = not self.closed
+            super().close()
+            if is_first and fails_on == "close":
+                raise error
+
+    def _open(path, mode):
+        return _FullDisk(path, mode.replace("b", "")) if "x" in mode else open(path, mode)
+
+    def _copy(_source, _target) -> None:
+        _target.write(b"sa")
+        if fails_on == "write":
+            raise error
+
+    monkeypatch.setattr(workbook_copy, "open", _open, raising=False)
+    monkeypatch.setattr(shutil, "copyfileobj", _copy)
 
     with pytest.raises(OSError, match="No space left"):
         _copy_at(monkeypatch, workbook, 4)
@@ -207,10 +245,22 @@ def test_a_workbook_with_no_file_here_is_exported_with_a_warning(monkeypatch, ex
     # -- xlwings raises if it finds no synced file, and otherwise can return one of another workbook.
     book = type(fake_xl.books.active)
     monkeypatch.setattr(book, "fullname", property(_raise_xlwings_error), raising=False)
-    monkeypatch.setattr(book, "api", SimpleNamespace(saved=_Get(True), full_name=_Get(fullname)))
+    monkeypatch.setattr(
+        book, "api", SimpleNamespace(saved=_Get(True), full_name=_Get(fullname), Saved=True, FullName=fullname)
+    )
 
     exit_code, messages, _ = export()
 
     [(level, text)] = _about_the_copy(messages)
     assert exit_code == 0 and fake_xl.written_state()
     assert level == WARNING and "was never saved, or is open from OneDrive" in text
+
+
+def test_a_file_that_is_gone_is_named_in_the_warning(export, workbook) -> None:
+    workbook.unlink()
+
+    exit_code, messages, fake_xl = export()
+
+    [(level, text)] = _about_the_copy(messages)
+    assert exit_code == 0 and fake_xl.written_state()
+    assert level == WARNING and f"'{workbook}' was moved or deleted" in text
