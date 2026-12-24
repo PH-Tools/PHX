@@ -118,6 +118,14 @@ The nested `refED` lists in `def.tHdev` appear to be per calc-scope group (compa
 `defVal` groups `[3,5,6]`, `[7,8]`, `[9,10]`), not per `refQ`. That is unconfirmed, so check in
 the UI before relying on it.
 
+### Home device comment (`Com`)
+
+A METr home device has no name field, only `Com`. The writer sends the device's comment, or its display name
+when the comment is blank, or "default" when both are
+([#234](https://github.com/PH-Tools/PHX/issues/234)). The WUFI writer does the same in `Comment`, and leaves
+it blank when both are. Honeybee-PH's standard devices (`phius_default()`, `phi_default()`) carry the comment
+"default", so those rows still read "default" in both files.
+
 ### Certification program (`certCri`)
 
 `def.certCri` (METr v1.98/2.75, read 2026-12-16,
@@ -180,8 +188,13 @@ lacks them, so `cliLoc` is the only place PHX writes them. Under 1, the Target d
 the writer leaves it at 1150. METr's own climate database fills the degree days and the price when a
 station is picked there.
 
-**Not checked:** a PHX export with 1 has not been loaded in METr. Whether METr returns limits with
-the degree days and the price blank, or at all from our file, is unknown.
+Honeybee-PH and PHX carry no degree days or electricity price, and will not
+([#245](https://github.com/PH-Tools/PHX/issues/245), decided 2026-12-24). The writer still sends 1 when
+the model asks for it, and logs one warning per Variant with 1: pick the climate station in METr, or set
+the target data to User defined and enter the limits.
+
+**Still to be checked:** a PHX export with 1 has not been loaded in METr. What METr shows for such a
+file, and whether it returns any limits with the degree days and the price blank, is unknown.
 
 ### Mixed (inhomogeneous) layers
 
@@ -509,9 +522,28 @@ correctly.
 | `_PhxZone` | `grossVolZ.sel 7`, `netVolZ.sel 6`, `flAreaZ.sel 6` | `volume_gross_mode`, `volume_net_mode`, `weighted_floor_area_mode` | Gap. Matches the reference case's modes by luck |
 | `_PhxZone` | `shCapZ.iV 0` (always `val[0]` = 60 Wh/m²K) with `sel` from the model | `specific_heat_capacity`, `specific_heat_capacity_wh_m2k` | Suspect for mixed/heavy or user-defined capacity; not tested |
 | `_PhxElectricalDevice` | `refED` 7 / 6 (dishwasher / washer) | `reference_energy_norm` | OK in the Phius scope (§2); the dryer `refED`/`rDamp` follow `dryer_type` |
-| `_PhxElectricalDevice` and ~26 other sites | `<value> or NaN` | a `float | None` field | **Wrong for 0.0.** The gas dryer's `GasCon` 0.0 became `NaN`, and METr's data check reported "Gas consumption: No data or invalid format" (fixed 2026-10-24, [#160](https://github.com/PH-Tools/PHX/issues/160) stage 5). Washer `utilFact`, lighting `fHEff`, heat-pump COPs, PV and tank fields use the same idiom and are unchecked |
+| `_PhxElectricalDevice`, device overlays | `<value> or NaN` | a `float | None` field | **Audited 2026-12-24** ([#165](https://github.com/PH-Tools/PHX/issues/165)); see "Zero or blank" below. It started with the gas dryer's `GasCon`: 0.0 became `NaN`, and METr's data check reported "Gas consumption: No data or invalid format" (fixed 2026-10-24, [#160](https://github.com/PH-Tools/PHX/issues/160) stage 5) |
 | Components | `inclC 90`, `azimN 180`, `orient 1` | polygon geometry | Probably recomputed from `lPoly` (METr fills polygon `azimN`); not verified |
 | Apertures, foundations, DHW recirculation | type defaults | | OK: overridden from the model per type |
+
+### Zero or blank (`NaN`)
+
+The rule ([#165](https://github.com/PH-Tools/PHX/issues/165)): write `NaN` only for `None` when 0 is a real
+input. Keep `<value> or NaN` where 0 cannot be a real input, or where the model cannot tell 0 from unset.
+
+| Fields | 0.0 is written as | Why |
+|---|---|---|
+| Dryer `GasCon`, washer `utilFact`, lighting `fHEff` (interior, exterior, garage) | 0.0 | A real input |
+| `auxEn`, `auxEnDHW` of every device except photovoltaic | 0.0 | A real input; the model's unset value is `None` |
+| `aT1HP`, `aT2HP`, `hl70B`, `uHbcB`, `areaMRB` | 0.0 | Changed earlier ([#300](https://github.com/PH-Tools/PHX/issues/300), [#298](https://github.com/PH-Tools/PHX/issues/298)) |
+| Heat pump `aCOP`, `aCOPHP`, `rCOP1HP`, `rCOP2HP`, `tSysPHP`, `pHGHP`, `hpWHHP` | `NaN` | A COP, performance ratio or energy factor of 0 is not physical |
+| Photovoltaic `aSizePV`, `renEnPV`, `auxEn`, `auxEnDHW` | `NaN` | The model defaults them to 0.0, so 0 may mean unset |
+
+Honeybee-PH has no auxiliary energy, so an HBJSON never sets `aux_energy` or `aux_energy_dhw`; only a
+WUFI XML import does. Merging two devices adds them with `safe_add`, which returns `None` for 0.0 + 0.0,
+so a merged device still writes `NaN`.
+
+**Still to be checked:** an export with these zeros has not been loaded in METr.
 
 ## 5. Reference case: a multifamily apartment building
 

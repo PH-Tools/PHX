@@ -19,13 +19,14 @@ from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceTyp
 from PHX.model.enums.foundations import FoundationType, PerimeterInsulationPosition
 from PHX.model.enums.hvac import PhxHotWaterPipingCalcMethod, PhxSummerBypassMode
 from PHX.model.enums.phius_certification import PhiusCertificationProgram
-from PHX.model.hvac import heat_pumps, heating, ventilation
+from PHX.model.hvac import heat_pumps, heating, renewable_devices, ventilation
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.identity import identity_scope
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.phx_site import PhxSite
 from PHX.model.project import PhxVariant
 from PHX.model.schedules.occupancy import PhxScheduleOccupancy
+from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_METr_JSON.metr_schemas import (
     NaN,
     _ardf_user_defined,
@@ -120,6 +121,44 @@ def test_dryer_gas_consumption_zero_is_written_as_a_number(reset_class_counters,
     device.gas_consumption = gas_consumption
 
     assert _PhxElectricalDevice(device)["GasCon"] == metr_gas_con
+
+
+@pytest.mark.parametrize(
+    "comment, display_name, metr_com",
+    [
+        ("Hallways", "Corridor lighting", "Hallways"),
+        ("Hallways", "", "Hallways"),
+        ("", "Corridor lighting", "Corridor lighting"),
+        (None, "Corridor lighting", "Corridor lighting"),
+        ("", "", "default"),
+        (None, None, "default"),
+    ],
+)
+def test_device_comment_falls_back_to_the_display_name(reset_class_counters, comment, display_name, metr_com):
+    device = elec_equip.PhxDeviceCustomLighting()
+    device.comment = comment
+    device.display_name = display_name
+
+    assert _PhxElectricalDevice(device)["Com"] == metr_com
+
+
+@pytest.mark.parametrize("value, metr_value", [(0.0, 0.0), (0.75, 0.75), (None, NaN)])
+@pytest.mark.parametrize(
+    "device_class, attribute, metr_key",
+    [
+        (elec_equip.PhxDeviceClothesWasher, "utilization_factor", "utilFact"),
+        (elec_equip.PhxDeviceLightingInterior, "frac_high_efficiency", "fHEff"),
+        (elec_equip.PhxDeviceLightingExterior, "frac_high_efficiency", "fHEff"),
+        (elec_equip.PhxDeviceLightingGarage, "frac_high_efficiency", "fHEff"),
+    ],
+)
+def test_home_device_writes_an_explicit_zero_as_zero(
+    reset_class_counters, device_class, attribute, metr_key, value, metr_value
+):
+    device = device_class()
+    setattr(device, attribute, value)
+
+    assert _PhxElectricalDevice(device)[metr_key] == metr_value
 
 
 def test_mixed_layer_writes_exchange_divisions_and_materials(reset_class_counters):
@@ -488,6 +527,23 @@ def test_default_target_data_is_user_defined():
     assert _PhxSite(PhxSite())["selSpCtD"] == 2
 
 
+def test_target_data_from_climate_warns_once_for_each_variant_that_asks_for_it(reset_class_counters, caplog):
+    phx_project = project.PhxProject()
+    for name, selection in (("Tower", 1), ("Townhouse", 2), ("Podium", 1)):
+        variant = PhxVariant(name=name)
+        variant.phius_cert.phius_certification_criteria.ph_selection_target_data = selection
+        phx_project.add_new_variant(variant)
+
+    with caplog.at_level(logging.WARNING):
+        metr = generate_metr_json_dict(phx_project)
+
+    assert [v["cliLoc"]["selSpCtD"] for v in metr["lVariant"]] == [1, 2, 1]
+    messages = [r.getMessage() for r in caplog.records if "climate station" in r.getMessage()]
+    assert len(messages) == 2
+    assert "'Tower'" in messages[0]
+    assert "'Podium'" in messages[1]
+
+
 def test_user_defined_heater_writes_the_keys_metr_reads():
     heater = heating.PhxHeaterUserDefined()
     heater.usage_profile.dhw_heating_percent = 1.0
@@ -831,6 +887,22 @@ def test_boiler_writes_an_explicit_zero_as_zero(value, metr_value):
     fossil.params.standby_loss_at_70C = value
     wood_device, fossil_device = _PhxMechanicalDevice(wood), _PhxMechanicalDevice(fossil)
     assert (wood_device["areaMRB"], fossil_device["hl70B"]) == (metr_value,) * 2
+
+
+@pytest.mark.parametrize("value, metr_value", [(0.0, 0.0), (12.5, 12.5), (None, NaN)])
+@pytest.mark.parametrize("attribute, metr_key", [("aux_energy", "auxEn"), ("aux_energy_dhw", "auxEnDHW")])
+def test_device_auxiliary_energy_writes_an_explicit_zero_as_zero(attribute, metr_key, value, metr_value):
+    heater = heating.PhxHeaterElectric()
+    setattr(heater.params, attribute, value)
+
+    assert _PhxMechanicalDevice(heater)[metr_key] == metr_value
+
+
+def test_photovoltaic_zero_defaults_are_written_as_blank():
+    """The model defaults these to 0.0, so a zero may mean unset."""
+    device = _PhxMechanicalDevice(renewable_devices.PhxDevicePhotovoltaic())
+
+    assert [device[k] for k in ("aSizePV", "renEnPV", "auxEn", "auxEnDHW")] == [NaN] * 4
 
 
 def test_wood_boiler_writes_each_power_and_heat_output_to_its_own_key():
