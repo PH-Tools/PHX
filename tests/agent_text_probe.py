@@ -178,7 +178,7 @@ def build_arm(arm: str, folder: pathlib.Path) -> None:
     for key, value in {"user.name": "Probe", "user.email": "probe@example.com", "core.hooksPath": "/dev/null"}.items():
         git(folder, "config", key, value)
     for number, subject in enumerate(subjects):
-        git(folder, "add", "-A")
+        git(folder, "add", "-A", "-f")  # -- .gitignore has 'build*', which matches model/building.py
         git(folder, "commit", "-q", *(["--allow-empty"] if number else []), "-m", subject)
     git(folder, "checkout", "-q", "-B", "main")
 
