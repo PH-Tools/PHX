@@ -23,11 +23,9 @@ formatting.)
 `to_*` family; the model in the middle is a normalized contract, not a storage format.
 Please do not add serialization to the model itself.
 
-**Commit messages are load-bearing here.** PHX releases via **semantic-release**, which
-parses [Conventional Commits](https://www.conventionalcommits.org/) to compute the next
-version. `fix(scope):` / `feat(scope):` / `chore(scope):` — a missing or wrong prefix means a
-missing or wrong release. This is stricter than the rest of the organization; if you are
-unsure which prefix fits, use `fix(...)` and say so in the PR, and we will adjust it.
+**PR titles become the release notes.** Write them as [Conventional Commits](https://www.conventionalcommits.org/):
+`fix(scope): ...`, `feat(scope): ...`. The title does not set the version: every merge to `main` that changes shipped
+code publishes a patch, and a `bump:minor` or `bump:major` label raises it.
 
 For the full house rules see `context/CODING_STANDARDS.md` and `context/ARCHITECTURE.md`.
 
@@ -62,11 +60,10 @@ This catches people, so it is worth spelling out. A PHPP drop-down value needs *
 ```
 
 The **string on the right is written verbatim into the cell**, and those cells carry Excel
-data validation. If the text does not match PHPP's own drop-down entry exactly — including
-capitalization, hyphens, and the quote characters — PHPP will reject it. Copy the string out
-of the workbook rather than retyping it, and remember there is a separate JSON per PHPP
-version and per unit system (`EN_10_6.json`, `EN_10_6IP.json`, `EN_10_4A.json`, …). Adding a
-value to only one of them is the usual way this goes wrong.
+data validation. If the text does not match PHPP's own drop-down entry exactly (capitalization,
+hyphens, quote characters), PHPP rejects it. Copy the string out of the workbook rather than
+retyping it. `tests/test_PHPP/test_dropdown_options.py` fails when a member has no label in one of
+the JSON files; it cannot tell whether the label is spelled as PHPP spells it.
 
 ### Public repository
 
@@ -96,8 +93,8 @@ The check cannot recognise a project name; reviewers flag those (`REVIEW.md`).
 
 ### Tests
 
-`python -m pytest tests/` before opening a PR. This repo runs a **100% coverage floor**
-(`fail_under = 100`), so new code needs tests with it.
+`python -m pytest tests/` before opening a PR. New code needs tests with it.
+The repository's own rules are tests too, in `tests/test_repo_rules/`; a failure says how to fix it.
 
 One thing to know: any change to *how* cells are written must still reproduce the golden
 cell-state in `tests/test_xl_replay/`. If that test fails, treat it as a real finding first.

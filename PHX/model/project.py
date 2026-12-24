@@ -70,11 +70,13 @@ class WufiPlugin:
 
 @dataclass
 class PhxVariant:
-    """A single design variant within a PHX project.
+    """One building segment of a PHX project, as certified: not a design option.
 
     Each variant holds one building model, certification settings (PHI and Phius),
-    site/climate data, and one or more mechanical system collections. In WUFI-Passive,
-    variants appear as separate tabs allowing side-by-side comparison of design options.
+    site/climate data, and one or more mechanical system collections. A Honeybee-PH model
+    gives one variant per certified building segment, a plain Honeybee model gives one in all,
+    and WUFI XML gives one per variant in the file. To compare design options, build one
+    PhxProject for each.
 
     A default mechanical collection is created automatically on initialization.
 
@@ -423,7 +425,7 @@ class PhxProject:
     """Top-level PHX project container.
 
     Holds the project-wide collections of construction assemblies, window types,
-    shade types, utilization pattern schedules, and one or more design variants.
+    shade types, utilization pattern schedules, and one or more variants.
     This is the root object for any PHX model.
 
     Attributes:
@@ -440,7 +442,7 @@ class PhxProject:
             Project-level occupancy schedule collection.
         utilization_patterns_lighting (UtilizationPatternCollection_Lighting):
             Project-level lighting schedule collection.
-        variants (list[PhxVariant]): Design variants in this project.
+        variants (list[PhxVariant]): The buildings or building segments of this project.
         project_data (PhxProjectData): Project metadata and stakeholder contacts.
         data_version (int): WUFI data format version. Default: 48.
         unit_system (int): Unit system (1 = SI). Default: 1.

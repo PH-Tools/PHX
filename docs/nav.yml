@@ -14,6 +14,8 @@ nav:
     - conversion: api/conversion.md
     - Model:
       - project: api/model/project.md
+      - identity: api/model/identity.md
+      - identity_validation: api/model/identity_validation.md
       - building: api/model/building.md
       - spaces: api/model/spaces.md
       - ventilation_rooms: api/model/ventilation_rooms.md
@@ -71,6 +73,7 @@ nav:
       - create_assemblies: api/from_HBJSON/create_assemblies.md
       - create_geometry: api/from_HBJSON/create_geometry.md
       - create_schedules: api/from_HBJSON/create_schedules.md
+      - create_process_loads: api/from_HBJSON/create_process_loads.md
       - create_shades: api/from_HBJSON/create_shades.md
       - create_hvac: api/from_HBJSON/create_hvac.md
       - create_foundations: api/from_HBJSON/create_foundations.md
@@ -135,6 +138,8 @@ nav:
         - electricity_item: api/PHPP/phpp_model/electricity_item.md
         - elec_non_res: api/PHPP/phpp_model/elec_non_res.md
         - verification_data: api/PHPP/phpp_model/verification_data.md
+        - ground_data: api/PHPP/phpp_model/ground_data.md
+        - xl_checkbox_group: api/PHPP/phpp_model/xl_checkbox_group.md
       - Sheet I/O:
         - io_exceptions: api/PHPP/sheet_io/io_exceptions.md
         - io_overview: api/PHPP/sheet_io/io_overview.md
@@ -162,6 +167,7 @@ nav:
         - io_ihg_non_res: api/PHPP/sheet_io/io_ihg_non_res.md
         - io_use_non_res: api/PHPP/sheet_io/io_use_non_res.md
         - io_verification: api/PHPP/sheet_io/io_verification.md
+        - io_ground: api/PHPP/sheet_io/io_ground.md
     - xl:
       - xl_app: api/xl/xl_app.md
       - xl_data: api/xl/xl_data.md

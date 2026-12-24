@@ -12,16 +12,18 @@ Repository-wide calibration for pull-request reviews (`codex_pr_review.py`, `/co
     in the PR title, body or commit messages. Licensed PHI, Phius or PHPP material in a tracked file. Cite
     `file:line` only; never quote the name, path or address in the review.
   - A change to how PHPP cells are written that does not reproduce the recorded golden state
-    (`tests/test_xl_replay/`), or serialization added to the transient PHX model (`CLAUDE.md`, hard rules 1
-    and 4).
+    (`tests/test_xl_replay/`), or a golden or reference file rewritten without a stated reason.
+  - The PHX model stored on disk, in any form. The check sees pickling, `asdict` and serializer methods, not JSON
+    written by hand.
 - **P2:** A functional defect with a workaround, or a missing test for a stated behavior.
 - **P3 (Nit):** Readability or consistency polish.
 - **Pre-existing:** A defect already on `main`; mark it and do not block the merge.
 
 ## Do not report
 
-- What CI already enforces: black, isort, the 100% coverage floor, and
-  `.github/scripts/check_public_files.py` (home paths, Dropbox paths, unlisted email addresses).
+- What CI already enforces: black, isort, ruff, `.github/scripts/check_public_files.py` (home paths, Dropbox paths,
+  unlisted email addresses), and the repository rules in `tests/test_repo_rules/`. CI does not measure coverage
+  ([#416](https://github.com/PH-Tools/PHX/issues/416)): do report new code without a test.
 - Generated files: `uv.lock`, regenerated reference files under `tests/reference_files/` (review the
   contract change, not the bytes).
 

@@ -99,6 +99,8 @@ PHX/
 │   ├── create_foundations.py # Foundation/ground conversion
 │   ├── cleanup.py          # Post-conversion cleanup (vertex welding, face merging)
 │   ├── cleanup_merge_faces.py # Face merging logic
+│   ├── _certification_scope.py # Which Building Segment certifies shared items
+│   ├── _dwelling_occupancy.py # Dwelling and occupancy totals
 │   ├── _bare_project.py    # Bare PHX model when honeybee-ph is not importable (no honeybee-ph imports)
 │   └── _type_utils.py      # Type conversion utilities
 │

@@ -1,5 +1,7 @@
 ---
 title: PHX Model Reference
+card_title: Reference
+card_description: "The PHX object graph, the WUFI XML schema, and the PHPP field mapping."
 description: "Complete object graph, module map, design patterns, and testing conventions for the PHX in-memory data model."
 ref_meta:
   schema_version: "PHX 1.x"

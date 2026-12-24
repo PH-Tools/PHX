@@ -12,5 +12,5 @@ Writing to a PHPP needs the `phpp` extra, which brings `xlwings`: `pip install "
 
 # Compatibility:
 
-1. Currently, the PHPP exporter only supports Windows OS. Mac OS support is in development.
-2. The current exporter is compatible with PHPP v9.6a. New formats will be supported once they are released.
+1. Works on Windows and macOS, with Microsoft Excel installed.
+2. Each supported PHPP version has a shape file in `phpp_localization/` (`EN_9_6A.json`, `EN_10_6.json`, ...).

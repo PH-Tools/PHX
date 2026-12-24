@@ -33,6 +33,11 @@ jobs:
         run: python -m black --check --diff .
       - name: isort
         run: python -m isort --check-only --diff .
+      # -- A pinned version, because each Ruff release adds findings. The config lists the older findings.
+      - name: ruff
+        run: |
+          pip install ruff==0.17.8
+          ruff check --config .github/ruff-ci.toml .
       # -- Every tracked file is public: no home paths, Dropbox paths or unlisted email addresses.
       - name: Public files
         run: python .github/scripts/check_public_files.py
