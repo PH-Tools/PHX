@@ -1,20 +1,20 @@
 # PHPP export: messages on the component, and a guard before writing
 
 **DATE:** 2026-12-23
-**STATUS:** Scoped. Waiting for Ed's decisions. No code is written for #62, #68 or #6.
+**STATUS:** In progress. Ed accepted all five recommendations on 2026-12-23. #381 is merged (PHX 2.1.20); #62 is next.
 **AUTHOR:** Claude, for Ed May
 **ISSUE:** [#62](https://github.com/PH-Tools/PHX/issues/62) (messages),
 [#68](https://github.com/PH-Tools/PHX/issues/68) (overwrite guard),
 [#283](https://github.com/PH-Tools/PHX/issues/283) (ground floors), [#381](https://github.com/PH-Tools/PHX/issues/381) (several Variants),
 [#6](https://github.com/PH-Tools/PHX/issues/6) (workbook protection)
 
-## Decisions needed
+## Decisions (all accepted by Ed, 2026-12-23)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | 1 | On macOS, may Rhino wait until the PHPP export finishes? Today it does not wait. | Yes. The component cannot show a message from an export that is still running. Windows already waits. |
 | 2 | Which guard protects a filled PHPP (#68)? | Option C: copy the workbook file before the first write. No Grasshopper definition stops working. |
-| 3 | Ground floors of a Variant without a Foundation (#283): refuse, or warn? | Warn. One Foundation for the whole building is a correct input. |
+| 3 | Ground floors of a Variant without a Foundation (#283): refuse, or warn? | Warn. One Foundation for the whole building is a correct input. Not needed any more, because of decision 4. |
 | 4 | A project with more than one Variant (#381): refuse, or keep exporting? | Refuse it, workbook untouched. The result is wrong today, but this stops every multi-segment definition. |
 | 5 | May Claude run live Excel on a disposable blank PHPP? | Yes. #6 and part of #68 cannot be settled without it. |
 
@@ -174,8 +174,8 @@ blank PHPP:
 
 ## Order
 
-1. #381, which corrects a wrong result.
+1. **Done:** #381, which corrects a wrong result ([PR #382](https://github.com/PH-Tools/PHX/pull/382), PHX 2.1.20).
 2. #62 stages 1, 2, 3.
-3. The #283 warning, if #381 does not refuse these projects.
+3. **Not needed:** the #283 warning, because #381 refuses these projects.
 4. #68.
 5. #6.
