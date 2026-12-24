@@ -33,6 +33,8 @@ PELLET_BOILER = {
     "aux_energy_dhw": 40.0,
 }
 
+USES = ("Heating", "DHW", "Cooling", "Ventilation", "Humidification", "Dehumidification")
+
 
 def _boiler(**_params) -> PhxHeaterBoilerWood:
     boiler = PhxHeaterBoilerWood()
@@ -61,7 +63,16 @@ def test_wood_boiler_round_trips(params, reset_class_counters):
     read = phx_schemas._PhxMechanicalDevice(device)
     assert isinstance(read, PhxHeaterBoilerWood)
     assert read.display_name == "Pellet boiler"
-    assert read.params == boiler.params
+    for name in PELLET_BOILER:
+        assert getattr(read.params, name) == getattr(boiler.params, name), name
+
+
+def test_blank_outputs_follow_the_boilers_own_rated_capacity():
+    parameters = {"EnergySourceBoilerType": 4, "MaximalBoilerPower": 5.0}
+    device = {"IdentNr": 1, "SystemType": 3, "TypeDevice": 3, "PH_Parameters": parameters}
+    device.update({f"UsedFor_{use}": False for use in USES})
+    params = phx_schemas._PhxHeaterBoilerWood(WufiDevice.model_validate(device)).params
+    assert (params.rated_capacity, params.useful_heat_output, params.avg_power_output) == (5.0, 4.5, 2.5)
 
 
 def test_ip_units_are_converted():
@@ -74,8 +85,7 @@ def test_ip_units_are_converted():
         "AreaMechanicalRoom": {"value": "107.639", "unit_type": "FT2"},
     }
     device = {"IdentNr": 1, "SystemType": 3, "TypeDevice": 3, "PH_Parameters": parameters}
-    used_for = ("Heating", "DHW", "Cooling", "Ventilation", "Humidification", "Dehumidification")
-    device.update({f"UsedFor_{use}": False for use in used_for})
+    device.update({f"UsedFor_{use}": False for use in USES})
     params = phx_schemas._PhxHeaterBoilerWood(WufiDevice.model_validate(device)).params
     assert params.rated_capacity == pytest.approx(10.0, rel=1e-3)
     assert params.useful_heat_output == pytest.approx(20.0, rel=1e-3)

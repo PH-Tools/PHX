@@ -203,8 +203,10 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
         avg_frac_heat_output (float): Average fraction of rated heat output. Default: 0.4.
         temp_diff_on_off (float): Temperature difference for on/off cycling (K). Default: 30.0.
         rated_capacity (float): Rated heating capacity (kW). Default: 15.0.
-        useful_heat_output (float): Useful heat output per basic cycle (kWh). Default: 13.5.
-        avg_power_output (float): Average power output of the heat generator (kW). Default: 7.5.
+        useful_heat_output (float): Useful heat output per basic cycle (kWh). Default: 0.9 of the
+            rated capacity, as Honeybee-PH derives it.
+        avg_power_output (float): Average power output of the heat generator (kW). Default: 0.5 of
+            the rated capacity, as Honeybee-PH derives it.
         demand_basic_cycle (float): Energy demand per basic cycle (kWh). Default: 1.0.
         power_stationary_run (float): Power consumption during stationary run (W). Default: 1.0.
         power_standard_run (float | None): Power consumption during standard run (W). Neither WUFI-Passive
@@ -220,15 +222,14 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
     avg_frac_heat_output: float = 0.4
     temp_diff_on_off: float = 30.0
     rated_capacity: float = 15.0  # kW
-    # -- Honeybee-PH derives these two as 0.9 and 0.5 of the rated capacity, as are the defaults
-    useful_heat_output: float = 13.5  # kWh
-    avg_power_output: float = 7.5  # kW
     demand_basic_cycle: float = 1.0  # kWh
     power_stationary_run: float = 1.0  # W
     power_standard_run: float | None = None
     no_transport_pellets: bool | None = None
     only_control: bool | None = None
     area_mech_room: float | None = None
+    _useful_heat_output: float | None = None  # kWh
+    _avg_power_output: float | None = None  # kW
 
     @property
     def fuel(self) -> PhxFuelType:
@@ -237,6 +238,22 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
     @fuel.setter
     def fuel(self, _in: PhxFuelType | str | int) -> None:
         self._fuel = fuel_type_from_input(_in)
+
+    @property
+    def useful_heat_output(self) -> float:
+        return 0.9 * self.rated_capacity if self._useful_heat_output is None else self._useful_heat_output
+
+    @useful_heat_output.setter
+    def useful_heat_output(self, value: float | None) -> None:
+        self._useful_heat_output = value
+
+    @property
+    def avg_power_output(self) -> float:
+        return 0.5 * self.rated_capacity if self._avg_power_output is None else self._avg_power_output
+
+    @avg_power_output.setter
+    def avg_power_output(self, value: float | None) -> None:
+        self._avg_power_output = value
 
 
 @dataclass
