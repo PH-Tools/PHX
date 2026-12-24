@@ -101,6 +101,7 @@ class XLConnection:
         xl_framework,
         output: Callable[[str], Any] = silent_print,
         xl_file_path: pathlib.Path | None = None,
+        warn: Callable[[str], Any] | None = None,
     ) -> None:
         """Facade class for Excel Interop
 
@@ -113,12 +114,16 @@ class XLConnection:
 
             * xl_file_path (Optional[pathlib.Path]): The full path to an XL file to use. If none,
                 will default to the 'active' xl workbook.
+
+            * warn (Optional[Callable[[str], Any]]): The function for messages the user must see. Default is
+                None, which sends them to 'output' with everything else.
         """
         # -- Note: can not type-hint xl_framework in the Class argument line
         # -- cus' Python-3.7 doesn't have Protocols yet. It does see to work
         # -- when type-hinting the actual attribute though.
         self.xl: xl_Framework_Protocol = xl_framework
         self._output: Callable[[str], Any] = output
+        self._warn: Callable[[str], Any] | None = warn
         self.xl_file_path: pathlib.Path | None = xl_file_path
 
         # A dict with sheet names as keys, and XL data as values
@@ -646,6 +651,13 @@ class XLConnection:
         except:
             # If _input=None, ignore...
             pass
+
+    def warn(self, _message: str) -> None:
+        """Report something the user must see, such as an entry that did not fit."""
+        if self._warn is None:
+            self.output(_message)
+        else:
+            self._warn(_message)
 
     def unprotect_all_sheets(self) -> None:
         """Walk through all the sheets and unprotect them all."""

@@ -319,7 +319,7 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    block by inserting rows (PHPP's Tools workbook), so capacity is
    `last_entry_row - first_entry_row + 1` on the workbook actually open, never a
    constant. Locate both rows before the first write (a locator run after an
-   overflowing write measures the damage), warn through `xl.output` with the
+   overflowing write measures the damage), warn through `xl.warn` with the
    section, the count and the capacity, and truncate at the last entry row: rows
    past a block sit outside the workbook's own `SUMIF` ranges and overwrite the
    labels below it. `sheet_io/_row_capacity.py::rows_that_fit` does the check for
@@ -354,6 +354,27 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    refuse.
    A check may only read; one that reads a formula cell must allow for it being an
    error before the climate is set.
+
+### Messages and failures
+
+The export runs in its own process, so what the user must know crosses to the
+Grasshopper component as text on stdout.
+
+- **`xl.warn(text)`** is for anything the user must see: an entry left out, a choice
+  PHPP cannot hold, a stale row. `xl.output(text)` is for progress ("Reading",
+  "Writing"). Without a `warn` function on `XLConnection`, warnings go to `output`.
+- **`hbjson_to_phpp.py` prints each warning as one marked line**,
+  `PHX-MESSAGE {"level": "warning", "text": "..."}`. Conversion warnings from Python
+  `logging` take the same route. `PHX/_phpp_messages.py` writes and reads these lines.
+- **A failed export exits with 1 and prints one `error` message.** It says that nothing was
+  written, or that the export stopped part-way and the workbook should be closed
+  without saving. A traceback goes to stderr, except for PHX's own refusals.
+- **`run.py` decides failure from the exit code only**, and raises `PHPPExportError`
+  with that message. Text on stderr is not a failure. It takes the code from
+  `process.wait()`, because IronPython on macOS leaves `returncode` at `None`.
+  On macOS this does not apply yet: the launcher returns before the export ends (issue #62, stage 2).
+- **`before_first_write`** of `write_phx_project_to_phpp` is called after the checks. The
+  command line unprotects the worksheets there, so a refused workbook keeps its protection.
 
 ### Rows left by an earlier, longer export
 

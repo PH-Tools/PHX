@@ -45,7 +45,7 @@ def _connection(
     )
     connection.components = _components(_frame_rows, _glazing_rows)
     connection.windows = SimpleNamespace(write_windows=Mock(), row_capacity=_window_rows)
-    connection.xl = SimpleNamespace(output=Mock())
+    connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     return connection
 
 
@@ -62,7 +62,7 @@ def test_window_references_its_type_or_nothing_if_the_type_did_not_fit() -> None
         ("W1", "a-Casement"),
         ("W2", None),
     ]
-    connection.xl.output.assert_not_called()
+    connection.xl.warn.assert_not_called()
 
 
 def test_a_window_is_left_out_when_its_host_surface_did_not_fit() -> None:
@@ -74,7 +74,7 @@ def test_a_window_is_left_out_when_its_host_surface_did_not_fit() -> None:
 
     rows = connection.windows.write_windows.call_args.args[0]
     assert [row.phx_polygon.display_name for row in rows] == ["W2", "W3"]
-    (warning,) = connection.xl.output.call_args.args
+    (warning,) = connection.xl.warn.call_args.args
     assert "PHPPWindowsCapacityWarning: 1 windows are not written" in warning
     assert "'Areas'" in warning
 
@@ -90,7 +90,7 @@ def test_a_window_is_left_out_when_its_host_shares_a_name_with_a_surface_that_fi
 
     rows = connection.windows.write_windows.call_args.args[0]
     assert [row.phx_polygon.display_name for row in rows] == ["W1"]
-    assert "1 windows are not written" in connection.xl.output.call_args.args[0]
+    assert "1 windows are not written" in connection.xl.warn.call_args.args[0]
 
 
 def test_only_the_types_of_windows_that_get_a_row_take_a_slot_on_the_variants_worksheet() -> None:
@@ -141,7 +141,7 @@ def test_two_types_that_share_a_name_keep_their_own_values(second_type: dict[str
     )
 
     assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same")]
-    connection.xl.output.assert_not_called()
+    connection.xl.warn.assert_not_called()
 
 
 def test_two_types_with_the_same_identifier_keep_their_own_rows() -> None:
@@ -171,7 +171,7 @@ def test_a_type_that_did_not_fit_uses_the_row_of_a_type_with_the_same_name_and_v
     )
 
     assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same"), ("02ud-Same", "02ud-Same")]
-    connection.xl.output.assert_not_called()
+    connection.xl.warn.assert_not_called()
 
 
 def _51_windows(_last_type: PhxApertureElement) -> list[PhxApertureElement]:
@@ -237,7 +237,7 @@ def test_a_window_whose_type_is_not_in_the_project_is_written_with_a_warning() -
 
     rows = connection.windows.write_windows.call_args.args[0]
     assert [row.phpp_id_frame for row in rows] == ["01ud-First", None]
-    (warning,) = connection.xl.output.call_args.args
+    (warning,) = connection.xl.warn.call_args.args
     assert "PHPPWindowsCapacityWarning: 1 windows are written without a frame or glazing" in warning
 
 

@@ -368,7 +368,7 @@ class PHPPConnection:
                         f"'{self.shape.VERIFICATION.name}' worksheet; dwelling units, setpoints, and mechanical "
                         f"cooling will still be written.\n"
                     )
-                    self.xl.output(msg)
+                    self.xl.warn(msg)
                     version_warning_emitted = True
             else:
                 self._write_phi_certification_selections(phx_variant)
@@ -497,7 +497,7 @@ class PHPPConnection:
 
             if len(exposures) > 1:
                 found = ", ".join(f"{face.name}/{exposure.name}" for face, exposure in exposures)
-                self.xl.output(
+                self.xl.warn(
                     f"Warning: the Assembly '{phx_construction.display_name}' is used at more than one "
                     f"exposure ({found}). PHPP allows only one surface-resistance selector per assembly, "
                     f"so the largest area ({face_type.name}/{exposure_exterior.name}) is used for all of them."
@@ -777,7 +777,7 @@ class PHPPConnection:
         if not (pairs := self._ground_foundations(phx_project)):
             return None
         if not self.shape.GROUND.input_block:
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPP Ground: the '{self.shape.GROUND.name}' worksheet layout is not mapped for "
                 f"PHPP {self.version.number_major}.{self.version.number_minor} {self.version.language}. "
                 f"{len(pairs)} foundation(s) not written.\n"
@@ -892,7 +892,7 @@ class PHPPConnection:
 
         # -- Write in the window-data
         if windows_without_host:
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPPWindowsCapacityWarning: {len(windows_without_host)} windows are not written, because their "
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
@@ -928,7 +928,7 @@ class PHPPConnection:
         written = phpp_windows[: len(self._windows_that_fit(windows))]
         incomplete = [row for row in written if not (row.phpp_id_frame and row.phpp_id_glazing)]
         if incomplete:
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPPWindowsCapacityWarning: {len(incomplete)} windows are written without a frame or glazing, "
                 f"because their type is not on worksheet '{self.shape.COMPONENTS.name}'.\n"
             )
@@ -1050,7 +1050,7 @@ class PHPPConnection:
     def _warn_ventilators_serving_no_space(self, phx_project: project.PhxProject) -> None:
         """Warn once for each ventilator left out of PHPP because no Space references it."""
         for _, phx_ventilator in self._iter_project_collection_ventilators(phx_project, serving_a_space=False):
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPPVentUnitWarning: ventilator '{phx_ventilator.display_name}' serves no Space; "
                 "it is not written to the Components or Additional Vent worksheets.\n"
             )
@@ -1083,7 +1083,7 @@ class PHPPConnection:
             key = (id(mech_collection), ventilator.id_num)
             if mech_collection.ventilation_device_id_counts()[ventilator.id_num] > 1:
                 if key not in unit_number_by_collection_and_id:
-                    self.xl.output(
+                    self.xl.warn(
                         f"\nPHPPVentDuctWarning: ventilator ID {ventilator.id_num} occurs more than once in one "
                         "mechanical collection; ducts using that ID will be skipped as ambiguous.\n"
                     )
@@ -1106,13 +1106,13 @@ class PHPPConnection:
                 for vent_unit_id in phx_duct.assigned_vent_unit_ids:
                     key = (id(mech_collection), vent_unit_id)
                     if key in unwritten_keys:
-                        self.xl.output(
+                        self.xl.warn(
                             f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' belongs to ventilator ID "
                             f"{vent_unit_id}, which serves no Space and is not written; skipping this {skipped}.\n"
                         )
                         continue
                     if key not in unit_number_by_collection_and_id:
-                        self.xl.output(
+                        self.xl.warn(
                             f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' references unknown "
                             f"ventilator ID {vent_unit_id}; skipping this {skipped}.\n"
                         )
@@ -1122,7 +1122,7 @@ class PHPPConnection:
                     if unit_number is None:
                         continue
                     if unit_number > 10:
-                        self.xl.output(
+                        self.xl.warn(
                             f"\nPHPPVentDuctWarning: duct '{phx_duct.display_name}' is assigned to PHPP "
                             f"ventilator {unit_number}, beyond the 10-unit duct limit; skipping this {skipped}.\n"
                         )
@@ -1220,7 +1220,7 @@ class PHPPConnection:
         found = "; ".join(
             f"{options.get(key, f'unknown type {key}')}: {', '.join(names_by_type[key])}" for key in names_by_type
         )
-        self.xl.output(
+        self.xl.warn(
             f"\nPHPPVentilationTypeWarning: worksheet '{self.shape.VENTILATION.name}' has one ventilation type for "
             f"the whole building, but the model has {found}. '{balanced}' is written. Please check it. If Variants "
             f"are activated, the type selected on worksheet '{self.shape.VARIANTS.name}' is used instead.\n"
@@ -1237,7 +1237,7 @@ class PHPPConnection:
                 continue
 
             if not self.shape.SUMM_VENT.columns.hrv_summer_mode:
-                self.xl.output(
+                self.xl.warn(
                     f"\nPHPP SummVent: the '{self.shape.SUMM_VENT.name}' worksheet layout is not mapped for "
                     f"PHPP {self.version.number_major}.{self.version.number_minor} {self.version.language}. "
                     "Summer heat-recovery mode not written.\n"
@@ -1282,7 +1282,7 @@ class PHPPConnection:
                     )
                 )
                 if ph_bldg.wind_coefficient_f != 15 and not wind_coeff_f_warning_emitted:
-                    self.xl.output(
+                    self.xl.warn(
                         f"\nPHPPVentilationWarning: PHPP 10 fixes wind coefficient f at 15; "
                         f"the model value {ph_bldg.wind_coefficient_f:g} was not written."
                     )
@@ -1418,7 +1418,7 @@ class PHPPConnection:
 
         # -- Make all Variants--->U-Values links
         if not_linked := self.u_values.activate_variants(assembly_phpp_ids):
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPPVariantsCapacityWarning: {len(not_linked)} Assemblies are not linked to worksheet "
                 f"'{self.shape.VARIANTS.name}', which has room for {self.variants.ASSEMBLY_LAYER_SLOTS}. They keep "
                 f"their own layers on '{self.shape.UVALUES.name}': {', '.join(not_linked)}.\n"

@@ -54,7 +54,7 @@ def _phpp_connection() -> phpp_app.PHPPConnection:
     connection = phpp_app.PHPPConnection.__new__(phpp_app.PHPPConnection)
     connection.easyPh = False
     connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object(), AREAS=object())
-    connection.xl = SimpleNamespace(output=Mock())
+    connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.components = Mock()
     connection.components.get_phpp_ids_in_row_order = lambda _block, names: [f"01ud-{name}" for name in names]
     connection.addnl_vent = Mock()
@@ -114,8 +114,8 @@ def test_parse_cli_flags(argv: list[str], expected: tuple[bool, bool]) -> None:
 @pytest.mark.parametrize(
     "os_name, clear_stale, runner_name, expected_last_arg",
     (
-        pytest.param("nt", " true ", "_run_subprocess", "--clear-stale", id="windows-clear"),
-        pytest.param("nt", "yes", "_run_subprocess", "False", id="windows-default"),
+        pytest.param("nt", " true ", "_run_phpp_export", "--clear-stale", id="windows-clear"),
+        pytest.param("nt", "yes", "_run_phpp_export", "False", id="windows-default"),
         pytest.param("posix", "TRUE", "_run_subprocess_from_shell", "--clear-stale", id="macos-clear"),
         pytest.param("posix", "False", "_run_subprocess_from_shell", "", id="macos-default"),
     ),

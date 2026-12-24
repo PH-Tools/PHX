@@ -13,6 +13,8 @@ import subprocess
 import sys
 import textwrap
 
+from PHX._phpp_messages import ERROR, parse_messages
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 HBJSON = REPO_ROOT / "tests" / "reference_files" / "from_grasshopper_tests" / "hbjson" / "Multi_Room_Complete.hbjson"
 OPTIONAL_LIBRARIES = ("xlwings", "openpyxl", "lxml", "pydantic", "rich")
@@ -79,6 +81,11 @@ def test_from_WUFI_XML_reader_without_lxml_names_the_wufi_extra() -> None:
 
 def test_hbjson_to_phpp_script_without_xlwings_names_the_phpp_extra() -> None:
     script = REPO_ROOT / "PHX" / "hbjson_to_phpp.py"
-    message = _guard_message("xlwings", f"import runpy; runpy.run_path({str(script)!r}, run_name='__main__')")
+    code = f"import runpy, sys; sys.modules['xlwings'] = None; runpy.run_path({str(script)!r}, run_name='__main__')"
+    result = _run_child(code)
+
+    # -- The script reports a failure as a message for 'PHX.run', and its exit code.
+    [(level, message)] = parse_messages(result.stdout)
+    assert (result.returncode, level) == (1, ERROR), result.stderr
     assert "pip install 'PHX[phpp]'" in message
     assert "re-run the current Honeybee-PH installer" in message

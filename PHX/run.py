@@ -23,6 +23,8 @@ try:  # import the core honeybee dependencies
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
+from PHX import _phpp_messages
+
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +69,89 @@ def _run_subprocess(commands):
     for _ in str(stdout).split("\\n"):
         print(_)
 
+    return stdout, stderr
+
+
+class PHPPExportError(Exception):
+    """Raised when the PHPP export fails or is refused.
+
+    'stdout' is everything the export printed, so that its warnings can still be read.
+    """
+
+    def __init__(self, _message, _stdout=""):
+        # type: (str, str) -> None
+        super(PHPPExportError, self).__init__(_message)
+        self.stdout = _stdout
+
+
+def _as_text(_output):
+    # type: (Any) -> str
+    """Return the output of a subprocess as text. Python 3 gives bytes, and IronPython 2.7 gives text."""
+    if isinstance(_output, bytes) and not isinstance(_output, str):
+        return _output.decode("utf-8", "replace")
+    return _output or ""
+
+
+def _print_line(_line):
+    # type: (str) -> None
+    """Print a line, also where the console has no such character: that must not fail a finished export."""
+    try:
+        print(_line)
+    except UnicodeError:
+        print(_line.encode("ascii", "backslashreplace").decode("ascii"))
+
+
+def _phpp_export_error_text(_stdout, _stderr, _exit_code):
+    # type: (str, str, int) -> str
+    """Return the ERROR message of a failed export, or the end of its stderr if it could not print one."""
+    errors = [text for level, text in _phpp_messages.parse_messages(_stdout) if level == _phpp_messages.ERROR]
+    if errors:
+        return "\n".join(errors)
+    last_lines = [line for line in _stderr.splitlines() if line.strip()][-5:]
+    return "\n".join(
+        ["The PHPP export ended with exit code {}. Please check the workbook before you save it.".format(_exit_code)]
+        + last_lines
+    )
+
+
+def _run_phpp_export(commands):
+    # type: (List[str]) -> Tuple[str, str]
+    """Run the PHPP export and wait for it. Only its exit code decides if it failed, not text on stderr.
+
+    Arguments:
+    ----------
+        * commands: (List[str]): A list of the commands to pass to Popen
+
+    Returns:
+    --------
+        * Tuple:
+            - [0]: stdout
+            - [1]: stderr
+
+    Raises PHPPExportError if the exit code is not 0.
+    """
+    # -- Create a new PYTHONHOME to avoid the Rhino-8 issues
+    CUSTOM_ENV = os.environ.copy()
+    CUSTOM_ENV["PYTHONHOME"] = ""
+    # -- '_as_text' reads UTF-8, and Python on Windows would write its code page
+    CUSTOM_ENV["PYTHONIOENCODING"] = "utf-8"
+
+    process = subprocess.Popen(
+        commands,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=os.name == "nt",
+        env=CUSTOM_ENV,
+    )
+    stdout, stderr = [_as_text(output) for output in process.communicate()]
+    # -- Not 'process.returncode': in Rhino on macOS, IronPython always leaves it at None.
+    exit_code = process.wait()
+
+    for line in stdout.splitlines() + stderr.splitlines():
+        _print_line(line)
+
+    if exit_code != 0:
+        raise PHPPExportError(_phpp_export_error_text(stdout, stderr, exit_code), stdout)
     return stdout, stderr
 
 
@@ -306,6 +391,9 @@ def write_hbjson_to_phpp(
         * Tuple:
             - [0]: stdout
             - [1]: stderr
+
+    Raises PHPPExportError if the export fails or is refused (on macOS, not yet: the export runs in
+    its own Terminal window, and this function does not wait for it).
     """
 
     # -- Specify the path to the subprocess python script to run
@@ -332,7 +420,7 @@ def write_hbjson_to_phpp(
         ]
         if clear_stale:
             commands.append("--clear-stale")
-        stdout, stderr = _run_subprocess(commands)
+        stdout, stderr = _run_phpp_export(commands)
     else:
         # -- If on MacOS, run the subprocess through a shell
         # -- and another terminal window in order to connect to Excel.

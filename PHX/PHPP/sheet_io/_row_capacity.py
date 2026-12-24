@@ -79,7 +79,7 @@ def rows_that_fit(
         )
     if len(_rows) <= _capacity:
         return _rows
-    _xl.output(
+    _xl.warn(
         f"\n{_warning}: worksheet '{_sheet_name}' section '{_section_name}' has {len(_rows)} entries but "
         f"capacity is {_capacity}; truncating to {_capacity} rows. Use PHPP's Tools workbook to add rows.\n"
     )

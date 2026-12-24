@@ -137,8 +137,8 @@ extend_skip = ["PHX/run.py"]
 [tool.ruff]
 line-length = 120
 target-version = "py310"
-# Exclude Python 2.7 compatibility file from all ruff checks
-exclude = ["PHX/run.py"]
+# Exclude Python 2.7 compatibility files from all ruff checks
+exclude = ["PHX/run.py", "PHX/_phpp_messages.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B", "A", "C4", "T20", "SIM"]

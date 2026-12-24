@@ -150,7 +150,7 @@ def warn_or_clear_stale_rows(
     if not stale_rows:
         return []
 
-    _xl.output(
+    _xl.warn(
         f"Warning: '{_sheet_name}' worksheet {_section_name} section contains stale "
         f"{_format_stale_rows(stale_rows)}. These are leftover entries from a previous export "
         "that should be cleared or verified."

@@ -43,7 +43,7 @@ def _connection(first_entry_row=95, last_entry_row=109):
     connection = object.__new__(PHPPConnection)
     connection.easyPh = False
     connection.shape = SimpleNamespace(ADDNL_VENT=object())
-    connection.xl = SimpleNamespace(output=Mock())
+    connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.addnl_vent = SimpleNamespace(
         write_vent_ducts=Mock(),
         vent_ducts=SimpleNamespace(
@@ -81,8 +81,8 @@ def test_a_duct_for_several_ventilators_is_one_row(reset_class_counters):
 
     (row,) = connection.addnl_vent.write_vent_ducts.call_args.args[0]
     assert row.phpp_vent_unit_numbers == (2, 1)
-    connection.xl.output.assert_called_once()
-    assert "references unknown ventilator ID 99; skipping this assignment" in connection.xl.output.call_args.args[0]
+    connection.xl.warn.assert_called_once()
+    assert "references unknown ventilator ID 99; skipping this assignment" in connection.xl.warn.call_args.args[0]
 
 
 def test_unknown_and_eleventh_ventilator_assignments_warn_and_skip(reset_class_counters):
@@ -94,7 +94,7 @@ def test_unknown_and_eleventh_ventilator_assignments_warn_and_skip(reset_class_c
     connection.addnl_vent.write_vent_ducts.assert_not_called()
     connection.addnl_vent.vent_ducts.find_section_first_entry_row.assert_not_called()
     connection.addnl_vent.vent_ducts.find_section_last_entry_row.assert_not_called()
-    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    messages = [call.args[0] for call in connection.xl.warn.call_args_list]
     assert any("unknown ventilator ID 99" in message for message in messages)
     assert any("beyond the 10-unit duct limit" in message for message in messages)
 
@@ -118,7 +118,7 @@ def test_duplicate_ventilator_ids_in_one_collection_warn_and_skip(reset_class_co
     connection.write_project_vent_ducting(_project(collection))
 
     connection.addnl_vent.write_vent_ducts.assert_not_called()
-    assert "occurs more than once" in connection.xl.output.call_args.args[0]
+    assert "occurs more than once" in connection.xl.warn.call_args.args[0]
 
 
 def test_duct_free_project_has_zero_sheet_interaction():
@@ -169,7 +169,7 @@ def test_ventilator_serving_no_space_is_left_out_and_its_ducts_skipped(reset_cla
 
     rows = connection.addnl_vent.write_vent_ducts.call_args.args[0]
     assert [(row.phx_duct.vent_unit_id, row.phpp_vent_unit_number) for row in rows] == [(2, 1)]
-    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    messages = [call.args[0] for call in connection.xl.warn.call_args_list]
     assert any("'unserved'" in m and "serves no Space" in m for m in messages)
 
 
@@ -229,7 +229,7 @@ def test_spare_ventilator_warns_exactly_once(reset_class_counters, easy_ph, writ
     for writer in writers:
         getattr(connection, writer)(project)
 
-    messages = [call.args[0] for call in connection.xl.output.call_args_list]
+    messages = [call.args[0] for call in connection.xl.warn.call_args_list]
     assert sum("'Spare' serves no Space" in m for m in messages) == 1
 
 
