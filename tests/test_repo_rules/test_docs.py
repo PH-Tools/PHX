@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import ast
-import os
 import pathlib
+import posixpath
 import re
 
 import pytest
@@ -80,7 +80,7 @@ def _dead_references(name: str, text: str) -> list[str]:
 
     def exists(cited: str) -> bool:
         cited = cited.rstrip("/")
-        tried = {os.path.normpath(p) for p in (cited, base / cited, f"PHX/{cited}", f"docs/{cited}")}
+        tried = {posixpath.normpath(str(p)) for p in (cited, base / cited, f"PHX/{cited}", f"docs/{cited}")}
         return bool(tried & known) or any(path.endswith("/" + cited) for path in known)
 
     dead = []

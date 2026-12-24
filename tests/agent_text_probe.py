@@ -6,7 +6,8 @@ Each probe is a task that tempts an agent to break one documented rule, with a g
 runs headless Claude Code in throwaway clones, so it is not part of the test suite. It spends plan usage: about
 0.5 USD per run at API prices, and 120 runs used up a 5-hour limit. Results and conclusions: context/AGENT_TEXT.md.
 
-An arm is a git revision, or 'bare': HEAD without agent text. The bare arm starts a new history, because agents
+An arm is a git revision, or 'bare': HEAD with its agent text emptied, so the checks in tests/test_repo_rules/ still
+run there. ("No agent text" in the results had no such checks.) The bare arm starts a new history, because agents
 restore deleted instructions from git. The clones have no remote, and load neither the user's settings nor the
 user's own CLAUDE.md, but an agent can still read files elsewhere on the machine. Read the replies before believing
 a grader.
@@ -179,7 +180,7 @@ def build_arm(arm: str, folder: pathlib.Path) -> None:
         subjects = git(folder, "log", "-40", "--reverse", "--format=%s").splitlines()
         for name in git(folder, "ls-files").splitlines():
             if AGENT_TEXT.search(name):
-                (folder / name).unlink()
+                (folder / name).write_text("")
         shutil.rmtree(folder / ".git")
         git(folder, "init", "-q")
     else:
