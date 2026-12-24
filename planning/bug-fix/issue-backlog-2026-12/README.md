@@ -17,9 +17,10 @@ P1, then H1. Everything else is held for Ed.
 | B1 | #327, #347, #349, #391 | | Merged, PR #393, PHX 2.1.28 |
 | A2 | #296, #297 | | Merged, PR #395, PHX 2.1.29. Both stay open for the METr check |
 | #394 | #394 | | Merged by another session, PR #397, PHX 2.1.30 |
-| W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check, #234 for a question (below) |
-| W2 | #226, #344, #396, #337 | 1 | In progress |
-| W3 | #310 | 1 | After W2 |
+| W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check, #234 for W1b |
+| W2 | #226, #344, #396, #337 | 1 | Merged, PR #403, PHX 2.1.33. #396 stays open for the METr lookup of `solFrB` |
+| W1b | #234, second part | 1 | In progress. Ed's answer, 2026-12-24: treat the comment "default" as blank, in PHX |
+| W3 | #310 | 1 | After W1b |
 | D1 | #43, #45 | 1 | After W3 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | In progress |
@@ -29,8 +30,8 @@ W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they ne
 
 ## Questions for Ed
 
-- #234: Honeybee-PH's standard devices have the literal comment "default", so they still export "default" and not their
-  built-in name. Treat that comment as blank in PHX, stop writing it in Honeybee-PH, or leave it?
+- #344 (merged): when WUFI leaves a window's overall frame U-value blank, PHX uses the plain mean of the four side values.
+  Is that right, or should the sides be weighted by frame width or length? Nothing waits for the answer.
 
 ## Held for Ed
 
@@ -49,7 +50,7 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 | #40, #112 | Blocked. See each issue |
 
 New issues found by this run are filed and left: #400 (custom devices lose their built-in name), #402 (WUFI import drops a
-tank's auxiliary energy).
+tank's auxiliary energy), #406 (WUFI import accepts a blank required number that has a unit).
 
 ## Owed at the end
 
