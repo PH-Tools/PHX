@@ -143,7 +143,7 @@ class XLConnection:
         # -- whole cache (a recalc can change formula-cells on EVERY sheet).
         self._column_data_cache: dict[str, dict[tuple[str, int | None, int | None], Any]] = {}
 
-        # -- True once a cell was changed: tells 'in_silent_mode' whether to recalculate.
+        # -- True if a cell was changed since the last 'calculate()': tells 'in_silent_mode' whether to recalculate.
         self._cells_changed: bool = False
 
         self._wb: xl_Book_Protocol | None = None
@@ -629,13 +629,12 @@ class XLConnection:
         """Context Manager which turns off screen-refresh and auto-calc in the
         Excel App in order to help speed up read/write. When done or on any error, turns
         screen-refresh back on, puts back the calculation setting it found, and recalculates
-        if PHX changed any cells.
+        if PHX changed any cells since the last recalculation.
 
         Note: Excel can recalculate by itself when the setting goes back to automatic. To leave
         a workbook alone, do not enter this at all.
         """
         found_calculation = self.wb.app.calculation
-        self._cells_changed = False
         try:
             self.wb.app.screen_updating = False
             self.wb.app.display_alerts = False
@@ -783,3 +782,4 @@ class XLConnection:
         # -- entire column-read cache must be dropped.
         self._invalidate_column_cache()
         self.wb.app.calculate()
+        self._cells_changed = False

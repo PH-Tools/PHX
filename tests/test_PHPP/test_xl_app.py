@@ -122,6 +122,17 @@ def test_silent_mode_recalculates_after_any_change_to_the_cells(change_cells):
     assert app.log[-1] == "calculate"
 
 
+def test_a_nested_silent_mode_does_not_lose_the_recalculation():
+    connection, app = _connection_in_mode("manual")
+
+    with connection.in_silent_mode():
+        connection.write_xl_item(xl_data.XlItem("Sheet1", "A1", 42))
+        with connection.in_silent_mode():
+            connection.get_data("Sheet1", "A1")
+
+    assert app.log.count("calculate") == 1
+
+
 def test_xl_app_unprotect_all_sheets():
     mock_xw = Mock_XL_Framework()
     app = xl_app.XLConnection(xl_framework=mock_xw)
