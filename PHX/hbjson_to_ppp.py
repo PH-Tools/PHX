@@ -52,7 +52,7 @@ def resolve_paths(_args: list[str]) -> tuple[pathlib.Path, pathlib.Path]:
 def main(_args: list[str]) -> None:
     """Export an HBJSON file to a PPP file. Takes the arguments of 'resolve_paths'.
 
-    Raises SystemExit, with the message for the user, if the model does not fit in a PPP file.
+    Raises SystemExit, with the message for the user, if a PPP file cannot hold the project.
     """
     # --- Input / Output file paths
     SOURCE_FILE, TARGET_FILE_PPP = resolve_paths(_args)
@@ -80,7 +80,7 @@ def main(_args: list[str]) -> None:
     logger.info("> Building PPP file...")
     try:
         ppp_file = ppp_builder.build_ppp_file(phx_project)
-    except ppp_builder.PppCapacityError as e:
+    except (ppp_builder.PppSeveralVariantsError, ppp_builder.PppCapacityError) as e:
         # -- Exits with 1 and only the message on stderr, which is what 'PHX.run' raises to the user.
         sys.exit(str(e))
 

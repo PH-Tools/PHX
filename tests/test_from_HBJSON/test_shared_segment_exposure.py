@@ -513,6 +513,7 @@ def test_ppp_window_host_ref_uses_filtered_surface_indices() -> None:
 
     hb_model = _two_segment_model(True, True)
     phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
+    del phx_proj.variants[1:]  # -- A PPP file holds one Variant
     variant = phx_proj.variants[0]
     part = next(c for c in variant.building.opaque_components if c.is_inner_partition)
     ext = next(c for c in variant.building.opaque_components if not c.is_inner_partition)

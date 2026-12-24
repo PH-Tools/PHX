@@ -49,6 +49,19 @@ class PppCapacityError(Exception):
         )
 
 
+class PppSeveralVariantsError(Exception):
+    """Raised when a project has more than one Variant: a PPP file describes one building."""
+
+    def __init__(self, _variant_names: list[str]) -> None:
+        listed = "; ".join(f"Variant {i} '{name}'" for i, name in enumerate(_variant_names, start=1))
+        super().__init__(
+            f"A PPP file describes one building, but this project has {len(_variant_names)} Variants, one for each "
+            f"certified Building Segment: {listed}. No PPP file was written. Please set 'is_certified' to False on "
+            "every Building Segment except one (input 'is_certified_' in Grasshopper), or put all HB Rooms in one "
+            "Building Segment, then export again."
+        )
+
+
 def _build_assembly_map(project: PhxProject) -> AssemblyMap:
     """Build {assembly_key(): (ppp_id, "NNud-Name")} for all project assemblies."""
     result: AssemblyMap = {}
@@ -113,8 +126,11 @@ def _check_capacity(
 def build_ppp_file(project: PhxProject) -> PppFile:
     """Build a complete PppFile from a PhxProject.
 
-    Raises PppCapacityError if the model has more items than a PPP table can hold.
+    Raises PppSeveralVariantsError if the project has more than one Variant, and PppCapacityError if the
+    model has more items than a PPP table can hold.
     """
+    if len(project.variants) > 1:
+        raise PppSeveralVariantsError([variant.name for variant in project.variants])
     variant = project.variants[0]
     variant.assert_ventilation_assignments_ready()
 
