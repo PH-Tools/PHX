@@ -25,6 +25,7 @@ records from a live run.
 """
 
 import re
+from types import SimpleNamespace
 from typing import Any
 
 MAXROW = 1_048_576
@@ -465,6 +466,17 @@ class FakeBook:
         self.fullname = name
         self.sheets = FakeSheets(sheets)
         self.app = FakeApp(self)
+        self.saved = True
+
+    @property
+    def api(self) -> SimpleNamespace:
+        """The state and path of the workbook, as appscript gives them on macOS, and COM on Windows."""
+        return SimpleNamespace(
+            saved=SimpleNamespace(get=lambda: self.saved),
+            full_name=SimpleNamespace(get=lambda: self.fullname),
+            Saved=self.saved,
+            FullName=self.fullname,
+        )
 
     def save(self, *args, **kwargs) -> None: ...
 

@@ -109,6 +109,7 @@ nav:
       - metr_schemas: api/to_METr_JSON/metr_schemas.md
     - PHPP:
       - phpp_app: api/PHPP/phpp_app.md
+      - workbook_copy: api/PHPP/workbook_copy.md
       - Localization:
         - load: api/PHPP/phpp_localization/load.md
         - shape_model: api/PHPP/phpp_localization/shape_model.md

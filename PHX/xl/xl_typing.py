@@ -147,6 +147,7 @@ class xl_Book_Protocol:
     def __init__(self):
         self.name: str = ""
         self.fullname: str = ""
+        self.api: Any = None
         self.app = xl_app_Protocol()
         self.sheets = xl_Sheets_Protocol()
 

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from PHX import _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_export_readiness
-from PHX.PHPP import phpp_app
+from PHX.PHPP import phpp_app, workbook_copy
 from PHX.xl import xl_app
 
 _NOTHING_WRITTEN = "Nothing was written to the workbook."
@@ -132,6 +132,28 @@ def _describe_failure(_error: Exception, _writing: bool) -> str:
     return text if _NOTHING_WRITTEN in text else f"{text}\n{_NOTHING_WRITTEN}"
 
 
+def _copy_workbook(_xl: xl_app.XLConnection, _unsaved_changes: bool) -> None:
+    """Copy the workbook file, and say where the copy is. An export without a copy goes on, with a warning."""
+    try:
+        workbook = _xl.get_workbook_file()
+        if workbook is None:
+            _xl.warn(
+                "PHX did not copy the PHPP file before this export, because the workbook was never saved, or is open "
+                "from OneDrive or SharePoint."
+            )
+            return None
+        copy = workbook_copy.copy_workbook_file(workbook)
+    except Exception as e:
+        _xl.warn(f"PHX could not copy the PHPP file before this export: {e}")
+        return None
+
+    text = f"The PHPP file as last saved, before this export: {copy}"
+    if _unsaved_changes:
+        text += "\nIf you changed the workbook after you last saved it, those changes are not in the copy."
+    _print_message(_phpp_messages.REMARK, text)
+    return None
+
+
 def _is_phx_exception(_error: Exception) -> bool:
     return type(_error).__module__.split(".")[0] == "PHX"
 
@@ -158,6 +180,7 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
     # -- Scan the trailing args for both flags. (Variants was previously parsed as a pathlib.Path,
     # -- so the old '== "True"' check could never pass and variants never activated.)
     activate_variants, clear_stale = _parse_cli_flags(_argv[2:])
+    copy_workbook = "--no-copy" not in _argv[2:]
 
     # --- Read in an existing HB_JSON and re-build the HB Objects
     # -------------------------------------------------------------------------
@@ -176,7 +199,15 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
     phpp_conn = phpp_app.PHPPConnection(xl)
     xl.output(f"> connected to excel doc: {xl.wb.name}")
 
+    # -- Before silent mode, which changes the workbook's calculation setting.
+    try:
+        unsaved_changes = xl.has_unsaved_changes()
+    except Exception:
+        unsaved_changes = True  # -- Unknown: the message must not promise more than the copy holds
+
     def before_first_write() -> None:
+        if copy_workbook:
+            _copy_workbook(xl, unsaved_changes)
         xl.unprotect_all_sheets()
         _on_first_write()
 
