@@ -43,3 +43,10 @@ def test_person_rows_carry_the_weighted_floor_area(reset_class_counters) -> None
     assert metr_row["flAUZone"] == 4.0
     assert _wufi_values(zone, "NumberOccupants") == [2.0]
     assert metr_row["nOcc"] == 2.0
+
+
+def test_a_space_exported_on_its_own_covers_the_whole_floor_area(reset_class_counters) -> None:
+    """Without a Zone there is nothing to take a share of."""
+    xml = generate_WUFI_XML_from_object(spaces.PhxSpace(), "LoadsLighting", "_LoadsLighting")
+
+    assert ET.fromstring(xml).findtext("FractionTreatedFloorArea") == "1.0"

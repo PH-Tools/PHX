@@ -1966,8 +1966,13 @@ def _PhxProcessLoad(_p: PhxProcessLoad) -> list[xml_writable]:
     ]
 
 
-def _LoadsLighting(_context: _LightingRowContext) -> list[xml_writable]:
-    _sp = _context.space
+def _LoadsLighting(_sp_or_ctx: spaces.PhxSpace | _LightingRowContext) -> list[xml_writable]:
+    if isinstance(_sp_or_ctx, _LightingRowContext):
+        _sp = _sp_or_ctx.space
+        floor_area_fraction = _sp_or_ctx.floor_area_fraction
+    else:
+        _sp = _sp_or_ctx
+        floor_area_fraction = 1.0
     return [
         XML_Node("Name", _sp.display_name),
         # -- NOTE: As per discussions with Phius we use the
@@ -1978,7 +1983,7 @@ def _LoadsLighting(_context: _LightingRowContext) -> list[xml_writable]:
         XML_Node("WithinThermalEnvelope", True),
         XML_Node("MotionDetector", False),
         XML_Node("FacadeIncludingWindows", False),
-        XML_Node("FractionTreatedFloorArea", _context.floor_area_fraction),
+        XML_Node("FractionTreatedFloorArea", floor_area_fraction),
         XML_Node("DeviationFromNorth", 0),
         XML_Node("RoomDepth", 1),
         XML_Node("RoomWidth", 1),
