@@ -8,8 +8,8 @@ One coordinator starts background workers, checks their results, and is the only
 
 ## Batches
 
-From 2026-12-24 one unattended run does only the simple issues, in two lanes. Lane 1 is W1, W2, W3, then D1. Lane 2 is
-P1, then H1. Everything else is held for Ed.
+One unattended run on 2026-12-24 did the simple issues (batches W, D, P and H). It is finished: every batch is merged.
+#165, #245 and #360 stay open for a live check only. Everything else is held for Ed.
 
 | Batch | Issues | Lane | State |
 |---|---|---|---|
@@ -22,12 +22,10 @@ P1, then H1. Everything else is held for Ed.
 | W1b | #234, second part | 1 | Merged, PR #408, PHX 2.1.35 |
 | W3 | #310 | 1 | Merged, PR #409, PHX 2.1.34 |
 | D1 | #43, #45 | 1 | Merged, PR #413, PHX 2.1.37. #43 closed as not planned |
-| W4 | #412, METr half of #396 | 1 | In progress. Added by Ed, 2026-12-24 |
+| W4 | #412, METr half of #396 | 1 | Merged, PR #415, PHX 2.1.38. Added by Ed, 2026-12-24 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | Merged, PR #405, PHX 2.1.36. Ed's rule: a Space always uses the Room that contains it |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
-
-W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they never run together.
 
 ## Questions for Ed
 
@@ -64,8 +62,17 @@ New issues found by this run are filed and left:
 - One METr sign-in: #165, #245, #332. Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
 - One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360. Done on 2026-12-24: the wind protection
   classes from #391.
-- The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results, starting with
-  PR #395.
+- The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results. So far:
+
+  | PR | PHX | What changes |
+  |---|---|---|
+  | #395 | 2.1.29 | Wood boilers and district heat, in WUFI and METr |
+  | #397 | 2.1.30 | PPP refuses a project with more than one Variant |
+  | #401, #408 | 2.1.31, 2.1.35 | Electrical devices show their name where they had no comment, or the comment "default". METr gets a real 0 |
+  | #399 | 2.1.32 | PHPP 9.7 IP: per-window psi-install. PHPP 10: glazing-edge psi where window types share a frame row |
+  | #403 | 2.1.33 | Projects read from WUFI XML: trunk recirculation, auxiliary energy, device location, basement slab area |
+  | #405 | 2.1.36 | Live models with a moved Space use the HVAC of the Room that contains it |
+  | #415 | 2.1.38 | METr: a boiler inside the thermal envelope loads as inside; a boiler's solar fraction |
 
 ## What each worker is told
 
