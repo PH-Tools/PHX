@@ -567,7 +567,7 @@ class AddnlVent:
         # -- PHX writes a quantity on every unit row, and it can be 0
         unit_rows = [row for row, quantity in enumerate(quantities, start=first_row) if _cell_has_value(quantity)]
         if len(unit_rows) > 1:
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPPVariantsWarning: PHX did not link the {len(unit_rows)} ventilation units to worksheet "
                 f"'{variants_worksheet_name}', which has one ventilator selection for the whole project. "
                 f"Their selections on worksheet '{self.shape.name}' are not changed.\n"

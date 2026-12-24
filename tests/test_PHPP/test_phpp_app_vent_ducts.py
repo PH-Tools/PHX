@@ -43,7 +43,8 @@ def _connection(first_entry_row=95, last_entry_row=109):
     connection = object.__new__(PHPPConnection)
     connection.easyPh = False
     connection.shape = SimpleNamespace(ADDNL_VENT=object())
-    connection.xl = SimpleNamespace(output=Mock())
+    output = Mock()
+    connection.xl = SimpleNamespace(output=output, warn=output)
     connection.addnl_vent = SimpleNamespace(
         write_vent_ducts=Mock(),
         vent_ducts=SimpleNamespace(

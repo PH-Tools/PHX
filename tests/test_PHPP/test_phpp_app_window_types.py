@@ -45,7 +45,8 @@ def _connection(
     )
     connection.components = _components(_frame_rows, _glazing_rows)
     connection.windows = SimpleNamespace(write_windows=Mock(), row_capacity=_window_rows)
-    connection.xl = SimpleNamespace(output=Mock())
+    output = Mock()
+    connection.xl = SimpleNamespace(output=output, warn=output)
     return connection
 
 

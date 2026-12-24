@@ -2,12 +2,19 @@
 
 """Export an HBJSON file to a PHPP excel document."""
 
+import logging
 import pathlib
 import sys
+import traceback
+from collections.abc import Callable
 
+from PHX import _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_export_readiness
 from PHX.PHPP import phpp_app
+from PHX.xl import xl_app
+
+_NOTHING_WRITTEN = "Nothing was written to the workbook."
 
 
 def write_phx_project_to_phpp(
@@ -16,6 +23,7 @@ def write_phx_project_to_phpp(
     activate_variants: bool = False,
     *,
     clear_stale: bool = False,
+    before_first_write: Callable[[], None] | None = None,
 ) -> None:
     """Write a complete PhxProject to an open PHPP document.
 
@@ -24,7 +32,7 @@ def write_phx_project_to_phpp(
     so that profiled runs always execute the exact production sequence.
 
     Note: the caller is responsible for wrapping this in 'xl.in_silent_mode()'
-    and for un-protecting the sheets first.
+    and for un-protecting the sheets, first or in 'before_first_write'.
 
     Arguments:
     ----------
@@ -34,6 +42,8 @@ def write_phx_project_to_phpp(
             inputs after writing. Default=False.
         * clear_stale (bool): Clear the rows that an earlier, longer export left in the PHPP
             lists. Set False to only warn about them. Default=False.
+        * before_first_write (Callable | None): Called once the checks have passed, and before anything
+            is written. A refused project never gets here. Default=None.
 
     Returns:
     --------
@@ -45,6 +55,8 @@ def write_phx_project_to_phpp(
     phpp_conn.check_project_constructions(phx_project)
     phpp_conn.check_project_window_types(phx_project)
     phpp_conn.check_project_ventilators(phx_project)
+    if before_first_write:
+        before_first_write()
     phpp_conn.write_certification_config(phx_project)
     phpp_conn.write_climate_data(phx_project)
     # Note: have to re-calc after Climate is set to avoid having any 'errors' in
@@ -84,7 +96,38 @@ def _parse_cli_flags(argv: list[str]) -> tuple[bool, bool]:
     return activate_variants, clear_stale
 
 
-if __name__ == "__main__":
+def _print_message(_level: str, _text: str) -> None:
+    """Print one message for 'PHX.run' to pass on to the Grasshopper component."""
+    print(_phpp_messages.format_message(_level, _text), flush=True)
+
+
+class _MessageLogHandler(logging.Handler):
+    """Print log records as warnings. Without a handler, Python sends them to stderr."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        _print_message(_phpp_messages.WARNING, record.getMessage())
+
+
+def _describe_failure(_error: Exception, _writing: bool) -> str:
+    """Return what went wrong, and the state it leaves the workbook in, for the user."""
+    text = str(_error).strip().removeprefix("Error:").strip()
+    if not _is_phx_exception(_error):
+        text = f"{type(_error).__name__}: {text}"
+    if _writing:
+        text = text.replace(_NOTHING_WRITTEN, "").strip()
+        return (
+            "The PHPP export stopped part-way, so the workbook is incomplete. Close it without saving, "
+            f"then open it again.\n{text}"
+        )
+    return text if _NOTHING_WRITTEN in text else f"{text}\n{_NOTHING_WRITTEN}"
+
+
+def _is_phx_exception(_error: Exception) -> bool:
+    return type(_error).__module__.split(".")[0] == "PHX"
+
+
+def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
+    """Convert the HBJSON file named in the command-line arguments and write it to the open PHPP."""
     try:
         import xlwings as xw
     except ModuleNotFoundError as e:
@@ -97,20 +140,18 @@ if __name__ == "__main__":
             name=e.name,
         ) from e
 
-    from PHX.xl import xl_app
-
     # --- Command line arguments
     # -------------------------------------------------------------------------
-    SOURCE_FILE = pathlib.Path(str(sys.argv[1])).resolve()
+    source_file = pathlib.Path(str(_argv[1])).resolve()
     # -- The callers pass different argv layouts: 'run.py' on macOS gives
     # -- [hbjson, activate_variants], on Windows [hbjson, site_packages, activate_variants].
     # -- Scan the trailing args for both flags. (Variants was previously parsed as a pathlib.Path,
     # -- so the old '== "True"' check could never pass and variants never activated.)
-    ACTIVATE_VARIANTS, CLEAR_STALE = _parse_cli_flags(sys.argv[2:])
+    activate_variants, clear_stale = _parse_cli_flags(_argv[2:])
 
     # --- Read in an existing HB_JSON and re-build the HB Objects
     # -------------------------------------------------------------------------
-    hb_json_dict = read_HBJSON_file.read_hb_json_from_file(SOURCE_FILE)
+    hb_json_dict = read_HBJSON_file.read_hb_json_from_file(source_file)
     hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
 
     # --- Generate the PhxProject file.
@@ -119,19 +160,44 @@ if __name__ == "__main__":
 
     # --- Connect to open instance of XL, Load the correct PHPP Shape file
     # -------------------------------------------------------------------------
-    xl = xl_app.XLConnection(xl_framework=xw, output=print)
+    xl = xl_app.XLConnection(
+        xl_framework=xw, output=print, warn=lambda text: _print_message(_phpp_messages.WARNING, text)
+    )
     phpp_conn = phpp_app.PHPPConnection(xl)
+    xl.output(f"> connected to excel doc: {xl.wb.name}")
 
-    try:
-        xl.output(f"> connected to excel doc: {phpp_conn.xl.wb.name}")
-    except xl_app.NoActiveExcelRunningError as e:
-        raise e
+    def before_first_write() -> None:
+        xl.unprotect_all_sheets()
+        _on_first_write()
 
-    with phpp_conn.xl.in_silent_mode():
-        phpp_conn.xl.unprotect_all_sheets()
+    with xl.in_silent_mode():
         write_phx_project_to_phpp(
             phpp_conn,
             phx_project,
-            activate_variants=ACTIVATE_VARIANTS,
-            clear_stale=CLEAR_STALE,
+            activate_variants=activate_variants,
+            clear_stale=clear_stale,
+            before_first_write=before_first_write,
         )
+
+
+def main(_argv: list[str]) -> int:
+    """Run the export, and return the exit code: 0 if the PHPP was written, else 1 and one ERROR message."""
+    handler = _MessageLogHandler(logging.WARNING)
+    logging.getLogger().addHandler(handler)
+    first_write: list[bool] = []
+    try:
+        _export(_argv, lambda: first_write.append(True))
+    except Exception as e:
+        writing = bool(first_write)
+        # -- PHX's own exceptions before the first write are refusals: the message says it all.
+        if writing or not _is_phx_exception(e):
+            traceback.print_exc()
+        _print_message(_phpp_messages.ERROR, _describe_failure(e, writing))
+        return 1
+    finally:
+        logging.getLogger().removeHandler(handler)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

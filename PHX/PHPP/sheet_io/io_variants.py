@@ -273,7 +273,7 @@ class Variants:
 
         slots = self.get_window_type_slots()
         if len(names) > len(slots):
-            self.xl.output(
+            self.xl.warn(
                 f"\nPHPPVariantsCapacityWarning: the model has {len(names)} window types but worksheet "
                 f"'{self.shape.name}' has room for {len(slots)}. Not written, and left blank on their "
                 f"windows: {', '.join(names[len(slots) :])}.\n"
