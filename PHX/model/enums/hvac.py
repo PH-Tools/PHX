@@ -2,9 +2,12 @@
 
 """Valid 'types' for Mech Equipment Options."""
 
+import logging
 import re
 from collections.abc import Mapping
 from enum import Enum
+
+logger = logging.getLogger(__name__)
 
 
 class PhxFuelType(Enum):
@@ -21,15 +24,6 @@ class PhxFuelType(Enum):
     OIL = 2
     WOOD_LOG = 3
     WOOD_PELLET = 4
-    # HARD_COAL_CGS_70_PHC = 'HARD_COAL_CGS_70_PHC'
-    # HARD_COAL_CGS_35_PHC = 'HARD_COAL_CGS_35_PHC'
-    # HARD_COAL_HS_0_PHC = 'HARD_COAL_HS_0_PHC'
-    # GAS_CGS_70_PHC = 'GAS_CGS_70_PHC'
-    # GAS_CGS_35_PHC = 'GAS_CGS_35_PHC'
-    # GAS_HS_0_PHC = 'GAS_HS_0_PHC'
-    # OIL_CGS_70_PHC = 'OIL_CGS_70_PHC'
-    # OIL_CGS_35_PHC = 'OIL_CGS_35_PHC'
-    # OIL_HS_0_PHC = 'OIL_HS_0_PHC'
 
 
 # -- The names a fuel goes by in Honeybee-PH and in the Grasshopper fuel options, normalized.
@@ -84,6 +78,67 @@ def fuel_type_from_input(
 
     options = ", ".join(f"'{number}-{fuel.name}'" for number, fuel in fuels.items())
     raise ValueError(f"'{_input}' is not a boiler fuel. Use one of: {options}, or its number or name alone.")
+
+
+class PhxDistrictHeatEnergyCarrier(Enum):
+    """Energy carrier of a district heat connection, by its number in WUFI-Passive.
+
+    The names are Honeybee-PH's. CGS is a cogeneration system and HS a heating station; the
+    number after it is the percentage of the heat that comes from cogeneration.
+
+    Values:
+        NONE: No carrier.
+        HARD_COAL_CGS_70_PHC: Hard coal, 70% cogeneration.
+        HARD_COAL_CGS_35_PHC: Hard coal, 35% cogeneration.
+        HARD_COAL_HS_0_PHC: Hard coal, heating station.
+        GAS_CGS_70_PHC: Gas, 70% cogeneration.
+        GAS_CGS_35_PHC: Gas, 35% cogeneration.
+        GAS_HS_0_PHC: Gas, heating station.
+        OIL_CGS_70_PHC: Oil, 70% cogeneration.
+        OIL_CGS_35_PHC: Oil, 35% cogeneration.
+        OIL_HS_0_PHC: Oil, heating station.
+    """
+
+    NONE = 1
+    HARD_COAL_CGS_70_PHC = 2
+    HARD_COAL_CGS_35_PHC = 3
+    HARD_COAL_HS_0_PHC = 4
+    GAS_CGS_70_PHC = 5
+    GAS_CGS_35_PHC = 6
+    GAS_HS_0_PHC = 7
+    OIL_CGS_70_PHC = 8
+    OIL_CGS_35_PHC = 9
+    OIL_HS_0_PHC = 10
+
+
+def district_heat_carrier_from_input(_input: str | int | None, _source_name: str) -> PhxDistrictHeatEnergyCarrier:
+    """Return the energy carrier for a district heat connection's input, NONE if it is blank.
+
+    An input that is not a carrier is reported with a warning, and NONE returned.
+
+    Arguments:
+    ----------
+        * _input (str | int | None): The carrier's name ("GAS_CGS_70_PHC") or number (5 or "5").
+        * _source_name (str): The connection's name, for the warning.
+
+    Returns:
+    --------
+        * (PhxDistrictHeatEnergyCarrier): The energy carrier.
+    """
+    if _input is None:
+        return PhxDistrictHeatEnergyCarrier.NONE
+    text = str(int(_input)) if isinstance(_input, float) and _input.is_integer() else str(_input).strip()
+    for carrier in PhxDistrictHeatEnergyCarrier:
+        if text in (carrier.name, str(carrier.value)):
+            return carrier
+
+    logger.warning(
+        "%s: '%s' is not a district heat energy carrier, so 1-NONE is used. Use the number or the name of one of: %s.",
+        _source_name,
+        _input,
+        ", ".join(f"{carrier.value}-{carrier.name}" for carrier in PhxDistrictHeatEnergyCarrier),
+    )
+    return PhxDistrictHeatEnergyCarrier.NONE
 
 
 class SystemType(Enum):

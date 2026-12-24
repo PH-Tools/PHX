@@ -827,7 +827,27 @@ def test_zone_with_multiple_foundations_and_empty_foundations():
 @pytest.mark.parametrize("value, metr_value", [(0.0, 0.0), (12.5, 12.5), (None, "NaN")])
 def test_boiler_writes_an_explicit_zero_as_zero(value, metr_value):
     wood, fossil = heating.PhxHeaterBoilerWood(), heating.PhxHeaterBoilerFossil()
-    wood.params.power_standard_run = wood.params.area_mech_room = value
+    wood.params.area_mech_room = value
     fossil.params.standby_loss_at_70C = value
     wood_device, fossil_device = _PhxMechanicalDevice(wood), _PhxMechanicalDevice(fossil)
-    assert (wood_device["uHbcB"], wood_device["areaMRB"], fossil_device["hl70B"]) == (metr_value,) * 3
+    assert (wood_device["areaMRB"], fossil_device["hl70B"]) == (metr_value,) * 2
+
+
+def test_wood_boiler_writes_each_power_and_heat_output_to_its_own_key():
+    boiler = heating.PhxHeaterBoilerWood()
+    boiler.params.rated_capacity = 20.0
+    boiler.params.useful_heat_output = 17.0
+    boiler.params.avg_power_output = 9.0
+    boiler.params.power_stationary_run = 11.0
+    boiler.params.power_standard_run = 22.0  # -- METr has no key for it
+    device = _PhxMechanicalDevice(boiler)
+    assert (device["mPowB"], device["uHbcB"], device["avPowB"], device["psRunB"]) == (20.0, 17.0, 9.0, 11.0)
+    assert 22.0 not in device.values()
+
+
+@pytest.mark.parametrize("value, solar, station", [(None, 0.0, "NaN"), (0.0, 0.0, 0.0), (0.4, 0.4, 0.4)])
+def test_district_heat_writes_a_blank_and_an_explicit_zero(value, solar, station):
+    heater = heating.PhxHeaterDistrictHeat()
+    heater.params.solar_fraction = heater.params.util_factor_of_heat_transfer_station = value
+    device = _PhxMechanicalDevice(heater)
+    assert (device["eCarrDH"], device["solFrDH"], device["uFTrSDH"]) == (1, solar, station)

@@ -1,3 +1,8 @@
+from lxml import etree
+
+from PHX.from_WUFI_XML import phx_schemas
+from PHX.from_WUFI_XML.read_WUFI_XML_file import xml_to_dict
+from PHX.from_WUFI_XML.wufi_file_schema import WufiDevice
 from PHX.model.hvac import collection, heating
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_to_WUFI_xml._utils import xml_string_to_list
@@ -96,3 +101,20 @@ def test_default_PhxHeaterBoilerFossil(reset_class_counters):
         '<SupportiveDevices count="0"/>',
         "</PHDistribution>",
     ]
+
+
+def test_solar_fraction_and_auxiliary_energy_have_their_own_elements():
+    boiler = heating.PhxHeaterBoilerFossil()
+    boiler.params.solar_fraction = 0.25
+    boiler.params.aux_energy = 30.0
+    boiler.params.aux_energy_dhw = 40.0
+    xml_text = generate_WUFI_XML_from_object(boiler, _header="Device", _schema_name="_PhxDeviceHeaterBoiler")
+    root = etree.fromstring(xml_text.encode("utf-8"))
+    parameters = root.find("PH_Parameters")
+    assert parameters is not None
+    assert parameters.findtext("SolarFractionBoilerSpaceHeating") == "0.25"
+    assert parameters.findtext("AuxiliaryEnergy") == "30.0"
+    assert parameters.findtext("AuxiliaryEnergyDHW") == "40.0"
+
+    read = phx_schemas._PhxMechanicalDevice(WufiDevice.model_validate(xml_to_dict(root)))
+    assert read.params.solar_fraction == 0.25

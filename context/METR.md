@@ -347,6 +347,31 @@ When either is missing, Status shows "No data or invalid format" for it, and no 
 appear. The writer has set both since 2026-10-24. Monthly (`tHP 4`) and HPWH (`tHP 5`)
 keys are not yet checked this way.
 
+### Wood boiler (`typeDev` 3)
+
+Not yet confirmed in METr: the labels of `uHbcB` and `avPowB`
+([#296](https://github.com/PH-Tools/PHX/issues/296)).
+
+| Key | Meaning | Writer |
+|---|---|---|
+| `mPowB` | Rated capacity [kW] | `rated_capacity` |
+| `uHbcB` | Useful heat output per basic cycle [kWh] | `useful_heat_output` |
+| `avPowB` | Average power output [kW] | `avg_power_output` |
+| `psRunB` | Power consumption, stationary run [W] | `power_stationary_run` |
+
+METr has no key for the model's `power_standard_run`, so it is not written.
+
+### District heat (`typeDev` 4)
+
+Not yet confirmed in METr: that `eCarrDH` uses WUFI-Passive's carrier codes
+([#297](https://github.com/PH-Tools/PHX/issues/297)). The codes are in `docs/reference/wufi-xml-schema.md`.
+
+| Key | Meaning | Writer |
+|---|---|---|
+| `eCarrDH` | Energy carrier | `energy_carrier`, 1 when there is none |
+| `solFrDH` | Solar fraction, space heating | `solar_fraction`, 0 when blank |
+| `uFTrSDH` | Utilization factor of the heat transfer station | `util_factor_of_heat_transfer_station` |
+
 ### User defined heater (`typeDev` 7)
 
 Read from `def.typeDev`, `def.selES`, `def.selPdi` and the front-end chunk `FHVACdevPH` (METr

@@ -1,3 +1,5 @@
+import xml.etree.ElementTree as ET
+
 from PHX.model.hvac import collection, heating
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_to_WUFI_xml._utils import xml_string_to_list
@@ -43,10 +45,10 @@ def test_default_PhxHeaterBoilerWood(reset_class_counters):
         "<EfficiencyHeatGeneratorConstantOperation>0.7</EfficiencyHeatGeneratorConstantOperation>",
         "<AverageFractionHeatOutputReleasedHeatingCircuit>0.4</AverageFractionHeatOutputReleasedHeatingCircuit>",
         "<TemperatureDifferencePowerOnPowerOff>30.0</TemperatureDifferencePowerOnPowerOff>",
-        "<UsefulHeatOutputBasicCycl>15.0</UsefulHeatOutputBasicCycl>",
-        "<AveragePowerOutputHeatGenerator>15.0</AveragePowerOutputHeatGenerator>",
+        "<UsefulHeatOutputBasicCycle>13.5</UsefulHeatOutputBasicCycle>",
+        "<AveragePowerOutputHeatGenerator>7.5</AveragePowerOutputHeatGenerator>",
         "<DemandBasicCycle>1.0</DemandBasicCycle>",
-        "<PowerConsumptionStationarRun/>",
+        "<PowerConsumptionStationarRun>1.0</PowerConsumptionStationarRun>",
         "<NoTransportPellets/>",
         "<OnlyControl/>",
         "<AreaMechanicalRoom/>",
@@ -93,3 +95,20 @@ def test_default_PhxHeaterBoilerWood(reset_class_counters):
         '<SupportiveDevices count="0"/>',
         "</PHDistribution>",
     ]
+
+
+def test_each_power_and_heat_output_reaches_its_own_element():
+    boiler = heating.PhxHeaterBoilerWood()
+    boiler.params.rated_capacity = 20.0
+    boiler.params.useful_heat_output = 17.0
+    boiler.params.avg_power_output = 9.0
+    boiler.params.power_stationary_run = 11.0
+    boiler.params.power_standard_run = 22.0  # -- WUFI has no element for it
+    xml_text = generate_WUFI_XML_from_object(boiler, _header="Device", _schema_name="_PhxDeviceHeaterBoiler")
+    parameters = ET.fromstring(xml_text).find("PH_Parameters")
+    assert parameters is not None
+    assert parameters.findtext("MaximalBoilerPower") == "20.0"
+    assert parameters.findtext("UsefulHeatOutputBasicCycle") == "17.0"
+    assert parameters.findtext("AveragePowerOutputHeatGenerator") == "9.0"
+    assert parameters.findtext("PowerConsumptionStationarRun") == "11.0"
+    assert "22.0" not in xml_text

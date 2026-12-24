@@ -13,7 +13,12 @@ from honeybee_phhvac.renewable_devices import PhPhotovoltaicDevice, PhRenewableE
 from ladybug_geometry.geometry3d.polyline import LineSegment3D
 
 from PHX.model import hvac
-from PHX.model.enums.hvac import PhxFuelType, PhxSupportiveDeviceType, PhxVentDuctType
+from PHX.model.enums.hvac import (
+    PhxFuelType,
+    PhxSupportiveDeviceType,
+    PhxVentDuctType,
+    district_heat_carrier_from_input,
+)
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
 from PHX.model.hvac.heating import AnyPhxHeater, AnyPhxHeaterBoiler
@@ -430,6 +435,9 @@ def build_phx_heating_district(
     """Return a new PHX district heat device from an HBPH heating system."""
     phx_obj = hvac.PhxHeaterDistrictHeat()
     phx_obj = _transfer_attributes(_hbeph_heater, phx_obj)
+    phx_obj.params.energy_carrier = district_heat_carrier_from_input(
+        _hbeph_heater.fuel, f"Heating System '{_hbeph_heater.display_name}' ({_hbeph_heater.identifier})"
+    )
     phx_obj.usage_profile.space_heating_percent = _hbeph_heater.percent_coverage
     return phx_obj
 

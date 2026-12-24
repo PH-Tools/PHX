@@ -212,6 +212,24 @@ def test_a_fuel_the_boiler_does_not_burn_is_refused(system_class, fuel, allowed)
         convert_hb_model_to_PhxProject(Model("m", rooms))
 
 
+def test_a_wood_boilers_power_and_heat_output_reach_the_targets():
+    rooms = _rooms(1)
+    _serve(rooms, _heater(PhHeatingWoodBoiler, rated_capacity=20, power_stationary_run=11, power_standard_run=22))
+
+    project = convert_hb_model_to_PhxProject(_from_file(Model("m", rooms)))
+    (boiler,) = _heaters(project)
+    assert boiler.params.power_standard_run == 22  # -- Held by the model only: neither target has a field for it
+    parameters = ET.fromstring(generate_WUFI_XML_from_object(project)).find(".//Device/PH_Parameters")
+    (metr,) = _metr_devices(project)
+    for tag, key, value in (
+        ("MaximalBoilerPower", "mPowB", 20),
+        ("UsefulHeatOutputBasicCycle", "uHbcB", 18),  # -- Honeybee-PH: 0.9 of the rated capacity
+        ("AveragePowerOutputHeatGenerator", "avPowB", 10),  # -- and 0.5 of it
+        ("PowerConsumptionStationarRun", "psRunB", 11),
+    ):
+        assert (float(parameters.findtext(tag)), metr[key]) == (value, value), tag
+
+
 def test_conversion_leaves_the_source_heaters_unchanged():
     rooms = _rooms(2)
     _serve(rooms, _heater())

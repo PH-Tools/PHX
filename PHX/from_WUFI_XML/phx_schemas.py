@@ -1783,6 +1783,7 @@ def _PhxHeaterBoilerFossil(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerFossil:
     phx_obj.params.avg_temp_at_32C_28C = _data.PH_Parameters.AverageBoilerTemperatureDesign35_28
     phx_obj.params.standby_loss_at_70C = _data.PH_Parameters.StandbyHeatLossBoiler70
     phx_obj.params.rated_capacity = _data.PH_Parameters.MaximalBoilerPower
+    phx_obj.params.solar_fraction = _data.PH_Parameters.SolarFractionBoilerSpaceHeating
     return phx_obj
 
 
@@ -1803,9 +1804,10 @@ def _PhxHeaterBoilerWood(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerWood:
         "effic_in_const_operation": data.EfficiencyHeatGeneratorConstantOperation,
         "avg_frac_heat_output": data.AverageFractionHeatOutputReleasedHeatingCircuit,
         "temp_diff_on_off": data.TemperatureDifferencePowerOnPowerOff,
+        "useful_heat_output": data.UsefulHeatOutputBasicCycle,
+        "avg_power_output": data.AveragePowerOutputHeatGenerator,
         "demand_basic_cycle": data.DemandBasicCycle,
-        # -- The value PHX writes to this element (#296 may change it: change both together).
-        "power_standard_run": data.PowerConsumptionStationarRun,
+        "power_stationary_run": data.PowerConsumptionStationarRun,
         "no_transport_pellets": data.NoTransportPellets,
         "only_control": data.OnlyControl,
         "area_mech_room": data.AreaMechanicalRoom,
@@ -1820,10 +1822,20 @@ def _PhxHeaterBoilerWood(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerWood:
 
 def _PhxDevice_DistrictHeat(_data: wufi_xml.WufiDevice) -> PhxHeaterDistrictHeat:
     phx_obj = PhxHeaterDistrictHeat()
-    if not _data.PH_Parameters:
+    phx_obj.display_name = _data.Name or "unnamed_district_heat"
+    data = _data.PH_Parameters
+    if not data:
         return phx_obj
 
-    phx_obj.display_name = _data.Name or "unnamed_district_heat"
+    phx_obj.params.energy_carrier = hvac_enums.district_heat_carrier_from_input(
+        data.EnergyCarrierDistrictHeat, f"WUFI district heat device '{phx_obj.display_name}'"
+    )
+    phx_obj.params.solar_fraction = data.SolarFractionDistrictHSpaceHeating
+    phx_obj.params.util_factor_of_heat_transfer_station = data.UtilizationFactorHeatTransferStation
+    phx_obj.params.aux_energy = data.AuxiliaryEnergy
+    phx_obj.params.aux_energy_dhw = data.AuxiliaryEnergyDHW
+    if data.InConditionedSpace is not None:  # -- Blank: keep the default
+        phx_obj.params.in_conditioned_space = data.InConditionedSpace
     return phx_obj
 
 
