@@ -2,6 +2,7 @@
 
 """Functions used to build up an XML file from a Honeybee Object"""
 
+import logging
 from typing import Any
 from xml.dom.minidom import Document, Element
 
@@ -9,6 +10,8 @@ from PHX.model.identity_validation import IdentityValidationTarget, validate_pro
 from PHX.model.project import PhxProject
 from PHX.model.transforms import synthesize_window_type_psi_variants
 from PHX.to_WUFI_XML import xml_converter, xml_writables
+
+logger = logging.getLogger(__name__)
 
 
 def _xml_str(_: str | bool | float | int | None) -> str:
@@ -19,7 +22,7 @@ def _xml_str(_: str | bool | float | int | None) -> str:
         else:
             return "false"
     else:
-        return "".join(
+        _cleaned = "".join(
             c
             for c in str(_)
             if c in "\t\n\r"
@@ -27,6 +30,9 @@ def _xml_str(_: str | bool | float | int | None) -> str:
             or 0xE000 <= ord(c) <= 0xFFFD
             or ord(c) >= 0x10000
         )
+        if _cleaned != str(_):
+            logger.warning("Removed characters XML 1.0 forbids from %r.", str(_))
+        return _cleaned
 
 
 def add_node_attributes(_data: xml_writables.xml_writable, _element: Element) -> None:
