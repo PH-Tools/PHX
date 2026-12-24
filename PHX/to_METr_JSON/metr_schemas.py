@@ -1315,7 +1315,7 @@ def _PhxElectricalDevice(_d: elec_equip.PhxElectricalDevice) -> dict:
     dev = {
         "tHdev": _d.device_type.value,
         # -- METr has no name field for a home device, so an uncommented device shows its name here
-        "Com": _d.comment or _d.display_name or "default",
+        "Com": _d.comment_or_display_name or "default",
         "refQ": _d.reference_quantity,
         "quantity": _d.get_quantity(),
         "inCondSp": _d.in_conditioned_space,

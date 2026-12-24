@@ -808,7 +808,7 @@
 						<NumberBedrooms unit="-">3</NumberBedrooms>
 						<HomeDevice count="9">
 							<Device index="0">
-								<Comment>default</Comment>
+								<Comment>Kitchen cooking</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
@@ -821,7 +821,7 @@
 								<CookingWith>1</CookingWith>
 							</Device>
 							<Device index="1">
-								<Comment>default</Comment>
+								<Comment>Kitchen dishwasher</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
@@ -836,7 +836,7 @@
 								<DishwasherCapacityInPlace>12</DishwasherCapacityInPlace>
 							</Device>
 							<Device index="2">
-								<Comment>default</Comment>
+								<Comment>Kitchen fridge/freeze combo</Comment>
 								<ReferenceQuantity>4</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
@@ -848,7 +848,7 @@
 								<Type>6</Type>
 							</Device>
 							<Device index="3">
-								<Comment>default</Comment>
+								<Comment>Laundry - dryer</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
@@ -865,7 +865,7 @@
 								<FieldUtilizationFactor>1.18</FieldUtilizationFactor>
 							</Device>
 							<Device index="4">
-								<Comment>default</Comment>
+								<Comment>Laundry - washer</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
@@ -881,7 +881,7 @@
 								<MEF_ModifiedEnergyFactor>2.7</MEF_ModifiedEnergyFactor>
 							</Device>
 							<Device index="5">
-								<Comment>default</Comment>
+								<Comment>PHIUS+ Exterior Lighting</Comment>
 								<ReferenceQuantity>6</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>false</InConditionedSpace>
@@ -894,7 +894,7 @@
 								<FractionHightEfficiency>1.0</FractionHightEfficiency>
 							</Device>
 							<Device index="6">
-								<Comment>default</Comment>
+								<Comment>PHIUS+ Garage Lighting</Comment>
 								<ReferenceQuantity>2</ReferenceQuantity>
 								<Quantity>2</Quantity>
 								<InConditionedSpace>false</InConditionedSpace>
@@ -907,7 +907,7 @@
 								<FractionHightEfficiency>1.0</FractionHightEfficiency>
 							</Device>
 							<Device index="7">
-								<Comment>default</Comment>
+								<Comment>PHIUS+ Interior Lighting</Comment>
 								<ReferenceQuantity>6</ReferenceQuantity>
 								<Quantity>1</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
@@ -920,7 +920,7 @@
 								<FractionHightEfficiency>1.0</FractionHightEfficiency>
 							</Device>
 							<Device index="8">
-								<Comment>default</Comment>
+								<Comment>PHIUS+ MELS</Comment>
 								<ReferenceQuantity>3</ReferenceQuantity>
 								<Quantity>4</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>

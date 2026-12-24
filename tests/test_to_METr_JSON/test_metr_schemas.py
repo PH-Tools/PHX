@@ -132,6 +132,9 @@ def test_dryer_gas_consumption_zero_is_written_as_a_number(reset_class_counters,
         (None, "Corridor lighting", "Corridor lighting"),
         ("", "", "default"),
         (None, None, "default"),
+        ("default", "Corridor lighting", "Corridor lighting"),
+        ("default", "", "default"),
+        ("Default", "Corridor lighting", "Default"),
     ],
 )
 def test_device_comment_falls_back_to_the_display_name(reset_class_counters, comment, display_name, metr_com):

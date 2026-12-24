@@ -1889,8 +1889,7 @@ def _PhxElevatorGearlessTraction(
 def _PhxElectricalDevice(_d: elec_equip.PhxElectricalDevice) -> list[xml_writable]:
     common_attributes = [
         # -- WUFI has no name field for a home device, so an uncommented device shows its name here.
-        # -- With neither, the last term writes the blank comment as it is: None and "" differ in the XML.
-        XML_Node("Comment", _d.comment or _d.display_name or _d.comment),
+        XML_Node("Comment", _d.comment_or_display_name),
         XML_Node("ReferenceQuantity", _d.reference_quantity),
         XML_Node("Quantity", _d.get_quantity()),
         XML_Node("InConditionedSpace", _d.in_conditioned_space),
