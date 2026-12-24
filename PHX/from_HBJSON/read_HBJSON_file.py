@@ -32,8 +32,7 @@ class HBJSONModelReadError(Exception):
 
     def __init__(self, _in) -> None:
         self.message = (
-            f"HBJSONModelReadError: Can only convert a Honeybee 'Model' to WUFI XML.\n"
-            f"Got a Honeybee object of type: {_in}."
+            f"HBJSONModelReadError: Can only convert a Honeybee 'Model'.\n" f"Got a Honeybee object of type: {_in}."
         )
 
         super().__init__(self.message)

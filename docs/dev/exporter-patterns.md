@@ -372,6 +372,7 @@ Grasshopper component as text on stdout.
 - **`run.py` decides failure from the exit code only**, and raises `PHPPExportError`
   with that message. Text on stderr is not a failure. It takes the code from
   `process.wait()`, because IronPython on macOS leaves `returncode` at `None`.
+  On macOS this does not apply yet: the launcher returns before the export ends (issue #62, stage 2).
 - **`before_first_write`** of `write_phx_project_to_phpp` is called after the checks. The
   command line unprotects the worksheets there, so a refused workbook keeps its protection.
 

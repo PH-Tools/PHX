@@ -5,6 +5,7 @@
 See: https://github.com/PH-Tools/PHX/issues/62
 """
 
+import io
 import logging
 import sys
 from types import SimpleNamespace
@@ -77,6 +78,14 @@ def test_a_failed_export_raises_its_own_message_and_keeps_the_output() -> None:
     assert parse_messages(error.value.stdout) == [(WARNING, "Too long."), (ERROR, "61 Assemblies, room for 60.")]
 
 
+def test_text_that_a_windows_console_cannot_print_does_not_fail_the_export(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))
+
+    stdout, _ = _run_child("print('Writing: \\u03bb = 0.035 W/mK \\u2192 A1')")
+
+    assert stdout.strip() == "Writing: \u03bb = 0.035 W/mK \u2192 A1"
+
+
 def test_an_export_that_dies_without_a_message_raises_the_end_of_stderr() -> None:
     with pytest.raises(run.PHPPExportError, match=r"exit code 3\. Please check the workbook(.|\n)*disk is full"):
         _run_child("import sys; print('disk is full', file=sys.stderr); sys.exit(3)")
@@ -142,6 +151,8 @@ def test_a_complete_export_passes_on_the_warnings_of_both_kinds(monkeypatch, exp
     assert ERROR not in {level for level, _ in messages}
     assert stderr == ""
     assert fake_xl.written_state() and _is_protected(fake_xl) == {False}
+    # -- Older components look for this name on stdout.
+    assert any(text.startswith("PHPPVersionWarning:") for _, text in messages)
 
 
 def test_a_refused_project_leaves_the_values_and_the_sheet_protection(monkeypatch, export) -> None:
@@ -167,6 +178,22 @@ def test_an_unexpected_error_before_the_first_write_keeps_its_traceback(monkeypa
     assert (exit_code, messages) == (1, [(ERROR, "KeyError: 'rooms'\nNothing was written to the workbook.")])
     assert "Traceback" in stderr
     assert fake_xl.written_state() == {}
+
+
+def test_a_file_that_is_no_model_is_reported_once(monkeypatch, capsys, tmp_path) -> None:
+    monkeypatch.setitem(sys.modules, "xlwings", SimpleNamespace())
+    (tmp_path / "room.hbjson").write_text('{"type": "Room"}')
+
+    assert hbjson_to_phpp.main(["", str(tmp_path / "room.hbjson")]) == 1
+
+    [(level, text)] = parse_messages(capsys.readouterr().out)
+    assert level == ERROR and "Got a Honeybee object of type: Room" in text
+
+
+def test_a_name_from_the_model_cannot_pose_as_a_message(capsys) -> None:
+    hbjson_to_phpp._print_progress("Writing: A1=Wall\n" + format_message(ERROR, "Not real."))
+
+    assert parse_messages(capsys.readouterr().out) == []
 
 
 def test_an_export_that_stops_part_way_never_says_that_nothing_was_written(monkeypatch, export) -> None:

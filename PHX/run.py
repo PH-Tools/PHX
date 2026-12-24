@@ -92,6 +92,15 @@ def _as_text(_output):
     return _output or ""
 
 
+def _print_line(_line):
+    # type: (str) -> None
+    """Print a line, also where the console has no such character: that must not fail a finished export."""
+    try:
+        print(_line)
+    except UnicodeError:
+        print(_line.encode("ascii", "backslashreplace").decode("ascii"))
+
+
 def _phpp_export_error_text(_stdout, _stderr, _exit_code):
     # type: (str, str, int) -> str
     """Return the ERROR message of a failed export, or the end of its stderr if it could not print one."""
@@ -124,6 +133,8 @@ def _run_phpp_export(commands):
     # -- Create a new PYTHONHOME to avoid the Rhino-8 issues
     CUSTOM_ENV = os.environ.copy()
     CUSTOM_ENV["PYTHONHOME"] = ""
+    # -- '_as_text' reads UTF-8, and Python on Windows would write its code page
+    CUSTOM_ENV["PYTHONIOENCODING"] = "utf-8"
 
     process = subprocess.Popen(
         commands,
@@ -137,7 +148,7 @@ def _run_phpp_export(commands):
     exit_code = process.wait()
 
     for line in stdout.splitlines() + stderr.splitlines():
-        print(line)
+        _print_line(line)
 
     if exit_code != 0:
         raise PHPPExportError(_phpp_export_error_text(stdout, stderr, exit_code), stdout)

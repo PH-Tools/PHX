@@ -54,8 +54,7 @@ def _phpp_connection() -> phpp_app.PHPPConnection:
     connection = phpp_app.PHPPConnection.__new__(phpp_app.PHPPConnection)
     connection.easyPh = False
     connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object(), AREAS=object())
-    output = Mock()
-    connection.xl = SimpleNamespace(output=output, warn=output)
+    connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.components = Mock()
     connection.components.get_phpp_ids_in_row_order = lambda _block, names: [f"01ud-{name}" for name in names]
     connection.addnl_vent = Mock()

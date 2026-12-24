@@ -101,22 +101,32 @@ def _print_message(_level: str, _text: str) -> None:
     print(_phpp_messages.format_message(_level, _text), flush=True)
 
 
+def _print_progress(_text: str) -> None:
+    """Print normal output on one line, so that no text from the model can start a line like a message does."""
+    print("\\n".join(_text.splitlines()), flush=True)
+
+
 class _MessageLogHandler(logging.Handler):
-    """Print log records as warnings. Without a handler, Python sends them to stderr."""
+    """Print logged warnings as messages. Without a handler, Python sends them to stderr."""
 
     def emit(self, record: logging.LogRecord) -> None:
-        _print_message(_phpp_messages.WARNING, record.getMessage())
+        if record.levelno < logging.ERROR:
+            _print_message(_phpp_messages.WARNING, record.getMessage())
+        else:
+            # -- PHX logs an error just before it raises it, and 'main' reports what is raised.
+            _print_progress(record.getMessage())
 
 
 def _describe_failure(_error: Exception, _writing: bool) -> str:
     """Return what went wrong, and the state it leaves the workbook in, for the user."""
     text = str(_error).strip().removeprefix("Error:").strip()
-    if not _is_phx_exception(_error):
-        text = f"{type(_error).__name__}: {text}"
+    name = type(_error).__name__
+    if not _is_phx_exception(_error) and not text.startswith(name):
+        text = f"{name}: {text}"
     if _writing:
         text = text.replace(_NOTHING_WRITTEN, "").strip()
         return (
-            "The PHPP export stopped part-way, so the workbook is incomplete. Close it without saving, "
+            "The PHPP export stopped part-way, so the workbook may be incomplete. Close it without saving, "
             f"then open it again.\n{text}"
         )
     return text if _NOTHING_WRITTEN in text else f"{text}\n{_NOTHING_WRITTEN}"
@@ -161,7 +171,7 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
     # --- Connect to open instance of XL, Load the correct PHPP Shape file
     # -------------------------------------------------------------------------
     xl = xl_app.XLConnection(
-        xl_framework=xw, output=print, warn=lambda text: _print_message(_phpp_messages.WARNING, text)
+        xl_framework=xw, output=_print_progress, warn=lambda text: _print_message(_phpp_messages.WARNING, text)
     )
     phpp_conn = phpp_app.PHPPConnection(xl)
     xl.output(f"> connected to excel doc: {xl.wb.name}")
