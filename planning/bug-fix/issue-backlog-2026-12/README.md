@@ -20,8 +20,8 @@ P1, then H1. Everything else is held for Ed.
 | W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check, #234 for W1b |
 | W2 | #226, #344, #396, #337 | 1 | Merged, PR #403, PHX 2.1.33. #396 stays open for the METr lookup of `solFrB` |
 | W1b | #234, second part | 1 | PR #408 is reviewed and green. Ed merges it (below). Ed's answer, 2026-12-24: treat the comment "default" as blank, in PHX |
-| W3 | #310 | 1 | In progress |
-| D1 | #43, #45 | 1 | After W1b and W3 |
+| W3 | #310 | 1 | Merged, PR #409, PHX 2.1.34 |
+| D1 | #43, #45 | 1 | In progress |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | In progress, PR #405. Ed's answer, 2026-12-24: a Space always uses the Room that contains it, for every move |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
