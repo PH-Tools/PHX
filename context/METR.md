@@ -159,8 +159,8 @@ The Passive House climate form shows `n` under Climate (front-end chunk `FCliPH`
 v1.98/2.75, read 2026-12-16); no climate form in that bundle reads `nCli`. The writer sends
 `PhxClimate.display_name`, the honeybee-ph `Climate` name, to both. With no name it sends
 "User defined" and "Not defined", as METr does. honeybee-ph names a Climate "New York" when none
-is given, so a model with the default Climate shows that name. WUFI's name field is still open
-([#43](https://github.com/PH-Tools/PHX/issues/43)).
+is given, so a model with the default Climate shows that name. WUFI's project XML has
+no field for the climate name ([#43](https://github.com/PH-Tools/PHX/issues/43)).
 
 ### Space conditioning target data (`selSpCtD`)
 
