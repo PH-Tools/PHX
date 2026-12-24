@@ -13,6 +13,7 @@ Note the split for PHX: the **deep reference** (full architecture, model graph, 
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Decisions the code does not show: Zones, dwellings, `Room.zone` |
 | [`TECH_STACK.md`](TECH_STACK.md) | Runtime, dependencies, packaging, CI, release |
 | [`CODING_STANDARDS.md`](CODING_STANDARDS.md) | The rules that need judgment; the rest are checks |
+| [`AGENT_TEXT.md`](AGENT_TEXT.md) | Before adding a line to `CLAUDE.md`: what was measured to work, and where a new rule goes |
 | [`EXCEL_INTEROP.md`](EXCEL_INTEROP.md) | Why the PHPP write path works the way it does — the live-calc constraint, backends already ruled out, batching invariants, macOS gotchas |
 | [`METR.md`](METR.md) | Testing our JSON in the METr web app (`scripts/metr/metr_web.py`, reading its in-memory model), what METr changes on load, reference cases |
 
