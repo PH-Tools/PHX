@@ -491,6 +491,15 @@ def _PhxVariant(_v: project.PhxVariant) -> dict:
     no_summer_bypass = (
         _v.phius_cert.ph_building_data.summer_ventilation.summer_bypass_mode == PhxSummerBypassMode.ALWAYS
     )
+    cli_loc = _PhxSite(_v.site, _v.phius_cert.phius_certification_criteria)
+    if cli_loc["selSpCtD"] == 1:
+        logger.warning(
+            "Variant '%s' asks METr to calculate the space conditioning targets from climate data. METr needs the "
+            "heating and cooling degree days and an electricity price for that, and the METr JSON file does not "
+            "hold them. In METr, pick the climate station, or set the target data to 'User defined' and enter the "
+            "limits.",
+            _v.name,
+        )
     return {
         "id": _v.id_num,
         "n": _v.name,
@@ -500,7 +509,7 @@ def _PhxVariant(_v: project.PhxVariant) -> dict:
         "HaMT": _build_default_HaMT(),
         "PHIUS": _PhxPhiusCertification(_v.phius_cert),
         "DIN4108": {"selC4108": 1, "reg4108": 2},
-        "cliLoc": _PhxSite(_v.site, _v.phius_cert.phius_certification_criteria),
+        "cliLoc": cli_loc,
         "building": _PhxBuilding(_v.building, foundations),
         "HVAC": _Systems(_v._mech_collections, no_summer_bypass=no_summer_bypass),
         "res": {
@@ -1305,7 +1314,8 @@ def _PhxElectricalDevice(_d: elec_equip.PhxElectricalDevice) -> dict:
     energy = _d.get_energy_demand()
     dev = {
         "tHdev": _d.device_type.value,
-        "Com": _d.comment or "default",
+        # -- METr has no name field for a home device, so an uncommented device shows its name here
+        "Com": _d.comment or _d.display_name or "default",
         "refQ": _d.reference_quantity,
         "quantity": _d.get_quantity(),
         "inCondSp": _d.in_conditioned_space,
@@ -1347,7 +1357,7 @@ def _PhxElectricalDevice(_d: elec_equip.PhxElectricalDevice) -> dict:
         dev["enDrU2"] = energy
     elif isinstance(_d, elec_equip.PhxDeviceClothesWasher):
         dev["wCon"] = _d.water_connection
-        dev["utilFact"] = _d.utilization_factor or NaN
+        dev["utilFact"] = NaN if _d.utilization_factor is None else _d.utilization_factor
         dev["capCW"] = _d.capacity
         dev["MEF"] = _d.modified_energy_factor
         dev["refED"] = 6  # MEF/year
@@ -1371,10 +1381,10 @@ def _PhxElectricalDevice(_d: elec_equip.PhxElectricalDevice) -> dict:
         dev["refED"] = {1: 2, 2: 3}.get(_d.reference_energy_norm, 3)
         dev["fSize"] = 2
     elif isinstance(_d, elec_equip.PhxDeviceLightingGarage):
-        dev["fHEff"] = _d.frac_high_efficiency or NaN
+        dev["fHEff"] = NaN if _d.frac_high_efficiency is None else _d.frac_high_efficiency
         dev["refQ"] = 8  # METr "n.a." for garage lighting
     elif isinstance(_d, (elec_equip.PhxDeviceLightingInterior, elec_equip.PhxDeviceLightingExterior)):
-        dev["fHEff"] = _d.frac_high_efficiency or NaN
+        dev["fHEff"] = NaN if _d.frac_high_efficiency is None else _d.frac_high_efficiency
     elif isinstance(_d, (elec_equip.PhxDeviceCustomLighting, elec_equip.PhxDeviceCustomMEL)):
         dev["refQ"] = 5  # METR "User defined" reference quantity
         dev["quantity"] = 1
@@ -1912,6 +1922,7 @@ def _overlay_heat_pump(_d, dev: dict) -> None:
     p = _d.params
     dev["inCondSp"] = getattr(p, "in_conditioned_space", True)
 
+    # -- A COP, performance ratio or energy factor of 0 is not physical, so 0 is written as blank too
     if isinstance(_d, heat_pumps.PhxHeatPumpAnnual):
         dev["tHP"] = 3
         dev["aCOP"] = p.annual_COP or NaN
@@ -1967,12 +1978,13 @@ def _overlay_photovoltaic(_d: renewable_devices.PhxDevicePhotovoltaic, dev: dict
     dev["sitePV"] = 1 if p.location_type is None else p.location_type
     dev["suPV"] = 1 if p.onsite_utilization_type is None else p.onsite_utilization_type
     dev["ouPV"] = 2 if p.utilization_type is None else p.utilization_type
+    # -- The model defaults these four to 0.0, so 0 may mean unset: write it as blank
     dev["aSizePV"] = p.array_size or NaN
     dev["renEnPV"] = p.photovoltaic_renewable_energy or NaN
-    dev["sUtilPV"] = p.onsite_utilization_factor
-    dev["sUtilPVro"] = p.onsite_utilization_factor
     dev["auxEn"] = p.auxiliary_energy or NaN
     dev["auxEnDHW"] = p.auxiliary_energy_DHW or NaN
+    dev["sUtilPV"] = p.onsite_utilization_factor
+    dev["sUtilPVro"] = p.onsite_utilization_factor
     dev["inCondSp"] = p.in_conditioned_space
 
 
@@ -2056,8 +2068,10 @@ def _PhxMechanicalDevice(_d, no_summer_bypass: bool = True) -> dict:
     # -- Shared params
     params = getattr(_d, "params", None)
     if params is not None:
-        dev["auxEn"] = getattr(params, "aux_energy", None) or NaN
-        dev["auxEnDHW"] = getattr(params, "aux_energy_dhw", None) or NaN
+        aux_energy = getattr(params, "aux_energy", None)
+        aux_energy_dhw = getattr(params, "aux_energy_dhw", None)
+        dev["auxEn"] = NaN if aux_energy is None else aux_energy
+        dev["auxEnDHW"] = NaN if aux_energy_dhw is None else aux_energy_dhw
         dev["inCondSp"] = getattr(params, "in_conditioned_space", True)
 
     # -- Usage profile / coverage (applies to all device types)

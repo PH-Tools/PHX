@@ -7,7 +7,7 @@ def test_default_PhxDeviceFridgeFreezer(reset_class_counters):
     d1 = elec_equip.PhxDeviceFridgeFreezer()
     result = generate_WUFI_XML_from_object(d1, "", "_PhxElectricalDevice")
     assert xml_string_to_list(result) == [
-        "<Comment></Comment>",
+        "<Comment>Kitchen fridge/freeze combo</Comment>",
         "<ReferenceQuantity>1</ReferenceQuantity>",
         "<Quantity>1</Quantity>",
         "<InConditionedSpace>true</InConditionedSpace>",

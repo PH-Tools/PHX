@@ -7,7 +7,7 @@ def test_default_PhxDeviceLightingExterior(reset_class_counters):
     d1 = elec_equip.PhxDeviceLightingExterior()
     result = generate_WUFI_XML_from_object(d1, "", "_PhxElectricalDevice")
     assert xml_string_to_list(result) == [
-        "<Comment></Comment>",
+        "<Comment>PHIUS+ Exterior Lighting</Comment>",
         "<ReferenceQuantity>1</ReferenceQuantity>",
         "<Quantity>1</Quantity>",
         "<InConditionedSpace>false</InConditionedSpace>",
