@@ -146,7 +146,7 @@ def test_counting_proxy_counts_cell_loop_in_block_read_fallback():
 def test_counting_proxy_counts_app_toggles_and_calculate():
     conn, counter = _proxied_connection()
     with conn.in_silent_mode():
-        pass
+        conn.write_xl_item(xl_data.XlItem("Sheet1", "A1", 1))  # -- without a write, there is no exit calculate()
 
     # -- 3 toggles on entry + 3 on exit, + the exit calculate().
     assert sum(n for (op, _), n in counter.counts.items() if op == "app.toggle.set") == 6

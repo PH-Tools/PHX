@@ -18,7 +18,7 @@ from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_exceptions import UValuesCapacityException, VentilatorCapacityException
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.test_io_u_values_capacity import REPLAY_DIR, _single_zone_export
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeApp, FakeXLFramework
 
 # -----------------------------------------------------------------------------
 # -- The marked lines
@@ -169,6 +169,59 @@ def test_a_refused_project_leaves_the_values_and_the_sheet_protection(monkeypatc
     assert text.endswith("Nothing was written to the workbook.")
     assert stderr == ""
     assert fake_xl.written_state() == {} and _is_protected(fake_xl) == {True}
+
+
+@pytest.fixture
+def calculation_log(monkeypatch) -> list[str]:
+    """Every calculation setting made and every recalculation, in a workbook that starts in manual mode."""
+    log: list[str] = []
+    init, calculate = FakeApp.__init__, FakeApp.calculate
+
+    def _init(self, _book) -> None:
+        init(self, _book)
+        self.calculation = "manual"
+        log.clear()
+
+    def _setattr(self, _name, _value) -> None:
+        object.__setattr__(self, _name, _value)
+        if _name == "calculation":
+            log.append(_value)
+
+    def _calculate(self) -> None:
+        log.append("calculate")
+        calculate(self)
+
+    monkeypatch.setattr(FakeApp, "__init__", _init)
+    monkeypatch.setattr(FakeApp, "__setattr__", _setattr)
+    monkeypatch.setattr(FakeApp, "calculate", _calculate)
+    return log
+
+
+def test_a_refused_project_never_touches_the_calculation_setting(monkeypatch, calculation_log, export) -> None:
+    # -- Not even to put it back: in automatic mode, that alone can make Excel recalculate.
+    monkeypatch.setattr(
+        PHPPConnection, "check_project_constructions", _raise(UValuesCapacityException("U-Values", 61, 60))
+    )
+
+    exit_code, _, _, fake_xl = export()
+
+    assert exit_code == 1
+    assert calculation_log == []
+    assert fake_xl.books.active.app.screen_updating
+
+
+@pytest.mark.parametrize("stops_part_way", [False, True])
+def test_an_export_that_writes_leaves_manual_mode_on_and_recalculates(
+    monkeypatch, calculation_log, export, stops_part_way
+) -> None:
+    if stops_part_way:
+        monkeypatch.setattr(PHPPConnection, "write_project_ventilators", _raise(ValueError("Stop.")))
+
+    exit_code, _, _, fake_xl = export()
+
+    assert exit_code == int(stops_part_way)
+    assert calculation_log[0] == "manual" and calculation_log[-2:] == ["manual", "calculate"]
+    assert fake_xl.books.active.app.screen_updating
 
 
 def test_an_unexpected_error_before_the_first_write_keeps_its_traceback(monkeypatch, export) -> None:

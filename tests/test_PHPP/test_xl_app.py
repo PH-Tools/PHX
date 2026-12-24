@@ -64,6 +64,75 @@ def test_xl_app_silent_mode():
     assert app.wb.app.calculation == "automatic"
 
 
+class _RecordingApp(xl_typing.xl_app_Protocol):
+    """Logs each calculation setting PHX makes, and each recalculation it asks for."""
+
+    def __init__(self, _calculation: str):
+        super().__init__()
+        self.calculation = _calculation
+        self.log: list[str] = []
+
+    def __setattr__(self, _name, _value):
+        super().__setattr__(_name, _value)
+        if _name == "calculation" and hasattr(self, "log"):
+            self.log.append(_value)
+
+    def calculate(self) -> None:
+        self.log.append("calculate")
+
+
+def _connection_in_mode(_calculation: str) -> tuple[xl_app.XLConnection, _RecordingApp]:
+    connection = xl_app.XLConnection(xl_framework=Mock_XL_Framework())
+    connection.wb.app = _RecordingApp(_calculation)
+    return connection, connection.wb.app
+
+
+@pytest.mark.parametrize("found", ["automatic", "manual", "semiautomatic"])
+def test_silent_mode_puts_back_the_calculation_setting_it_found(found):
+    connection, app = _connection_in_mode(found)
+
+    with connection.in_silent_mode():
+        connection.write_xl_item(xl_data.XlItem("Sheet1", "A1", 42))
+    assert app.log == ["manual", found, "calculate"]
+
+    # -- Also after an error, and with no recalculation: an earlier block's write does not count.
+    app.log.clear()
+    with pytest.raises(ValueError), connection.in_silent_mode():
+        raise ValueError
+    assert app.log == ["manual", found]
+
+
+@pytest.mark.parametrize(
+    "change_cells",
+    [
+        lambda xl: xl.write_xl_item(xl_data.XlItem("Sheet1", "A1", 42)),
+        lambda xl: xl.clear_range_data("Sheet1", "A1:B4"),
+        lambda xl: xl.clear_sheet_contents("Sheet1"),
+        lambda xl: xl.clear_sheet_all("Sheet1"),
+        lambda xl: xl.create_new_worksheet("Sheet3"),
+    ],
+    ids=["write", "clear_range", "clear_contents", "clear_all", "new_sheet"],
+)
+def test_silent_mode_recalculates_after_any_change_to_the_cells(change_cells):
+    connection, app = _connection_in_mode("manual")
+
+    with connection.in_silent_mode():
+        change_cells(connection)
+
+    assert app.log[-1] == "calculate"
+
+
+def test_a_nested_silent_mode_does_not_lose_the_recalculation():
+    connection, app = _connection_in_mode("manual")
+
+    with connection.in_silent_mode():
+        connection.write_xl_item(xl_data.XlItem("Sheet1", "A1", 42))
+        with connection.in_silent_mode():
+            connection.get_data("Sheet1", "A1")
+
+    assert app.log.count("calculate") == 1
+
+
 def test_xl_app_unprotect_all_sheets():
     mock_xw = Mock_XL_Framework()
     app = xl_app.XLConnection(xl_framework=mock_xw)

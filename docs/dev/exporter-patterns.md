@@ -380,7 +380,9 @@ Grasshopper component as text on stdout.
   (`PHX_TERMINAL_START_TIMEOUT`), if macOS refuses access to Terminal, or if the user closes the
   window. An export that starts after the launcher gave up stops before it does anything.
 - **`before_first_write`** of `write_phx_project_to_phpp` is called after the checks. The
-  command line unprotects the worksheets there, so a refused workbook keeps its protection.
+  command line enters silent mode and unprotects the worksheets there, so a refused workbook
+  keeps its protection and is not recalculated. Silent mode around the checks would not do: Excel
+  can recalculate by itself when the calculation setting goes back to automatic.
 - **The workbook file is copied first.** Before the first write, the command line copies the
   saved file beside itself, as `<name> (before PHX export <date> <time>).xlsx`, and reports it as a
   `remark` message (`PHPP/workbook_copy.py`). It keeps the newest three copies of each
@@ -478,7 +480,7 @@ with phpp_conn.xl.in_silent_mode():
     # ... remaining project writes ...
 ```
 
-`in_silent_mode()` is a context manager on `XLConnection` that disables screen updating, display alerts, and sets calculation to manual on enter; restores all three and triggers recalculation on exit.
+`in_silent_mode()` is a context manager on `XLConnection` that disables screen updating, display alerts, and sets calculation to manual on enter. On exit it turns the first two back on, puts back the calculation setting it found, and recalculates if PHX changed any cells since the last recalculation.
 
 ---
 

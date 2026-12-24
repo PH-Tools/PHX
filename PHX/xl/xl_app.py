@@ -143,6 +143,9 @@ class XLConnection:
         # -- whole cache (a recalc can change formula-cells on EVERY sheet).
         self._column_data_cache: dict[str, dict[tuple[str, int | None, int | None], Any]] = {}
 
+        # -- True if a cell was changed since the last 'calculate()': tells 'in_silent_mode' whether to recalculate.
+        self._cells_changed: bool = False
+
         self._wb: xl_Book_Protocol | None = None
         self.output(f"> connected to excel doc: '{self.wb.name}'")
 
@@ -152,6 +155,11 @@ class XLConnection:
             self._column_data_cache.clear()
         else:
             self._column_data_cache.pop(str(_sheet_name).upper(), None)
+
+    def _before_cell_change(self, _sheet_name: str) -> None:
+        """Every method that changes the content of cells calls this first."""
+        self._cells_changed = True
+        self._invalidate_column_cache(_sheet_name)
 
     def forget_column_reads(self, _sheet_name: str) -> None:
         """Read this sheet's columns from Excel again next time, because a user can have changed them by hand."""
@@ -252,12 +260,12 @@ class XLConnection:
             * _sheet_name: (str) The name of the worksheet
             * _range: (str) The cell range to write to (ie: "A1") or a set of ranges (ie: "A1:B4")
         """
-        self._invalidate_column_cache(_sheet_name)
+        self._before_cell_change(_sheet_name)
         self.get_sheet_by_name(_sheet_name).range(_range).value = None
 
     def clear_sheet_contents(self, _sheet_name: str) -> None:
         """Clears the content of the whole sheet but leaves the formatting."""
-        self._invalidate_column_cache(_sheet_name)
+        self._before_cell_change(_sheet_name)
         self.get_sheet_by_name(_sheet_name).clear_contents()
 
     def clear_sheet_formats(self, _sheet_name: str) -> None:
@@ -267,11 +275,12 @@ class XLConnection:
 
     def clear_sheet_all(self, _sheet_name: str) -> None:
         """Clears the content and formatting of the whole sheet."""
-        self._invalidate_column_cache(_sheet_name)
+        self._before_cell_change(_sheet_name)
         self.get_sheet_by_name(_sheet_name).clear()
 
     def create_new_worksheet(self, _sheet_name: str, before: str | None = None, after: str | None = None) -> None:
         """Try and add a new Worksheet to the Workbook."""
+        self._before_cell_change(_sheet_name)
         try:
             self.wb.sheets.add(_sheet_name, before, after)
             self.sheet_cache[_sheet_name] = self.wb.sheets[_sheet_name]
@@ -279,7 +288,6 @@ class XLConnection:
             self.output(f"Adding '{_sheet_name}' to Workbook")
         except ValueError:
             self.output(f"Worksheet '{_sheet_name}' already in Workbook.")
-        self._invalidate_column_cache(_sheet_name)
 
         # -- Clear the new sheet
         new_sheet = self.get_sheet_by_name(_sheet_name)
@@ -619,9 +627,14 @@ class XLConnection:
     @contextmanager
     def in_silent_mode(self):
         """Context Manager which turns off screen-refresh and auto-calc in the
-        Excel App in order to help speed up read/write. Turns back on screen-refresh
-        and auto-calc in the Excel App when done or on any error.
+        Excel App in order to help speed up read/write. When done or on any error, turns
+        screen-refresh back on, puts back the calculation setting it found, and recalculates
+        if PHX changed any cells since the last recalculation.
+
+        Note: Excel can recalculate by itself when the setting goes back to automatic. To leave
+        a workbook alone, do not enter this at all.
         """
+        found_calculation = self.wb.app.calculation
         try:
             self.wb.app.screen_updating = False
             self.wb.app.display_alerts = False
@@ -630,10 +643,11 @@ class XLConnection:
         finally:
             self.wb.app.screen_updating = True
             self.wb.app.display_alerts = True
-            self.wb.app.calculation = "automatic"
-            # -- Use the facade 'calculate()' (not 'wb.app.calculate()') so the
-            # -- column-read cache is invalidated along with the recalc.
-            self.calculate()
+            self.wb.app.calculation = found_calculation
+            # -- Always drop the column-read cache: from here on, the user can change the cells.
+            self._invalidate_column_cache()
+            if self._cells_changed:
+                self.calculate()
 
     def output(self, _input):
         """Used to set the output method. Default is None (silent).
@@ -733,7 +747,7 @@ class XLConnection:
         """
 
         self.output(f"Writing: {_xl_item.sheet_name}:{_xl_item.xl_range}={_xl_item.write_value}")
-        self._invalidate_column_cache(_xl_item.sheet_name)
+        self._before_cell_change(_xl_item.sheet_name)
 
         try:
             xl_sheet = self.get_sheet_by_name(_xl_item.sheet_name)
@@ -768,3 +782,4 @@ class XLConnection:
         # -- entire column-read cache must be dropped.
         self._invalidate_column_cache()
         self.wb.app.calculate()
+        self._cells_changed = False
