@@ -33,12 +33,18 @@ class Tag:
     attrib: dict[str, str] | None
 
 
+_FACTOR_SET_TAGS = ("PEFactorsUserDef", "CO2FactorsUserDef")
+
+
 def _is_list_element(_child) -> bool:
-    return bool(
-        "count" in getattr(_child, "attrib", "")
-        or _child.tag == "PEFactorsUserDef"
-        or _child.tag == "CO2FactorsUserDef"
-    )
+    return bool("count" in getattr(_child, "attrib", "") or _child.tag in _FACTOR_SET_TAGS)
+
+
+def _is_empty_container(_child) -> bool:
+    """Return True if a childless element is an empty list, and not a data item."""
+    if "count" in _child.attrib:
+        return True
+    return _child.tag in _FACTOR_SET_TAGS and not (_child.text or "").strip()
 
 
 # -- WUFI-Passive writes two different values under one tag: the first is the dehumidification
@@ -71,9 +77,12 @@ def xml_to_dict(element: etree._Element, _level: int = 0) -> dict[list | str, An
         len(child)
         # ---
 
+        if child.tag in _FACTOR_SET_TAGS and child.tag in d:
+            raise ValueError(f"Expected one <{child.tag}> in <{element.tag}>, but found more than one.")
+
         if len(child) == 0:
             # At the end of the a branch
-            if "count" in child.attrib:
+            if _is_empty_container(child):
                 # It is just an empty container
                 d[child.tag] = []
             else:

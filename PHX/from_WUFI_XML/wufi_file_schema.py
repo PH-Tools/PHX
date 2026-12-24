@@ -122,12 +122,12 @@ def _order_user_def_factors(value: Any, prefix: str) -> Any:
     tag must not shift its value to another fuel, and an incomplete or
     duplicated set is rejected instead of silently shifting the rest.
     """
-    if not isinstance(value, list) or not value:
-        return value
+    if not isinstance(value, list) or not any(isinstance(entry, dict) for entry in value):
+        return value  # -- Absent, empty, or already-converted factors
     indexed: list[tuple[int, Any]] = []
     for entry in value:
         if not isinstance(entry, dict) or len(entry) != 1:
-            return value
+            raise ValueError(f"Each user-defined {prefix} factor must be a single {prefix}<n> element, got: {entry!r}")
         tag = next(iter(entry))
         if not isinstance(tag, str) or not tag.startswith(prefix) or not tag[len(prefix) :].isdigit():
             raise ValueError(f"Expected user-defined factor tags {prefix}0..{prefix}15, got: {tag!r}")
