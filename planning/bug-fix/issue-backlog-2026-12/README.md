@@ -17,8 +17,8 @@ P1, then H1. Everything else is held for Ed.
 | B1 | #327, #347, #349, #391 | | Merged, PR #393, PHX 2.1.28 |
 | A2 | #296, #297 | | Merged, PR #395, PHX 2.1.29. Both stay open for the METr check |
 | #394 | #394 | | Merged by another session, PR #397, PHX 2.1.30 |
-| W1 | #234, #165, #245 | 1 | In progress |
-| W2 | #226, #344, #396, #337 | 1 | After W1 |
+| W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check, #234 for a question (below) |
+| W2 | #226, #344, #396, #337 | 1 | In progress |
 | W3 | #310 | 1 | After W2 |
 | D1 | #43, #45 | 1 | After W3 |
 | P1 | #375, #360 | 2 | In progress |
@@ -26,6 +26,11 @@ P1, then H1. Everything else is held for Ed.
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
 
 W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they never run together.
+
+## Questions for Ed
+
+- #234: Honeybee-PH's standard devices have the literal comment "default", so they still export "default" and not their
+  built-in name. Treat that comment as blank in PHX, stop writing it in Honeybee-PH, or leave it?
 
 ## Held for Ed
 
@@ -42,6 +47,9 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 | #64 | PHPP Cooling Units, after #11 |
 | #240 | Waits for #105, and comes last of all |
 | #40, #112 | Blocked. See each issue |
+
+New issues found by this run are filed and left: #400 (custom devices lose their built-in name), #402 (WUFI import drops a
+tank's auxiliary energy).
 
 ## Owed at the end
 
