@@ -470,8 +470,13 @@ class FakeBook:
 
     @property
     def api(self) -> SimpleNamespace:
-        """'saved' as appscript gives it on macOS, and 'Saved' as COM gives it on Windows."""
-        return SimpleNamespace(saved=SimpleNamespace(get=lambda: self.saved), Saved=self.saved)
+        """The state and path of the workbook, as appscript gives them on macOS, and COM on Windows."""
+        return SimpleNamespace(
+            saved=SimpleNamespace(get=lambda: self.saved),
+            full_name=SimpleNamespace(get=lambda: self.fullname),
+            Saved=self.saved,
+            FullName=self.fullname,
+        )
 
     def save(self, *args, **kwargs) -> None: ...
 

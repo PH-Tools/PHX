@@ -144,7 +144,7 @@ class XLConnection:
         self._column_data_cache: dict[str, dict[tuple[str, int | None, int | None], Any]] = {}
 
         self._wb: xl_Book_Protocol | None = None
-        self.output(f"> connected to excel doc: '{self.wb.fullname}'")
+        self.output(f"> connected to excel doc: '{self.wb.name}'")
 
     def _invalidate_column_cache(self, _sheet_name: str | None = None) -> None:
         """Drop cached column-reads for one sheet, or for all sheets if None."""
@@ -658,6 +658,16 @@ class XLConnection:
             self.output(_message)
         else:
             self._warn(_message)
+
+    def get_workbook_file(self) -> pathlib.Path | None:
+        """Return the file of the workbook, or None if it was never saved or is open from a web address.
+
+        Asks Excel itself. For a web address (OneDrive, SharePoint), xlwings' 'fullname' looks for a synced file,
+        and can return another one with the same name.
+        """
+        full_name = self.wb.api.FullName if self.os_is_windows else self.wb.api.full_name.get()
+        path = pathlib.Path(full_name)
+        return path if "://" not in full_name and path.is_absolute() and path.is_file() else None
 
     def has_unsaved_changes(self) -> bool:
         """Return True if Excel would ask to save the workbook. A recalculation alone is enough for that."""

@@ -135,18 +135,23 @@ def _describe_failure(_error: Exception, _writing: bool) -> str:
 def _copy_workbook(_xl: xl_app.XLConnection, _unsaved_changes: bool) -> None:
     """Copy the workbook file, and say where the copy is. An export without a copy goes on, with a warning."""
     try:
-        # -- An unsaved workbook has only a name, and one on OneDrive or SharePoint can have a web address.
-        workbook = pathlib.Path(_xl.wb.fullname)
-        if not (workbook.is_absolute() and workbook.is_file()):
-            raise FileNotFoundError("the workbook has no file on this computer")
+        workbook = _xl.get_workbook_file()
+        if workbook is None:
+            _xl.warn(
+                "PHX did not copy the PHPP file before this export, because the workbook was never saved, or is open "
+                "from OneDrive or SharePoint."
+            )
+            return None
         copy = workbook_copy.copy_workbook_file(workbook)
     except Exception as e:
-        _xl.warn(f"PHX could not copy the PHPP file before this export: {e}.")
-    else:
-        text = f"The PHPP file as it was before this export: {copy}"
-        if _unsaved_changes:
-            text += "\nIf you changed the workbook after you last saved it, those changes are not in the copy."
-        _print_message(_phpp_messages.REMARK, text)
+        _xl.warn(f"PHX could not copy the PHPP file before this export: {e}")
+        return None
+
+    text = f"The PHPP file as last saved, before this export: {copy}"
+    if _unsaved_changes:
+        text += "\nIf you changed the workbook after you last saved it, those changes are not in the copy."
+    _print_message(_phpp_messages.REMARK, text)
+    return None
 
 
 def _is_phx_exception(_error: Exception) -> bool:

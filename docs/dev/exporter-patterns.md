@@ -384,7 +384,7 @@ Grasshopper component as text on stdout.
 - **The workbook file is copied first.** Before the first write, the command line copies the
   saved file beside itself, as `<name> (before PHX export <date> <time>).xlsx`, and reports it as a
   `remark` message (`PHPP/workbook_copy.py`). It keeps the newest three copies of each
-  workbook. The message adds that unsaved changes are not in the copy when Excel reports
+  workbook, never deletes a copy that somebody has edited, and never overwrites a file. The message adds that unsaved changes are not in the copy when Excel reports
   any; a recalculation alone counts as one, so it is not a warning. If there is no file to copy, the export goes on with a warning. `--no-copy`
   turns this off.
 
