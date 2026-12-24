@@ -11,15 +11,22 @@ from PHX.model.transforms import synthesize_window_type_psi_variants
 from PHX.to_WUFI_XML import xml_converter, xml_writables
 
 
-def _xml_str(_: str | bool | float) -> str:
-    """Util: Handle converting Boolean values to xml text format properly"""
+def _xml_str(_: str | bool | float | int | None) -> str:
+    """Util: Handle converting Boolean values to xml text format properly. Strip characters XML 1.0 forbids."""
     if isinstance(_, bool):
         if _:
             return "true"
         else:
             return "false"
     else:
-        return str(_)
+        return "".join(
+            c
+            for c in str(_)
+            if c in "\t\n\r"
+            or 0x20 <= ord(c) <= 0xD7FF
+            or 0xE000 <= ord(c) <= 0xFFFD
+            or ord(c) >= 0x10000
+        )
 
 
 def add_node_attributes(_data: xml_writables.xml_writable, _element: Element) -> None:
@@ -32,7 +39,7 @@ def add_node_attributes(_data: xml_writables.xml_writable, _element: Element) ->
     """
 
     if _data.attr_value is not None:
-        _element.setAttributeNS(None, str(_data.attr_name), str(_data.attr_value))
+        _element.setAttributeNS(None, _xml_str(_data.attr_name), _xml_str(_data.attr_value))
 
 
 def _add_text_node(_doc: Document, _parent_node: Element, _data: xml_writables.XML_Node) -> None:
