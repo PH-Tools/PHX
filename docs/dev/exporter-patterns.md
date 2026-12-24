@@ -375,7 +375,7 @@ Grasshopper component as text on stdout.
   `process.wait()`, because IronPython on macOS leaves `returncode` at `None`.
 - **On macOS, `_hbjson_to_phpp.sh` runs the export in a Terminal window and waits for it**,
   because Rhino cannot get permission to control Excel. It returns the output and the
-  exit code of the export, so `run.py` treats both platforms alike. It also ends, with
+  exit code of the export, with stdout and stderr apart, so `run.py` treats both platforms alike. It also ends, with
   an `error` message, if the window does not start the export within 60 seconds
   (`PHX_TERMINAL_START_TIMEOUT`), if macOS refuses access to Terminal, or if the user closes the
   window. An export that starts after the launcher gave up stops before it does anything.

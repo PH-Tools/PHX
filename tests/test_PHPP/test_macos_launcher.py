@@ -8,6 +8,7 @@ See: https://github.com/PH-Tools/PHX/issues/62
 
 import os
 import pathlib
+import subprocess
 import sys
 import time
 
@@ -23,26 +24,44 @@ LAUNCHER = pathlib.Path(run.__file__).parent / "_hbjson_to_phpp.sh"
 # -- '$command' is what Terminal would type into the shell of its new window.
 OPENS_A_WINDOW = 'bash -c "$command" >"$OUT/window" 2>&1 &'
 OPENS_TOO_LATE = '(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; bash -c "$command") >"$OUT/window" 2>&1 &'
+# -- A window whose shell has read the job already, while the launcher is removing its files.
+RESUMES_TOO_LATE = """
+job_dir=$(dirname "$(eval "set -- $command"; echo "$2")")
+cp "$job_dir/job.sh" "$OUT/job.sh"
+(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; mkdir "$job_dir"; bash "$OUT/job.sh") >"$OUT/window" 2>&1 &
+"""
 OPENS_NOTHING = ":"
+STALLS = "sleep 20"  # -- As when nobody answers the question for permission
 IS_REFUSED = "echo 'Not authorized to send Apple events to Terminal. (-1743)' >&2; exit 1"
 
 
+@pytest.fixture(scope="session")
+def fake_terminal(tmp_path_factory) -> pathlib.Path:
+    """The folder of an 'osascript' that runs $TERMINAL_DOES with $command."""
+    folder = tmp_path_factory.mktemp("bin")
+    fake = folder / "osascript"
+    fake.write_text('#!/bin/bash\ncommand="${@: -1}"\neval "$TERMINAL_DOES"\n')
+    fake.chmod(0o755)
+    # -- macOS checks a new script the first time it runs. On a busy computer that takes over a second,
+    # -- which is longer than some of the waits below.
+    subprocess.run([str(fake), ""], env={**os.environ, "TERMINAL_DOES": ":"}, check=True)
+    return folder
+
+
 @pytest.fixture
-def launch(tmp_path, monkeypatch):
+def launch(tmp_path, monkeypatch, fake_terminal):
     """Run the launcher on an export script with the given code, in a folder with an awkward name."""
     folder = tmp_path / 'Ed\'s "new" $HOME & café'
-    jobs, out, bin_ = folder / "jobs", tmp_path / "out", tmp_path / "bin"
-    for path in (jobs, out, bin_):
+    jobs, out = folder / "jobs", tmp_path / "out"
+    for path in (jobs, out):
         path.mkdir(parents=True)
     monkeypatch.setenv("TMPDIR", str(jobs))
     monkeypatch.setenv("OUT", str(out))
-    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+    monkeypatch.setenv("PATH", f"{fake_terminal}:{os.environ['PATH']}")
 
-    def _launch(_terminal: str, _code: str = "", *, start_timeout: int = 30) -> tuple[str, str]:
+    def _launch(_terminal: str, _code: str = "", *, start_timeout: int | str = 30) -> tuple[str, str]:
         monkeypatch.setenv("PHX_TERMINAL_START_TIMEOUT", str(start_timeout))
-        fake = bin_ / "osascript"
-        fake.write_text(f'#!/bin/bash\ncommand="${{@: -1}}"\n{_terminal}\n')
-        fake.chmod(0o755)
+        monkeypatch.setenv("TERMINAL_DOES", _terminal)
         script = folder / "export.py"
         script.write_text(f"import os, pathlib, sys, time\nOUT = pathlib.Path(os.environ['OUT'])\n{_code}\n")
         commands = [str(LAUNCHER), str(folder), sys.executable, str(script), str(folder / "a model.hbjson"), "True", ""]
@@ -76,14 +95,35 @@ def test_a_refused_export_raises_its_message(launch) -> None:
         launch(OPENS_A_WINDOW, f"print({refusal!r}); sys.exit(1)")
 
 
+def test_stdout_and_stderr_stay_apart(launch) -> None:
+    stdout, stderr = launch(OPENS_A_WINDOW, "print('done'); print('a note', file=sys.stderr)")
+
+    assert "done" in stdout and "a note" not in stdout
+    assert stderr.strip() == "a note"
+    assert "a note" in (launch.out / "window").read_text()
+
+    with pytest.raises(run.PHPPExportError, match=r"exit code 3(.|\n)*disk is full"):
+        launch(OPENS_A_WINDOW, "print('disk is full', file=sys.stderr); sys.exit(3)")
+
+
+def test_an_export_whose_output_is_lost_is_not_reported_as_good(launch) -> None:
+    code = """
+[log] = pathlib.Path(os.environ['TMPDIR']).glob('phx-phpp.*/stdout')
+log.unlink()
+"""
+    with pytest.raises(run.PHPPExportError, match="could not read its messages. Please check the workbook"):
+        launch(OPENS_A_WINDOW, code)
+
+
 def test_closing_the_window_ends_the_wait(launch) -> None:
     # -- Closing a window sends SIGHUP to everything that runs in it.
     code = """
 import signal
 print('Writing: Areas')
-[log] = pathlib.Path(os.environ['TMPDIR']).glob('phx-phpp.*/log')
+[log] = pathlib.Path(os.environ['TMPDIR']).glob('phx-phpp.*/stdout')
 while 'Writing: Areas' not in log.read_text():
     time.sleep(0.02)
+print('Writing: half a li', end='')
 os.killpg(0, signal.SIGHUP)
 time.sleep(60)
 """
@@ -100,9 +140,29 @@ def test_a_window_that_never_starts_the_export_ends_the_wait(launch) -> None:
         launch(OPENS_NOTHING, start_timeout=1)
 
 
-def test_an_export_that_starts_after_the_wait_does_nothing(launch) -> None:
+@pytest.mark.parametrize("timeout", ["08", "1.5", "soon"])
+def test_an_odd_time_limit_still_ends_the_wait(launch, capsys, timeout: str) -> None:
+    # -- '08' is 8 seconds, and the others mean the default. The permission error ends each wait at once.
+    with pytest.raises(run.PHPPExportError, match="Nothing was written"):
+        launch(IS_REFUSED, start_timeout=timeout)
+
+    # -- 'run' prints the launcher's stderr, where the shell would complain about the number.
+    assert "line " not in capsys.readouterr().out
+
+
+def test_a_stalled_request_to_terminal_ends_the_wait(launch) -> None:
+    start = time.monotonic()
+
+    with pytest.raises(run.PHPPExportError, match="did not start in Terminal within 1 seconds"):
+        launch(STALLS, start_timeout="01")
+
+    assert time.monotonic() - start < 15
+
+
+@pytest.mark.parametrize("window", [OPENS_TOO_LATE, RESUMES_TOO_LATE], ids=["opens", "resumes"])
+def test_an_export_that_starts_after_the_wait_does_nothing(launch, window: str) -> None:
     with pytest.raises(run.PHPPExportError, match="did not start"):
-        launch(OPENS_TOO_LATE, "(OUT / 'exported').touch()", start_timeout=1)
+        launch(window, "(OUT / 'exported').touch()", start_timeout=1)
 
     (launch.out / "gave_up").touch()
     deadline = time.monotonic() + 10
@@ -111,6 +171,8 @@ def test_an_export_that_starts_after_the_wait_does_nothing(launch) -> None:
         time.sleep(0.05)
     time.sleep(0.3)
     assert not (launch.out / "exported").exists()
+    if window == RESUMES_TOO_LATE:
+        assert "so it was not started" in (launch.out / "window").read_text()
 
 
 def test_a_refused_permission_says_where_to_allow_it(launch) -> None:

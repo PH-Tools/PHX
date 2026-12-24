@@ -167,6 +167,7 @@ nav:
       - xl_typing: api/xl/xl_typing.md
       - xl_readable: api/xl/xl_readable.md
     - Scripts:
+      - run: api/run.md
       - hbjson_to_wufi_xml: api/hbjson_to_wufi_xml.md
       - hbjson_to_phpp: api/hbjson_to_phpp.md
       - hbjson_to_ppp: api/hbjson_to_ppp.md
