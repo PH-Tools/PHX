@@ -271,6 +271,16 @@ def test_supply_air_cooling_below_the_wufi_limit_in_each_system_is_not_reported(
     assert _split_warnings(caplog, phx_project) == []
 
 
+@pytest.mark.parametrize("capacity, reported", [("199.0", False), ("300.0", True)])
+def test_a_supply_air_capacity_given_as_text_does_not_stop_the_export(caplog, capacity, reported) -> None:
+    phx_project = _standalone_project()
+    _add_supply_air_device(phx_project.variants[0].default_mech_collection, "AHU", capacity)
+
+    warnings = _split_warnings(caplog, phx_project)
+
+    assert ["300.0 kW" in warning for warning in warnings] == [True] * reported
+
+
 def test_supply_air_cooling_is_reported_once_when_the_recirculation_cooling_is_split(caplog) -> None:
     phx_project = _standalone_project(450.0)
     phx_variant = phx_project.variants[0]

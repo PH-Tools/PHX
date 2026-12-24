@@ -22,13 +22,14 @@ def _warn_of_large_supply_air_cooling(_phx_project: PhxProject) -> None:
     for phx_variant in _phx_project.variants:
         for collection in phx_variant.mech_collections:
             supply_air = collection.combined_cooling_params.ventilation
-            if not supply_air.used or supply_air.capacity < 200.0:
+            # -- An HBJSON may hold the capacity as text, which the XML writer accepts
+            if not supply_air.used or (capacity := float(supply_air.capacity)) < 200.0:
                 continue
             # -- Converted systems all have the same default name, so name their devices too
             devices = [d.display_name for d in collection.cooling_devices if d.params_cooling.ventilation.used]
             logger.warning(
                 f"Mechanical System '{collection.display_name}' of Variant '{phx_variant.name}' has "
-                f"{supply_air.capacity:.1f} kW of supply-air cooling, from: "
+                f"{capacity:.1f} kW of supply-air cooling, from: "
                 + ", ".join(f"'{name}'" for name in devices)
                 + ". WUFI-Passive limits the supply-air cooling of one system to 200 kW, and PHX does not split it. "
                 "Model it as recirculation cooling, which PHX splits across several systems."
