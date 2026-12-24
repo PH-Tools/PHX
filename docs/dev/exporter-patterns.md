@@ -575,6 +575,13 @@ rooms remain distinct, and load-only Spaces take their floor area from
 Space, while `RoomsVentilation` includes only Spaces with nonzero ventilation airflow. This
 preserves WUFI's asymmetric list membership through a WUFI XML → PHX → WUFI XML round-trip.
 
+WUFI XML and METr JSON write the same areas on these rows. A person row's area
+(`FloorAreaUtilizationZone` / `flAUZone`) is `PhxSpace.weighted_floor_area`. A lighting row's
+`FractionTreatedFloorArea` / `frFloorA` is `PhxZone.space_floor_area_fraction(space)`, the Space's
+share of the weighted floor area of all the Zone's Spaces, because the target applies the row's
+installed power to that fraction of the Zone's floor area. The importer does not read the
+`FractionTreatedFloorArea` of a WUFI file, so re-exporting an imported file writes the calculated share.
+
 ### Ventilation assignment boundaries
 
 PHX keeps no assignment as `PhxSpace.vent_unit_id_num = None`. Exporters do

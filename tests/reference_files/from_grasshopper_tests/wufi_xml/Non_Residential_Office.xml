@@ -319,7 +319,7 @@
 								<WithinThermalEnvelope>true</WithinThermalEnvelope>
 								<MotionDetector>false</MotionDetector>
 								<FacadeIncludingWindows>false</FacadeIncludingWindows>
-								<FractionTreatedFloorArea>1</FractionTreatedFloorArea>
+								<FractionTreatedFloorArea>1.0</FractionTreatedFloorArea>
 								<DeviationFromNorth>0</DeviationFromNorth>
 								<RoomDepth>1</RoomDepth>
 								<RoomWidth>1</RoomWidth>
@@ -890,7 +890,7 @@
 								<WithinThermalEnvelope>true</WithinThermalEnvelope>
 								<MotionDetector>false</MotionDetector>
 								<FacadeIncludingWindows>false</FacadeIncludingWindows>
-								<FractionTreatedFloorArea>1</FractionTreatedFloorArea>
+								<FractionTreatedFloorArea>1.0</FractionTreatedFloorArea>
 								<DeviationFromNorth>0</DeviationFromNorth>
 								<RoomDepth>1</RoomDepth>
 								<RoomWidth>1</RoomWidth>
@@ -1461,7 +1461,7 @@
 								<WithinThermalEnvelope>true</WithinThermalEnvelope>
 								<MotionDetector>false</MotionDetector>
 								<FacadeIncludingWindows>false</FacadeIncludingWindows>
-								<FractionTreatedFloorArea>1</FractionTreatedFloorArea>
+								<FractionTreatedFloorArea>1.0</FractionTreatedFloorArea>
 								<DeviationFromNorth>0</DeviationFromNorth>
 								<RoomDepth>1</RoomDepth>
 								<RoomWidth>1</RoomWidth>
@@ -2032,7 +2032,7 @@
 								<WithinThermalEnvelope>true</WithinThermalEnvelope>
 								<MotionDetector>false</MotionDetector>
 								<FacadeIncludingWindows>false</FacadeIncludingWindows>
-								<FractionTreatedFloorArea>1</FractionTreatedFloorArea>
+								<FractionTreatedFloorArea>1.0</FractionTreatedFloorArea>
 								<DeviationFromNorth>0</DeviationFromNorth>
 								<RoomDepth>1</RoomDepth>
 								<RoomWidth>1</RoomWidth>

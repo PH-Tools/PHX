@@ -213,10 +213,11 @@ Zone
 │       ├── Name, IdentNrUtilizationPattern
 │       ├── ChoiceActivityPersons
 │       ├── NumberOccupants
-│       └── FloorAreaUtilizationZone [m²]
+│       └── FloorAreaUtilizationZone [m²] (weighted: iCFA/TFA)
 ├── LoadsLightingsPH (lighting loads per space)
 │   └── LoadsLighting
 │       ├── Name, RoomCategory
+│       ├── FractionTreatedFloorArea (the Space's share of the zone's weighted floor area, 0-1)
 │       ├── InstalledLightingPower [W/m²]
 │       └── LightingFullLoadHours [hrs/yr]
 ├── GrossVolume_Selection, GrossVolume [m³]
