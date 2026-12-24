@@ -589,20 +589,20 @@ def ventilation_sections(_variant: PhxVariant) -> list[PppSection]:
     vent_device = ""
 
     # The PPP only has the three "several sides exposed" wind options.
-    wind_map = {
+    wind_options = {
         WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING: "1-No screening",
         WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING: "2-Moderate screening",
         WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING: "3-High screening",
     }
     exposure = building_data.building_exposure_type
-    wind_protection = wind_map.get(exposure)
-    if wind_protection is None:
+    wind_protection = wind_options[building_data.wind_protection_class]
+    if exposure != building_data.wind_protection_class:
         logger.warning(
             "Wind exposure %s cannot be written to the PPP, which only has the "
-            "'several sides exposed' options; writing '2-Moderate screening' instead.",
+            "'several sides exposed' options; writing '%s' instead.",
             exposure.name,
+            wind_protection,
         )
-        wind_protection = "2-Moderate screening"
 
     return [
         PppSection(

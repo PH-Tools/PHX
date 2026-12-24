@@ -170,20 +170,20 @@ def test_ventilation_sections_write_n50_and_wind_exposure(exposure, expected):
 
 
 @pytest.mark.parametrize(
-    "exposure",
+    ("exposure", "expected"),
     [
-        WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING,
-        WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING,
-        WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING,
-        WindExposureType.USER_DEFINED,
+        (WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING, "1-No screening"),
+        (WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING, "2-Moderate screening"),
+        (WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING, "3-High screening"),
+        (WindExposureType.USER_DEFINED, "1-No screening"),
     ],
 )
-def test_ventilation_sections_warn_on_exposure_the_ppp_cannot_hold(exposure, caplog):
+def test_ventilation_sections_warn_on_exposure_the_ppp_cannot_hold(exposure, expected, caplog):
     variant = PhxVariant()
     variant.phius_cert.ph_building_data.building_exposure_type = exposure
 
     with caplog.at_level(logging.WARNING):
         sections = {section.name: section for section in ventilation_sections(variant)}
 
-    assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == ["2-Moderate screening", ""]
-    assert exposure.name in caplog.text
+    assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == [expected, ""]
+    assert exposure.name in caplog.text and expected in caplog.text

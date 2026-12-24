@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
 from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
-from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.phpp_model import (
@@ -1270,17 +1270,18 @@ class PHPPConnection:
             return None
 
         wind_coeff_f_warning_emitted = False
+        exposures_warned: set[WindExposureType] = set()
         for variant in phx_project.variants:
             if not variant.phius_cert.ph_building_data:
                 continue
             ph_bldg: certification.PhxPhBuildingData = variant.phius_cert.ph_building_data
 
             if self.shape.VENTILATION.wind_protection_class:
-                self.ventilation.write_wind_protection_class(
-                    ventilation_data.VentilationInputItem.wind_protection_class(
-                        self.shape.VENTILATION, ph_bldg.wind_coefficient_e
-                    )
+                wind_class_item = ventilation_data.VentilationInputItem.wind_protection_class(
+                    self.shape.VENTILATION, ph_bldg.wind_coefficient_e
                 )
+                self.ventilation.write_wind_protection_class(wind_class_item)
+                class_written = wind_class_item.input_data
                 if ph_bldg.wind_coefficient_f != 15 and not wind_coeff_f_warning_emitted:
                     self.xl.warn(
                         f"\nPHPPVentilationWarning: PHPP 10 fixes wind coefficient f at 15; "
@@ -1298,6 +1299,16 @@ class PHPPConnection:
                         self.shape.VENTILATION, ph_bldg.wind_coefficient_f
                     )
                 )
+                class_written = ph_bldg.wind_protection_class.name
+
+            exposure = ph_bldg.building_exposure_type
+            if exposure != ph_bldg.wind_protection_class and exposure not in exposures_warned:
+                self.xl.warn(
+                    f"\nPHPPWindExposureWarning: PHPP only has wind protection classes for 'several sides exposed'. "
+                    f"The model has {exposure.name}, so '{class_written}' (e = {ph_bldg.wind_coefficient_e:g}) "
+                    f"was written on worksheet '{self.shape.VENTILATION.name}'. Please check it.\n"
+                )
+                exposures_warned.add(exposure)
             self.ventilation.write_airtightness_n50(
                 ventilation_data.VentilationInputItem.airtightness_n50(self.shape.VENTILATION, ph_bldg.airtightness_n50)
             )

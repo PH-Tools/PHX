@@ -17,6 +17,23 @@ from PHX.model.identity import IdentityNamespaces, allocate_identity
 
 logger = logging.getLogger(__name__)
 
+# -- PHPP and PPP have only the three "several sides exposed" classes. The other exposures get the class
+# -- with the same screening level, and a user-defined exposure, which has none, gets "no screening".
+WIND_PROTECTION_CLASSES: dict[WindExposureType, WindExposureType] = {
+    WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING: WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING,
+    WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING: WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING,
+    WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING: WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING,
+    WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING: WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING,
+    WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING: WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING,
+    WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING: WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING,
+    WindExposureType.USER_DEFINED: WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING,
+}
+WIND_COEFFICIENTS_E: dict[WindExposureType, float] = {
+    WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING: 0.1,
+    WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING: 0.07,
+    WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING: 0.04,
+}
+
 
 @dataclass
 class PhxSetpoints:
@@ -209,17 +226,17 @@ class PhxPhBuildingData:
         return self.summer_ventilation == other.summer_ventilation
 
     @property
+    def wind_protection_class(self) -> WindExposureType:
+        """The "several sides exposed" type that PHPP and PPP are given for this building's exposure.
+
+        It differs from 'building_exposure_type' where those formats have no class for the exposure.
+        """
+        return WIND_PROTECTION_CLASSES[self.building_exposure_type]
+
+    @property
     def wind_coefficient_e(self) -> float:
-        """Wind pressure coefficient E, used for calculating infiltration due to wind pressure."""
-        match self.building_exposure_type:
-            case WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING:
-                return 0.1
-            case WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING:
-                return 0.07
-            case WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING:
-                return 0.04
-            case _:
-                return 0.1
+        """Wind pressure coefficient E of the wind protection class, used for infiltration due to wind pressure."""
+        return WIND_COEFFICIENTS_E[self.wind_protection_class]
 
 
 # -----------------------------------------------------------------------------
