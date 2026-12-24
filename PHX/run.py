@@ -408,8 +408,9 @@ def write_hbjson_to_phpp(
         execution_root = os.path.join(_lbt_python_site_packages_path, "PHX")
         python_path = hb_folders.python_exe_path
         python_script_path = os.path.join(_lbt_python_site_packages_path, "PHX", "hbjson_to_phpp.py")
-        # -- The export runs in another folder, so a relative path would not be found
-        hbjson_file = os.path.abspath(_hbjson_file)
+        # -- The export runs in another folder, so a relative path would not be found. Not 'abspath', which can
+        # -- point to another file: it removes 'link/..' without following the link.
+        hbjson_file = os.path.join(os.getcwd(), _hbjson_file)
         # -- Build up the commands to run
         commands = [
             shell_file,

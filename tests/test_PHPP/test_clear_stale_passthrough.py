@@ -124,11 +124,9 @@ def test_run_phpp_command_clear_stale_token(
     monkeypatch, os_name: str, clear_stale: str, runner_name: str, expected_last_arg: str
 ) -> None:
     runner = Mock(return_value=(b"stdout", b"stderr"))
-    fake_path = SimpleNamespace(
-        join=run.os.path.join, isfile=lambda _: True, exists=lambda _: True, abspath=lambda path: f"/cwd/{path}"
-    )
+    fake_path = SimpleNamespace(join=run.os.path.join, isfile=lambda _: True, exists=lambda _: True)
     monkeypatch.setattr(run, "hb_folders", SimpleNamespace(python_package_path="/package", python_exe_path="python"))
-    monkeypatch.setattr(run, "os", SimpleNamespace(name=os_name, path=fake_path))
+    monkeypatch.setattr(run, "os", SimpleNamespace(name=os_name, path=fake_path, getcwd=lambda: "/cwd"))
     monkeypatch.setattr(run, runner_name, runner)
 
     run.write_hbjson_to_phpp("model.hbjson", "/site-packages", "False", clear_stale)
