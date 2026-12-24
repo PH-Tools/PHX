@@ -34,6 +34,7 @@ from PHX.PHPP.phpp_model import (
 )
 from PHX.PHPP.sheet_io import io_components
 from PHX.PHPP.sheet_io.io_exceptions import (
+    SeveralVariantsException,
     SurfaceAssemblyException,
     VentilatorCapacityException,
     WindowTypeCapacityException,
@@ -341,14 +342,23 @@ class PHPPConnection:
             )
         )
 
+    def check_project_variants(self, phx_project: project.PhxProject) -> None:
+        """Refuse, before anything is written, a project with more than one Variant.
+
+        A PHPP describes one building. The lists would take the rows of every Variant, and a single cell, such
+        as the treated floor area, only the last Variant's value. PHX cannot add the Variants together, because
+        they may be versions of one building and not parts of it. Raises SeveralVariantsException.
+        """
+        if len(phx_project.variants) > 1:
+            raise SeveralVariantsException([variant.name for variant in phx_project.variants])
+        return None
+
     def write_certification_config(self, phx_project: project.PhxProject) -> None:
         if self.easyPh:
             return None
 
         version_warning_emitted = False
         for phx_variant in phx_project.variants:
-            # TODO: how to handle multiple variants?
-
             if not self.phpp_version_equals_phx_phi_cert_version(phx_variant):
                 if not version_warning_emitted:
                     msg = (
@@ -1223,7 +1233,6 @@ class PHPPConnection:
             return None
 
         for variant in phx_project.variants:
-            # TODO: How to handle multiple variants?
             if not variant.phius_cert.ph_building_data:
                 continue
 
@@ -1247,8 +1256,6 @@ class PHPPConnection:
             return None
 
         for variant in phx_project.variants:
-            # TODO: How to handle multiple variants?
-
             if not variant.phius_cert.ph_building_data:
                 continue
             bldg: building.PhxBuilding = variant.building
@@ -1264,8 +1271,6 @@ class PHPPConnection:
 
         wind_coeff_f_warning_emitted = False
         for variant in phx_project.variants:
-            # TODO: How to handle multiple variants?
-
             if not variant.phius_cert.ph_building_data:
                 continue
             ph_bldg: certification.PhxPhBuildingData = variant.phius_cert.ph_building_data

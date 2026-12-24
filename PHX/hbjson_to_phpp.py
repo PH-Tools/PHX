@@ -40,6 +40,7 @@ def write_phx_project_to_phpp(
         * None
     """
     validate_project_export_readiness(phx_project, IdentityValidationTarget.PHPP)
+    phpp_conn.check_project_variants(phx_project)
     phpp_conn.check_project_ground(phx_project)
     phpp_conn.check_project_constructions(phx_project)
     phpp_conn.check_project_window_types(phx_project)

@@ -337,13 +337,15 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
-   one Foundation, or one whose type or values PHPP cannot use, such as a heated
+   one Variant (`SeveralVariantsException`), more than one Foundation, or one whose type or values PHPP cannot use, such as a heated
    basement with no wall below grade (`GroundExportError`), more Assemblies than `U-Values` has
    blocks (`UValuesCapacityException`), a surface whose Assembly is not in the project
    (`SurfaceAssemblyException`), windows that would get no frame or glazing
    because `Components` has too few rows (`WindowTypeCapacityException`), and more
    ventilators than `Components` or `Addl vent` has rows
-   (`VentilatorCapacityException`). Assemblies are refused
+   (`VentilatorCapacityException`). Several Variants are refused because a PHPP
+   describes one building: its lists would hold every Variant, and single cells such as
+   the treated floor area only the last one. Assemblies are refused
    rather than truncated because every surface that uses a missing one would lose
    its U-value. Ventilators are refused because PHPP counts the airflow of a room
    only through its unit, so the ventilation heat loss would be too low. Window
