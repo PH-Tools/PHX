@@ -65,8 +65,8 @@ reference that can be unset.
 
 - A Space refers to three Utilization Patterns through its Programs: ventilation, occupancy and lighting. The
   Project has a separate library for each.
-- A Component or Aperture with no type assigned, such as a shading Component, holds a default one that is in no
-  library.
+- An object with nothing assigned holds a default that is in no library: the Assembly of a shading Component, or
+  the lighting pattern of a Space with no lighting data.
 - A new Variant starts with one Mechanical System Collection.
 
 Left out for readability: the parts of each library type, Aperture Elements and polygons, everything in a Zone
@@ -79,7 +79,7 @@ PhxProject
 ├── assembly_types: dict[str, PhxConstructionOpaque]
 │   └── layers: list[PhxLayer]
 │       ├── material: PhxMaterial
-│       └── divisions: PhxLayerDivisionGrid (optional, for composite layers)
+│       └── divisions: PhxLayerDivisionGrid (no cells unless the layer is composite)
 │           └── cells: list[PhxLayerDivisionCell]
 ├── window_types: dict[str, PhxConstructionWindow]
 │   ├── frame_top/right/bottom/left: PhxWindowFrameElement
@@ -120,7 +120,7 @@ PhxProject
     ├── site: PhxSite
     │   ├── location: PhxLocation
     │   ├── climate: PhxClimate
-    │   │   └── peak_heating/cooling: PhxClimatePeakLoad
+    │   │   └── peak_heating_1/_2, peak_cooling_1/_2: PhxClimatePeakLoad
     │   ├── ground: PhxGround
     │   ├── phpp_codes: PhxPHPPCodes
     │   └── energy_factors: PhxSiteEnergyFactors
@@ -147,10 +147,10 @@ PhxProject
         │   └── branches: list[PhxPipeBranch]
         │       ├── pipe_element: PhxPipeElement
         │       └── fixtures: list[PhxPipeElement]
-        │           └── segments: dict[str, PhxPipeSegment]
+        │           └── _segments: dict[str, PhxPipeSegment]
         ├── _distribution_piping_recirc: dict[str, PhxPipeElement]
         ├── _distribution_ducting: dict[tuple[int, str], PhxDuctElement]
-        │   └── segments: dict[str, PhxDuctSegment]
+        │   └── _segments: dict[str, PhxDuctSegment]
         ├── supportive_devices: PhxSupportiveDeviceCollection
         │   └── _devices: dict[str, PhxSupportiveDevice]
         └── renewable_devices: PhxRenewableDeviceCollection
