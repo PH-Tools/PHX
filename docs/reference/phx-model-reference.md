@@ -283,7 +283,7 @@ namespace).
 #### Items on several certified Building Segments
 
 Every certified Building Segment becomes one Variant (a case in WUFI-Passive and
-METr), and each Variant counts every item on its own HB Rooms once and in full,
+METr; the PHPP export refuses a project with more than one), and each Variant counts every item on its own HB Rooms once and in full,
 whatever the other Variants count. Segments may be alternative versions of one
 building, where that is right, or parts of one building, where an item on two of
 them counts twice. PHX cannot tell which, so assigning items to the right HB

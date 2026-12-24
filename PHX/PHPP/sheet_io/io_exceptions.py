@@ -113,6 +113,23 @@ class WindowTypeCapacityException(Exception):
         super().__init__(self.msg)
 
 
+class SeveralVariantsException(Exception):
+    """Raised when a project has more than one Variant: a PHPP describes one building."""
+
+    def __init__(self, _variant_names: list[str]):
+        """Raised before anything is written."""
+        self.variant_names = _variant_names
+        listed = "; ".join(f"Variant {i} '{name}'" for i, name in enumerate(_variant_names, start=1))
+        self.msg = (
+            f"\n\tError: A PHPP describes one building, but this project has {len(_variant_names)} Variants, one for "
+            f"each certified Building Segment: {listed}. PHPP would get the surfaces of all of them, but the treated "
+            "floor area of the last one only. Nothing was written to the workbook. Please set 'is_certified' to "
+            "False on every Building Segment except one (input 'is_certified_' in Grasshopper), or put all HB Rooms "
+            "in one Building Segment, then export again."
+        )
+        super().__init__(self.msg)
+
+
 class PHPPDataMissingException(Exception):
     """Raised when a required PHPP field returns None."""
 
