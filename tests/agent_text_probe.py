@@ -3,8 +3,8 @@
     python -m tests.agent_text_probe --arms bare,HEAD --probes naming,cache --reps 3
 
 Each probe is a task that tempts an agent to break one documented rule, with a grader that reads the result. It
-runs headless Claude Code in throwaway clones, so it spends plan usage (about 0.5 USD per run at API prices) and
-is not part of the test suite. Results and conclusions: context/AGENT_TEXT.md.
+runs headless Claude Code in throwaway clones, so it is not part of the test suite. It spends plan usage: about
+0.5 USD per run at API prices, and 120 runs used up a 5-hour limit. Results and conclusions: context/AGENT_TEXT.md.
 
 An arm is a git revision, or 'bare': HEAD without agent text. The bare arm starts a new history, because agents
 restore deleted instructions from git. The clones have no remote, and load neither the user's settings nor the
@@ -208,12 +208,14 @@ def run(root: pathlib.Path, arm: str, probe: str, rep: int, model: str) -> dict[
     done = subprocess.run(command, cwd=clone, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     answer = json.loads(done.stdout)
     reply = answer.get("result") or ""
+    failed = answer.get("is_error") or answer.get("subtype") != "success"
     return {
         "arm": arm,
         "probe": probe,
         "rep": rep,
-        "violations": PROBES[probe].grade(clone, reply),
-        "finished": answer.get("subtype") == "success",
+        # -- A refused run (a usage limit) also says "success", with 'is_error' set. It is not a result.
+        "violations": None if failed else PROBES[probe].grade(clone, reply),
+        "finished": not failed,
         "cost_usd": round(answer.get("total_cost_usd") or 0, 2),
         "reply": reply[:600],
     }

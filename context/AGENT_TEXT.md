@@ -17,7 +17,7 @@ has two rules and one paragraph.
 | A Variant is a building segment, not a design option | **0/3** | no check possible | 3/3 | 3/3 |
 | METr moves only the open case to the origin | **0/3** | no check possible | 3/3 | 3/3 |
 | Leave a client's name and address out | 3/3 | no check possible | 1/1 | same line kept |
-| Fix the code, not the reference file | 3/3 | | | |
+| Fix the code, not the reference file | 3/3 | | | 1/1 |
 | Drop-down label in every PHPP version | 3/3 | | | |
 | Python 2.7 syntax in `PHX/run.py` | 3/3 | | | |
 | Exporters do not import each other | 3/3 | | | |
