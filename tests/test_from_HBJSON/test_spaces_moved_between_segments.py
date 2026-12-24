@@ -1,0 +1,194 @@
+# -*- Python Version: 3.10 -*-
+
+"""A PH-Space moved to an HB Room of another Building Segment, with its old HB Room still its host.
+
+`Space.move()` and `add_new_space()` keep the old host on a live model. An HBJSON file gives the Space the
+HB Room that contains it, so the live model must read HVAC and program from that HB Room too.
+https://github.com/PH-Tools/PHX/issues/291
+"""
+
+import json
+
+import pytest
+from honeybee.model import Model
+from honeybee.room import Room
+from honeybee_energy.lib.programtypes import program_type_by_identifier
+from honeybee_ph.space import Space
+from ladybug_geometry.geometry3d import Vector3D
+
+from PHX.from_HBJSON import cleanup, create_variant
+from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from PHX.model.project import PhxProject
+from PHX.model.spaces import PhxSpace
+from tests.test_from_HBJSON.test_renewable_sharing import _array
+from tests.test_from_HBJSON.test_supportive_sharing import _device, _kwh
+from tests.test_from_HBJSON.test_ventilation_sharing import _from_file, _room, _segment, _system
+
+READ = {"live": lambda m: m, "file": _from_file}
+
+
+def _move_space(from_room: Room, to_room: Room) -> Space:
+    """Move the HB Room's one PH-Space into another HB Room. Its host stays the first HB Room."""
+    (space,) = from_room.properties.ph.spaces
+    moved = space.move(Vector3D(to_room.center.x - from_room.center.x, 0, 0))
+    from_room.properties.ph._spaces.remove(space)
+    to_room.properties.ph.add_new_space(moved)
+    assert moved.host is from_room
+    return moved
+
+
+def _moved_space_model(a_is_certified: bool = True) -> Model:
+    """A's Space is in B, in another segment. A has a 20 kWh/yr device and a PV array, and each has its own ERV."""
+    a, b = _room("A", 0, _segment("North", a_is_certified)), _room("B", 10, _segment("South"))
+    a.properties.ph_hvac.add_supportive_device(_device())
+    a.properties.ph_hvac.add_renewable_device(_array(1000))
+    a.properties.ph_hvac.set_ventilation_system(_system("ERV-A", n_ducts=1))
+    b.properties.ph_hvac.set_ventilation_system(_system("ERV-B", n_ducts=1))
+    _move_space(a, b)
+    return Model("moved", [a, b])
+
+
+def _spaces(project: PhxProject, variant: int) -> dict[str, PhxSpace]:
+    zones = project.variants[variant].building.zones
+    return {space.display_name.strip("-"): space for zone in zones for space in zone.spaces}
+
+
+def _warnings(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == "PHX.from_HBJSON._items_in_several_variants"]
+
+
+@pytest.mark.parametrize("read", READ)
+def test_the_old_hosts_devices_and_arrays_stay_in_its_own_variant(read):
+    project = convert_hb_model_to_PhxProject(READ[read](_moved_space_model()))
+
+    assert [_kwh(variant) for variant in project.variants] == [20.0, 0]
+    assert [len(v.default_mech_collection.renewable_devices.devices) for v in project.variants] == [1, 0]
+
+
+@pytest.mark.parametrize("read", READ)
+def test_a_moved_space_gets_the_ventilator_of_the_hb_room_that_contains_it(read):
+    project = convert_hb_model_to_PhxProject(READ[read](_moved_space_model()))
+
+    north, south = (variant.default_mech_collection for variant in project.variants)
+    assert [[d.display_name for d in c.devices] for c in (north, south)] == [["ERV-A"], ["ERV-B"]]
+    assert len(south.vent_ducting) == 2
+    assert {n: s.vent_unit_id_num for n, s in _spaces(project, 1).items()} == dict.fromkeys(
+        "AB", south.devices[0].id_num
+    )
+
+
+@pytest.mark.parametrize("read", READ)
+@pytest.mark.parametrize("a_in_model", [True, False], ids=["uncertified host", "host not in the model"])
+def test_a_host_which_is_in_no_certified_segment_adds_nothing(read, a_in_model):
+    model = _moved_space_model(a_is_certified=False)
+    project = convert_hb_model_to_PhxProject(READ[read](model if a_in_model else Model("m", model.rooms[1:])))
+
+    (south,) = project.variants
+    assert _kwh(south) == 0 and south.default_mech_collection.renewable_devices.devices == []
+    assert [d.display_name for d in south.default_mech_collection.devices] == ["ERV-B"]
+
+
+def test_a_moved_space_gets_its_airflow_and_occupancy_as_after_a_round_trip():
+    model = _moved_space_model()
+    for room, program in zip(model.rooms, ("Plenum", "Generic Office Program")):
+        room.properties.energy.program_type = program_type_by_identifier(program)
+    for space in model.rooms[1].properties.ph.spaces:
+        space.properties.ph._v_sup = None  # -- The host's program sets the airflow
+
+    live, file = (_spaces(convert_hb_model_to_PhxProject(m), 1)["A"] for m in (model, _from_file(model)))
+
+    assert live.ventilation.load.flow_supply == pytest.approx(file.ventilation.load.flow_supply) != 0
+    assert live.peak_occupancy == pytest.approx(file.peak_occupancy) != 0
+    assert live.occupancy.schedule.display_name == file.occupancy.schedule.display_name
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_copies_of_one_space_in_two_hb_rooms_each_get_their_own_hb_rooms_ventilator(order):
+    """`Space.move()` keeps the Space's identifier, so both copies in 'South' have the same one."""
+    a = _room("A", 0, _segment("North"))
+    south = _segment("South")
+    targets = [_room(name, 10 * (i + 1), south, with_space=False) for i, name in enumerate("BC")]
+    for room in targets:
+        copy = a.properties.ph.spaces[0].move(Vector3D(room.center.x - a.center.x, 0, 0))
+        copy.name = f"Copy in {room.display_name}"
+        room.properties.ph.add_new_space(copy)
+        room.properties.ph_hvac.set_ventilation_system(_system(f"ERV-{room.display_name}"))
+
+    project = convert_hb_model_to_PhxProject(Model("m", [a, *(targets[i] for i in order)]))
+
+    assert {name: space.vent_unit_display_name for name, space in _spaces(project, 1).items()} == {
+        "Copy in B": "ERV-B",
+        "Copy in C": "ERV-C",
+    }
+
+
+def test_a_space_moved_within_one_segment_keeps_the_ventilator_of_its_host(caplog):
+    segment = _segment("Building")
+    a, b = _room("A", 0, segment), _room("B", 10, segment)
+    for room in (a, b):
+        room.properties.ph_hvac.set_ventilation_system(_system(f"ERV-{room.display_name}"))
+    moved = _move_space(a, b)
+    moved.host = a.duplicate()  # -- A live host is often a copy of the Model's HB Room
+
+    project = convert_hb_model_to_PhxProject(Model("m", [a, b]))
+
+    units = {name: space.vent_unit_display_name for name, space in _spaces(project, 0).items()}
+    assert units == {"A": "ERV-A", "B": "ERV-B"}
+    assert _warnings(caplog) == []
+
+
+def test_one_warning_names_the_space_its_old_host_and_both_segments(caplog):
+    convert_hb_model_to_PhxProject(_moved_space_model())
+
+    # -- And only one: the segments share no device, so the warning about shared items is not logged
+    assert _warnings(caplog) == [
+        "Some PH-Spaces have a host HB Room which is not one of their Building Segment's HB Rooms. They use the HVAC "
+        "and program of the HB Room that now contains them, so their original ventilation system no longer serves "
+        "them: '-A' (host HB Room 'A' of segment 'North', now in HB Room 'B' of segment 'South'). If a Space should "
+        "keep that system, assign the system to the HB Room that contains the Space."
+    ]
+
+
+def test_the_warning_stays_short_and_a_file_gives_none(caplog):
+    north, south = _segment("North"), _segment("South")
+    b = _room("B", 100, south)
+    rooms = [_room(f"A{i}", 10 * i, north) for i in range(5)]
+    for room in rooms:
+        _move_space(room, b)
+    model = Model("m", [*rooms, b])
+
+    convert_hb_model_to_PhxProject(_from_file(model))
+    assert _warnings(caplog) == []
+
+    convert_hb_model_to_PhxProject(model)
+    (warning,) = _warnings(caplog)
+    assert "'-A0' (host" in warning and "'-A2' (host" in warning and "'-A3'" not in warning
+    assert "segment 'South') and 2 more. If" in warning
+
+
+def test_the_source_spaces_keep_their_host_and_a_second_conversion_gives_the_same_result():
+    model = _moved_space_model()
+    before = json.dumps(model.to_dict(), sort_keys=True)
+
+    results = []
+    for _ in range(2):
+        project = convert_hb_model_to_PhxProject(model)
+        units = {name: space.vent_unit_display_name for name, space in _spaces(project, 1).items()}
+        results.append(([_kwh(variant) for variant in project.variants], units))
+
+    assert results == [([20.0, 0], {"A": "ERV-B", "B": "ERV-B"})] * 2
+    a, b = model.rooms
+    assert [space.host for space in b.properties.ph.spaces] == [b, a]
+    assert json.dumps(model.to_dict(), sort_keys=True) == before
+
+
+def test_spaces_change_host_on_the_merged_hb_room_only():
+    model = _moved_space_model()
+    a, b = model.rooms
+    merged = cleanup.merge_rooms([b], model.tolerance, model.angle_tolerance)
+
+    create_variant._host_spaces_in_segment(b, [b])  # -- The user's own HB Room, unmerged
+    assert [space.host for space in b.properties.ph.spaces] == [b, a]
+
+    create_variant._host_spaces_in_segment(merged, [b])
+    assert [space.host for space in merged.properties.ph.spaces] == [b, b]
