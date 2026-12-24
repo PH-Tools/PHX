@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import re
 
 import pytest
 
@@ -45,6 +46,19 @@ SERIALIZER_METHODS = {
     "__getstate__",
     "__setstate__",
     "__reduce__",
+}
+
+
+# -- Older names, and names that copy a label of the target tool. Do not add to this list.
+NAMES_THAT_SAY_ERV = {
+    "MERGE_SPACES_BY_ERV",
+    "SummerHRVHumidityRecovery",
+    "SummerHrvMode",
+    "_merge_spaces_by_erv",
+    "hrv_summer_mode",
+    "merge_spaces_by_erv",
+    "ventilated_spaces_grouped_by_erv",
+    "write_summer_hrv_mode",
 }
 
 
@@ -120,6 +134,20 @@ def python_3_only_syntax(path: pathlib.Path, module: ast.Module) -> list[str]:
     return found
 
 
+def ventilator_names(path: pathlib.Path, module: ast.Module) -> set[str]:
+    """Names this module defines that call a Ventilator an ERV or HRV: classes, functions, arguments, fields."""
+    names = {path.stem}
+    for node in ast.walk(module):
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.arg):
+            names.add(node.arg)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.add(node.id)
+    words = {name: {w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", name)} for name in names}
+    return {name for name in names if words[name] & {"erv", "ervs", "hrv", "hrvs"}}
+
+
 def test_every_package_family_has_an_import_rule():
     families = {p.name for p in PACKAGE.iterdir() if (p / "__init__.py").is_file()}
     assert families == set(ALLOWED_FAMILY_IMPORTS), (
@@ -159,6 +187,14 @@ def test_grasshopper_shim_parses_on_python_27():
     assert not found, "PHX/run.py runs in Rhino's IronPython 2.7, which cannot parse:\n" + "\n".join(found)
 
 
+def test_new_names_say_ventilator():
+    found = {name for path in modules() for name in ventilator_names(path, tree(path))} - NAMES_THAT_SAY_ERV
+    assert not found, (
+        f"Name the device a 'ventilator', not an ERV or HRV: {sorted(found)}. The model has one class for both, "
+        "PhxDeviceVentilator (context/UBIQUITOUS_LANGUAGE.md)."
+    )
+
+
 def test_class_counters_are_all_reset(reset_class_counters):
     from tests.conftest import classes_with_a_counter
 
@@ -186,6 +222,8 @@ def test_class_counters_are_all_reset(reset_class_counters):
         (serialization_violations, "class PhxA:\n    def to_dict(self): ..."),
         (pickling_violations, "def cached():\n    import pickle"),
         (room_zone_violations, "x = hb_room.zone"),
+        (ventilator_names, "class PhxErvSummary: ..."),
+        (ventilator_names, "def summarize_ervs(): ..."),
         (python_3_only_syntax, "x = f'{y}'"),
         (python_3_only_syntax, "def f(a: int): ..."),
         (python_3_only_syntax, "def f(a, *, b=1): ..."),

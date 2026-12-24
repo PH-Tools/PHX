@@ -14,4 +14,6 @@ what needs judgment.
   without resetting counters; `reset_class_counters` is for tests of standalone constructors.
 - **PascalCase in `PHX/to_WUFI_XML/xml_schemas.py` and `xml_writables.py` is deliberate:** the converter finds a
   schema function by the name of the PHX class.
+- **`PHX/run.py` is the only file that runs in IronPython 2.7** (Rhino). A check rejects Python 3 syntax in it. It
+  cannot see a library call that Python 2.7 lacks, such as `subprocess.run` or `time.perf_counter`.
 - **Public API docstrings** feed the docs site; `docs/.instructions.md` has the format.

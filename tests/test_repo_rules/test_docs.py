@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import os
 import pathlib
 import re
 
 import pytest
 
-from tests.test_repo_rules._source import PACKAGE, REPO, SHIM, modules, tracked_files
+from tests.test_repo_rules._source import PACKAGE, REPO, SHIM, modules, tracked_files, tree
 
 DOCS = REPO / "docs"
 NAV_ENTRY = re.compile(r"^(\s*)- (.+?):(?:\s+(\S+\.md))?\s*$")
@@ -121,6 +122,31 @@ def test_architecture_page_names_only_real_modules():
         if not (PACKAGE / pathlib.Path(*stack)).exists():
             gone.append("/".join(stack))
     assert stack and not gone, f"docs/dev/architecture.md lists modules that do not exist: {gone}"
+
+
+def missing_names(module_map: str) -> list[str]:
+    """The classes and functions a '| `model/x.py` | `A`, `b()` | ... |' row names that the module does not define."""
+    missing = []
+    for where, names in re.findall(r"^\| `(model/[\w/]+(?:\.py)?/?)` \| ([^|]+) \|", module_map, re.M):
+        path = PACKAGE / where
+        source = [path] if path.suffix else modules(path)
+        defined = {
+            n.name for file in source for n in ast.walk(tree(file)) if isinstance(n, (ast.ClassDef, ast.FunctionDef))
+        }
+        cited = re.findall(r"`(\w+)(?:\(\))?`", names)
+        missing += [f"{where}: {name}" for name in cited if name not in defined]
+    return missing
+
+
+def test_model_reference_names_only_real_classes():
+    text = (DOCS / "reference" / "phx-model-reference.md").read_text()
+    module_map = text.split("## Module Map")[1].split("\n### ")[0]
+    assert module_map.count("| `model/") > 10
+    assert not missing_names(module_map), "Correct the Module Map in docs/reference/phx-model-reference.md."
+
+
+def test_a_missing_class_is_reported():
+    assert missing_names("| `model/shades.py` | `PhxWindowShade`, `PhxGone` | x |") == ["model/shades.py: PhxGone"]
 
 
 def test_always_loaded_text_stays_small():
