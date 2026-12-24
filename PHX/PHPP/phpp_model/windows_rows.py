@@ -61,7 +61,8 @@ class WindowRow:
         value or the selector values 1/0. PHX writes the element's *resolved*
         per-window psi-install values (aperture-level Install Type assignments
         over the window-type's frame defaults), converted from W/(mK) to the
-        target workbook's unit system.
+        unit the target workbook calculates with. PHPP 9.7 IP uses these four
+        cells as W/(mK), although it labels them BTU/hr.ft°F.
 
         Arguments:
         ----------

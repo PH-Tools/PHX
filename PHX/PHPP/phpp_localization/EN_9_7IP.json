@@ -746,19 +746,19 @@
                 },
                 "psi_i_left": {
                     "column": "AA",
-                    "unit": "BTU/HR-FT-F"
+                    "unit": "W/MK"
                 },
                 "psi_i_right": {
                     "column": "AB",
-                    "unit": "BTU/HR-FT-F"
+                    "unit": "W/MK"
                 },
                 "psi_i_bottom": {
                     "column": "AC",
-                    "unit": "BTU/HR-FT-F"
+                    "unit": "W/MK"
                 },
                 "psi_i_top": {
                     "column": "AD",
-                    "unit": "BTU/HR-FT-F"
+                    "unit": "W/MK"
                 },
                 "window_area": {
                     "column": "AF",
