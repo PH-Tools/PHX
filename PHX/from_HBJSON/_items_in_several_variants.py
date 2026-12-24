@@ -1,16 +1,18 @@
 # -*- Python Version: 3.10 -*-
 
-"""One warning per conversion for items which more than one certified Variant counts in full."""
+"""Warnings, one each per conversion, for items on several certified Variants and Spaces moved between segments."""
 
 from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 from honeybee import room
+from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.foundations import foundations_for_rooms
+from honeybee_ph.properties.room import get_ph_prop_from_room
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 
 from PHX.from_HBJSON.create_hvac import installed_exhaust_vent_devices
@@ -54,17 +56,60 @@ def _items_counted_in_full(_hb_rooms: Sequence[room.Room]) -> Iterator[tuple[str
                 yield kind, device, device.identifier
 
 
-def warn_of_items_in_several_variants(_certified_room_groups: Iterable[Sequence[room.Room]]) -> None:
+def _first_few(_names: Sequence[str], _separator: str = ", ") -> str:
+    more = f" and {len(_names) - _NAMES_SHOWN} more" if len(_names) > _NAMES_SHOWN else ""
+    return _separator.join(_names[:_NAMES_SHOWN]) + more
+
+
+def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
+    """Log one warning naming the PH-Spaces whose host HB Room is in another Building Segment.
+
+    `Space.move()` and `add_new_space()` leave a moved Space's host as it was, until an HBJSON round trip. PHX
+    reads the HB Room that contains the Space (see `create_variant.from_hb_room`), so its old host's systems
+    stay behind.
+    """
+    # -- A host may be an outdated duplicate, so its segment is read from the Model's HB Room where there is one
+    certified_rooms = {hb_room.identifier: hb_room for room_group in _certified_room_groups for hb_room in room_group}
+
+    def segment(_hb_room: room.Room) -> BldgSegment:
+        return get_ph_prop_from_room(_hb_room).ph_bldg_segment
+
+    def place(_hb_room: room.Room) -> str:
+        return f"HB Room '{_hb_room.display_name}' of segment '{segment(_hb_room).display_name}'"
+
+    moved: list[str] = []
+    for hb_room in certified_rooms.values():
+        for space in get_ph_prop_from_room(hb_room).spaces:
+            host: room.Room | None = space.host
+            if host is None:
+                continue
+            host = certified_rooms.get(host.identifier) or host
+            if segment(host).identifier != segment(hb_room).identifier:
+                moved.append(f"'{space.full_name}' (host {place(host)}, now in {place(hb_room)})")
+    if moved:
+        logger.warning(
+            "Some PH-Spaces have a host HB Room in another Building Segment. They use the HVAC and program of the HB "
+            "Room that now contains them, and no longer follow their old host's ventilation system: "
+            f"{_first_few(moved, '; ')}. If a Space should keep its old host's system, check that the HB Room that "
+            "contains the Space has it too."
+        )
+
+
+def warn_of_items_in_several_variants(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
     """Log one warning naming the items which more than one certified Variant counts in full.
+
+    A second warning names the PH-Spaces moved here from another Building Segment.
 
     Certified Building Segments may be alternative versions of one building, where each version should
     count the item, or parts of one building, where that counts it twice. PHX cannot tell which.
 
     Arguments:
     ----------
-        * _certified_room_groups (Iterable[Sequence[room.Room]]): The HB Rooms of each
+        * _certified_room_groups (Sequence[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
     """
+    _warn_of_spaces_moved_between_segments(_certified_room_groups)
+
     first_use: dict[tuple[str, str], tuple[int, Any]] = {}
     shared: dict[str, dict[str, str]] = defaultdict(dict)
     segment_names: dict[int, str] = {}
@@ -79,14 +124,11 @@ def warn_of_items_in_several_variants(_certified_room_groups: Iterable[Sequence[
     if not shared:
         return
 
-    def listed(_names: list[str]) -> str:
-        more = f" and {len(_names) - _NAMES_SHOWN} more" if len(_names) > _NAMES_SHOWN else ""
-        return ", ".join(f"'{name}'" for name in _names[:_NAMES_SHOWN]) + more
-
+    quoted = {kind: [f"'{name}'" for name in names.values()] for kind, names in shared.items()}
     logger.warning(
         f"Building Segments {', '.join(repr(segment_names[i]) for i in sorted(sharing))} share items, which count "
         "in full in the case of each segment that has them: "
-        + "; ".join(f"{kind} {listed(list(names.values()))}" for kind, names in shared.items())
+        + "; ".join(f"{kind} {_first_few(names)}" for kind, names in quoted.items())
         + ". This is right for alternative versions of one building. If the segments are parts of one building, "
         "assign each item to the HB Rooms of one segment only."
     )

@@ -3,6 +3,7 @@
 """Functions to build PHX-Variant from Honeybee Rooms"""
 
 import logging
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -14,7 +15,7 @@ from honeybee_energy.properties.room import RoomEnergyProperties
 from honeybee_energy_ph.properties.load import lighting, people, process
 from honeybee_ph import phi, phius, site
 from honeybee_ph.bldg_segment import BldgSegment
-from honeybee_ph.properties.room import RoomPhProperties
+from honeybee_ph.properties.room import RoomPhProperties, get_ph_prop_from_room
 from honeybee_phhvac import hot_water_piping_method as hwpm
 from honeybee_phhvac import ventilation
 from honeybee_phhvac.hot_water_system import PhHotWaterSystem, distinct_hot_water_systems
@@ -554,6 +555,39 @@ def add_local_co2_conversion_factors(_variant: project.PhxVariant, _hb_room: roo
 
 
 # -- HVAC Systems -------------------------------------------------------------
+
+
+def _host_spaces_in_containing_rooms(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room]) -> None:
+    """Give each PH-Space of the merged Room the source Room that contains it as host.
+
+    A Space moved with `Space.move()` and `add_new_space()` keeps its old host until an HBJSON round trip, but
+    PHX reads HVAC and the program from the host. A host with the containing Room's identifier is that Room, or a
+    duplicate of it, and stays. Only the merged Room's copies of the Spaces change: if the Room is itself one of
+    the source Rooms, its Spaces are the user's own and stay as they are.
+
+    Arguments:
+    ----------
+        * _hb_room (room.Room): The merged Honeybee Room.
+        * _source_hb_rooms (Sequence[room.Room]): The Building Segment's Honeybee Rooms before the merge.
+
+    Returns:
+    --------
+        * None
+    """
+    if not _source_hb_rooms or any(rm is _hb_room for rm in _source_hb_rooms):
+        return
+
+    # -- Copies of one Space share its identifier, so each takes the next Room: the merge keeps the Rooms' order.
+    containing_rooms: defaultdict[str, list[room.Room]] = defaultdict(list)
+    for source_room in _source_hb_rooms:
+        for space in get_ph_prop_from_room(source_room).spaces:
+            containing_rooms[space.identifier].append(source_room)
+    for space in get_ph_prop_from_room(_hb_room).spaces:
+        if not (rooms := containing_rooms[space.identifier]):
+            continue  # -- Not a Space of these Rooms, so a direct caller's own
+        containing_room = rooms.pop(0)
+        if getattr(space.host, "identifier", None) != containing_room.identifier:
+            space.host = containing_room
 
 
 def _ph_hvac_sources(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()) -> list[RoomPhHvacProperties]:
@@ -1181,7 +1215,8 @@ def from_hb_room(
             have the same ERV system.
         * _tolerance (float): The tolerance to use when merging spaces.
         * _source_hb_rooms (Sequence[room.Room]): The Building Segment's Honeybee Rooms before
-            the merge. HVAC systems and devices on Rooms with no PH-Spaces are read from these.
+            the merge. HVAC systems and devices on Rooms with no PH-Spaces are read from these, and
+            each merged PH-Space gets the one that contains it as host.
             Default: none.
 
     Returns:
@@ -1189,6 +1224,8 @@ def from_hb_room(
         * A new Variant object.
     """
     logger.debug(f"Creating new PHX-Variant from Honeybee-Room: {_hb_room.display_name}")
+
+    _host_spaces_in_containing_rooms(_hb_room, _source_hb_rooms)
 
     new_variant = project.PhxVariant()
 
