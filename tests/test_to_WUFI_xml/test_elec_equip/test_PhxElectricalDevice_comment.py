@@ -14,6 +14,10 @@ from tests.test_to_WUFI_xml._utils import xml_string_to_list
         (None, "Corridor lighting", "<Comment>Corridor lighting</Comment>"),
         ("", "", "<Comment></Comment>"),
         (None, None, "<Comment/>"),
+        ("default", "Corridor lighting", "<Comment>Corridor lighting</Comment>"),
+        ("default", "", "<Comment></Comment>"),
+        ("default", None, "<Comment></Comment>"),
+        ("Default", "Corridor lighting", "<Comment>Default</Comment>"),
     ],
 )
 def test_device_comment_falls_back_to_the_display_name(reset_class_counters, comment, display_name, wufi_comment):

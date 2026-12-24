@@ -87,6 +87,16 @@ class PhxElectricalDevice:
         if value is not None:
             self._quantity = value
 
+    @property
+    def comment_or_display_name(self) -> str | None:
+        """The comment, or the display name when the comment is blank, for targets with no device name field.
+
+        Honeybee-PH gives its standard devices the literal comment "default", which counts as blank.
+        """
+        comment = "" if self.comment == "default" else self.comment
+        # -- With neither, return the blank comment as it is: None and "" differ in the WUFI XML.
+        return comment or self.display_name or comment
+
     def get_energy_demand(self) -> float:
         """To allow for subclass custom behavior. Cannot use @property since
         it will not work with __setattr__ which is used during HBPH->PHX object creation.

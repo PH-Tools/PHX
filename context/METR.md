@@ -123,8 +123,10 @@ the UI before relying on it.
 A METr home device has no name field, only `Com`. The writer sends the device's comment, or its display name
 when the comment is blank, or "default" when both are
 ([#234](https://github.com/PH-Tools/PHX/issues/234)). The WUFI writer does the same in `Comment`, and leaves
-it blank when both are. Honeybee-PH's standard devices (`phius_default()`, `phi_default()`) carry the comment
-"default", so those rows still read "default" in both files.
+it blank when both are. Honeybee-PH's standard devices (`phius_default()`, `phi_default()`) carry the literal
+comment "default". Both writers treat exactly that string as blank, so those rows show the device's name (for
+example "Kitchen dishwasher"). The rule is `PhxElectricalDevice.comment_or_display_name`; the model keeps the
+comment as it was read.
 
 ### Certification program (`certCri`)
 
