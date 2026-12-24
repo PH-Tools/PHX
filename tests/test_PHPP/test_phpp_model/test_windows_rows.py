@@ -74,6 +74,7 @@ PHPP_10_COLUMNS = ("AN24", "AO24", "AQ24", "AP24")
         ("EN_9_6A.json", PHPP_9_COLUMNS, "W/MK", 1.0),
         # -- PHPP 9.7 IP labels these cells BTU/hr.ft°F, but calculates with them as W/(mK).
         ("EN_9_7IP.json", PHPP_9_COLUMNS, "W/MK", 1.0),
+        ("EN_10_3.json", ("AN24", "AO24", "AP24", "AQ24"), "W/MK", 1.0),
         ("EN_10_4A.json", PHPP_10_COLUMNS, "W/MK", 1.0),
         ("EN_10_4IP.json", PHPP_10_COLUMNS, "BTU/HR-FT-F", 0.577789236),
         ("EN_10_6.json", PHPP_10_COLUMNS, "W/MK", 1.0),

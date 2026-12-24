@@ -578,28 +578,32 @@ class PHPPConnection:
 
         return lengths_by_construction
 
-    def _collect_frame_row_psi_lengths(self, phx_project: project.PhxProject) -> list[dict[str, float]]:
+    def _psi_lengths_by_frame_row(
+        self,
+        _window_types: list[constructions.PhxConstructionWindow],
+        _lengths_by_construction: dict[str, dict[str, float]],
+    ) -> list[dict[str, float]]:
         """Return the edge lengths that weight the psi values of each window type's frame, in window type order.
 
         A type past the last frame row uses the row of an identical type, the same one that
         '_component_ids_by_window_type' finds, so its lengths are added to the lengths of that row.
         """
-        window_types = list(phx_project.window_types.values())
-        lengths_by_construction = self._collect_window_psi_lengths(phx_project)
         rows = _find_entry_rows(
-            [_frame_entry(window_type) for window_type in window_types], self.components.frames.row_capacity
+            [_frame_entry(window_type) for window_type in _window_types], self.components.frames.row_capacity
         )
         # -- By identifier, because the lengths of two types with the same one are already counted together.
         # -- A dict and not a set, to add them up in the same order every time.
         identifiers_by_row: defaultdict[int | None, dict[str, None]] = defaultdict(dict)
-        for window_type, row in zip(window_types, rows, strict=True):
+        for window_type, row in zip(_window_types, rows, strict=True):
             identifiers_by_row[row][window_type.identifier] = None
         return [
             {
-                field_name: sum(lengths_by_construction[identifier][field_name] for identifier in identifiers_by_row[i])
-                for field_name in lengths_by_construction[window_type.identifier]
+                field_name: sum(
+                    _lengths_by_construction[identifier][field_name] for identifier in identifiers_by_row[i]
+                )
+                for field_name in _lengths_by_construction[window_type.identifier]
             }
-            for i, window_type in enumerate(window_types)
+            for i, window_type in enumerate(_window_types)
         ]
 
     def check_project_window_types(self, phx_project: project.PhxProject) -> None:
@@ -652,7 +656,8 @@ class PHPPConnection:
             )
 
         self.check_project_window_types(phx_project)
-        window_types = phx_project.window_types.values()
+        psi_lengths_by_construction = self._collect_window_psi_lengths(phx_project)
+        window_types = list(phx_project.window_types.values())
         glazing_component_rows = [
             component_glazing.GlazingRow(shape=self.shape.COMPONENTS, phx_construction=phx_construction)
             for phx_construction in window_types
@@ -664,7 +669,7 @@ class PHPPConnection:
                 shape=self.shape.COMPONENTS, phx_construction=phx_construction, psi_value_weights=psi_lengths
             )
             for phx_construction, psi_lengths in zip(
-                window_types, self._collect_frame_row_psi_lengths(phx_project), strict=True
+                window_types, self._psi_lengths_by_frame_row(window_types, psi_lengths_by_construction), strict=True
             )
         ]
         self.components.write_frames(frame_component_rows, clear_stale=clear_stale)

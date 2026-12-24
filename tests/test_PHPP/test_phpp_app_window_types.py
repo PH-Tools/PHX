@@ -9,7 +9,7 @@ import pytest
 
 from PHX.model.components import PhxApertureElement
 from PHX.model.constructions import PhxConstructionWindow
-from PHX.model.geometry import PhxVertix
+from PHX.model.geometry import PhxVertix, PolygonEdgeError
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_components import Components
 from PHX.PHPP.sheet_io.io_exceptions import WindowTypeCapacityException
@@ -224,6 +224,17 @@ def test_types_with_the_same_identifier_are_counted_once_on_a_shared_frame_row()
 
     psi_glazing = connection.components.xl.wb.sheets["Components"].range("IR13").value
     assert psi_glazing == pytest.approx(0.08 * 6.8 / 11.6)
+
+
+def test_a_window_with_a_missing_corner_is_refused_before_components_is_written() -> None:
+    window = _window_with_type("W1", "First")
+    window.polygon.vertix_upper_right = None
+    connection = _connection()
+
+    with pytest.raises(PolygonEdgeError):
+        connection.write_project_window_components(_project_with(window))
+
+    assert connection.components.xl.wb.sheets["Components"].written == {}
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
