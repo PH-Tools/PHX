@@ -7,6 +7,7 @@ import pathlib
 import sys
 import traceback
 from collections.abc import Callable
+from contextlib import ExitStack
 
 from PHX import _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
@@ -31,8 +32,8 @@ def write_phx_project_to_phpp(
     export (below) and by the performance-profiling harness in 'scripts/perf/'
     so that profiled runs always execute the exact production sequence.
 
-    Note: the caller is responsible for wrapping this in 'xl.in_silent_mode()'
-    and for un-protecting the sheets, first or in 'before_first_write'.
+    Note: the caller is responsible for entering 'xl.in_silent_mode()' and for
+    un-protecting the sheets, first or in 'before_first_write'.
 
     Arguments:
     ----------
@@ -199,19 +200,22 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
     phpp_conn = phpp_app.PHPPConnection(xl)
     xl.output(f"> connected to excel doc: {xl.wb.name}")
 
-    # -- Before silent mode, which changes the workbook's calculation setting.
+    # -- Before the export changes anything.
     try:
         unsaved_changes = xl.has_unsaved_changes()
     except Exception:
         unsaved_changes = True  # -- Unknown: the message must not promise more than the copy holds
 
-    def before_first_write() -> None:
-        if copy_workbook:
-            _copy_workbook(xl, unsaved_changes)
-        xl.unprotect_all_sheets()
-        _on_first_write()
+    with ExitStack() as silent_mode:
 
-    with xl.in_silent_mode():
+        def before_first_write() -> None:
+            if copy_workbook:
+                _copy_workbook(xl, unsaved_changes)
+            # -- Not before the checks: Excel can recalculate when silent mode ends, also if nothing was written.
+            silent_mode.enter_context(xl.in_silent_mode())
+            xl.unprotect_all_sheets()
+            _on_first_write()
+
         write_phx_project_to_phpp(
             phpp_conn,
             phx_project,
