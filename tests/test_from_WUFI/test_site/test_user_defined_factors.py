@@ -101,24 +101,28 @@ def _factor_element(xml_text: str, tag: str) -> str:
     return xml_text[start:end]
 
 
-def test_xml_import_orders_custom_pe_factors_by_tag(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "first_tag, second_tag, factor_set",
+    [("PEF5", "PEF6", "pe_factors"), ("CO2F5", "CO2F6", "co2_factors")],
+)
+def test_xml_import_orders_custom_factors_by_tag(
+    tmp_path: Path, first_tag: str, second_tag: str, factor_set: str
+) -> None:
     source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
     xml_text = source_xml.read_text(encoding="utf-8")
-    baseline = convert_WUFI_XML_to_PHX_project(
-        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(source_xml))
-    )
-    pef0 = _factor_element(xml_text, "PEF0")
-    pef1 = _factor_element(xml_text, "PEF1")
-    patched = xml_text.replace(pef0, "@PEF0@", 1).replace(pef1, pef0, 1).replace("@PEF0@", pef1, 1)
+    first = _factor_element(xml_text, first_tag)
+    second = _factor_element(xml_text, second_tag)
+    patched = xml_text.replace(first, "@FIRST@", 1).replace(second, first, 1).replace("@FIRST@", second, 1)
     patched_xml = tmp_path / "reordered.xml"
     patched_xml.write_text(patched, encoding="utf-8")
 
-    project = convert_WUFI_XML_to_PHX_project(
-        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
-    )
+    baseline = convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(source_xml)))
+    project = convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml)))
 
-    baseline_factors = baseline.variants[0].site.energy_factors.pe_factors
-    patched_factors = project.variants[0].site.energy_factors.pe_factors
+    baseline_factors = getattr(baseline.variants[0].site.energy_factors, factor_set)
+    patched_factors = getattr(project.variants[0].site.energy_factors, factor_set)
+    # The swapped tags must hold different values, or a positional import would pass this test too.
+    assert baseline_factors["ELECTRICITY_MIX"].value != baseline_factors["ELECTRICITY_PV"].value
     assert {name: factor.value for name, factor in patched_factors.items()} == {
         name: factor.value for name, factor in baseline_factors.items()
     }
@@ -135,12 +139,13 @@ def test_xml_import_rejects_omitted_custom_factor_tag(tmp_path: Path, tag: str, 
         WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
 
 
-def test_xml_import_rejects_duplicated_custom_factor_tag(tmp_path: Path) -> None:
+@pytest.mark.parametrize("prefix", ["PEF", "CO2F"])
+def test_xml_import_rejects_duplicated_custom_factor_tag(tmp_path: Path, prefix: str) -> None:
     source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
     xml_text = source_xml.read_text(encoding="utf-8")
-    patched = xml_text.replace(_factor_element(xml_text, "PEF1"), _factor_element(xml_text, "PEF0"), 1)
+    patched = xml_text.replace(_factor_element(xml_text, f"{prefix}1"), _factor_element(xml_text, f"{prefix}0"), 1)
     patched_xml = tmp_path / "duplicated.xml"
     patched_xml.write_text(patched, encoding="utf-8")
 
-    with pytest.raises(ValidationError, match="must include each of PEF0..PEF15 exactly once"):
+    with pytest.raises(ValidationError, match=f"must include each of {prefix}0..{prefix}15 exactly once"):
         WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
