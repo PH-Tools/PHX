@@ -15,13 +15,14 @@ P1, then H1. Everything else is held for Ed.
 |---|---|---|---|
 | A1 | #241, #108 | | Merged, PR #392, PHX 2.1.27 |
 | B1 | #327, #347, #349, #391 | | Merged, PR #393, PHX 2.1.28 |
-| A2 | #296, #297 | | Merged, PR #395, PHX 2.1.29. Both stay open for the METr check |
+| A2 | #296, #297 | | Merged, PR #395, PHX 2.1.29. METr check passed, both closed |
 | #394 | #394 | | Merged by another session, PR #397, PHX 2.1.30 |
-| W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check, #234 for W1b |
-| W2 | #226, #344, #396, #337 | 1 | Merged, PR #403, PHX 2.1.33. #396 stays open for the METr lookup of `solFrB` |
-| W1b | #234, second part | 1 | PR #408 is reviewed and green. Ed merges it (below). Ed's answer, 2026-12-24: treat the comment "default" as blank, in PHX |
+| W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check |
+| W2 | #226, #344, #396, #337 | 1 | Merged, PR #403, PHX 2.1.33. The METr half of #396 is in W4 |
+| W1b | #234, second part | 1 | Merged, PR #408, PHX 2.1.35 |
 | W3 | #310 | 1 | Merged, PR #409, PHX 2.1.34 |
 | D1 | #43, #45 | 1 | In progress |
+| W4 | #412, METr half of #396 | 1 | After D1. Added by Ed, 2026-12-24 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | In progress, PR #405. Ed's answer, 2026-12-24: a Space always uses the Room that contains it, for every move |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
@@ -30,8 +31,6 @@ W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they ne
 
 ## Questions for Ed
 
-- #234: please merge PR #408. A Claude Code safety check stopped the merge step, because it also deletes the branch, and
-  asks for a person.
 - #344 (merged): when WUFI leaves a window's overall frame U-value blank, PHX uses the plain mean of the four side values.
   Is that right, or should the sides be weighted by frame width or length? Nothing waits for the answer.
 
@@ -57,10 +56,9 @@ Space).
 
 ## Owed at the end
 
-- One METr sign-in: #165, #245, #296, #297, #332. Also look up what `solFrB` means (#396). `context/METR.md` marks the
-  fields from #296 and #297 that are not confirmed yet.
-- One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360, and the wind protection classes from
-  #391.
+- One METr sign-in: #165, #245, #332. Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
+- One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360. Done on 2026-12-24: the wind protection
+  classes from #391.
 - The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results, starting with
   PR #395.
 
