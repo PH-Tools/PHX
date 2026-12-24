@@ -131,6 +131,12 @@ class _VentilatorParamsExportContext:
     no_summer_bypass: bool = True
 
 
+@dataclass(frozen=True)
+class _LightingRowContext:
+    space: spaces.PhxSpace
+    floor_area_fraction: float
+
+
 def _PhxVariant(_variant: project.PhxVariant) -> list[xml_writable]:
     no_summer_bypass = (
         _variant.phius_cert.ph_building_data.summer_ventilation.summer_bypass_mode == PhxSummerBypassMode.ALWAYS
@@ -260,7 +266,13 @@ def _PhxZone(_z: building.PhxZone) -> list[xml_writable]:
         XML_List(
             "LoadsLightingsPH",
             [
-                XML_Object("LoadsLighting", sp, "index", i, _schema_name="_LoadsLighting")
+                XML_Object(
+                    "LoadsLighting",
+                    _LightingRowContext(sp, _z.space_floor_area_fraction(sp)),
+                    "index",
+                    i,
+                    _schema_name="_LoadsLighting",
+                )
                 for i, sp in enumerate(_z.spaces)
             ],
         ),
@@ -1936,7 +1948,7 @@ def _LoadPerson(_sp: spaces.PhxSpace) -> list[xml_writable]:
         XML_Node("IdentNrUtilizationPattern", _sp.occupancy.schedule.id_num),  # <---- changed
         XML_Node("ChoiceActivityPersons", 3),
         XML_Node("NumberOccupants", _sp.peak_occupancy),
-        XML_Node("FloorAreaUtilizationZone", _sp.floor_area, "unit", "m²"),
+        XML_Node("FloorAreaUtilizationZone", _sp.weighted_floor_area, "unit", "m²"),
     ]
 
 
@@ -1954,7 +1966,8 @@ def _PhxProcessLoad(_p: PhxProcessLoad) -> list[xml_writable]:
     ]
 
 
-def _LoadsLighting(_sp: spaces.PhxSpace) -> list[xml_writable]:
+def _LoadsLighting(_context: _LightingRowContext) -> list[xml_writable]:
+    _sp = _context.space
     return [
         XML_Node("Name", _sp.display_name),
         # -- NOTE: As per discussions with Phius we use the
@@ -1965,7 +1978,7 @@ def _LoadsLighting(_sp: spaces.PhxSpace) -> list[xml_writable]:
         XML_Node("WithinThermalEnvelope", True),
         XML_Node("MotionDetector", False),
         XML_Node("FacadeIncludingWindows", False),
-        XML_Node("FractionTreatedFloorArea", 1),
+        XML_Node("FractionTreatedFloorArea", _context.floor_area_fraction),
         XML_Node("DeviationFromNorth", 0),
         XML_Node("RoomDepth", 1),
         XML_Node("RoomWidth", 1),

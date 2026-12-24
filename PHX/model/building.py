@@ -165,6 +165,17 @@ class PhxZone:
         """Return all of the PhxComponentThermalBridge objects in the PhxZone."""
         return self._thermal_bridges.values()
 
+    def space_floor_area_fraction(self, _space: spaces.PhxSpace) -> float:
+        """Return a Space's share (0-1) of the total weighted floor area (iCFA/TFA) of the Zone's Spaces.
+
+        WUFI-Passive and METr apply each lighting row's installed power to this fraction of
+        the Zone's floor area. Returns 1.0 when none of the Spaces has a weighted floor area.
+        """
+        zone_area = sum(sp.weighted_floor_area for sp in self.spaces)
+        if not zone_area:
+            return 1.0
+        return _space.weighted_floor_area / zone_area
+
     @property
     def ventilated_spaces(self) -> list[spaces.PhxSpace]:
         """Return a list of all the spaces in the PhxZone which have some amount of ventilation airflow."""
