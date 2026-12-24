@@ -13,10 +13,10 @@ from PHX.model.components import (
     PhxComponentOpaque,
     PhxComponentThermalBridge,
 )
-from PHX.model.constructions import PhxConstructionWindow
+from PHX.model.constructions import PhxConstructionOpaque, PhxConstructionWindow
 from PHX.model.enums.building import WindExposureType
 from PHX.model.project import PhxProject, PhxVariant
-from PHX.to_PPP.ppp_builder import _build_frame_map, _build_glazing_map
+from PHX.to_PPP.ppp_builder import _build_frame_map, _build_glazing_map, build_ppp_file
 from PHX.to_PPP.ppp_schemas import (
     _pad_num,
     _pad_num_offset,
@@ -105,6 +105,23 @@ def test_distinct_frame_psi_values_create_distinct_rows_and_window_references(
     assert window_frame_section.values[:2] == ["01ud-Shared frame", "02ud-Shared frame"]
 
 
+def test_a_surface_keeps_its_assembly_when_name_key_and_identifier_all_differ():
+    # -- As in a project from an HBJSON: the key is the Honeybee identifier, and PHX makes its own.
+    project = PhxProject(variants=[PhxVariant()])
+    for key in ("slab_key", "wall_key"):
+        project.add_assembly_type(PhxConstructionOpaque(display_name=f"Name of {key}"), key)
+    wall = PhxComponentOpaque()
+    wall.set_assembly_type(project.assembly_types["wall_key"])
+    project.variants[0].building.add_component(wall)
+
+    sections = {section.name: section for section in build_ppp_file(project).sections}
+
+    assert sections["Flaechen_Flaecheneingabe_Bauteilaufbau"].values[0] == "84ud-Name of wall_key"
+    assert sections["Flaechen_Flaecheneingabe_Nr_Bausystem"].values[0] == "Name of wall_key"
+    # -- '84' is the second row of the Assembly table.
+    assert sections["Komponenten_user_Bauteilaufbauten"].values[4] == "Name of wall_key"
+
+
 @pytest.mark.parametrize(
     ("quantity", "expected_count", "expected_length"),
     [
@@ -153,20 +170,20 @@ def test_ventilation_sections_write_n50_and_wind_exposure(exposure, expected):
 
 
 @pytest.mark.parametrize(
-    "exposure",
+    ("exposure", "expected"),
     [
-        WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING,
-        WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING,
-        WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING,
-        WindExposureType.USER_DEFINED,
+        (WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING, "1-No screening"),
+        (WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING, "2-Moderate screening"),
+        (WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING, "3-High screening"),
+        (WindExposureType.USER_DEFINED, "1-No screening"),
     ],
 )
-def test_ventilation_sections_warn_on_exposure_the_ppp_cannot_hold(exposure, caplog):
+def test_ventilation_sections_warn_on_exposure_the_ppp_cannot_hold(exposure, expected, caplog):
     variant = PhxVariant()
     variant.phius_cert.ph_building_data.building_exposure_type = exposure
 
     with caplog.at_level(logging.WARNING):
         sections = {section.name: section for section in ventilation_sections(variant)}
 
-    assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == ["2-Moderate screening", ""]
-    assert exposure.name in caplog.text
+    assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == [expected, ""]
+    assert exposure.name in caplog.text and expected in caplog.text

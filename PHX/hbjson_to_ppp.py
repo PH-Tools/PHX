@@ -10,6 +10,8 @@ import sys
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.to_PPP import ppp_builder, ppp_txt_to_file
 
+logger = logging.getLogger(__name__)
+
 
 class InputFileError(Exception):
     """Raised when the specified HBJSON source file cannot be found."""
@@ -47,20 +49,17 @@ def resolve_paths(_args: list[str]) -> tuple[pathlib.Path, pathlib.Path]:
     return src, target
 
 
-if __name__ == "__main__":
+def main(_args: list[str]) -> None:
+    """Export an HBJSON file to a PPP file. Takes the arguments of 'resolve_paths'.
+
+    Raises SystemExit, with the message for the user, if the model does not fit in a PPP file.
+    """
     # --- Input / Output file paths
-    SOURCE_FILE, TARGET_FILE_PPP = resolve_paths(sys.argv)
+    SOURCE_FILE, TARGET_FILE_PPP = resolve_paths(_args)
     GROUP_COMPONENTS = False
     MERGE_FACES = False
     MERGE_SPACES_BY_ERV = True
     MERGE_EXHAUST_VENT_DEVICES = False
-
-    # --- Setup logging
-    logger = logging.getLogger()
-    logger.setLevel(logging.INFO)
-    handler = logging.StreamHandler(stream=sys.stdout)
-    handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
-    logger.addHandler(handler)
 
     # --- Read in the HBJSON and build HB Objects
     logger.info(f"> Reading HBJSON file: {SOURCE_FILE}")
@@ -79,8 +78,23 @@ if __name__ == "__main__":
 
     # --- Build and write the PPP file
     logger.info("> Building PPP file...")
-    ppp_file = ppp_builder.build_ppp_file(phx_project)
+    try:
+        ppp_file = ppp_builder.build_ppp_file(phx_project)
+    except ppp_builder.PppCapacityError as e:
+        # -- Exits with 1 and only the message on stderr, which is what 'PHX.run' raises to the user.
+        sys.exit(str(e))
 
     logger.info(f"> Writing PPP file to: {TARGET_FILE_PPP}")
     ppp_txt_to_file.write_ppp_file(TARGET_FILE_PPP, ppp_file)
     logger.info("> Done.")
+
+
+if __name__ == "__main__":
+    # --- Setup logging
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+    handler = logging.StreamHandler(stream=sys.stdout)
+    handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
+    root_logger.addHandler(handler)
+
+    main(sys.argv)

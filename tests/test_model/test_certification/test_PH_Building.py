@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from PHX.model import certification, ground
+from PHX.model.enums.building import WindExposureType
 from PHX.model.enums.phi_certification_phpp_9 import PhiCertIHGType as PhiCertIHGType_V9
 from PHX.model.enums.phi_certification_phpp_10 import PhiCertIHGType as PhiCertIHGType_V10
 
@@ -40,3 +41,13 @@ def test_ihg_options_cover_the_enum(json_path):
     enum_cls = IHG_ENUM_BY_VERSION[json_path.stem.split("_")[1]]
     options = json.loads(json_path.read_text(encoding="utf-8"))["VERIFICATION"]["phi_building_ihg_type"]["options"]
     assert {str(m.value) for m in enum_cls} == set(options)
+
+
+def test_exposures_with_the_same_wind_protection_class_are_not_equal():
+    obj_1 = certification.PhxPhBuildingData()
+    obj_2 = certification.PhxPhBuildingData()
+    obj_1.building_exposure_type = WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING
+    obj_2.building_exposure_type = WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING
+
+    assert obj_1.wind_coefficient_e == obj_2.wind_coefficient_e
+    assert obj_1 != obj_2

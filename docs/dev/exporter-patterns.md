@@ -503,9 +503,11 @@ with phpp_conn.xl.in_silent_mode():
     - `PppSection` — `name: str`, `rows: int`, `cols: int`, `values: list[str]`; has `to_lines()` method
     - `PppFile` — `sections: list[PppSection]`; has `to_lines()` method that injects `END_MARKER` after designated sections
 
-2. **Schema functions** (`ppp_schemas.py`) return `list[PppSection]` and cover: meta, EBF, surfaces, thermal bridges, windows, shading, ventilation, U-values, user components, and overbuilt sections. The module also defines slot-limit constants (`MAX_SURFACES=100`, `MAX_WINDOWS=152`, etc.) and cross-reference map type aliases (`AssemblyMap`, `GlazingMap`, `FrameMap`, `SurfaceIndexMap`).
+2. **Schema functions** (`ppp_schemas.py`) return `list[PppSection]` and cover: meta, EBF, surfaces, thermal bridges, windows, shading, ventilation, U-values, user components, and overbuilt sections. The module also defines the row count of each table (`MAX_SURFACES=100`, `MAX_WINDOWS=152`, etc.) and cross-reference map type aliases (`AssemblyMap`, `GlazingMap`, `FrameMap`, `SurfaceIndexMap`).
 
-3. **Builder** (`ppp_builder.py`): `build_ppp_file(project: PhxProject) -> PppFile` builds four cross-reference maps (assembly, glazing, frame, surface-index) mapping identifiers to PPP slot indices, then calls each schema function in sequence to produce the `PppFile`.
+3. **Builder** (`ppp_builder.py`): `build_ppp_file(project: PhxProject) -> PppFile` builds four cross-reference maps (assembly, glazing, frame, surface-index) mapping identifiers to PPP slot indices, checks that the model fits, then calls each schema function in sequence to produce the `PppFile`.
+
+    A PPP table has a fixed number of rows. A model with too many items is refused with one `PppCapacityError`, which names every table that does not fit, before any section is built. The usable limits are 99 surfaces, 99 Thermal Bridges and 151 windows (the end marker takes the last name of these three tables), 17 Assemblies, 99 glazing types and 99 frame types. All of the Project's Assemblies are written, so all of them count. `hbjson_to_ppp.py` ends with exit code 1 and only this message on stderr, and `PHX/run.py` raises it to the Grasshopper component.
 
 4. **File writer** (`ppp_txt_to_file.py`): `write_ppp_file(_filepath, _ppp_file)` writes UTF-16LE encoded text with no BOM.
 

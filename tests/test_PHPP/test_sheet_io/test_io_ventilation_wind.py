@@ -9,6 +9,7 @@ from PHX.model.enums.building import WindExposureType
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model import ventilation_data
 from PHX.PHPP.sheet_io.io_ventilation import Ventilation
+from PHX.to_PPP.ppp_schemas import ventilation_sections
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
@@ -54,20 +55,63 @@ def _project(_exposure: WindExposureType, _wind_coefficient_f: float = 15) -> pr
     return project.PhxProject(variants=[variant])
 
 
-@pytest.mark.parametrize(
-    ("exposure", "expected"),
-    (
-        (WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING, "1-No protection"),
-        (WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING, "2-Moderate protection"),
-        (WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING, "3-High protection"),
-    ),
+# -- (exposure, class number, coefficient e, is a stand-in). A stand-in has the same screening level.
+WIND_EXPOSURES = (
+    (WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING, 1, 0.10, False),
+    (WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING, 2, 0.07, False),
+    (WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING, 3, 0.04, False),
+    (WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING, 1, 0.10, True),
+    (WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING, 2, 0.07, True),
+    (WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING, 3, 0.04, True),
+    (WindExposureType.USER_DEFINED, 1, 0.10, True),
 )
-def test_phpp_10_writes_the_wind_protection_class(exposure: WindExposureType, expected: str):
-    fake_xl, phpp, _ = _phpp_connection("EN_10_6.json")
+PHPP_CLASSES = {1: "1-No protection", 2: "2-Moderate protection", 3: "3-High protection"}
+PPP_CLASSES = {1: "1-No screening", 2: "2-Moderate screening", 3: "3-High screening"}
 
-    phpp.write_project_airtightness(_project(exposure))
 
-    assert fake_xl.written_state()["Ventilation"]["K19"] == expected
+def test_every_wind_exposure_is_covered():
+    assert {exposure for exposure, *_ in WIND_EXPOSURES} == set(WindExposureType)
+
+
+@pytest.mark.parametrize(("exposure", "class_number", "coefficient_e", "is_stand_in"), WIND_EXPOSURES)
+def test_ppp_and_phpp_write_the_same_wind_protection_class(
+    exposure: WindExposureType, class_number: int, coefficient_e: float, is_stand_in: bool, caplog
+):
+    phx_project = _project(exposure)
+
+    ppp_sections = {section.name: section for section in ventilation_sections(phx_project.variants[0])}
+    fake_xl_10, phpp_10, outputs_10 = _phpp_connection("EN_10_6.json")
+    phpp_10.write_project_airtightness(phx_project)
+    fake_xl_9, phpp_9, outputs_9 = _phpp_connection("EN_9_6A.json")
+    phpp_9.write_project_airtightness(phx_project)
+
+    ppp_class, phpp_class = PPP_CLASSES[class_number], PHPP_CLASSES[class_number]
+    assert ppp_sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == [ppp_class, ""]
+    assert fake_xl_10.written_state()["Ventilation"]["K19"] == phpp_class
+    assert fake_xl_9.written_state()["Ventilation"]["N25"] == coefficient_e
+
+    # -- Each warning names the modeled exposure and the class that was written.
+    ppp_warnings = [record.getMessage() for record in caplog.records]
+    phpp_10_warnings = [text for text in outputs_10 if "PHPPWindExposureWarning" in text]
+    phpp_9_warnings = [text for text in outputs_9 if "PHPPWindExposureWarning" in text]
+    assert [len(w) for w in (ppp_warnings, phpp_10_warnings, phpp_9_warnings)] == [int(is_stand_in)] * 3
+    if is_stand_in:
+        assert exposure.name in ppp_warnings[0] and ppp_class in ppp_warnings[0]
+        assert exposure.name in phpp_10_warnings[0] and phpp_class in phpp_10_warnings[0]
+        assert exposure.name in phpp_9_warnings[0] and f"e = {coefficient_e:g}" in phpp_9_warnings[0]
+
+
+def test_the_stand_in_warning_uses_the_warning_channel_once_per_exposure():
+    _, phpp, outputs = _phpp_connection("EN_10_6.json")
+    warnings: list[str] = []
+    phpp.xl._warn = warnings.append
+    phx_project = _project(WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING)
+    phx_project.variants.append(_project(WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING).variants[0])
+
+    phpp.write_project_airtightness(phx_project)
+
+    assert [text.strip().split(":")[0] for text in warnings] == ["PHPPWindExposureWarning"]
+    assert not any("PHPPWindExposureWarning" in text for text in outputs)
 
 
 def test_unknown_wind_coefficient_raises_instead_of_falling_back():

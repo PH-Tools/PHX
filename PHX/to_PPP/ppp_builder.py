@@ -4,17 +4,26 @@
 
 from __future__ import annotations
 
-from PHX.model.project import PhxProject
+from PHX.model.project import PhxProject, PhxVariant
 from PHX.to_PPP.ppp_schemas import (
     ASSEMBLY_ID_OFFSET,
+    MAX_SURFACES,
+    MAX_THERMAL_BRIDGES,
+    MAX_USER_ASSEMBLIES,
+    MAX_USER_FRAMES,
+    MAX_USER_GLAZING,
+    MAX_WINDOWS,
     AssemblyMap,
     FrameMap,
     GlazingMap,
     SurfaceIndexMap,
     _frame_dedup_key,
     _glazing_dedup_key,
+    assembly_key,
     ebf_sections,
     exported_surface_components,
+    exported_thermal_bridges,
+    exported_window_elements,
     meta_sections,
     overbuilt_sections,
     shading_sections,
@@ -28,13 +37,25 @@ from PHX.to_PPP.ppp_schemas import (
 from PHX.to_PPP.ppp_sections import PppFile
 
 
+class PppCapacityError(Exception):
+    """Raised when a model has more items than the tables of a PPP file can hold."""
+
+    def __init__(self, _too_long: list[tuple[str, int, int]]) -> None:
+        """Takes the (name, count, limit) of each table that does not fit."""
+        tables = ", ".join(f"{count} {name} (limit {limit})" for name, count, limit in _too_long)
+        super().__init__(
+            f"The model does not fit in a PPP file: {tables}. No PPP file was written. "
+            "Please combine or remove items in the model, then export again."
+        )
+
+
 def _build_assembly_map(project: PhxProject) -> AssemblyMap:
-    """Build {assembly.identifier: (ppp_id, "NNud-Name")} for all project assemblies."""
+    """Build {assembly_key(): (ppp_id, "NNud-Name")} for all project assemblies."""
     result: AssemblyMap = {}
-    for i, (asm_id, asm) in enumerate(project.assembly_types.items()):
-        ppp_id = ASSEMBLY_ID_OFFSET + i
-        ref = f"{ppp_id:02d}ud-{asm.display_name}"
-        result[asm_id] = (ppp_id, ref)
+    for asm in project.assembly_types.values():
+        if assembly_key(asm) not in result:
+            ppp_id = ASSEMBLY_ID_OFFSET + len(result)
+            result[assembly_key(asm)] = (ppp_id, f"{ppp_id:02d}ud-{asm.display_name}")
     return result
 
 
@@ -72,8 +93,28 @@ def _build_surface_index_map(variant) -> SurfaceIndexMap:
     return result
 
 
+def _check_capacity(
+    _variant: PhxVariant, _assembly_map: AssemblyMap, _glazing_map: GlazingMap, _frame_map: FrameMap
+) -> None:
+    """Raise a PppCapacityError that names every table with too few rows for the model."""
+    # -- The end marker takes the last name of the first three tables.
+    tables = [
+        ("surfaces", len(exported_surface_components(_variant)), MAX_SURFACES - 1),
+        ("Thermal Bridges", len(exported_thermal_bridges(_variant)), MAX_THERMAL_BRIDGES - 1),
+        ("windows", len(exported_window_elements(_variant)), MAX_WINDOWS - 1),
+        ("Assemblies", len(_assembly_map), MAX_USER_ASSEMBLIES),
+        ("glazing types", len(_glazing_map), MAX_USER_GLAZING),
+        ("frame types", len(_frame_map), MAX_USER_FRAMES),
+    ]
+    if too_long := [table for table in tables if table[1] > table[2]]:
+        raise PppCapacityError(too_long)
+
+
 def build_ppp_file(project: PhxProject) -> PppFile:
-    """Build a complete PppFile from a PhxProject."""
+    """Build a complete PppFile from a PhxProject.
+
+    Raises PppCapacityError if the model has more items than a PPP table can hold.
+    """
     variant = project.variants[0]
     variant.assert_ventilation_assignments_ready()
 
@@ -82,6 +123,7 @@ def build_ppp_file(project: PhxProject) -> PppFile:
     glazing_map = _build_glazing_map(project)
     frame_map = _build_frame_map(project)
     surface_index_map = _build_surface_index_map(variant)
+    _check_capacity(variant, assembly_map, glazing_map, frame_map)
 
     sections = []
     sections += meta_sections(project, variant)

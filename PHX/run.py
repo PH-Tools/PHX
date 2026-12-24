@@ -58,9 +58,12 @@ def _run_subprocess(commands):
     )
 
     stdout, stderr = process.communicate()
+    # -- Not 'process.returncode': in Rhino on macOS, IronPython always leaves it at None.
+    exit_code = process.wait()
 
     if stderr:
-        if "Defaulting to Windows directory." in str(stderr):
+        # -- After a failure, stderr also holds the reason, and the user must see it.
+        if exit_code == 0 and "Defaulting to Windows directory." in str(stderr):
             print("WARNING: {}".format(stderr))
         else:
             print(stderr)
