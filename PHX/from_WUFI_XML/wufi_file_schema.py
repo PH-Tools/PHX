@@ -115,6 +115,32 @@ class WufiMonthlyClimateRadiation_Item(WufiBaseModel):
     Item: wufi_unit.kWh_per_M2 | None = None
 
 
+def _order_user_def_factors(value: Any, prefix: str) -> Any:
+    """Order user-defined factors by their numbered XML tag (PEF0, PEF1, ...).
+
+    The factors are assigned to fuels by position downstream, so a reordered
+    tag must not shift its value to another fuel, and an incomplete or
+    duplicated set is rejected instead of silently shifting the rest.
+    """
+    if not isinstance(value, list) or not any(isinstance(entry, dict) for entry in value):
+        return value  # -- Absent, empty, or already-converted factors
+    order = [f"{prefix}{i}" for i in range(16)]
+    tags = []
+    for entry in value:
+        if not isinstance(entry, dict) or len(entry) != 1:
+            raise ValueError(f"Each user-defined {prefix} factor must be a single {prefix}<n> element, got: {entry!r}")
+        tags.append(next(iter(entry)))
+    unknown = [tag for tag in tags if tag not in order]
+    if unknown:
+        raise ValueError(f"Expected user-defined factor tags {prefix}0..{prefix}15, got: {unknown}")
+    if sorted(tags) != sorted(order):
+        raise ValueError(
+            f"User-defined {prefix} factors must include each of {prefix}0..{prefix}15 exactly once, "
+            f"got: {', '.join(tags)}"
+        )
+    return sorted(value, key=lambda entry: order.index(next(iter(entry))))
+
+
 class WufiPH_ClimateLocation(WufiBaseModel):
     Selection: int
     Name: str | None = None
@@ -177,6 +203,16 @@ class WufiPH_ClimateLocation(WufiBaseModel):
     SelectionPECO2Factor: int
     PEFactorsUserDef: list[WufiPEFactorsUserDef] | None = None
     CO2FactorsUserDef: list[WufiCO2FactorsUserDef] | None = None
+
+    @field_validator("PEFactorsUserDef", mode="before")
+    @classmethod
+    def order_pe_factors(cls, v: Any) -> Any:
+        return _order_user_def_factors(v, "PEF")
+
+    @field_validator("CO2FactorsUserDef", mode="before")
+    @classmethod
+    def order_co2_factors(cls, v: Any) -> Any:
+        return _order_user_def_factors(v, "CO2F")
 
     def set_standard_pe_factors(self, PH_CertificateCriteriaNum: int) -> None:
         """Set the PE-Factors from the Standards-Library based on the PH_CertificateCriteria."""

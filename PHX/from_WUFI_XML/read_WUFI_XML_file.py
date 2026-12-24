@@ -33,12 +33,22 @@ class Tag:
     attrib: dict[str, str] | None
 
 
+_FACTOR_SET_TAGS = ("PEFactorsUserDef", "CO2FactorsUserDef")
+
+
 def _is_list_element(_child) -> bool:
-    return bool(
-        "count" in getattr(_child, "attrib", "")
-        or _child.tag == "PEFactorsUserDef"
-        or _child.tag == "CO2FactorsUserDef"
-    )
+    return bool("count" in getattr(_child, "attrib", "") or _child.tag in _FACTOR_SET_TAGS)
+
+
+def _check_factor_set(_factor_set: etree._Element) -> None:
+    """Raise a ValueError if a factor set holds anything except flat factor elements.
+
+    This has to run on the XML: once converted to a dict, nested tags and stray text are lost.
+    """
+    if any(len(factor) for factor in _factor_set):
+        raise ValueError(f"<{_factor_set.tag}> must hold a flat list of factors, but found nested elements.")
+    if any((text or "").strip() for text in (_factor_set.text, *(factor.tail for factor in _factor_set))):
+        raise ValueError(f"<{_factor_set.tag}> must hold only factor elements, but found text.")
 
 
 # -- WUFI-Passive writes two different values under one tag: the first is the dehumidification
@@ -71,9 +81,14 @@ def xml_to_dict(element: etree._Element, _level: int = 0) -> dict[list | str, An
         len(child)
         # ---
 
+        if child.tag in _FACTOR_SET_TAGS:
+            if child.tag in d:
+                raise ValueError(f"Expected one <{child.tag}> in <{element.tag}>, but found more than one.")
+            _check_factor_set(child)
+
         if len(child) == 0:
             # At the end of the a branch
-            if "count" in child.attrib:
+            if _is_list_element(child):
                 # It is just an empty container
                 d[child.tag] = []
             else:

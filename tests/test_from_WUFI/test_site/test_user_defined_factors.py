@@ -1,6 +1,8 @@
+import re
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.read_WUFI_XML_file import Tag, get_WUFI_XML_file_as_dict
@@ -92,3 +94,159 @@ def test_xml_import_preserves_zero_valued_custom_pe_and_co2_factors(tmp_path: Pa
     # Non-default custom siblings confirm non-zero user-defined factors are preserved alongside zeros.
     assert factors.pe_factors["ELECTRICITY_PV"].value == pytest.approx(1.7)
     assert factors.co2_factors["OIL"].value == pytest.approx(341.214, rel=1e-3)
+
+
+def _factor_element(xml_text: str, tag: str) -> str:
+    match = re.search(rf"<{tag}[ >].*?</{tag}>", xml_text, re.DOTALL)
+    assert match is not None, f"<{tag}> not found"
+    return match.group()
+
+
+@pytest.mark.parametrize(
+    "first_tag, second_tag, factor_set",
+    [("PEF5", "PEF6", "pe_factors"), ("CO2F5", "CO2F6", "co2_factors")],
+)
+def test_xml_import_orders_custom_factors_by_tag(
+    tmp_path: Path, first_tag: str, second_tag: str, factor_set: str
+) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    first = _factor_element(xml_text, first_tag)
+    second = _factor_element(xml_text, second_tag)
+    patched = xml_text.replace(first, "@FIRST@", 1).replace(second, first, 1).replace("@FIRST@", second, 1)
+    patched_xml = tmp_path / "reordered.xml"
+    patched_xml.write_text(patched, encoding="utf-8")
+
+    baseline = convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(source_xml)))
+    project = convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml)))
+
+    baseline_factors = getattr(baseline.variants[0].site.energy_factors, factor_set)
+    patched_factors = getattr(project.variants[0].site.energy_factors, factor_set)
+    # The swapped tags must hold different values, or a positional import would pass this test too.
+    assert baseline_factors["ELECTRICITY_MIX"].value != baseline_factors["ELECTRICITY_PV"].value
+    assert {name: factor.value for name, factor in patched_factors.items()} == {
+        name: factor.value for name, factor in baseline_factors.items()
+    }
+
+
+@pytest.mark.parametrize("tag, prefix", [("PEF1", "PEF"), ("CO2F1", "CO2F")])
+def test_xml_import_rejects_omitted_custom_factor_tag(tmp_path: Path, tag: str, prefix: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    patched_xml = tmp_path / "omitted.xml"
+    patched_xml.write_text(xml_text.replace(_factor_element(xml_text, tag), "", 1), encoding="utf-8")
+
+    with pytest.raises(ValidationError, match=f"must include each of {prefix}0..{prefix}15 exactly once"):
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
+
+
+@pytest.mark.parametrize("prefix", ["PEF", "CO2F"])
+def test_xml_import_rejects_duplicated_custom_factor_tag(tmp_path: Path, prefix: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    patched = xml_text.replace(_factor_element(xml_text, f"{prefix}1"), _factor_element(xml_text, f"{prefix}0"), 1)
+    patched_xml = tmp_path / "duplicated.xml"
+    patched_xml.write_text(patched, encoding="utf-8")
+
+    with pytest.raises(ValidationError, match=f"must include each of {prefix}0..{prefix}15 exactly once"):
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
+
+
+@pytest.mark.parametrize("prefix, container", [("PEF", "PEFactorsUserDef"), ("CO2F", "CO2FactorsUserDef")])
+@pytest.mark.parametrize(
+    "nested",
+    [
+        "<Group>{first}{second}</Group>",
+        "<Group>{first}{first}</Group>{second}",
+        "<{prefix}5>{second}</{prefix}5><{prefix}6>{first}</{prefix}6>",
+    ],
+)
+def test_xml_import_rejects_nested_custom_factor_tags(tmp_path: Path, prefix: str, container: str, nested: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    first = _factor_element(xml_text, f"{prefix}5")
+    second = _factor_element(xml_text, f"{prefix}6")
+    nested_xml = nested.format(first=first, second=second, prefix=prefix)
+    patched_xml = tmp_path / "nested.xml"
+    patched_xml.write_text(xml_text.replace(second, "", 1).replace(first, nested_xml, 1), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=f"<{container}> must hold a flat list of factors"):
+        get_WUFI_XML_file_as_dict(patched_xml)
+
+
+@pytest.mark.parametrize("prefix", ["PEF", "CO2F"])
+@pytest.mark.parametrize("unknown_tag", ["{prefix}05", "{prefix}16", "X{prefix}5"])
+def test_xml_import_rejects_unrecognized_custom_factor_tag(tmp_path: Path, prefix: str, unknown_tag: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    factor = _factor_element(xml_text, f"{prefix}5")
+    renamed = factor.replace(f"{prefix}5", unknown_tag.format(prefix=prefix))
+    patched_xml = tmp_path / "unrecognized.xml"
+    patched_xml.write_text(xml_text.replace(factor, renamed, 1), encoding="utf-8")
+
+    with pytest.raises(ValidationError, match=f"Expected user-defined factor tags {prefix}0..{prefix}15"):
+        WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
+
+
+@pytest.mark.parametrize("container", ["PEFactorsUserDef", "CO2FactorsUserDef"])
+@pytest.mark.parametrize("attributes", ["", ' count="16"'])
+def test_xml_import_rejects_text_in_factor_container(tmp_path: Path, container: str, attributes: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    original = _factor_element(xml_text, container)
+    patched_xml = tmp_path / "text.xml"
+    patched_xml.write_text(
+        xml_text.replace(original, f"<{container}{attributes}>1.25</{container}>", 1), encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match=f"<{container}> must hold only factor elements"):
+        get_WUFI_XML_file_as_dict(patched_xml)
+
+
+@pytest.mark.parametrize("container", ["PEFactorsUserDef", "CO2FactorsUserDef"])
+@pytest.mark.parametrize("keep_factors", [True, False])
+def test_xml_import_rejects_repeated_factor_container(tmp_path: Path, container: str, keep_factors: bool) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    first = _factor_element(xml_text, container)
+    second = first if keep_factors else f'<{container} count="0"/>'
+    patched_xml = tmp_path / "repeated.xml"
+    patched_xml.write_text(xml_text.replace(first, first + second, 1), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=f"Expected one <{container}>"):
+        get_WUFI_XML_file_as_dict(patched_xml)
+
+
+@pytest.mark.parametrize("container", ["PEFactorsUserDef", "CO2FactorsUserDef"])
+@pytest.mark.parametrize("attributes", ["", ' unit="kWh/kWh"'])
+def test_xml_import_uses_standard_factors_for_blank_container(tmp_path: Path, container: str, attributes: str) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    original = _factor_element(xml_text, container)
+
+    def _import_with(_container_xml: str) -> list[float]:
+        patched_xml = tmp_path / "blank.xml"
+        patched_xml.write_text(xml_text.replace(original, _container_xml, 1), encoding="utf-8")
+        project = convert_WUFI_XML_to_PHX_project(
+            WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(patched_xml))
+        )
+        factors = project.variants[0].site.energy_factors
+        factor_set = factors.pe_factors if container == "PEFactorsUserDef" else factors.co2_factors
+        return [factor.value for factor in factor_set.values()]
+
+    blank = _import_with(f"<{container}{attributes}>\n      </{container}>")
+    assert blank == _import_with("")
+    assert blank != _import_with(original)
+
+
+@pytest.mark.parametrize("prefix, container", [("PEF", "PEFactorsUserDef"), ("CO2F", "CO2FactorsUserDef")])
+@pytest.mark.parametrize("index", [5, 15])
+def test_xml_import_rejects_text_after_custom_factor(tmp_path: Path, prefix: str, container: str, index: int) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    factor = _factor_element(xml_text, f"{prefix}{index}")
+    patched_xml = tmp_path / "text_after.xml"
+    patched_xml.write_text(xml_text.replace(factor, f"{factor}1.25", 1), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=f"<{container}> must hold only factor elements"):
+        get_WUFI_XML_file_as_dict(patched_xml)
