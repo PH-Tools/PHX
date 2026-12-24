@@ -21,8 +21,8 @@ P1, then H1. Everything else is held for Ed.
 | W2 | #226, #344, #396, #337 | 1 | Merged, PR #403, PHX 2.1.33. The METr half of #396 is in W4 |
 | W1b | #234, second part | 1 | Merged, PR #408, PHX 2.1.35 |
 | W3 | #310 | 1 | Merged, PR #409, PHX 2.1.34 |
-| D1 | #43, #45 | 1 | In progress |
-| W4 | #412, METr half of #396 | 1 | After D1. Added by Ed, 2026-12-24 |
+| D1 | #43, #45 | 1 | Merged, PR #413, PHX 2.1.37. #43 closed as not planned |
+| W4 | #412, METr half of #396 | 1 | In progress. Added by Ed, 2026-12-24 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | Merged, PR #405, PHX 2.1.36. Ed's rule: a Space always uses the Room that contains it |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
