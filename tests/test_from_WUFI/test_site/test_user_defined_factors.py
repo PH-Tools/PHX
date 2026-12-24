@@ -237,3 +237,16 @@ def test_xml_import_uses_standard_factors_for_blank_container(tmp_path: Path, co
     blank = _import_with(f"<{container}{attributes}>\n      </{container}>")
     assert blank == _import_with("")
     assert blank != _import_with(original)
+
+
+@pytest.mark.parametrize("prefix, container", [("PEF", "PEFactorsUserDef"), ("CO2F", "CO2FactorsUserDef")])
+@pytest.mark.parametrize("index", [5, 15])
+def test_xml_import_rejects_text_after_custom_factor(tmp_path: Path, prefix: str, container: str, index: int) -> None:
+    source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
+    xml_text = source_xml.read_text(encoding="utf-8")
+    factor = _factor_element(xml_text, f"{prefix}{index}")
+    patched_xml = tmp_path / "text_after.xml"
+    patched_xml.write_text(xml_text.replace(factor, f"{factor}1.25", 1), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=f"<{container}> must hold only factor elements"):
+        get_WUFI_XML_file_as_dict(patched_xml)

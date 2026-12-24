@@ -47,7 +47,7 @@ def _check_factor_set(_factor_set: etree._Element) -> None:
     """
     if any(len(factor) for factor in _factor_set):
         raise ValueError(f"<{_factor_set.tag}> must hold a flat list of factors, but found nested elements.")
-    if (_factor_set.text or "").strip():
+    if any((text or "").strip() for text in (_factor_set.text, *(factor.tail for factor in _factor_set))):
         raise ValueError(f"<{_factor_set.tag}> must hold only factor elements, but found text.")
 
 
