@@ -343,8 +343,8 @@ class PhxDeviceCustomElec(PhxElectricalDevice):
     """A user-defined custom electrical device."""
 
     def __init__(self) -> None:
-        self.display_name = "User defined"
         super().__init__()
+        self.display_name = "User defined"
         self.device_type = ElectricEquipmentType.CUSTOM
 
 
@@ -356,8 +356,8 @@ class PhxDeviceCustomLighting(PhxElectricalDevice):
     """
 
     def __init__(self) -> None:
-        self.display_name = "User defined - lighting"
         super().__init__()
+        self.display_name = "User defined - lighting"
         self.device_type = ElectricEquipmentType.CUSTOM_LIGHTING
 
     def get_energy_demand(self) -> float:
@@ -377,8 +377,8 @@ class PhxDeviceCustomMEL(PhxElectricalDevice):
     """
 
     def __init__(self) -> None:
-        self.display_name = "User defined - Misc electrical loads"
         super().__init__()
+        self.display_name = "User defined - Misc electrical loads"
         self.device_type = ElectricEquipmentType.CUSTOM_MEL
 
     def get_energy_demand(self) -> float:
@@ -394,8 +394,8 @@ class PhxElevatorHydraulic(PhxElectricalDevice):
     """A hydraulic elevator, modeled as a custom electrical device for energy demand."""
 
     def __init__(self) -> None:
-        self.display_name = "User defined - Misc electrical loads"
         super().__init__()
+        self.display_name = "User defined - Misc electrical loads"
         self.device_type = ElectricEquipmentType.CUSTOM
 
     def get_energy_demand(self) -> float:
@@ -411,8 +411,8 @@ class PhxElevatorGearedTraction(PhxElectricalDevice):
     """A geared-traction elevator, modeled as a custom electrical device for energy demand."""
 
     def __init__(self) -> None:
-        self.display_name = "User defined - Misc electrical loads"
         super().__init__()
+        self.display_name = "User defined - Misc electrical loads"
         self.device_type = ElectricEquipmentType.CUSTOM
 
     def get_energy_demand(self) -> float:
@@ -428,8 +428,8 @@ class PhxElevatorGearlessTraction(PhxElectricalDevice):
     """A gearless-traction elevator, modeled as a custom electrical device for energy demand."""
 
     def __init__(self) -> None:
-        self.display_name = "User defined - Misc electrical loads"
         super().__init__()
+        self.display_name = "User defined - Misc electrical loads"
         self.device_type = ElectricEquipmentType.CUSTOM
 
     def get_energy_demand(self) -> float:
