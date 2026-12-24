@@ -190,4 +190,4 @@ blank PHPP:
 3. **Not needed:** the #283 warning, because #381 refuses these projects.
 4. **Done:** #68 ([PR #386](https://github.com/PH-Tools/PHX/pull/386), PHX 2.1.23). A workbook opened from OneDrive or
    SharePoint gets a warning and no copy.
-5. **Checked:** #6 (see section 5). Nothing to build on macOS; Ed decides if the issue is closed.
+5. **Closed:** #6 (see section 5). Nothing to build. Ed closed the issue on 2026-12-24; Windows was not checked.
