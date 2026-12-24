@@ -977,7 +977,7 @@ def _zone_loads(_z: building.PhxZone) -> dict:
         "lPersZ": [_LoadsOccupancy(sp) for sp in _z.spaces],
         "lOffEq": [],
         "lAuxEl": [],
-        "lLight": [_LoadsLighting(sp, _space_floor_area_fraction(sp, _z)) for sp in _z.spaces],
+        "lLight": [_LoadsLighting(sp, _z.space_floor_area_fraction(sp)) for sp in _z.spaces],
         "lProces": [_ProcessLoad(p) for p in _z.process_loads],
         "lHomeDev": [_PhxElectricalDevice(d) for d in _z.elec_equipment_collection.devices],
     }
@@ -1384,14 +1384,6 @@ def _PhxElectricalDevice(_d: elec_equip.PhxElectricalDevice) -> dict:
         dev["enDY"] = 0
 
     return dev
-
-
-def _space_floor_area_fraction(_sp: spaces.PhxSpace, _z: building.PhxZone) -> float:
-    """Return the Space's share (0-1) of its Zone's total weighted floor area."""
-    zone_area = sum(sp.weighted_floor_area for sp in _z.spaces)
-    if not zone_area:
-        return 1.0
-    return _sp.weighted_floor_area / zone_area
 
 
 def _LoadsLighting(_sp: spaces.PhxSpace, _floor_area_fraction: float) -> dict:
