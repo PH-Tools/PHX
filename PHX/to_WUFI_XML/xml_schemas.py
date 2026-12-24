@@ -1277,18 +1277,20 @@ def _PhxDeviceHeaterDistrict(_d: hvac.PhxHeaterDistrictHeat) -> list[xml_writabl
         XML_Node("UsedFor_Ventilation", _d.usage_profile.ventilation),
         XML_Node("UsedFor_Humidification", _d.usage_profile.humidification),
         XML_Node("UsedFor_Dehumidification", _d.usage_profile.dehumidification),
-        XML_Object("DHW_Parameters", _d, _schema_name="_DeviceHeaterDistrictDeviceParams"),
-        XML_Object("Heating_Parameters", _d, _schema_name="_DeviceHeaterDistrictDeviceParams"),
+        XML_Object("PH_Parameters", _d.params, _schema_name="_DeviceHeaterDistrictPhParams"),
+        XML_Object("DHW_Parameters", _d, _schema_name="_DeviceHeaterElecDeviceParams"),
+        XML_Object("Heating_Parameters", _d, _schema_name="_DeviceHeaterHeatingDeviceParams"),
     ]
 
 
-def _DeviceHeaterDistrictDeviceParams(
-    _d: hvac.PhxHeaterDistrictHeat,
-) -> list[xml_writable]:
+def _DeviceHeaterDistrictPhParams(_p: hvac.PhxHeaterDistrictHeatParams) -> list[xml_writable]:
     return [
-        XML_Node("CoverageWithinSystem", _d.percent_coverage),
-        XML_Node("Unit", _d.unit),
-        XML_Node("Selection", 1),
+        XML_Node("EnergyCarrierDistrictHeat", _p.energy_carrier.value),
+        XML_Node("SolarFractionDistrictHSpaceHeating", _p.solar_fraction),
+        XML_Node("UtilizationFactorHeatTransferStation", _p.util_factor_of_heat_transfer_station),
+        XML_Node("AuxiliaryEnergy", _p.aux_energy),
+        XML_Node("AuxiliaryEnergyDHW", _p.aux_energy_dhw),
+        XML_Node("InConditionedSpace", _p.in_conditioned_space),
     ]
 
 

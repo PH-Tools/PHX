@@ -361,6 +361,17 @@ Not yet confirmed in METr: the labels of `uHbcB` and `avPowB`
 
 METr has no key for the model's `power_standard_run`, so it is not written.
 
+### District heat (`typeDev` 4)
+
+Not yet confirmed in METr: that `eCarrDH` uses WUFI-Passive's carrier codes
+([#297](https://github.com/PH-Tools/PHX/issues/297)). The codes are in `docs/reference/wufi-xml-schema.md`.
+
+| Key | Meaning | Writer |
+|---|---|---|
+| `eCarrDH` | Energy carrier | `energy_carrier`, 1 when there is none |
+| `solFrDH` | Solar fraction, space heating | `solar_fraction`, 0 when blank |
+| `uFTrSDH` | Utilization factor of the heat transfer station | `util_factor_of_heat_transfer_station` |
+
 ### User defined heater (`typeDev` 7)
 
 Read from `def.typeDev`, `def.selES`, `def.selPdi` and the front-end chunk `FHVACdevPH` (METr

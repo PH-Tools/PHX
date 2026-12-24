@@ -1822,10 +1822,20 @@ def _PhxHeaterBoilerWood(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerWood:
 
 def _PhxDevice_DistrictHeat(_data: wufi_xml.WufiDevice) -> PhxHeaterDistrictHeat:
     phx_obj = PhxHeaterDistrictHeat()
-    if not _data.PH_Parameters:
+    phx_obj.display_name = _data.Name or "unnamed_district_heat"
+    data = _data.PH_Parameters
+    if not data:
         return phx_obj
 
-    phx_obj.display_name = _data.Name or "unnamed_district_heat"
+    phx_obj.params.energy_carrier = hvac_enums.district_heat_carrier_from_input(
+        data.EnergyCarrierDistrictHeat, f"WUFI district heat device '{phx_obj.display_name}'"
+    )
+    phx_obj.params.solar_fraction = data.SolarFractionDistrictHSpaceHeating
+    phx_obj.params.util_factor_of_heat_transfer_station = data.UtilizationFactorHeatTransferStation
+    phx_obj.params.aux_energy = data.AuxiliaryEnergy
+    phx_obj.params.aux_energy_dhw = data.AuxiliaryEnergyDHW
+    if data.InConditionedSpace is not None:  # -- Blank: keep the default
+        phx_obj.params.in_conditioned_space = data.InConditionedSpace
     return phx_obj
 
 

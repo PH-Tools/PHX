@@ -17,6 +17,7 @@ from PHX.model.enums.hvac import (
     PhxHotWaterPipingMaterial,
     PhxHotWaterTankType,
     PhxHowWaterPipingInsulationQuality,
+    district_heat_carrier_from_input,
     fuel_type_from_input,
 )
 from PHX.model.geometry import PhxLineSegment, PhxVertix
@@ -187,15 +188,20 @@ _HEATER_FIELD_NAMES = {
     "avg_boiler_temp_at_35_28": "avg_temp_at_32C_28C",
     "avg_frac_heat_released": "avg_frac_heat_output",
     "on_off_temp_diff": "temp_diff_on_off",
+    "util_fact_heat_transfer": "util_factor_of_heat_transfer_station",
 }
 
-# -- Heater fields with no PHX field: 'user_data', and two of a district heat connection.
-_HEATER_FIELDS_NOT_CARRIED = {"user_data", "energy_carrier", "util_fact_heat_transfer"}
+# -- Heater fields with no PHX field.
+_HEATER_FIELDS_NOT_CARRIED = {"user_data"}
 
 
 def _heater_value(_ph_hvac_heater: hot_water_devices.PhHvacHotWaterHeater, _attr_name: str) -> Any:
-    """Return a heater's attribute value, with a boiler's fuel as a PhxFuelType."""
+    """Return a heater's attribute value, with a boiler's fuel or a district heat carrier as its PHX enum."""
     value = getattr(_ph_hvac_heater, _attr_name)
+    if _attr_name == "energy_carrier":
+        return district_heat_carrier_from_input(
+            value, f"Hot water heater '{_ph_hvac_heater.display_name}' ({_ph_hvac_heater.identifier})"
+        )
     fuels = _BOILER_FUELS.get(_ph_hvac_heater.__class__.__name__)
     if _attr_name != "fuel" or fuels is None or value is None:
         return value

@@ -2012,6 +2012,15 @@ def _overlay_boiler_wood(_d: heating.PhxHeaterBoilerWood, dev: dict) -> None:
     dev["areaMRB"] = NaN if p.area_mech_room is None else p.area_mech_room
 
 
+def _overlay_district_heat(_d: heating.PhxHeaterDistrictHeat, dev: dict) -> None:
+    """Overlay the fields of a METr 'District heating' device."""
+    p = _d.params
+    dev["eCarrDH"] = p.energy_carrier.value
+    dev["solFrDH"] = 0.0 if p.solar_fraction is None else p.solar_fraction
+    station = p.util_factor_of_heat_transfer_station
+    dev["uFTrSDH"] = NaN if station is None else station
+
+
 def _overlay_heater_user_defined(_d: heating.PhxHeaterUserDefined, dev: dict) -> None:
     """Overlay the fields of a METr 'User defined' device."""
     p = _d.params
@@ -2075,6 +2084,8 @@ def _PhxMechanicalDevice(_d, no_summer_bypass: bool = True) -> dict:
         _overlay_boiler_fossil(_d, dev)
     elif isinstance(_d, heating.PhxHeaterBoilerWood):
         _overlay_boiler_wood(_d, dev)
+    elif isinstance(_d, heating.PhxHeaterDistrictHeat):
+        _overlay_district_heat(_d, dev)
     elif isinstance(_d, heating.PhxHeaterUserDefined):
         _overlay_heater_user_defined(_d, dev)
 

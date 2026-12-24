@@ -355,6 +355,11 @@ HVAC
         │       │       UsefulHeatOutputBasicCycle — useful heat per basic cycle, kWh,
         │       │       AveragePowerOutputHeatGenerator — kW,
         │       │       PowerConsumptionStationarRun — stationary run, W, etc.)
+        │       ├── (district heat only:)
+        │       │   └── PH_Parameters (EnergyCarrierDistrictHeat — see below,
+        │       │       SolarFractionDistrictHSpaceHeating,
+        │       │       UtilizationFactorHeatTransferStation, AuxiliaryEnergy,
+        │       │       AuxiliaryEnergyDHW, InConditionedSpace)
         │       ├── (user defined heaters only:)
         │       │   └── PH_Parameters (PerformanceRatioHeatGenerator,
         │       │       PrimaryEnergyFactor, CO2EmissionFactor, AnnualCoolingCOP,
@@ -498,6 +503,14 @@ Heat pump `HPType` sub-types (in `PH_Parameters`):
 | 3 | Annual COP | `AnnualCOP`, `TotalSystemPerformanceRatioHeatGenerator` |
 | 4 | Monthly (two-point) | `RatedCOP1`, `RatedCOP2`, `AmbientTemperature1`, `AmbientTemperature2` |
 | 5 | Hot water only | `AnnualCOP`, `HPWH_EF`, `TotalSystemPerformanceRatioHeatGenerator` |
+
+District heat `EnergyCarrierDistrictHeat` codes (`PhxDistrictHeatEnergyCarrier`): 1 is none.
+
+| Fuel | 70% cogeneration (CGS) | 35% cogeneration (CGS) | Heating station (HS) |
+|---|---|---|---|
+| Hard coal | 2 | 3 | 4 |
+| Gas | 5 | 6 | 7 |
+| Oil | 8 | 9 | 10 |
 
 ### Section Size Estimates (typical large multifamily, ~78,000 lines)
 

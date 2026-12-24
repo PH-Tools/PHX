@@ -700,6 +700,11 @@ class WufiPH_Parameters(WufiBaseModel):
     OnlyControl: bool | None = None
     AreaMechanicalRoom: wufi_unit.M2 | None = None
 
+    # -- District Heat
+    EnergyCarrierDistrictHeat: int | None = None
+    SolarFractionDistrictHSpaceHeating: wufi_unit._Percentage | None = None
+    UtilizationFactorHeatTransferStation: wufi_unit._Percentage | None = None
+
     # -- User Defined Heater
     PerformanceRatioHeatGenerator: wufi_unit._Percentage | None = None
     PrimaryEnergyFactor: wufi_unit.SourceEnergyFactor | None = None

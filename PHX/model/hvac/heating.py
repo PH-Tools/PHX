@@ -11,7 +11,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Union
 
-from PHX.model.enums.hvac import DeviceType, PhxFuelType, SystemType, fuel_type_from_input
+from PHX.model.enums.hvac import (
+    DeviceType,
+    PhxDistrictHeatEnergyCarrier,
+    PhxFuelType,
+    SystemType,
+    fuel_type_from_input,
+)
 from PHX.model.hvac import _base
 
 
@@ -272,9 +278,16 @@ AnyPhxHeaterBoiler = Union[PhxHeaterBoilerFossil, PhxHeaterBoilerWood]
 
 @dataclass
 class PhxHeaterDistrictHeatParams(_base.PhxMechanicalDeviceParams):
-    """Parameters for a district heat connection (no additional fields beyond base)."""
+    """Parameters for a district heat connection. The base's 'solar_fraction' is its space heating's.
 
-    pass
+    Attributes:
+        energy_carrier (PhxDistrictHeatEnergyCarrier): What the heat is made from. Default: NONE.
+        util_factor_of_heat_transfer_station (float | None): Utilization factor of the heat
+            transfer station (0.0-1.0). Default: None.
+    """
+
+    energy_carrier: PhxDistrictHeatEnergyCarrier = PhxDistrictHeatEnergyCarrier.NONE
+    util_factor_of_heat_transfer_station: float | None = None
 
 
 @dataclass

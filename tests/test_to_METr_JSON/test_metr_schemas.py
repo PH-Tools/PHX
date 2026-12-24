@@ -843,3 +843,11 @@ def test_wood_boiler_writes_each_power_and_heat_output_to_its_own_key():
     device = _PhxMechanicalDevice(boiler)
     assert (device["mPowB"], device["uHbcB"], device["avPowB"], device["psRunB"]) == (20.0, 17.0, 9.0, 11.0)
     assert 22.0 not in device.values()
+
+
+@pytest.mark.parametrize("value, solar, station", [(None, 0.0, "NaN"), (0.0, 0.0, 0.0), (0.4, 0.4, 0.4)])
+def test_district_heat_writes_a_blank_and_an_explicit_zero(value, solar, station):
+    heater = heating.PhxHeaterDistrictHeat()
+    heater.params.solar_fraction = heater.params.util_factor_of_heat_transfer_station = value
+    device = _PhxMechanicalDevice(heater)
+    assert (device["eCarrDH"], device["solFrDH"], device["uFTrSDH"]) == (1, solar, station)
