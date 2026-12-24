@@ -366,6 +366,7 @@ Grasshopper component as text on stdout.
 - **`hbjson_to_phpp.py` prints each warning as one marked line**,
   `PHX-MESSAGE {"level": "warning", "text": "..."}`. Conversion warnings from Python
   `logging` take the same route. `PHX/_phpp_messages.py` writes and reads these lines.
+  `run.read_phpp_messages(stdout)` returns them as (level, text) for the component.
 - **A failed export exits with 1 and prints one `error` message.** It says that nothing was
   written, or that the export stopped part-way and the workbook should be closed
   without saving. A traceback goes to stderr, except for PHX's own refusals.

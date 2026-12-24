@@ -424,9 +424,9 @@ def write_hbjson_to_phpp(
     return stdout, stderr
 
 
-def read_phpp_warnings(_stdout):
-    # type: (str) -> List[str]
-    """Return the text of each warning in the output of 'write_hbjson_to_phpp', or of its PHPPExportError.
+def read_phpp_messages(_stdout):
+    # type: (str) -> List[Tuple[str, str]]
+    """Return the messages in the output of 'write_hbjson_to_phpp', or of its PHPPExportError.
 
     Arguments:
     ----------
@@ -434,9 +434,10 @@ def read_phpp_warnings(_stdout):
 
     Returns:
     --------
-        * (List[str]): The warnings, in order. The same text can be there more than once.
+        * (List[Tuple[str, str]]): The (level, text) of each message, in order. The level is 'remark', 'warning'
+            or 'error'. The text of an 'error' is also the text of the PHPPExportError.
     """
-    return [text for level, text in _phpp_messages.parse_messages(_stdout) if level != _phpp_messages.ERROR]
+    return _phpp_messages.parse_messages(_stdout)
 
 
 def write_hbjson_to_ppp(

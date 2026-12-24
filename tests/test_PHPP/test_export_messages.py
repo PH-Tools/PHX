@@ -76,7 +76,7 @@ def test_a_failed_export_raises_its_own_message_and_keeps_the_output() -> None:
 
     assert str(error.value) == "61 Assemblies, room for 60."
     assert parse_messages(error.value.stdout) == [(WARNING, "Too long."), (ERROR, "61 Assemblies, room for 60.")]
-    assert run.read_phpp_warnings(error.value.stdout) == ["Too long."]
+    assert run.read_phpp_messages(error.value.stdout) == parse_messages(error.value.stdout)
 
 
 def test_text_that_a_windows_console_cannot_print_does_not_fail_the_export(monkeypatch) -> None:
