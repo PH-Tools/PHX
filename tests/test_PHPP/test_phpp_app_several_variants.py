@@ -27,7 +27,10 @@ def test_two_variants_stop_before_the_first_write(easyph: bool, both_have_a_foun
         for variant in phx_project.variants:
             variant.phius_cert.ph_building_data.foundations.append(PhxSlabOnGrade())
 
-    with pytest.raises(SeveralVariantsException, match=r"has 2 Variants.*Variant 1 'Tower'; Variant 2 'Podium'"):
+    with pytest.raises(
+        SeveralVariantsException, match=r"has 2 Variants.*Variant 1 'Tower'; Variant 2 'Podium'"
+    ) as error:
         write_phx_project_to_phpp(phpp, phx_project)
 
+    assert "'is_certified' to False on every Building Segment except one" in str(error.value)
     assert fake_xl.written_state() == {}

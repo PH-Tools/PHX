@@ -122,10 +122,10 @@ class SeveralVariantsException(Exception):
         listed = "; ".join(f"Variant {i} '{name}'" for i, name in enumerate(_variant_names, start=1))
         self.msg = (
             f"\n\tError: A PHPP describes one building, but this project has {len(_variant_names)} Variants, one for "
-            f"each certified Building Segment: {listed}. PHPP would get the surfaces of all of them, and the treated "
-            "floor area and airtightness of the last one only. Nothing was written to the workbook. Please set "
-            "'is_certified_' to False on every Building Segment except one, or put all HB Rooms in one Building "
-            "Segment, then export again."
+            f"each certified Building Segment: {listed}. PHPP would get the surfaces of all of them, but the treated "
+            "floor area of the last one only. Nothing was written to the workbook. Please set 'is_certified' to "
+            "False on every Building Segment except one (input 'is_certified_' in Grasshopper), or put all HB Rooms "
+            "in one Building Segment, then export again."
         )
         super().__init__(self.msg)
 
