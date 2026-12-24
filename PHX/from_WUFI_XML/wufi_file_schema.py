@@ -979,7 +979,7 @@ class WufiWindowType(WufiBaseModel):
     MeanEmissivity: wufi_unit._Percentage
     g_Value: wufi_unit._Percentage
     SHGC_Hemispherical: wufi_unit._Percentage
-    U_Value_Frame: wufi_unit.Watts_per_M2K
+    U_Value_Frame: wufi_unit.Watts_per_M2K | None  # -- WUFI may leave this blank
 
     # -- WUFI might not provide these...
     Frame_Width_Left: wufi_unit.M | None = None

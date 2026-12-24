@@ -3,6 +3,7 @@
 """Classes for converting WUFI-Pydantic Entities to PHX Model Objects."""
 
 import logging
+import statistics
 import sys
 from collections import defaultdict, deque
 from functools import partial
@@ -86,7 +87,7 @@ from PHX.model.hvac import (
     PhxHeatPumpHotWater,
     PhxHeatPumpMonthly,
 )
-from PHX.model.hvac._base import PhxUsageProfile
+from PHX.model.hvac._base import PhxMechanicalDeviceParams, PhxUsageProfile
 from PHX.model.hvac.collection import (
     NOMINAL_TO_EXTERIOR_PIPE_DIAMETER_MM,
     PhxMechanicalSystemCollection,
@@ -281,6 +282,25 @@ def _PhxProjectData(_model: wufi_xml.WufiProjectData) -> PhxProjectData:
 # -- Envelope Types
 
 
+def _mean_frame_u_value(_t: wufi_xml.WufiWindowType, _phx_obj: PhxConstructionWindow) -> float:
+    """Return the mean of a window's four side U-values, for a window type whose overall frame U-value is blank.
+
+    WUFI leaves out a side which is the same as the side before it, so a side with no element has a value. A
+    side with a blank element does not, and neither does a left side with no element: nothing comes before it.
+    """
+    blank = [
+        name
+        for name in ("Frame_U_Left", "Frame_U_Right", "Frame_U_Top", "Frame_U_Bottom")
+        if getattr(_t, name) is None and (name in _t.model_fields_set or name == "Frame_U_Left")
+    ]
+    if blank:
+        raise ValueError(
+            f"Cannot import the window type '{_t.Name}' (IdentNr {_t.IdentNr}): 'U_Value_Frame' is blank, and so is "
+            f"{', '.join(blank)}. Enter the overall frame U-value or all four side U-values in WUFI-Passive."
+        )
+    return statistics.fmean(frame.u_value for frame in _phx_obj.frames)
+
+
 def _PhxConstructionWindow(_t: wufi_xml.WufiWindowType) -> PhxConstructionWindow:
     phx_obj = PhxConstructionWindow()
     _claim_object_identity(phx_obj, IdentityNamespaces.WINDOWS, _t.IdentNr, f"WindowType[{_t.Name}]")
@@ -291,7 +311,6 @@ def _PhxConstructionWindow(_t: wufi_xml.WufiWindowType) -> PhxConstructionWindow
 
     phx_obj.u_value_window = _t.U_Value
     phx_obj.u_value_glass = _t.U_Value_Glazing
-    phx_obj.u_value_frame = _t.U_Value_Frame
 
     phx_obj.glass_mean_emissivity = _t.MeanEmissivity
     phx_obj.glass_g_value = _t.g_Value
@@ -320,6 +339,7 @@ def _PhxConstructionWindow(_t: wufi_xml.WufiWindowType) -> PhxConstructionWindow
     phx_obj.frame_bottom = _frame_element(
         _t.Frame_Width_Bottom, _t.Frame_U_Bottom, _t.Glazing_Psi_Bottom, _t.Frame_Psi_Bottom, phx_obj.frame_top
     )
+    phx_obj.u_value_frame = _t.U_Value_Frame if _t.U_Value_Frame is not None else _mean_frame_u_value(_t, phx_obj)
 
     return phx_obj
 
@@ -799,6 +819,7 @@ def _Trunc(_data: wufi_xml.WufiTrunc) -> PhxPipeTrunk:
     new_trunc = PhxPipeTrunk()
     new_trunc.display_name = _data.Name or ""
     new_trunc.multiplier = _data.CountUnitsOrFloors or 1
+    new_trunc.demand_recirculation = _data.DemandRecirculation
 
     # -- Since we lose the actual geometry in WUFI,
     # -- we'll just make a new Pipe Element with the right length
@@ -1122,7 +1143,8 @@ def _PhxUnHeatedBasement(_data: wufi_xml.WufiFoundationInterface) -> PhxUnHeated
 
     phx_obj.slab_depth_below_grade_m = _data.DepthBasementBelowGroundSurface
     phx_obj.basement_wall_height_above_grade_m = _data.HeightBasementWallAboveGrade
-    phx_obj.floor_ceiling_area_m2 = _data.FloorSlabArea
+    if "FloorSlabArea" in _data.model_fields_set:  # -- Left out: keep the default, the ceiling area
+        phx_obj.floor_slab_area_m2 = _data.FloorSlabArea
     phx_obj.floor_slab_u_value = _data.U_ValueBasementSlab
     phx_obj.floor_ceiling_area_m2 = _data.FloorCeilingArea
     phx_obj.ceiling_u_value = _data.U_ValueCeilingToUnheatedCellar
@@ -1745,10 +1767,20 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
     return phx_obj
 
 
+def _set_auxiliary_energy_and_location(_params: PhxMechanicalDeviceParams, _data: wufi_xml.WufiPH_Parameters) -> None:
+    """Set the auxiliary energy, and whether the device is in the conditioned space, from the WUFI data."""
+    _params.aux_energy = _data.AuxiliaryEnergy
+    _params.aux_energy_dhw = _data.AuxiliaryEnergyDHW
+    if _data.InConditionedSpace is not None:  # -- Blank: keep the default
+        _params.in_conditioned_space = _data.InConditionedSpace
+
+
 def _PhxDevice_Electric(_data: wufi_xml.WufiDevice) -> PhxHeaterElectric:
     phx_obj = PhxHeaterElectric()
 
     phx_obj.display_name = _data.Name or "unnamed_direct_electric"
+    if _data.PH_Parameters:
+        _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     return phx_obj
 
 
@@ -1774,7 +1806,7 @@ def _PhxHeaterBoilerFossil(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerFossil:
     phx_obj.display_name = _data.Name or "unnamed_fossil_fuel_boiler"
     phx_obj.params.fuel = _data.PH_Parameters.EnergySourceBoilerType
     phx_obj.params.condensing = _data.PH_Parameters.CondensingBoiler
-    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     phx_obj.params.effic_at_30_percent_load = _data.PH_Parameters.BoilerEfficiency30
     phx_obj.params.effic_at_nominal_load = _data.PH_Parameters.BoilerEfficiencyNominalOutput
     phx_obj.params.avg_rtrn_temp_at_30_percent_load = _data.PH_Parameters.AverageReturnTemperatureMeasured30Load
@@ -1876,6 +1908,7 @@ def _PhxDevice_HeatPump_Combined(_data: wufi_xml.WufiDevice) -> PhxHeatPumpCombi
         return phx_obj
 
     phx_obj.display_name = _data.Name or "unnamed_combined_heat_pump"
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     return phx_obj
 
 
@@ -1886,6 +1919,7 @@ def _PhxDevice_HeatPump_Annual(_data: wufi_xml.WufiDevice) -> PhxHeatPumpAnnual:
         return phx_obj
 
     phx_obj.display_name = _data.Name or "unnamed_annual_heat_pump"
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     phx_obj.params.annual_COP = _data.PH_Parameters.AnnualCOP
     phx_obj.params.total_system_perf_ratio = _data.PH_Parameters.TotalSystemPerformanceRatioHeatGenerator
     return phx_obj
@@ -1898,6 +1932,7 @@ def _PhxDevice_HeatPump_RatedMonthly(_data: wufi_xml.WufiDevice) -> PhxHeatPumpM
         return phx_obj
 
     phx_obj.display_name = _data.Name or "unnamed_monthly_heat_pump"
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     phx_obj.params.COP_1 = _data.PH_Parameters.RatedCOP1
     phx_obj.params.COP_2 = _data.PH_Parameters.RatedCOP2
     phx_obj.params.ambient_temp_1 = _data.PH_Parameters.AmbientTemperature1
@@ -1913,6 +1948,7 @@ def _PhxDevice_HeatPump_HotWater(_data: wufi_xml.WufiDevice) -> PhxHeatPumpHotWa
         return phx_obj
 
     phx_obj.display_name = _data.Name or "unnamed_hot_water_heat_pump"
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     phx_obj.params.annual_COP = _data.PH_Parameters.AnnualCOP
     phx_obj.params.total_system_perf_ratio = _data.PH_Parameters.TotalSystemPerformanceRatioHeatGenerator
     phx_obj.params.annual_energy_factor = _data.PH_Parameters.HPWH_EF
