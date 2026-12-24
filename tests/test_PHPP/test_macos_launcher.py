@@ -22,13 +22,15 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="Windows does not use th
 LAUNCHER = pathlib.Path(run.__file__).parent / "_hbjson_to_phpp.sh"
 
 # -- '$command' is what Terminal would type into the shell of its new window.
-OPENS_A_WINDOW = 'bash -c "$command" >"$OUT/window" 2>&1 &'
-OPENS_TOO_LATE = '(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; bash -c "$command") >"$OUT/window" 2>&1 &'
+# -- The window is a file here, and the job writes to it from two 'tee' processes at once. It needs '>>': with '>'
+# -- they share one file position, and the 'tee' of Ubuntu 26.04 then sometimes overwrites a line of the other.
+OPENS_A_WINDOW = 'bash -c "$command" >>"$OUT/window" 2>&1 &'
+OPENS_TOO_LATE = '(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; bash -c "$command") >>"$OUT/window" 2>&1 &'
 # -- A window whose shell has read the job already, while the launcher is removing its files.
 RESUMES_TOO_LATE = """
 job_dir=$(dirname "$(eval "set -- $command"; echo "$2")")
 cp "$job_dir/job.sh" "$OUT/job.sh"
-(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; mkdir "$job_dir"; bash "$OUT/job.sh") >"$OUT/window" 2>&1 &
+(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; mkdir "$job_dir"; bash "$OUT/job.sh") >>"$OUT/window" 2>&1 &
 """
 OPENS_NOTHING = ":"
 STALLS = "sleep 20"  # -- As when nobody answers the question for permission
@@ -147,7 +149,7 @@ time.sleep(60)
     window = f'{sys.executable} -c \'import os, sys; os.setsid(); os.execvp("bash", ["bash", "-c", sys.argv[1]])\''
 
     with pytest.raises(run.PHPPExportError, match="window was closed.*Close it without saving") as error:
-        launch(f'{window} "$command" >"$OUT/window" 2>&1 &', code)
+        launch(f'{window} "$command" >>"$OUT/window" 2>&1 &', code)
 
     assert "Writing: Areas" in error.value.stdout
 
