@@ -1,6 +1,7 @@
 from xml.dom.minidom import Document, parseString
 
 from PHX.model import geometry
+from PHX.model.project import PhxProject, PhxVariant
 from PHX.to_WUFI_XML import xml_builder, xml_writables
 
 
@@ -37,3 +38,20 @@ def test_attribute_value_strips_characters_xml_1_0_forbids():
 
     assert element.getAttribute("unit") == "m²"
     assert parseString(element.toxml()).documentElement.getAttribute("unit") == "m²"
+
+
+def test_wufi_xml_parses_when_a_name_holds_forbidden_characters(reset_class_counters, caplog):
+    # -- One of each kind: NUL, other C0 controls (incl. vertical tab and form feed),
+    # -- U+FFFE / U+FFFF, and a lone surrogate.
+    project, variant = PhxProject(), PhxVariant()
+    variant.name = "Wall\x00\x01\x08\x0b\x0c\x0e\x1f\ufffe\uffff\ud800 A\tB"
+    project.add_new_variant(variant)
+
+    with caplog.at_level("WARNING", logger=xml_builder.__name__):
+        text = xml_builder.generate_WUFI_XML_from_object(project)
+
+    doc = parseString(text.encode("utf-8"))
+    variant_node = doc.getElementsByTagName("Variant")[0]
+    name_node = next(n for n in variant_node.childNodes if getattr(n, "tagName", None) == "Name")
+    assert name_node.firstChild.data == "Wall A\tB"
+    assert "Removed characters XML 1.0 forbids" in caplog.text

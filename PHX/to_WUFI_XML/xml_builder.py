@@ -3,6 +3,7 @@
 """Functions used to build up an XML file from a Honeybee Object"""
 
 import logging
+import re
 from typing import Any
 from xml.dom.minidom import Document, Element
 
@@ -14,22 +15,27 @@ from PHX.to_WUFI_XML import xml_converter, xml_writables
 logger = logging.getLogger(__name__)
 
 
+# -- Every character XML 1.0 forbids: C0 controls other than tab, line feed and carriage
+# -- return, the surrogates U+D800-U+DFFF, and U+FFFE / U+FFFF.
+_XML_1_0_FORBIDDEN = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
 def _xml_str(_: str | bool | float | int | None) -> str:
-    """Util: Handle converting Boolean values to xml text format properly. Strip characters XML 1.0 forbids."""
+    """Util: Return the XML text for a value, without the characters XML 1.0 forbids.
+
+    Booleans are written as "true" / "false". Numbers are written as-is. Any other
+    value has its forbidden characters removed, and a warning names the original value.
+    """
     if isinstance(_, bool):
-        if _:
-            return "true"
-        else:
-            return "false"
-    else:
-        _cleaned = "".join(
-            c
-            for c in str(_)
-            if c in "\t\n\r" or 0x20 <= ord(c) <= 0xD7FF or 0xE000 <= ord(c) <= 0xFFFD or ord(c) >= 0x10000
-                          )
-        if _cleaned != str(_):
-            logger.warning("Removed characters XML 1.0 forbids from %r.", str(_))
-        return _cleaned
+        return "true" if _ else "false"
+    if isinstance(_, (int, float)):
+        return str(_)
+
+    text = str(_)
+    cleaned = _XML_1_0_FORBIDDEN.sub("", text)
+    if cleaned != text:
+        logger.warning("Removed characters XML 1.0 forbids from %r.", text)
+    return cleaned
 
 
 def add_node_attributes(_data: xml_writables.xml_writable, _element: Element) -> None:
