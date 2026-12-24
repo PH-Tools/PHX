@@ -24,7 +24,7 @@ P1, then H1. Everything else is held for Ed.
 | D1 | #43, #45 | 1 | In progress |
 | W4 | #412, METr half of #396 | 1 | After D1. Added by Ed, 2026-12-24 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
-| H1 | #291 | 2 | In progress, PR #405. Ed's answer, 2026-12-24: a Space always uses the Room that contains it, for every move |
+| H1 | #291 | 2 | Merged, PR #405, PHX 2.1.36. Ed's rule: a Space always uses the Room that contains it |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
 
 W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they never run together.
@@ -50,9 +50,14 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 | #240 | Waits for #105, and comes last of all |
 | #40, #112 | Blocked. See each issue |
 
-New issues found by this run are filed and left: #400 (custom devices lose their built-in name), #402 (WUFI import drops a
-tank's auxiliary energy), #406 (WUFI import accepts a blank required number that has a unit), #407 (a live model in feet gets no warning for a moved
-Space).
+New issues found by this run are filed and left:
+
+- #400: custom electrical devices lose their built-in name.
+- #402: WUFI import drops a hot water tank's auxiliary energy.
+- #406: WUFI import accepts a blank required number that has a unit.
+- #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
+- #411: a non-residential Room with no Spaces loses its process loads. Since #291 this also applies to a live model where
+  a move empties a Room, as it already did for its saved file.
 
 ## Owed at the end
 
