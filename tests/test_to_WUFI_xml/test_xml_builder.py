@@ -21,6 +21,13 @@ def test_xml_str_strips_characters_xml_1_0_forbids():
     assert xml_builder._xml_str("Grüße") == "Grüße"
 
 
+def test_xml_str_warns_when_it_removes_characters(caplog):
+    with caplog.at_level("WARNING", logger=xml_builder.__name__):
+        assert xml_builder._xml_str("Wall\x01 A") == "Wall A"
+
+    assert "Wall" in caplog.text
+
+
 def test_attribute_value_strips_characters_xml_1_0_forbids():
     doc = Document()
     element = doc.createElement("Node")
