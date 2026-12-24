@@ -362,24 +362,41 @@ When either is missing, Status shows "No data or invalid format" for it, and no 
 appear. The writer has set both since 2026-10-24. Monthly (`tHP 4`) and HPWH (`tHP 5`)
 keys are not yet checked this way.
 
-### Wood boiler (`typeDev` 3)
+### Boilers (`typeDev` 3)
 
-Not yet confirmed in METr: the labels of `uHbcB` and `avPowB`
-([#296](https://github.com/PH-Tools/PHX/issues/296)).
+Observed in METr on 2026-12-24, by loading a PHX export with a fossil and a wood boiler and reading the
+device forms and `_c3r_.def` ([#296](https://github.com/PH-Tools/PHX/issues/296),
+[#396](https://github.com/PH-Tools/PHX/issues/396), [#412](https://github.com/PH-Tools/PHX/issues/412)).
 
-| Key | Meaning | Writer |
+Both kinds read their location from the same key, but the solar fraction from different ones (found by loading
+a different value in each key):
+
+| Key | Boiler | Label | Writer |
+|---|---|---|---|
+| `inTEnv` | Both | Within thermal envelope | `in_conditioned_space` |
+| `solFrB` | Fossil | Solar fraction for space heating | `solar_fraction`, `NaN` when blank |
+| `solFCHP` | Wood | Solar fraction for space heating | `solar_fraction`, `NaN` when blank |
+
+A boiler's form does not read `inCondSp`: with only that key, the box is not ticked. The writer still sends
+it, as for every device. How much `inTEnv` changes METr's results was not measured. Honeybee-PH has no solar
+fraction for a boiler, so an HBJSON never sets one; a WUFI XML import does.
+
+Read on the wood boiler's form. The writer also sends `mPowB` for a fossil boiler:
+
+| Key | Label | Writer |
 |---|---|---|
-| `mPowB` | Rated capacity [kW] | `rated_capacity` |
+| `mPowB` | Rated heating capacity [kW] | `rated_capacity` |
 | `uHbcB` | Useful heat output per basic cycle [kWh] | `useful_heat_output` |
-| `avPowB` | Average power output [kW] | `avg_power_output` |
-| `psRunB` | Power consumption, stationary run [W] | `power_stationary_run` |
+| `avPowB` | Average power output of the heat generator [kW] | `avg_power_output` |
+| `psRunB` | Power consumption stationar run [W] | `power_stationary_run` |
 
 METr has no key for the model's `power_standard_run`, so it is not written.
 
 ### District heat (`typeDev` 4)
 
-Not yet confirmed in METr: that `eCarrDH` uses WUFI-Passive's carrier codes
-([#297](https://github.com/PH-Tools/PHX/issues/297)). The codes are in `docs/reference/wufi-xml-schema.md`.
+Observed in METr on 2026-12-24, by loading a PHX export and reading the device forms and `_c3r_.def`:
+`eCarrDH` uses the same codes 1 to 10 as WUFI-Passive ([#297](https://github.com/PH-Tools/PHX/issues/297)).
+The codes are in `docs/reference/wufi-xml-schema.md`.
 
 | Key | Meaning | Writer |
 |---|---|---|
@@ -538,6 +555,7 @@ input. Keep `<value> or NaN` where 0 cannot be a real input, or where the model 
 | Dryer `GasCon`, washer `utilFact`, lighting `fHEff` (interior, exterior, garage) | 0.0 | A real input |
 | `auxEn`, `auxEnDHW` of every device except photovoltaic | 0.0 | A real input; the model's unset value is `None` |
 | `aT1HP`, `aT2HP`, `hl70B`, `uHbcB`, `areaMRB` | 0.0 | Changed earlier ([#300](https://github.com/PH-Tools/PHX/issues/300), [#298](https://github.com/PH-Tools/PHX/issues/298)) |
+| Boiler `solFrB` (fossil), `solFCHP` (wood) | 0.0 | A real input; the model's unset value is `None` ([#396](https://github.com/PH-Tools/PHX/issues/396)) |
 | Heat pump `aCOP`, `aCOPHP`, `rCOP1HP`, `rCOP2HP`, `tSysPHP`, `pHGHP`, `hpWHHP` | `NaN` | A COP, performance ratio or energy factor of 0 is not physical |
 | Photovoltaic `aSizePV`, `renEnPV`, `auxEn`, `auxEnDHW` | `NaN` | The model defaults them to 0.0, so 0 may mean unset |
 

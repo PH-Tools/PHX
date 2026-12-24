@@ -2002,6 +2002,8 @@ def _overlay_boiler_fossil(_d: heating.PhxHeaterBoilerFossil, dev: dict) -> None
     dev["t3528B"] = p.avg_temp_at_32C_28C
     dev["hl70B"] = NaN if p.standby_loss_at_70C is None else p.standby_loss_at_70C
     dev["mPowB"] = p.rated_capacity
+    dev["solFrB"] = NaN if p.solar_fraction is None else p.solar_fraction
+    dev["inTEnv"] = p.in_conditioned_space  # -- METr's "Within thermal envelope" of a boiler
     dev["inCondSp"] = p.in_conditioned_space
 
 
@@ -2022,6 +2024,9 @@ def _overlay_boiler_wood(_d: heating.PhxHeaterBoilerWood, dev: dict) -> None:
     dev["nTrPB"] = p.no_transport_pellets or False
     dev["ccB"] = p.only_control or False
     dev["areaMRB"] = NaN if p.area_mech_room is None else p.area_mech_room
+    # -- METr reads a wood boiler's solar fraction from this heat pump key, not from 'solFrB'
+    dev["solFCHP"] = NaN if p.solar_fraction is None else p.solar_fraction
+    dev["inTEnv"] = p.in_conditioned_space  # -- METr's "Within thermal envelope" of a boiler
 
 
 def _overlay_district_heat(_d: heating.PhxHeaterDistrictHeat, dev: dict) -> None:
