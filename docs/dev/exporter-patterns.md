@@ -372,7 +372,12 @@ Grasshopper component as text on stdout.
 - **`run.py` decides failure from the exit code only**, and raises `PHPPExportError`
   with that message. Text on stderr is not a failure. It takes the code from
   `process.wait()`, because IronPython on macOS leaves `returncode` at `None`.
-  On macOS this does not apply yet: the launcher returns before the export ends (issue #62, stage 2).
+- **On macOS, `_hbjson_to_phpp.sh` runs the export in a Terminal window and waits for it**,
+  because Rhino cannot get permission to control Excel. It returns the output and the
+  exit code of the export, so `run.py` treats both platforms alike. It also ends, with
+  an `error` message, if the window does not start the export within 60 seconds
+  (`PHX_TERMINAL_START_TIMEOUT`), if macOS refuses access to Terminal, or if the user closes the
+  window. An export that starts after the launcher gave up stops before it does anything.
 - **`before_first_write`** of `write_phx_project_to_phpp` is called after the checks. The
   command line unprotects the worksheets there, so a refused workbook keeps its protection.
 

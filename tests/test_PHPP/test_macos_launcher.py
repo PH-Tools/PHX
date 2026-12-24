@@ -1,0 +1,118 @@
+# -*- Python Version: 3.10 -*-
+
+"""The macOS launcher of the PHPP export, with a stand-in for Terminal.
+
+The launcher asks Terminal to run a job, through 'osascript'. A fake 'osascript' on the PATH takes its place.
+See: https://github.com/PH-Tools/PHX/issues/62
+"""
+
+import os
+import pathlib
+import sys
+import time
+
+import pytest
+
+from PHX import run
+from PHX._phpp_messages import ERROR, WARNING, format_message, parse_messages
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="Windows does not use the launcher")
+
+LAUNCHER = pathlib.Path(run.__file__).parent / "_hbjson_to_phpp.sh"
+
+# -- '$command' is what Terminal would type into the shell of its new window.
+OPENS_A_WINDOW = 'bash -c "$command" >"$OUT/window" 2>&1 &'
+OPENS_TOO_LATE = '(while [ ! -f "$OUT/gave_up" ]; do sleep 0.05; done; bash -c "$command") >"$OUT/window" 2>&1 &'
+OPENS_NOTHING = ":"
+IS_REFUSED = "echo 'Not authorized to send Apple events to Terminal. (-1743)' >&2; exit 1"
+
+
+@pytest.fixture
+def launch(tmp_path, monkeypatch):
+    """Run the launcher on an export script with the given code, in a folder with an awkward name."""
+    folder = tmp_path / 'Ed\'s "new" $HOME & café'
+    jobs, out, bin_ = folder / "jobs", tmp_path / "out", tmp_path / "bin"
+    for path in (jobs, out, bin_):
+        path.mkdir(parents=True)
+    monkeypatch.setenv("TMPDIR", str(jobs))
+    monkeypatch.setenv("OUT", str(out))
+    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+
+    def _launch(_terminal: str, _code: str = "", *, start_timeout: int = 30) -> tuple[str, str]:
+        monkeypatch.setenv("PHX_TERMINAL_START_TIMEOUT", str(start_timeout))
+        fake = bin_ / "osascript"
+        fake.write_text(f'#!/bin/bash\ncommand="${{@: -1}}"\n{_terminal}\n')
+        fake.chmod(0o755)
+        script = folder / "export.py"
+        script.write_text(f"import os, pathlib, sys, time\nOUT = pathlib.Path(os.environ['OUT'])\n{_code}\n")
+        commands = [str(LAUNCHER), str(folder), sys.executable, str(script), str(folder / "a model.hbjson"), "True", ""]
+        try:
+            return run._run_subprocess_from_shell(commands)
+        finally:
+            assert list(jobs.iterdir()) == [], "the launcher left its temporary files"
+
+    _launch.out = out
+    return _launch
+
+
+def test_the_launcher_waits_and_returns_what_the_export_printed(launch) -> None:
+    warning = format_message(WARNING, "Too long.")
+
+    stdout, _ = launch(OPENS_A_WINDOW, f"time.sleep(0.5); print(sys.argv[1:], os.getcwd()); print({warning!r})")
+
+    folder = 'Ed\'s "new" $HOME & café'
+    assert parse_messages(stdout) == [(WARNING, "Too long.")]
+    [arguments] = [line for line in stdout.splitlines() if line.startswith("[")]
+    assert "a model.hbjson" in arguments and arguments.count(folder.split('"')[1]) == 2
+    assert arguments.split("] ")[0].endswith("'True'")  # -- an empty flag is not passed on
+    # -- The user sees the same in the window.
+    assert warning in (launch.out / "window").read_text()
+
+
+def test_a_refused_export_raises_its_message(launch) -> None:
+    refusal = format_message(ERROR, "61 Assemblies, room for 60.")
+
+    with pytest.raises(run.PHPPExportError, match="^61 Assemblies, room for 60.$"):
+        launch(OPENS_A_WINDOW, f"print({refusal!r}); sys.exit(1)")
+
+
+def test_closing_the_window_ends_the_wait(launch) -> None:
+    # -- Closing a window sends SIGHUP to everything that runs in it.
+    code = """
+import signal
+print('Writing: Areas')
+[log] = pathlib.Path(os.environ['TMPDIR']).glob('phx-phpp.*/log')
+while 'Writing: Areas' not in log.read_text():
+    time.sleep(0.02)
+os.killpg(0, signal.SIGHUP)
+time.sleep(60)
+"""
+    window = f'{sys.executable} -c \'import os, sys; os.setsid(); os.execvp("bash", ["bash", "-c", sys.argv[1]])\''
+
+    with pytest.raises(run.PHPPExportError, match="window was closed.*Close it without saving") as error:
+        launch(f'{window} "$command" >"$OUT/window" 2>&1 &', code)
+
+    assert "Writing: Areas" in error.value.stdout
+
+
+def test_a_window_that_never_starts_the_export_ends_the_wait(launch) -> None:
+    with pytest.raises(run.PHPPExportError, match="did not start in Terminal within 1 seconds. Nothing was written"):
+        launch(OPENS_NOTHING, start_timeout=1)
+
+
+def test_an_export_that_starts_after_the_wait_does_nothing(launch) -> None:
+    with pytest.raises(run.PHPPExportError, match="did not start"):
+        launch(OPENS_TOO_LATE, "(OUT / 'exported').touch()", start_timeout=1)
+
+    (launch.out / "gave_up").touch()
+    deadline = time.monotonic() + 10
+    while not ((launch.out / "window").exists() and (launch.out / "window").read_text()):
+        assert time.monotonic() < deadline, "the late window never opened"
+        time.sleep(0.05)
+    time.sleep(0.3)
+    assert not (launch.out / "exported").exists()
+
+
+def test_a_refused_permission_says_where_to_allow_it(launch) -> None:
+    with pytest.raises(run.PHPPExportError, match="Nothing was written.*Please allow Rhino to control Terminal"):
+        launch(IS_REFUSED)

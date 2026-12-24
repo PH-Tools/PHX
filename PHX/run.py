@@ -156,8 +156,8 @@ def _run_phpp_export(commands):
 
 
 def _run_subprocess_from_shell(commands):
-    # type: (List[str]) -> Tuple[Any, Any]
-    """Run a python subprocess.Popen THROUGH a MacOS terminal via a shell, using the supplied commands.
+    # type: (List[str]) -> Tuple[str, str]
+    """Run the PHPP export THROUGH a MacOS terminal via a shell script, and wait for it.
 
     When talking to Excel on MacOS it is necessary to run through a Terminal since Rhino
     cannot get the right 'permissions' to interact with Excel. This is a workaround and not
@@ -172,13 +172,9 @@ def _run_subprocess_from_shell(commands):
         * Tuple:
             - [0]: stdout
             - [1]: stderr
+
+    Raises PHPPExportError if the export fails, does not start, or its Terminal window is closed.
     """
-
-    # -- Create a new PYTHONHOME to avoid the Rhino-8 issues
-    CUSTOM_ENV = os.environ.copy()
-    CUSTOM_ENV["PYTHONHOME"] = ""
-
-    use_shell = True if os.name == "nt" else False
 
     # -- Make sure the files are executable
     shell_file = commands[0]
@@ -195,26 +191,7 @@ def _run_subprocess_from_shell(commands):
         print("Failed to make the python script executable: {}".format(e))
         raise e
 
-    process = subprocess.Popen(
-        commands,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        shell=use_shell,
-        env=CUSTOM_ENV,
-    )
-
-    stdout, stderr = process.communicate()
-
-    if stderr:
-        if "Defaulting to Windows directory." in str(stderr):
-            print("Warning: {}".format(stderr))
-        else:
-            raise Exception(stderr)
-
-    for _ in str(stdout).split("\\n"):
-        print(_)
-
-    return stdout, stderr
+    return _run_phpp_export(commands)
 
 
 def convert_hbjson_to_WUFI_XML(
@@ -392,8 +369,7 @@ def write_hbjson_to_phpp(
             - [0]: stdout
             - [1]: stderr
 
-    Raises PHPPExportError if the export fails or is refused (on macOS, not yet: the export runs in
-    its own Terminal window, and this function does not wait for it).
+    Raises PHPPExportError if the export fails or is refused.
     """
 
     # -- Specify the path to the subprocess python script to run
