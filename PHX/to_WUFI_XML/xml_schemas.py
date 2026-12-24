@@ -517,7 +517,7 @@ def _PhxUnHeatedBasement(_f: ground.PhxUnHeatedBasement):
         XML_Node("HeightBasementWallAboveGrade_Selection", 6),  # 6=User defined
         XML_Node("HeightBasementWallAboveGrade", _f.basement_wall_height_above_grade_m),
         XML_Node("FloorSlabArea_Selection", 6),  # 6=User defined
-        XML_Node("FloorSlabArea", _f.floor_ceiling_area_m2),
+        XML_Node("FloorSlabArea", _f.floor_slab_area_m2),
         XML_Node("U_ValueBasementSlab_Selection", 6),  # 6=User defined
         XML_Node("U_ValueBasementSlab", _f.floor_slab_u_value),
         XML_Node("FloorCeilingArea_Selection", 6),  # 6=User defined

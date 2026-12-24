@@ -459,12 +459,16 @@ WindowTypes
     ├── U_Value_Glazing [W/m²K]
     ├── MeanEmissivity (glazing emissivity)
     ├── g_Value / SHGC_Hemispherical (solar heat gain)
-    ├── U_Value_Frame [W/m²K] (overall frame U-value)
+    ├── U_Value_Frame [W/m²K] (overall frame U-value; can be blank)
     ├── Frame_Width_{Left,Right,Top,Bottom} [m]
     ├── Frame_Psi_{Left,Right,Top,Bottom} [W/mK] (install psi)
     ├── Frame_U_{Left,Right,Top,Bottom} [W/m²K]
     └── Glazing_Psi_{Left,Right,Top,Bottom} [W/mK] (spacer psi)
 ```
+
+WUFI can leave out the `Right`, `Top` or `Bottom` element of a frame value when it is the same as the side before it.
+When `U_Value_Frame` is blank, the PHX importer keeps the side values and uses their mean as the overall frame U-value.
+It stops, and names the window type and the field, if a side is blank too.
 
 #### SolarProtectionTypes
 

@@ -1,6 +1,15 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.phx_schemas import _PhxConstructionWindow
-from PHX.from_WUFI_XML.wufi_file_schema import WufiWindowType
+from PHX.from_WUFI_XML.read_WUFI_XML_file import Tag, get_WUFI_XML_file_as_dict
+from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject, WufiWindowType
 from PHX.model.project import PhxProject
+from PHX.to_METr_JSON.metr_builder import generate_metr_json_text
+from tests.test_from_WUFI._round_trip import round_trip
 
 
 def test_window_type_reads_distinct_frame_sides() -> None:
@@ -134,6 +143,70 @@ def test_window_type_missing_side_falls_back_to_previous() -> None:
         assert frame_element.u_value == 1.1
         assert frame_element.psi_glazing == 0.011
         assert frame_element.psi_install == 0.021
+
+
+def _window_type_with_blank_frame_u_value(**_sides) -> WufiWindowType:
+    values = {
+        "IdentNr": 1,
+        "Name": "Type A",
+        "Uw_Detailed": True,
+        "GlazingFrameDetailed": False,
+        "FrameFactor": 0.75,
+        "U_Value": 0.8,
+        "U_Value_Glazing": 0.7,
+        "MeanEmissivity": 0.8,
+        "g_Value": 0.5,
+        "SHGC_Hemispherical": 0.5,
+        "U_Value_Frame": Tag(None, "U_Value_Frame", {}),
+    }
+    return WufiWindowType.model_validate(values | _sides)
+
+
+def test_blank_frame_u_value_is_the_mean_of_the_four_sides() -> None:
+    """The overall value is blank, so it comes from the sides, and the sides stay as they are (#344)."""
+    window_type = _PhxConstructionWindow(
+        _window_type_with_blank_frame_u_value(Frame_U_Left=1.0, Frame_U_Right=2.0, Frame_U_Top=0.0, Frame_U_Bottom=5.0)
+    )
+    assert window_type.u_value_frame == 2.0
+    sides = (window_type.frame_left, window_type.frame_right, window_type.frame_top, window_type.frame_bottom)
+    assert [side.u_value for side in sides] == [1.0, 2.0, 0.0, 5.0]
+
+
+def test_blank_frame_u_value_with_a_left_out_side_uses_the_side_before_it() -> None:
+    """WUFI leaves out a side which is the same as the one before it."""
+    window_type = _PhxConstructionWindow(_window_type_with_blank_frame_u_value(Frame_U_Left=1.0, Frame_U_Top=2.0))
+    assert [frame.u_value for frame in window_type.frames] == [2.0, 1.0, 2.0, 1.0]
+    assert window_type.u_value_frame == 1.5
+
+
+@pytest.mark.parametrize(
+    "sides, blank_field",
+    [
+        ({"Frame_U_Left": 1.0, "Frame_U_Right": 1.0, "Frame_U_Top": None, "Frame_U_Bottom": 1.0}, "Frame_U_Top"),
+        ({"Frame_U_Right": 1.0, "Frame_U_Top": 1.0, "Frame_U_Bottom": 1.0}, "Frame_U_Left"),
+    ],
+    ids=["a blank side", "no first side"],
+)
+@pytest.mark.parametrize("attributes", [{}, {"unit": "W/m²K"}], ids=["without units", "with units"])
+def test_blank_frame_u_value_with_a_missing_side_is_refused(sides, blank_field, attributes) -> None:
+    tags = {name: Tag(None if value is None else str(value), name, attributes) for name, value in sides.items()}
+    with pytest.raises(ValueError, match=rf"'Type A' .*'U_Value_Frame' is blank, and so is {blank_field}\."):
+        _PhxConstructionWindow(_window_type_with_blank_frame_u_value(**tags))
+
+
+def test_wufi_saved_file_with_a_blank_frame_u_value_imports_and_exports() -> None:
+    """The WUFI-saved School.xml leaves the overall frame U-value of window type 7 blank (#344)."""
+    source = Path("tests", "reference_files", "from_WUFI", "wufi_xml", "School.xml")
+    project = convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(get_WUFI_XML_file_as_dict(source)))
+
+    for window_type in (project.window_types["7"], round_trip(project).window_types["7"]):
+        assert [frame.u_value for frame in window_type.frames] == [0.7382] * 4
+        assert [frame.width for frame in window_type.frames] == [0.0762, 0.0762, 1.4478, 0.0762]
+        assert window_type.u_value_frame == pytest.approx(0.7382)
+
+    (metr_window,) = [w for w in json.loads(generate_metr_json_text(project))["lWindow"] if w["id"] == 7]
+    assert metr_window["Ufr"] == pytest.approx(0.7382)
+    assert metr_window["lrtbFrU"] == [0.7382] * 4
 
 
 # -- Check the number of window types
