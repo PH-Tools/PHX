@@ -197,9 +197,12 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
         avg_frac_heat_output (float): Average fraction of rated heat output. Default: 0.4.
         temp_diff_on_off (float): Temperature difference for on/off cycling (K). Default: 30.0.
         rated_capacity (float): Rated heating capacity (kW). Default: 15.0.
+        useful_heat_output (float): Useful heat output per basic cycle (kWh). Default: 13.5.
+        avg_power_output (float): Average power output of the heat generator (kW). Default: 7.5.
         demand_basic_cycle (float): Energy demand per basic cycle (kWh). Default: 1.0.
         power_stationary_run (float): Power consumption during stationary run (W). Default: 1.0.
-        power_standard_run (float | None): Power consumption during standard run (W). Default: None.
+        power_standard_run (float | None): Power consumption during standard run (W). Neither WUFI-Passive
+            nor METr has a field for it, so it is not exported. Default: None.
         no_transport_pellets (bool | None): True if no pellet transport mechanism. Default: None.
         only_control (bool | None): True if device is control-only. Default: None.
         area_mech_room (float | None): Mechanical room area (m2). Default: None.
@@ -211,6 +214,9 @@ class PhxHeaterBoilerWoodParams(_base.PhxMechanicalDeviceParams):
     avg_frac_heat_output: float = 0.4
     temp_diff_on_off: float = 30.0
     rated_capacity: float = 15.0  # kW
+    # -- Honeybee-PH derives these two as 0.9 and 0.5 of the rated capacity, as are the defaults
+    useful_heat_output: float = 13.5  # kWh
+    avg_power_output: float = 7.5  # kW
     demand_basic_cycle: float = 1.0  # kWh
     power_stationary_run: float = 1.0  # W
     power_standard_run: float | None = None

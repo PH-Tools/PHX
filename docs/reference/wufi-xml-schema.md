@@ -350,6 +350,11 @@ HVAC
         │       │   ├── DHW_Parameters (CoverageWithinSystem, Unit, Selection)
         │       │   ├── Heating_Parameters (CoverageWithinSystem, Unit, Selection)
         │       │   └── Cooling_Parameters (CoverageWithinSystem, Unit, Selection)
+        │       ├── (wood boilers only:)
+        │       │   └── PH_Parameters (EnergySourceBoilerType, MaximalBoilerPower,
+        │       │       UsefulHeatOutputBasicCycle — useful heat per basic cycle, kWh,
+        │       │       AveragePowerOutputHeatGenerator — kW,
+        │       │       PowerConsumptionStationarRun — stationary run, W, etc.)
         │       ├── (user defined heaters only:)
         │       │   └── PH_Parameters (PerformanceRatioHeatGenerator,
         │       │       PrimaryEnergyFactor, CO2EmissionFactor, AnnualCoolingCOP,

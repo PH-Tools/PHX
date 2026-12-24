@@ -1783,6 +1783,7 @@ def _PhxHeaterBoilerFossil(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerFossil:
     phx_obj.params.avg_temp_at_32C_28C = _data.PH_Parameters.AverageBoilerTemperatureDesign35_28
     phx_obj.params.standby_loss_at_70C = _data.PH_Parameters.StandbyHeatLossBoiler70
     phx_obj.params.rated_capacity = _data.PH_Parameters.MaximalBoilerPower
+    phx_obj.params.solar_fraction = _data.PH_Parameters.SolarFractionBoilerSpaceHeating
     return phx_obj
 
 
@@ -1803,9 +1804,10 @@ def _PhxHeaterBoilerWood(_data: wufi_xml.WufiDevice) -> PhxHeaterBoilerWood:
         "effic_in_const_operation": data.EfficiencyHeatGeneratorConstantOperation,
         "avg_frac_heat_output": data.AverageFractionHeatOutputReleasedHeatingCircuit,
         "temp_diff_on_off": data.TemperatureDifferencePowerOnPowerOff,
+        "useful_heat_output": data.UsefulHeatOutputBasicCycle,
+        "avg_power_output": data.AveragePowerOutputHeatGenerator,
         "demand_basic_cycle": data.DemandBasicCycle,
-        # -- The value PHX writes to this element (#296 may change it: change both together).
-        "power_standard_run": data.PowerConsumptionStationarRun,
+        "power_stationary_run": data.PowerConsumptionStationarRun,
         "no_transport_pellets": data.NoTransportPellets,
         "only_control": data.OnlyControl,
         "area_mech_room": data.AreaMechanicalRoom,

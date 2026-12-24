@@ -2005,7 +2005,8 @@ def _overlay_boiler_wood(_d: heating.PhxHeaterBoilerWood, dev: dict) -> None:
     dev["mPowB"] = p.rated_capacity
     dev["demCycB"] = p.demand_basic_cycle
     dev["psRunB"] = p.power_stationary_run
-    dev["uHbcB"] = NaN if p.power_standard_run is None else p.power_standard_run
+    dev["uHbcB"] = p.useful_heat_output
+    dev["avPowB"] = p.avg_power_output
     dev["nTrPB"] = p.no_transport_pellets or False
     dev["ccB"] = p.only_control or False
     dev["areaMRB"] = NaN if p.area_mech_room is None else p.area_mech_room

@@ -692,6 +692,8 @@ class WufiPH_Parameters(WufiBaseModel):
     EfficiencyHeatGeneratorConstantOperation: wufi_unit._Percentage | None = None
     AverageFractionHeatOutputReleasedHeatingCircuit: wufi_unit._Percentage | None = None
     TemperatureDifferencePowerOnPowerOff: wufi_unit.DegreeDeltaK | None = None
+    UsefulHeatOutputBasicCycle: wufi_unit.kWh | None = None
+    AveragePowerOutputHeatGenerator: wufi_unit.KiloWatt | None = None
     DemandBasicCycle: wufi_unit.kWh | None = None
     PowerConsumptionStationarRun: wufi_unit.Watts | None = None
     NoTransportPellets: bool | None = None
