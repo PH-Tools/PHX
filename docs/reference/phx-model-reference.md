@@ -458,6 +458,10 @@ them apply there. `H48` (phase shift) is never written.
 WUFI XML writes every foundation once, under `PH_Building` (no count limit is enforced). METr JSON writes them in `lFoundPH` on
 the heated zone; an attached zone's `lFoundPH` is empty.
 
+`PhxUnHeatedBasement` holds the slab area (`floor_slab_area_m2`) apart from the ceiling area (`floor_ceiling_area_m2`).
+WUFI XML and METr JSON write each to its own field, and the WUFI import reads both. Until a slab area is set it equals
+the ceiling area: Honeybee-PH has no slab area for an unheated basement. A blank slab area in a WUFI file stays blank.
+
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
 
 **HVAC disaggregation:** HB uses high-level `IdealAirSystem`. PHX disaggregates into specific device types (ventilators, heaters, heat pumps, hot water tanks, piping) with usage profiles specifying coverage percentages.

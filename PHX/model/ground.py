@@ -74,6 +74,8 @@ class PhxUnHeatedBasement(PhxFoundation):
     Attributes:
         floor_ceiling_area_m2 (float | None): Area of the ceiling above the basement (thermal boundary) [m2].
             Default: 0.0.
+        floor_slab_area_m2 (float | None): Area of the basement floor slab [m2]. Default: the
+            'floor_ceiling_area_m2', until it is set. Setting None makes it blank.
         ceiling_u_value (float | None): U-value of the ceiling above the basement [W/m2K]. Default: 0.0.
         floor_slab_exposed_perimeter_m (float | None): Exposed perimeter of the basement floor slab [m].
             Default: 0.0.
@@ -96,6 +98,8 @@ class PhxUnHeatedBasement(PhxFoundation):
     def __init__(self):
         super().__init__()
         self.floor_ceiling_area_m2: float | None = 0.0
+        self._floor_slab_area_m2: float | None = None
+        self._floor_slab_area_is_set: bool = False  # -- Tells a blank slab area from one never given
         self.ceiling_u_value: float | None = 0.0
         self.floor_slab_exposed_perimeter_m: float | None = 0.0
         self.slab_depth_below_grade_m: float | None = 0.0
@@ -107,6 +111,16 @@ class PhxUnHeatedBasement(PhxFoundation):
         self.basement_ventilation_ach: float | None = 0.0
         self.interior_wall_to_heated_area_m2: float = 0.0
         self.interior_wall_to_heated_u_value: float = 0.0
+
+    @property
+    def floor_slab_area_m2(self) -> float | None:
+        """Area of the basement floor slab [m2]. The ceiling area until a slab area is set."""
+        return self._floor_slab_area_m2 if self._floor_slab_area_is_set else self.floor_ceiling_area_m2
+
+    @floor_slab_area_m2.setter
+    def floor_slab_area_m2(self, _input: float | None) -> None:
+        self._floor_slab_area_m2 = _input
+        self._floor_slab_area_is_set = True
 
 
 class PhxSlabOnGrade(PhxFoundation):

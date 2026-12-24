@@ -1098,7 +1098,7 @@ def _PhxFoundation(_f: ground.PhxFoundation, _default_slab_u_value: float | None
     elif isinstance(_f, ground.PhxUnHeatedBasement):
         d["bmentDepth"] = _ardf_user_defined(_f.slab_depth_below_grade_m)
         d["hbmentWAG"] = _ardf_user_defined(_f.basement_wall_height_above_grade_m)
-        d["flSArea"] = _ardf_user_defined(_f.floor_ceiling_area_m2)
+        d["flSArea"] = _ardf_user_defined(_f.floor_slab_area_m2)
         d["bmentFlU"] = _ardf_user_defined(_f.floor_slab_u_value)
         d["ceilCelA"] = _ardf_user_defined(_f.floor_ceiling_area_m2)
         d["ceToUCU"] = _ardf_user_defined(_f.ceiling_u_value)
