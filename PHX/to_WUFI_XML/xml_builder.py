@@ -22,7 +22,11 @@ def _xml_str(_: str | bool | float | int | None) -> str:
         else:
             return "false"
     else:
-        _cleaned = "".join(c for c in str(_) if c in "\t\n\r" or 0x20 <= ord(c) <= 0xD7FF or 0xE000 <= ord(c) <= 0xFFFD or ord(c) >= 0x10000)
+        _cleaned = "".join(
+            c
+            for c in str(_)
+            if c in "\t\n\r" or 0x20 <= ord(c) <= 0xD7FF or 0xE000 <= ord(c) <= 0xFFFD or ord(c) >= 0x10000
+                          )
         if _cleaned != str(_):
             logger.warning("Removed characters XML 1.0 forbids from %r.", str(_))
         return _cleaned
