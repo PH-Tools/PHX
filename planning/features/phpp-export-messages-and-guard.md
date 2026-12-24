@@ -1,7 +1,7 @@
 # PHPP export: messages on the component, and a guard before writing
 
 **DATE:** 2026-12-23
-**STATUS:** In progress. Ed accepted all five recommendations on 2026-12-23. #381 is merged (PHX 2.1.20); #62 is next.
+**STATUS:** In progress. Ed accepted all five recommendations on 2026-12-23. See "Order" for what is done.
 **AUTHOR:** Claude, for Ed May
 **ISSUE:** [#62](https://github.com/PH-Tools/PHX/issues/62) (messages),
 [#68](https://github.com/PH-Tools/PHX/issues/68) (overwrite guard),
@@ -172,10 +172,22 @@ blank PHPP:
 3. Read the "unsaved changes" state of a freshly opened PHPP (needed by option C).
 4. Check a workbook on OneDrive or SharePoint with AutoSave on, if one is available (see section 2).
 
+**Results** (2026-12-23, Excel 16.118.1 on macOS, blank PHPP 10.6, small synthetic model):
+
+1. The slowdown is not reproduced: 28.0 s with a protected structure, 27.8 s without, both complete.
+2. Excel reports the structure protection (`protect_structure`) and that of a worksheet (`protect_contents`).
+3. A freshly opened PHPP reports no unsaved changes, but any recalculation counts as one. So the note about unsaved
+   changes is part of the gray remark, and not a warning.
+4. Not tested. Windows and worksheets protected with a password are not tested either.
+
 ## Order
 
 1. **Done:** #381, which corrects a wrong result ([PR #382](https://github.com/PH-Tools/PHX/pull/382), PHX 2.1.20).
-2. #62 stages 1, 2, 3.
+2. **Done in code:** #62 stages 1 and 2 ([PR #383](https://github.com/PH-Tools/PHX/pull/383), PHX 2.1.21;
+   [PR #385](https://github.com/PH-Tools/PHX/pull/385), PHX 2.1.22) and stage 3
+   ([honeybee_grasshopper_ph PR #147](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/147), not released yet).
+   Still owed: the checks in Rhino on macOS and on Windows (section 1, "Verification").
 3. **Not needed:** the #283 warning, because #381 refuses these projects.
-4. #68.
-5. #6.
+4. **Done:** #68 ([PR #386](https://github.com/PH-Tools/PHX/pull/386), PHX 2.1.23). A workbook opened from OneDrive or
+   SharePoint gets a warning and no copy.
+5. **Checked:** #6 (see section 5). Nothing to build on macOS; Ed decides if the issue is closed.
