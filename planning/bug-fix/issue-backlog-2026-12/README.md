@@ -56,10 +56,12 @@ New issues found by this run are filed and left:
 - #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
 - #411: a non-residential Room with no Spaces loses its process loads. Since #291 this also applies to a live model where
   a move empties a Room, as it already did for its saved file.
+- #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
 ## Owed at the end
 
-- One METr sign-in: #165, #245, #332. Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
+- One METr sign-in: #165, #245, #332. In the same sitting, load a boiler export from PHX 2.1.38 (#412), and a project
+  read from WUFI XML and exported again (#403). Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
 - One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360. Done on 2026-12-24: the wind protection
   classes from #391.
 - The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results. So far:
@@ -84,7 +86,7 @@ New issues found by this run are filed and left:
   `PHX.__file__` is inside the worktree.
 - Keep every scratch file, and `COVERAGE_FILE`, in its own subfolder. Two workers overwrote each other's logs in a
   shared one.
-- Failing test first. Coverage floor 100%. Run every test, split into parts that run at the same time.
+- Failing test first. Cover every line you add or change (the total is below 100%, see #416). Run every test, split into parts that run at the same time.
 - A pull request whose exports change says so in its first line. Use "Part of" instead of "Closes" while a METr or Excel
   check is still owed.
 - Review, answer every thread, then merge. Auto-merge is off, so a merge may need a second try once CI ends.
