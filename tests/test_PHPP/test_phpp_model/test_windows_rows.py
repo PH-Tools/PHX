@@ -64,18 +64,27 @@ def _expand_items(items):
             yield item
 
 
+PHPP_9_COLUMNS = ("AA24", "AB24", "AC24", "AD24")
+PHPP_10_COLUMNS = ("AN24", "AO24", "AQ24", "AP24")
+
+
 @pytest.mark.parametrize(
-    ("shape_filename", "target_unit", "conversion_factor"),
+    ("shape_filename", "columns", "target_unit", "conversion_factor"),
     [
-        ("EN_10_4A.json", "W/MK", 1.0),
-        ("EN_10_4IP.json", "BTU/HR-FT-F", 0.577789236),
-        ("EN_10_6.json", "W/MK", 1.0),
-        ("EN_10_6IP.json", "BTU/HR-FT-F", 0.577789236),
+        ("EN_9_6A.json", PHPP_9_COLUMNS, "W/MK", 1.0),
+        # -- PHPP 9.7 IP labels these cells BTU/hr.ft°F, but calculates with them as W/(mK).
+        ("EN_9_7IP.json", PHPP_9_COLUMNS, "W/MK", 1.0),
+        ("EN_10_3.json", ("AN24", "AO24", "AP24", "AQ24"), "W/MK", 1.0),
+        ("EN_10_4A.json", PHPP_10_COLUMNS, "W/MK", 1.0),
+        ("EN_10_4IP.json", PHPP_10_COLUMNS, "BTU/HR-FT-F", 0.577789236),
+        ("EN_10_6.json", PHPP_10_COLUMNS, "W/MK", 1.0),
+        ("EN_10_6IP.json", PHPP_10_COLUMNS, "BTU/HR-FT-F", 0.577789236),
     ],
 )
 def test_window_row_writes_explicit_psi_install_to_physical_side_columns(
     reset_class_counters,
     shape_filename: str,
+    columns: tuple[str, ...],
     target_unit: str,
     conversion_factor: float,
 ):
@@ -91,7 +100,7 @@ def test_window_row_writes_explicit_psi_install_to_physical_side_columns(
     )
 
     items = {item.xl_range: item for item in _expand_items(row.create_xl_items("Windows", 24))}
-    expected = {"AN24": 0.01, "AO24": 0.02, "AQ24": 0.03, "AP24": 0.04}
+    expected = dict(zip(columns, (0.01, 0.02, 0.03, 0.04), strict=True))
 
     for xl_range, value in expected.items():
         assert items[xl_range]._write_value == pytest.approx(value)
@@ -133,3 +142,10 @@ def test_components_psi_install_bottom_and_top_columns_match_phpp(shape_filename
 
     assert frames.psi_i_bottom.column == "KB"
     assert frames.psi_i_top.column == "KA"
+
+
+def test_components_psi_install_of_phpp_9_7_ip_keeps_the_unit_of_its_label():
+    frames = _load_shape("EN_9_7IP.json").COMPONENTS.frames.inputs
+
+    psi_install = (frames.psi_i_left, frames.psi_i_right, frames.psi_i_bottom, frames.psi_i_top)
+    assert {item.unit for item in psi_install} == {"BTU/HR-FT-F"}

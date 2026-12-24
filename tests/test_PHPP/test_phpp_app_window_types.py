@@ -9,14 +9,14 @@ import pytest
 
 from PHX.model.components import PhxApertureElement
 from PHX.model.constructions import PhxConstructionWindow
-from PHX.model.geometry import PhxVertix
+from PHX.model.geometry import PhxVertix, PolygonEdgeError
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_components import Components
 from PHX.PHPP.sheet_io.io_exceptions import WindowTypeCapacityException
 from PHX.PHPP.sheet_io.io_variants import VariantWindowTypeName
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_phpp_app_window_shading import _aperture_element, _project_with
-from tests.test_PHPP.test_sheet_io.conftest import load_shape
+from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 
@@ -106,11 +106,12 @@ def test_only_the_types_of_windows_that_get_a_row_take_a_slot_on_the_variants_wo
 
 
 def _window_with_type(
-    _window_name: str, _type_name: str, *, u_frame: float = 1.0, u_glass: float = 1.0
+    _window_name: str, _type_name: str, *, u_frame: float = 1.0, u_glass: float = 1.0, width: float = 1.0
 ) -> PhxApertureElement:
-    """A window with a type of its own. '_type_name' is the name of its frame and of its glazing."""
+    """A window with a type of its own, 1 m high. '_type_name' is the name of its frame and of its glazing."""
     element = _aperture_element(_polygon_name=_window_name)
-    for corner, x, y in (("upper_left", 0, 1), ("lower_left", 0, 0), ("lower_right", 1, 0), ("upper_right", 1, 1)):
+    corners = (("upper_left", 0, 1), ("lower_left", 0, 0), ("lower_right", width, 0), ("upper_right", width, 1))
+    for corner, x, y in corners:
         setattr(element.polygon, f"vertix_{corner}", PhxVertix(x, y, 0))
     window_type = PhxConstructionWindow(
         _glazing_type_display_name=_type_name, _frame_type_display_name=_type_name, u_value_glass=u_glass
@@ -171,6 +172,91 @@ def test_a_type_that_did_not_fit_uses_the_row_of_a_type_with_the_same_name_and_v
     )
 
     assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same"), ("02ud-Same", "02ud-Same")]
+    connection.xl.warn.assert_not_called()
+
+
+def _window_with_uneven_psi(_window_name: str, _width: float) -> PhxApertureElement:
+    """A window whose frame has a glazing-edge psi and a psi-install of 0.08 at top and bottom, and 0 at the sides."""
+    element = _window_with_type(_window_name, "Same", width=_width)
+    window_type = element.host.window_type
+    for frame in window_type.frames:
+        frame.width = 0.1
+    for frame in (window_type.frame_top, window_type.frame_bottom):
+        frame.psi_glazing = frame.psi_install = 0.08
+    return element
+
+
+@pytest.mark.parametrize(
+    "frame_rows, psi_glazing, psi_install",
+    [
+        (3, [0.08 * 1.6 / 3.2, 0.08 * 3.6 / 5.2, None], [0.08 * 2 / 4, 0.08 * 4 / 6, None]),
+        (1, [0.08 * 5.2 / 8.4, None, None], [0.08 * 6 / 10, None, None]),
+    ],
+)
+def test_a_shared_frame_row_is_weighted_with_the_windows_of_every_type_that_uses_it(
+    frame_rows: int, psi_glazing: list[float | None], psi_install: list[float | None]
+) -> None:
+    connection = _connection(_frame_rows=frame_rows)
+    # -- PHPP has one column for the glazing-edge psi. None has one for all four psi-installs, so make one here:
+    # -- where only left and right share a column, their lengths are equal and the weights change nothing.
+    inputs = connection.shape.COMPONENTS.frames.inputs
+    for side in (inputs.psi_i_left, inputs.psi_i_right, inputs.psi_i_bottom, inputs.psi_i_top):
+        side.column = "JZ"
+
+    ids = _written_component_ids(
+        connection, _window_with_uneven_psi("W1", _width=1.0), _window_with_uneven_psi("W2", _width=2.0)
+    )
+
+    assert [frame for frame, _ in ids] == ["01ud-Same", "02ud-Same" if frame_rows > 1 else "01ud-Same"]
+    sheet = connection.components.xl.wb.sheets["Components"]
+    assert sheet.range("IR13:IR15").value == [value and pytest.approx(value) for value in psi_glazing]
+    assert sheet.range("JZ13:JZ15").value == [value and pytest.approx(value) for value in psi_install]
+
+
+def test_types_with_the_same_identifier_are_counted_once_on_a_shared_frame_row() -> None:
+    windows = [_window_with_uneven_psi(name, _width=width) for name, width in (("W1", 1.0), ("W2", 1.0), ("W3", 2.0))]
+    windows[1].host.window_type.identifier = windows[0].host.window_type.identifier
+    phx_project = _project_with(*windows)
+    phx_project.window_types = {window.polygon.display_name: window.host.window_type for window in windows}
+    connection = _connection(_frame_rows=1)
+
+    connection.write_project_window_components(phx_project)
+
+    psi_glazing = connection.components.xl.wb.sheets["Components"].range("IR13").value
+    assert psi_glazing == pytest.approx(0.08 * 6.8 / 11.6)
+
+
+def test_a_window_with_a_missing_corner_is_refused_before_components_is_written() -> None:
+    window = _window_with_type("W1", "First")
+    window.polygon.vertix_upper_right = None
+    connection = _connection()
+
+    with pytest.raises(PolygonEdgeError):
+        connection.write_project_window_components(_project_with(window))
+
+    assert connection.components.xl.wb.sheets["Components"].written == {}
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_only_phpp_9_7_ip_warns_that_its_psi_install_cells_hold_si_values(shape_filename: str) -> None:
+    connection = _connection()
+    connection.shape = load_shape(shape_filename)
+    phx_project = _project_with(_window_with_type("W1", "First"), _window_with_type("W2", "Second"))
+
+    connection.write_project_window_surfaces(phx_project)
+
+    warnings = [call.args[0] for call in connection.xl.warn.call_args_list]
+    assert len(warnings) == (shape_filename == "EN_9_7IP.json")
+    assert all("AA, AB, AC, AD of worksheet 'Windows' hold W/(mK)" in warning for warning in warnings)
+
+
+@pytest.mark.parametrize("window_rows, windows", [(152, []), (0, [("W1", "First")])])
+def test_phpp_9_7_ip_does_not_warn_about_psi_install_if_no_window_is_written(window_rows, windows) -> None:
+    connection = _connection(_window_rows=window_rows)
+    connection.shape = load_shape("EN_9_7IP.json")
+
+    connection.write_project_window_surfaces(_project_with(*[_window_with_type(*names) for names in windows]))
+
     connection.xl.warn.assert_not_called()
 
 
