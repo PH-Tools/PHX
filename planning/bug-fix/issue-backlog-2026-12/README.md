@@ -20,16 +20,19 @@ P1, then H1. Everything else is held for Ed.
 | W1 | #234, #165, #245 | 1 | Merged, PR #401, PHX 2.1.31. #165 and #245 stay open for the METr check, #234 for W1b |
 | W2 | #226, #344, #396, #337 | 1 | Merged, PR #403, PHX 2.1.33. #396 stays open for the METr lookup of `solFrB` |
 | W1b | #234, second part | 1 | In progress. Ed's answer, 2026-12-24: treat the comment "default" as blank, in PHX |
-| W3 | #310 | 1 | After W1b |
-| D1 | #43, #45 | 1 | After W3 |
+| W3 | #310 | 1 | In progress |
+| D1 | #43, #45 | 1 | After W1b and W3 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
-| H1 | #291 | 2 | In progress |
+| H1 | #291 | 2 | Parked. PR #405 is reviewed and green but not merged: see the question below |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
 
 W1, W2 and D1 share the WUFI and METr writers, and `context/METR.md`, so they never run together.
 
 ## Questions for Ed
 
+- #291 (parked): a ventilated Space moved into a Room of another segment, where that Room has no Ventilation System but
+  another Room of the segment does. The live model exports today; its saved file is refused. PR #405 refuses both. Is that
+  right? If yes, merge #405 as it is.
 - #344 (merged): when WUFI leaves a window's overall frame U-value blank, PHX uses the plain mean of the four side values.
   Is that right, or should the sides be weighted by frame width or length? Nothing waits for the answer.
 
@@ -50,7 +53,8 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 | #40, #112 | Blocked. See each issue |
 
 New issues found by this run are filed and left: #400 (custom devices lose their built-in name), #402 (WUFI import drops a
-tank's auxiliary energy), #406 (WUFI import accepts a blank required number that has a unit).
+tank's auxiliary energy), #406 (WUFI import accepts a blank required number that has a unit), #407 (a live model in feet gets no warning for a moved
+Space).
 
 ## Owed at the end
 
