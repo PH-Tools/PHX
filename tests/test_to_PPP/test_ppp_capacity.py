@@ -153,6 +153,23 @@ def test_an_assembly_held_under_two_keys_is_written_once() -> None:
     assert section.values[::4] == [f"Item {i:03d}" for i in range(1, 18)]
 
 
+def test_two_assemblies_with_one_identifier_keep_their_own_rows() -> None:
+    project = _project()
+    _add_assemblies(project, 2)
+    first, second = project.assembly_types.values()
+    second.identifier = first.identifier
+    for assembly in (first, second):
+        surface = PhxComponentOpaque()
+        surface.display_name = assembly.display_name
+        surface.set_assembly_type(assembly)
+        project.variants[0].building.add_component(surface)
+
+    sections = {s.name: s.values for s in build_ppp_file(project).sections}
+
+    assert sections["Flaechen_Flaecheneingabe_Bauteilaufbau"][:2] == ["83ud-Item 001", "84ud-Item 002"]
+    assert sections["Komponenten_user_Bauteilaufbauten"][:8:4] == ["Item 001", "Item 002"]
+
+
 def test_window_types_that_share_a_glazing_and_a_frame_count_once() -> None:
     project = _project()
     for i in range(120):
@@ -205,3 +222,19 @@ def test_the_grasshopper_component_gets_the_message_without_a_traceback(
 
     assert "Traceback" not in str(error.value)
     assert not (tmp_path / "refused.ppp").exists()
+
+
+def _run_child(_exit_code: int) -> tuple[bytes, bytes]:
+    code = (
+        f"import sys; print('Defaulting to Windows directory.\\nToo large.', file=sys.stderr); sys.exit({_exit_code})"
+    )
+    return run._run_subprocess([sys.executable, "-c", code])
+
+
+def test_the_windows_folder_warning_does_not_hide_a_refusal() -> None:
+    # -- On Windows, 'cmd' writes this warning to stderr when Rhino works in a network folder.
+    with pytest.raises(Exception, match="Too large"):
+        _run_child(1)
+
+    _, stderr = _run_child(0)
+    assert b"Defaulting to Windows directory." in stderr

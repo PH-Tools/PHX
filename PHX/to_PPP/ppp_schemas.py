@@ -13,7 +13,7 @@ from PHX.to_PPP.ppp_sections import PppSection
 
 if TYPE_CHECKING:
     from PHX.model.components import PhxApertureElement, PhxComponentOpaque, PhxComponentThermalBridge
-    from PHX.model.constructions import PhxConstructionWindow
+    from PHX.model.constructions import PhxConstructionOpaque, PhxConstructionWindow
     from PHX.model.project import PhxProject, PhxVariant
 
 logger = logging.getLogger(__name__)
@@ -118,10 +118,19 @@ def _surface_dims(component: PhxComponentOpaque) -> tuple[str, str, str]:
 # Cross-reference map types
 # ---------------------------------------------------------------------------
 
-AssemblyMap = dict[str, tuple[int, str]]  # {assembly.identifier: (ppp_id, "NNud-Name")}
+AssemblyMap = dict[tuple[str, int], tuple[int, str]]  # {assembly_key(): (ppp_id, "NNud-Name")}
 GlazingMap = dict[str, tuple[int, str]]  # {dedup_key: (idx, "NNud-Name")}
 FrameMap = dict[str, tuple[int, str]]  # {dedup_key: (idx, "NNud-Name")}
 SurfaceIndexMap = dict[int, tuple[int, str]]  # {component id(): (row_num, display_name)}
+
+
+def assembly_key(_assembly: PhxConstructionOpaque) -> tuple[str, int]:
+    """Return the key of an Assembly in the AssemblyMap.
+
+    Not its key in 'project.assembly_types': in a project from an HBJSON that is the Honeybee identifier, which a
+    surface does not know. The ID number tells apart a copy that kept the identifier of its original.
+    """
+    return _assembly.identifier, _assembly.id_num
 
 
 # ---------------------------------------------------------------------------
@@ -231,8 +240,8 @@ def surface_sections(
     assembly_refs: list[str] = []
     assembly_names: list[str] = []
     for c in components:
-        if c.assembly and c.assembly.identifier in _assembly_map:
-            _, ref = _assembly_map[c.assembly.identifier]
+        if c.assembly and assembly_key(c.assembly) in _assembly_map:
+            _, ref = _assembly_map[assembly_key(c.assembly)]
             assembly_refs.append(ref)
             assembly_names.append(c.assembly.display_name)
         else:
@@ -789,10 +798,10 @@ def user_component_sections(
 
     # -- Assemblies (17 x 4)
     assembly_values: list[str] = []
-    assemblies_by_identifier = {asm.identifier: asm for asm in _project.assembly_types.values()}
+    assemblies_by_key = {assembly_key(asm): asm for asm in _project.assembly_types.values()}
     sorted_assemblies = sorted(_assembly_map.items(), key=lambda x: x[1][0])
-    for asm_id, (idx, ref) in sorted_assemblies:
-        asm = assemblies_by_identifier.get(asm_id)
+    for key, _ in sorted_assemblies:
+        asm = assemblies_by_key.get(key)
         if asm:
             assembly_values.extend(
                 [

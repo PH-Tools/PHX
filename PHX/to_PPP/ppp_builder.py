@@ -19,6 +19,7 @@ from PHX.to_PPP.ppp_schemas import (
     SurfaceIndexMap,
     _frame_dedup_key,
     _glazing_dedup_key,
+    assembly_key,
     ebf_sections,
     exported_surface_components,
     exported_thermal_bridges,
@@ -49,14 +50,12 @@ class PppCapacityError(Exception):
 
 
 def _build_assembly_map(project: PhxProject) -> AssemblyMap:
-    """Build {assembly.identifier: (ppp_id, "NNud-Name")} for all project assemblies."""
+    """Build {assembly_key(): (ppp_id, "NNud-Name")} for all project assemblies."""
     result: AssemblyMap = {}
-    # -- Not by the key in 'assembly_types': in a project from an HBJSON that is the Honeybee
-    # -- identifier, and a surface only knows the identifier of its own Assembly.
     for asm in project.assembly_types.values():
-        if asm.identifier not in result:
+        if assembly_key(asm) not in result:
             ppp_id = ASSEMBLY_ID_OFFSET + len(result)
-            result[asm.identifier] = (ppp_id, f"{ppp_id:02d}ud-{asm.display_name}")
+            result[assembly_key(asm)] = (ppp_id, f"{ppp_id:02d}ud-{asm.display_name}")
     return result
 
 

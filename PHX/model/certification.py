@@ -211,7 +211,7 @@ class PhxPhBuildingData:
             return False
         if abs(self.airtightness_n50 - other.airtightness_n50) > TOLERANCE:
             return False
-        if abs(self.wind_coefficient_e - other.wind_coefficient_e) > TOLERANCE:
+        if self.building_exposure_type != other.building_exposure_type:
             return False
         if abs(self.wind_coefficient_f - other.wind_coefficient_f) > TOLERANCE:
             return False

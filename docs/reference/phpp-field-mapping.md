@@ -415,8 +415,9 @@ Worksheet key: `VENTILATION`
 | Field Key | Label (`locator_string`) | Locator Col | Input Col | Row Offset | Unit | Options |
 |-----------|-------------------------|-------------|-----------|------------|------|---------|
 | `vent_type` | Type of ventilation | I | K |  |  | From `sys_type`: `1` = "1-Balanced PH ventilation with HR", `2` = "2-Extract air unit", `3` = "3-Only window ventilation". One type for the whole workbook: if the ventilators differ, balanced is written with a warning |
-| `wind_coeff_e` | Wind protection coefficient, e | I | J |  |  | Written for PHPP 9 only. From the wind exposure: 0.10 with no screening, 0.07 moderate, 0.04 high. "One side exposed" uses the "several sides" value of the same screening level and "user defined" uses 0.10, both with a warning. PHPP 10 gets the matching class (1, 2 or 3) instead |
-| `wind_coeff_f` | Wind protection coefficient, f | I | J |  |  |  |
+| `wind_protection_class` | Wind protection coefficient, e | I | K |  |  | `0.1` = "1-No protection", `0.07` = "2-Moderate protection", `0.04` = "3-High protection", from the screening level of the wind exposure. PHPP only has the "several sides exposed" classes: "one side exposed" gets the class of the same screening level and "user defined" gets class 1, both with a warning |
+| `wind_coeff_e` | Wind protection coefficient, e | I | N |  |  | PHPP 9 only, in place of the class: the coefficient itself |
+| `wind_coeff_f` | Wind protection coefficient, f | I | N |  |  | PHPP 9 only. PHPP 10 fixes it at 15 |
 | `airtightness_n50` | Air change rate from pressurisation test | I | M |  |  |  |
 | `airtightness_Vn50` | Net air volume for pressurisation test | I | M |  | M3 |  |
 | `multi_unit_on` | 'Addl vent' worksheet | I | K |  |  |  |
