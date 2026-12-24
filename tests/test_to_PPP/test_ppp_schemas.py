@@ -13,10 +13,10 @@ from PHX.model.components import (
     PhxComponentOpaque,
     PhxComponentThermalBridge,
 )
-from PHX.model.constructions import PhxConstructionWindow
+from PHX.model.constructions import PhxConstructionOpaque, PhxConstructionWindow
 from PHX.model.enums.building import WindExposureType
 from PHX.model.project import PhxProject, PhxVariant
-from PHX.to_PPP.ppp_builder import _build_frame_map, _build_glazing_map
+from PHX.to_PPP.ppp_builder import _build_frame_map, _build_glazing_map, build_ppp_file
 from PHX.to_PPP.ppp_schemas import (
     _pad_num,
     _pad_num_offset,
@@ -103,6 +103,23 @@ def test_distinct_frame_psi_values_create_distinct_rows_and_window_references(
         section for section in window_sections(variant, {}, glazing_map, frame_map) if section.name == "Fenster_Rahmen"
     )
     assert window_frame_section.values[:2] == ["01ud-Shared frame", "02ud-Shared frame"]
+
+
+def test_a_surface_keeps_its_assembly_when_name_key_and_identifier_all_differ():
+    # -- As in a project from an HBJSON: the key is the Honeybee identifier, and PHX makes its own.
+    project = PhxProject(variants=[PhxVariant()])
+    for key in ("slab_key", "wall_key"):
+        project.add_assembly_type(PhxConstructionOpaque(display_name=f"Name of {key}"), key)
+    wall = PhxComponentOpaque()
+    wall.set_assembly_type(project.assembly_types["wall_key"])
+    project.variants[0].building.add_component(wall)
+
+    sections = {section.name: section for section in build_ppp_file(project).sections}
+
+    assert sections["Flaechen_Flaecheneingabe_Bauteilaufbau"].values[0] == "84ud-Name of wall_key"
+    assert sections["Flaechen_Flaecheneingabe_Nr_Bausystem"].values[0] == "Name of wall_key"
+    # -- '84' is the second row of the Assembly table.
+    assert sections["Komponenten_user_Bauteilaufbauten"].values[4] == "Name of wall_key"
 
 
 @pytest.mark.parametrize(

@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# -- Slot limits
+# -- Slot limits: the rows of each section. 'ppp_builder' refuses a model that does not fit.
 MAX_SURFACES = 100
 MAX_WINDOWS = 152
 MAX_THERMAL_BRIDGES = 100
@@ -199,8 +199,8 @@ def ebf_sections(_variant: PhxVariant) -> list[PppSection]:
 
 
 def exported_surface_components(_variant: PhxVariant) -> list[PhxComponentOpaque]:
-    """Return the opaque components written to the PPP surface table (excluding inner partitions, capped)."""
-    return [c for c in _variant.building.opaque_components if not c.is_inner_partition][:MAX_SURFACES]
+    """Return the opaque components written to the PPP surface table (excluding inner partitions)."""
+    return [c for c in _variant.building.opaque_components if not c.is_inner_partition]
 
 
 def surface_sections(
@@ -227,15 +227,14 @@ def surface_sections(
         b_vals.append(b)
         area_vals.append(custom)
 
-    # -- Assembly references (keyed by display_name to match project.assembly_types)
+    # -- Assembly references
     assembly_refs: list[str] = []
     assembly_names: list[str] = []
     for c in components:
-        asm_name = c.assembly.display_name if c.assembly else ""
-        if asm_name in _assembly_map:
-            idx, ref = _assembly_map[asm_name]
+        if c.assembly and c.assembly.identifier in _assembly_map:
+            _, ref = _assembly_map[c.assembly.identifier]
             assembly_refs.append(ref)
-            assembly_names.append(asm_name)
+            assembly_names.append(c.assembly.display_name)
         else:
             assembly_refs.append("")
             assembly_names.append("")
@@ -355,11 +354,14 @@ def _tb_count_and_length(_tb: PhxComponentThermalBridge) -> tuple[str, str]:
     return "1", _fmt(_tb.total_length)
 
 
+def exported_thermal_bridges(_variant: PhxVariant) -> list[PhxComponentThermalBridge]:
+    """Return the thermal bridges written to the PPP thermal bridge table."""
+    return [tb for zone in _variant.building.zones for tb in zone.thermal_bridges]
+
+
 def thermal_bridge_sections(_variant: PhxVariant) -> list[PppSection]:
     """Build all thermal bridge sections."""
-    tbs: list[PhxComponentThermalBridge] = [tb for zone in _variant.building.zones for tb in zone.thermal_bridges][
-        :MAX_THERMAL_BRIDGES
-    ]
+    tbs = exported_thermal_bridges(_variant)
     n = len(tbs)
 
     names = [tb.display_name or "-" for tb in tbs]
@@ -433,10 +435,10 @@ def thermal_bridge_sections(_variant: PhxVariant) -> list[PppSection]:
 # ---------------------------------------------------------------------------
 
 
-def _collect_window_elements(
+def exported_window_elements(
     _variant: PhxVariant,
 ) -> list[tuple[PhxApertureElement, PhxComponentOpaque]]:
-    """Collect all aperture elements with their host opaque component."""
+    """Return the aperture elements written to the PPP window table, each with its host opaque component."""
     results: list[tuple[PhxApertureElement, PhxComponentOpaque]] = []
     for comp in _variant.building.opaque_components:
         if comp.is_inner_partition:
@@ -444,7 +446,7 @@ def _collect_window_elements(
         for aperture in comp.apertures:
             for element in aperture.elements:
                 results.append((element, comp))
-    return sorted(results, key=lambda x: x[0].display_name)[:MAX_WINDOWS]
+    return sorted(results, key=lambda x: x[0].display_name)
 
 
 def window_sections(
@@ -454,7 +456,7 @@ def window_sections(
     _frame_map: FrameMap,
 ) -> list[PppSection]:
     """Build all Fenster_* sections."""
-    elements = _collect_window_elements(_variant)
+    elements = exported_window_elements(_variant)
     n = len(elements)
 
     pos_nrs: list[str] = []
@@ -524,7 +526,7 @@ def window_sections(
 
 def shading_sections(_variant: PhxVariant) -> list[PppSection]:
     """Build all Verschattung_* sections."""
-    elements = _collect_window_elements(_variant)
+    elements = exported_window_elements(_variant)
     n = len(elements)
 
     d_horis: list[str] = []
@@ -787,9 +789,10 @@ def user_component_sections(
 
     # -- Assemblies (17 x 4)
     assembly_values: list[str] = []
+    assemblies_by_identifier = {asm.identifier: asm for asm in _project.assembly_types.values()}
     sorted_assemblies = sorted(_assembly_map.items(), key=lambda x: x[1][0])
     for asm_id, (idx, ref) in sorted_assemblies:
-        asm = _project.assembly_types.get(asm_id)
+        asm = assemblies_by_identifier.get(asm_id)
         if asm:
             assembly_values.extend(
                 [
