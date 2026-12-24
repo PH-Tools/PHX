@@ -32,7 +32,7 @@ def test_xml_str_warns_when_it_removes_characters(caplog):
 def test_attribute_value_strips_characters_xml_1_0_forbids():
     doc = Document()
     element = doc.createElement("Node")
-    data = xml_writables.XML_Node("Node", "value", "unit", "m\x02²")
+    data = xml_writables.XML_Node("Node", "value", "un\x01it", "m\x02²")
 
     xml_builder.add_node_attributes(data, element)
 
@@ -40,7 +40,7 @@ def test_attribute_value_strips_characters_xml_1_0_forbids():
     assert parseString(element.toxml()).documentElement.getAttribute("unit") == "m²"
 
 
-def test_wufi_xml_parses_when_a_name_holds_forbidden_characters(reset_class_counters, caplog):
+def test_wufi_xml_parses_when_a_name_holds_forbidden_characters(caplog):
     # -- One of each kind: NUL, other C0 controls (incl. vertical tab and form feed),
     # -- U+FFFE / U+FFFF, and a lone surrogate.
     project, variant = PhxProject(), PhxVariant()
