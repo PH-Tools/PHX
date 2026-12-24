@@ -62,7 +62,7 @@ def test_the_key_is_used_for_the_push_alone_and_removed(tmp_path, git_exit):
     assert (done.returncode == 0) == (git_exit == 0)
     args, ssh, key_text, mode = call[0], call[1], call[2:5], call[5]
     assert args == "push --atomic git@example.com:PH-Tools/a-package.git main v2.0.1"
-    assert "-i {}".format(key_file) in ssh and "IdentitiesOnly=yes" in ssh
+    assert f"-i {key_file}" in ssh and "IdentitiesOnly=yes" in ssh
     assert key_text == ["-----BEGIN KEY-----", "secret", "-----END KEY-----"] and mode == "600"
     assert not key_file.exists()
 
