@@ -2,6 +2,8 @@
 
 """Tests for PPP schema functions."""
 
+import logging
+
 import pytest
 
 from PHX.model.building import PhxZone
@@ -12,6 +14,7 @@ from PHX.model.components import (
     PhxComponentThermalBridge,
 )
 from PHX.model.constructions import PhxConstructionWindow
+from PHX.model.enums.building import WindExposureType
 from PHX.model.project import PhxProject, PhxVariant
 from PHX.to_PPP.ppp_builder import _build_frame_map, _build_glazing_map
 from PHX.to_PPP.ppp_schemas import (
@@ -21,6 +24,7 @@ from PHX.to_PPP.ppp_schemas import (
     overbuilt_sections,
     thermal_bridge_sections,
     user_component_sections,
+    ventilation_sections,
     window_sections,
 )
 
@@ -127,3 +131,42 @@ def test_thermal_bridge_quantity_zero_fraction_and_whole(
     sections = {section.name: section for section in thermal_bridge_sections(variant)}
     assert sections["Flaechen_Waermebrueckeneingabe_Anzahl"].values[0] == expected_count
     assert sections["Flaechen_Waermebrueckeneingabe_Ermittlung_Laenge"].values[0] == expected_length
+
+
+@pytest.mark.parametrize(
+    ("exposure", "expected"),
+    [
+        (WindExposureType.SEVERAL_SIDES_EXPOSED_NO_SCREENING, "1-No screening"),
+        (WindExposureType.SEVERAL_SIDES_EXPOSED_MODERATE_SCREENING, "2-Moderate screening"),
+        (WindExposureType.SEVERAL_SIDES_EXPOSED_HIGH_SCREENING, "3-High screening"),
+    ],
+)
+def test_ventilation_sections_write_n50_and_wind_exposure(exposure, expected):
+    variant = PhxVariant()
+    variant.phius_cert.ph_building_data.airtightness_n50 = 0.45
+    variant.phius_cert.ph_building_data.building_exposure_type = exposure
+
+    sections = {section.name: section for section in ventilation_sections(variant)}
+
+    assert sections["Lueftung_Infiltrationsluftwechsel_Drucktestluftwechsel"].values == ["0.450000"]
+    assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == [expected, ""]
+
+
+@pytest.mark.parametrize(
+    "exposure",
+    [
+        WindExposureType.ONE_SIDE_EXPOSED_NO_SCREENING,
+        WindExposureType.ONE_SIDE_EXPOSED_MODERATE_SCREENING,
+        WindExposureType.ONE_SIDE_EXPOSED_HIGH_SCREENING,
+        WindExposureType.USER_DEFINED,
+    ],
+)
+def test_ventilation_sections_warn_on_exposure_the_ppp_cannot_hold(exposure, caplog):
+    variant = PhxVariant()
+    variant.phius_cert.ph_building_data.building_exposure_type = exposure
+
+    with caplog.at_level(logging.WARNING):
+        sections = {section.name: section for section in ventilation_sections(variant)}
+
+    assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == ["2-Moderate screening", ""]
+    assert exposure.name in caplog.text
