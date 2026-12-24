@@ -20,6 +20,60 @@ PHX (Passive House Exchange) is an in-memory intermediate representation of Pass
 
 ## Object Graph
 
+```mermaid
+graph TD
+    P["Project"]:::project
+
+    P -->|"0..* in each library"| LIB
+    P -->|"1"| PD["Project Data"]:::meta
+    P -->|"0..*"| V["Variant"]:::variant
+
+    V -->|"1 of each"| SITE["Site<br/>Phius Certification<br/>PHI Certification"]:::meta
+    V -->|"1"| B["Building"]:::env
+    V -->|"0..*"| M["Mechanical System<br/>Collection"]:::mech
+
+    B -->|"0..*"| C["Component"]:::env
+    B -->|"0..*"| Z["Zone"]:::env
+    C -->|"0..*"| AP["Aperture"]:::env
+    Z -->|"0..*"| SP["Space"]:::env
+    M -->|"0..*"| D["Device"]:::mech
+
+    subgraph LIB[" "]
+        A["Assembly"]:::lib
+        W["Window Type"]:::lib
+        S["Shade Type"]:::lib
+        U["Utilization Pattern"]:::lib
+    end
+
+    C -.->|"1"| A
+    AP -.->|"1"| W
+    W -.->|"0..1"| S
+    SP -.->|"3"| U
+    SP -.->|"0..1 ventilator"| D
+
+    classDef project fill:#2d3748,color:#e2e8f0,stroke:#4a5568,font-weight:bold
+    classDef meta fill:#edf2f7,color:#2d3748,stroke:#a0aec0
+    classDef lib fill:#fefcbf,color:#744210,stroke:#d69e2e
+    classDef variant fill:#bee3f8,color:#2a4365,stroke:#3182ce,stroke-width:2px,font-weight:bold
+    classDef env fill:#c6f6d5,color:#22543d,stroke:#48bb78
+    classDef mech fill:#fed7e2,color:#702459,stroke:#ed64a6
+```
+
+Solid lines show ownership. Dashed lines show references to an object owned elsewhere in the graph. The
+label counts the objects at the arrowhead: `0..*` is a list or dictionary, which can be empty, and `0..1` is a
+reference that can be unset.
+
+- A Space refers to three Utilization Patterns through its Programs: ventilation, occupancy and lighting. The
+  Project has a separate library for each.
+- A Component or Aperture with no type assigned, such as a shading Component, holds a default one that is in no
+  library.
+- A new Variant starts with one Mechanical System Collection.
+
+Left out for readability: the parts of each library type, Aperture Elements and polygons, everything in a Zone
+except its Spaces, everything in a Mechanical System Collection except its Devices, and the references by ID number
+to Zones (from Components, Apertures and Zone Coverage) and from ducts to ventilators. The tree below has the owned
+objects with their classes and field names.
+
 ```
 PhxProject
 ├── assembly_types: dict[str, PhxConstructionOpaque]
@@ -41,6 +95,7 @@ PhxProject
 │   ├── designer: ProjectData_Agent
 │   └── project_date: PhxProjectDate
 └── variants: list[PhxVariant]
+    ├── plugin: WufiPlugin (optional)
     ├── building: PhxBuilding
     │   ├── _components: list[PhxComponentOpaque]
     │   │   ├── assembly → PhxConstructionOpaque (ref by identifier)
@@ -50,7 +105,8 @@ PhxProject
     │   │       ├── window_type → PhxConstructionWindow (ref by identifier)
     │   │       └── elements: list[PhxApertureElement]
     │   │           ├── polygon: PhxPolygonRectangular | PhxPolygon | None
-    │   │           └── shading_dimensions: PhxApertureShadingDimensions
+    │   │           ├── shading_dimensions: PhxApertureShadingDimensions
+    │   │           └── install_psi: PhxApertureElementPsiInstall (optional)
     │   └── zones: list[PhxZone]
     │       ├── spaces: list[PhxSpace]
     │       │   ├── ventilation: PhxProgramVentilation (load + schedule)
@@ -59,7 +115,8 @@ PhxProject
     │       ├── _thermal_bridges: dict[str, PhxComponentThermalBridge]
     │       ├── elec_equipment_collection: PhxElectricDeviceCollection
     │       │   └── _devices: dict[str, PhxElectricalDevice subclass]
-    │       └── exhaust_ventilator_collection: PhxExhaustVentilatorCollection
+    │       ├── exhaust_ventilator_collection: PhxExhaustVentilatorCollection
+    │       └── process_loads: list[PhxProcessLoad]
     ├── site: PhxSite
     │   ├── location: PhxLocation
     │   ├── climate: PhxClimate
@@ -81,14 +138,18 @@ PhxProject
     ├── phi_cert: PhxPhiCertification
     │   └── phi_certification_settings: PhxPhiCertificationSettings
     └── _mech_collections: list[PhxMechanicalSystemCollection]
+        ├── zone_coverage: PhxZoneCoverage
         ├── _devices: dict[str, AnyMechDevice]
         │   (PhxDeviceVentilator, PhxHeater*, PhxHeatPump*, PhxHotWaterTank)
+        ├── _distribution_hw_recirculation_params: PhxRecirculationParameters
         ├── _distribution_piping_trunks: dict[str, PhxPipeTrunk]
+        │   ├── pipe_element: PhxPipeElement
         │   └── branches: list[PhxPipeBranch]
+        │       ├── pipe_element: PhxPipeElement
         │       └── fixtures: list[PhxPipeElement]
         │           └── segments: dict[str, PhxPipeSegment]
         ├── _distribution_piping_recirc: dict[str, PhxPipeElement]
-        ├── _distribution_ducting: dict[str, PhxDuctElement]
+        ├── _distribution_ducting: dict[tuple[int, str], PhxDuctElement]
         │   └── segments: dict[str, PhxDuctSegment]
         ├── supportive_devices: PhxSupportiveDeviceCollection
         │   └── _devices: dict[str, PhxSupportiveDevice]

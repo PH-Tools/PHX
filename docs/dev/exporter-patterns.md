@@ -161,6 +161,13 @@ means `8760 * mean(hourly lighting values)` reproduces the source schedule's ann
 
 6. **Bug fixes** (`_bug_fixes.py`): `split_cooling_into_multiple_systems()` works around a WUFI-Passive v3.x limitation of 200 kW per mechanical system, for supply-air and for recirculation cooling separately. A system's capacity is the sum of its heat pumps. If a variant's total recirculation cooling capacity is 200 kW or more, it splits across multiple mechanical system collections of equal size. Together they keep the total capacity, airflow and cooling coverage (up to 100%), and dehumidify only if the original heat pumps do. Heat pumps with no recirculation cooling are left as they are. Supply-air cooling is never split, because it depends on the airflow of its own system: a system with 200 kW or more of it exports unchanged, with a warning that says to model it as recirculation cooling. This runs in the WUFI XML CLI entry point *after* the common pipeline and *before* XML generation.
 
+### Climate name
+
+The WUFI XML cannot carry the name of the climate. WUFI-Passive shows the name held in its own Passive House
+climate data, and its project XML has no field for that name, so an imported project shows "User defined".
+Filling `Name_DB` does not change it ([#43](https://github.com/PH-Tools/PHX/issues/43)). METr is not affected: the
+METr JSON exporter writes `PhxClimate.display_name`.
+
 ### Usage
 
 ```python

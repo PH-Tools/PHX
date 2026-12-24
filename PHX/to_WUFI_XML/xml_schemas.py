@@ -744,7 +744,7 @@ def _PhxSite(_phx_site: phx_site.PhxSite) -> list[xml_writable]:
     return [
         XML_Node("Selection", _phx_site.selection.value),
         # XML_Node('IDNr_DB', _climate.),
-        # XML_Node('Name_DB', _climate.),
+        # -- No 'Name_DB': WUFI-Passive still shows the climate as "User defined" when it is filled (#43)
         # XML_Node('Comment_DB', _climate.),
         XML_Node("Latitude_DB", _phx_site.location.latitude, "unit", "°"),
         XML_Node("Longitude_DB", _phx_site.location.longitude, "unit", "°"),
