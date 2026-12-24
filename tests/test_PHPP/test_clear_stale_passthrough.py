@@ -126,11 +126,13 @@ def test_run_phpp_command_clear_stale_token(
     runner = Mock(return_value=(b"stdout", b"stderr"))
     fake_path = SimpleNamespace(join=run.os.path.join, isfile=lambda _: True, exists=lambda _: True)
     monkeypatch.setattr(run, "hb_folders", SimpleNamespace(python_package_path="/package", python_exe_path="python"))
-    monkeypatch.setattr(run, "os", SimpleNamespace(name=os_name, path=fake_path))
+    monkeypatch.setattr(run, "os", SimpleNamespace(name=os_name, path=fake_path, getcwd=lambda: "/cwd"))
     monkeypatch.setattr(run, runner_name, runner)
 
     run.write_hbjson_to_phpp("model.hbjson", "/site-packages", "False", clear_stale)
 
     commands = runner.call_args.args[0]
     assert commands[-1] == expected_last_arg
+    # -- The macOS launcher changes the folder
+    assert ("/cwd/model.hbjson" in commands) is (os_name == "posix")
     assert ("--clear-stale" in commands) is (expected_last_arg == "--clear-stale")

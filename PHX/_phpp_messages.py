@@ -19,7 +19,8 @@ except ImportError:
 
 PREFIX = "PHX-MESSAGE "
 
-# -- The export went on, or it failed. There is one ERROR message in a failed export, and none in any other.
+# -- The levels are those of a Grasshopper component. A failed export has one ERROR message, and any other has none.
+REMARK = "remark"
 WARNING = "warning"
 ERROR = "error"
 
