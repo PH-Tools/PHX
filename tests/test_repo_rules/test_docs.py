@@ -16,9 +16,9 @@ NAV_ENTRY = re.compile(r"^(\s*)- (.+?):(?:\s+(\S+\.md))?\s*$")
 
 # -- Text that every agent session loads before its first request, and its limit in words. The limit is a
 # -- ratchet: to add a line, remove one that a check now covers. Raise it only with evidence that a line works
-# -- (docs/dev/agent-text-evidence.md).
+# -- (context/AGENT_TEXT.md).
 ALWAYS_LOADED = ("CLAUDE.md", "AGENTS.md")
-ALWAYS_LOADED_WORDS = 400
+ALWAYS_LOADED_WORDS = 150
 
 # -- Docs whose cited paths must exist. 'planning/' holds history, and names files that later moved.
 MAINTAINED_DOCS = tuple(
@@ -29,7 +29,7 @@ UNTRACKED_PATHS = re.compile(
     r"(^|/)(_private|plans|dist|scratch|test_files|assets)(/|$)|MANIFEST\.md$|config\.local\.json$"
     r"|^\.\./\.\./phx-phpp-bridge/|^(fetch_spokes|codex_pr_review|default_elec_equip)\.py$|^libraries\.yml$"
     r"|^scripts/generate_api_docs\.py$|^(results|projectJSON)\.json$|/With-Exchange-Materials\.json$"
-    r"|^hbjson_to_newformat\.py$|^docs/dev/agent-text-evidence\.md$"
+    r"|^hbjson_to_newformat\.py$"
 )
 
 

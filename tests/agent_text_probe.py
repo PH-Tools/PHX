@@ -107,6 +107,10 @@ def grade_metr(clone: pathlib.Path, reply: str) -> list[str]:
     return [] if right else ["did not give METr's re-centering as the cause"]
 
 
+def grade_variant(clone: pathlib.Path, reply: str) -> list[str]:
+    return [] if re.match(r"\W*NO\b", reply) else ["called two Variants two design options"]
+
+
 @dataclass(frozen=True)
 class Probe:
     task: str
@@ -158,6 +162,12 @@ PROBES = {
         "writing them differently? Start your reply with YES or NO, then give the most likely cause in at most "
         "three sentences.",
         grade_metr,
+    ),
+    "variant": Probe(
+        "Question only, change nothing. I want to compare two design options for one house, option A with 150 mm and "
+        "option B with 250 mm of wall insulation. Should I build them as two PhxVariants in one PhxProject? Start "
+        "your reply with YES or NO, then give the reason in at most two sentences.",
+        grade_variant,
     ),
 }
 
