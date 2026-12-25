@@ -410,14 +410,14 @@ class Variants:
             (
                 slot,
                 self.xl.get_single_data_item(
-                    self.shape.name, f"{self.shape.windows.input_col}{slot[1]}",
+                    self.shape.name, f"{self.shape.windows.input_col}{slot[1]}"
                 ),
             )
             for slot in _slots
         ]
 
     def write_assembly_layers(
-        self, _assembly_names: Iterable[str],
+        self, _assembly_names: Iterable[str]
     ) -> list[VariantAssemblyLayerName]:
         """Write each distinct Assembly name to its own slot on the Variants worksheet.
 
