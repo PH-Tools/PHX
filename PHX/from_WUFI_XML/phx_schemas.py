@@ -1964,7 +1964,7 @@ def _PhxDevice_WaterStorage(_data: wufi_xml.WufiDevice) -> PhxHotWaterTank:
     phx_obj.quantity = _data.PH_Parameters.QauntityWS
     phx_obj.params.display_name = _data.Name or "unnamed_hot_water_tank"
     phx_obj.params.input_option = hvac_enums.PhxHotWaterInputOptions(_data.PH_Parameters.InputOption)
-    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     phx_obj.params.storage_loss_rate = _data.PH_Parameters.AverageHeatReleaseStorage
 
     phx_obj.params.storage_capacity = _data.PH_Parameters.SolarThermalStorageCapacity
