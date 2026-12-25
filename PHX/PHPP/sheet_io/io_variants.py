@@ -389,8 +389,8 @@ class Variants:
         stale = []
         for slot, name in _existing:
             cleaned = cls._clean_variant_slot_name(name)
-            if cleaned and assigned.get(cleaned) != slot and cleaned not in stale:
-                stale.append(cleaned)
+            if cleaned and cls._is_stale_variant_slot(assigned, cleaned, slot):
+                stale.append((slot, cleaned))
 
         assigned = {name: assigned[name] for name in _names if name in assigned}
         return assigned, new, stale, overflow
@@ -464,7 +464,7 @@ class Variants:
                 f"{self.ASSEMBLY_LAYER_SLOTS}. Not written, and left with their "
                 f"standard (non-variant) values: {', '.join(overflow)}.\n"
             )
-        self._warn_stale_variant_slots("assemblies", stale)
+        self._warn_stale_variant_slots("assemblies", self._stale_labels(stale, prefixes))
 
         for name, slot in new.items():
             self.write_assembly_layer(name, slot)
@@ -487,7 +487,7 @@ class Variants:
         """
         existing = self._existing_window_type_slots(_slots)
         assigned, new, stale, overflow = self._plan_variant_slots(_names, existing)
-        self._warn_stale_variant_slots("window types", stale)
+        self._warn_stale_variant_slots("window types", self._stale_labels(stale))
         return assigned, new, overflow
 
     def _write_window_type_name_if_new(self, _name, _row, _new) -> None:
@@ -500,3 +500,24 @@ class Variants:
         """Remember a slot by its name, with or without Excel's text marker."""
         _existing_by_name.setdefault(_cleaned, _slot)
         _existing_by_name.setdefault(_cleaned.lstrip("'").strip(), _slot)
+
+    @staticmethod
+    def _is_stale_variant_slot(_assigned, _cleaned: str, _slot) -> bool:
+        """Return True if a slot holds a name that is not in this export."""
+        if _assigned.get(_cleaned) == _slot:
+            return False
+        return _assigned.get(_cleaned.lstrip("'").strip()) != _slot
+
+    @staticmethod
+    def _stale_labels(_stale, _prefixes=None) -> list[str]:
+        """Return 'name (slot X)' labels for stale variant slots."""
+        labels = []
+        for slot, name in _stale:
+            if isinstance(slot, tuple):
+                label = slot[0]
+            elif _prefixes and _prefixes.get(slot):
+                label = _prefixes[slot]
+            else:
+                label = slot
+            labels.append(f"{name} (slot {label})")
+        return labels
