@@ -241,8 +241,8 @@ def _create_zone(_hb_room: Room) -> building.PhxZone:
     return zone
 
 
-def _create_shade_components(_hb_shades: tuple[Shade, ...]) -> list[components.PhxComponentOpaque]:
-    """Return one shading Component per group of orphaned Shades that share a display name."""
+def _create_shade_components(_hb_shades: list[Shade]) -> list[components.PhxComponentOpaque]:
+    """Return one shading Component per group of context Shades that share a display name."""
     shades_by_name: defaultdict[str, list[Shade]] = defaultdict(list)
     for hb_shade in _hb_shades:
         shades_by_name[hb_shade.display_name].append(hb_shade)
@@ -287,7 +287,7 @@ def _build_bare_project(_hb_model: Model, _group_components: bool) -> project.Ph
             variant.building.merge_aperture_components_by_assembly()
 
         # -- Shades go in after grouping, which rebuilds the Component list from the non-shades.
-        variant.building.add_components(_create_shade_components(_hb_model.orphaned_shades))
+        variant.building.add_components(_create_shade_components(create_geometry.hb_context_shades(_hb_model)))
 
     phx_project.add_new_variant(variant)
     return phx_project

@@ -2,7 +2,7 @@
 
 """Functions for building PHX-Geometry from Ladybug / Honeybee Geometry."""
 
-from honeybee import aperture, face, shade
+from honeybee import aperture, face, model, shade
 from ladybug_geometry.geometry3d.plane import Plane
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
@@ -121,3 +121,25 @@ def create_PhxPolygonRectangular_from_hb_Face(
     phx_polygon.vertix_upper_right = create_PhxVertix_from_lbt_Point3D(vertices[3])
 
     return phx_polygon
+
+
+def hb_context_shades(_hb_model: model.Model) -> list[shade.Shade]:
+    """Return the HB-Model's context shading as HB-Shades: its orphaned Shades, then the faces of its ShadeMeshes.
+
+    Each mesh face becomes one Shade named like its ShadeMesh, so a mesh is grouped by display-name
+    just as Shades are, and a Shade and a mesh with one name end up in one shading Component.
+
+    Arguments:
+    ----------
+        * _hb_model (model.Model): The Honeybee-Model to read the shading from.
+
+    Returns:
+    --------
+        * (list[shade.Shade]): The orphaned Shades, followed by one Shade per ShadeMesh face.
+    """
+    hb_shades = list(_hb_model.orphaned_shades)
+    for hb_shade_mesh in _hb_model.shade_meshes:
+        for hb_shade in hb_shade_mesh.to_shades():
+            hb_shade.display_name = hb_shade_mesh.display_name
+            hb_shades.append(hb_shade)
+    return hb_shades

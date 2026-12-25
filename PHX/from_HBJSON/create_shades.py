@@ -71,7 +71,7 @@ def add_hb_model_shades_to_variant(
     _tolerance: float,
     _angle_tolerance_degrees: float,
 ) -> None:
-    """ "Create shading PhxComponents from an HB-model's orphaned shades and add to the PhxVariant.
+    """ "Create shading PhxComponents from an HB-model's orphaned shades and shade meshes, and add to the PhxVariant.
 
     This will group shade-faces by display-name and create a single component for each named-group.
 
@@ -88,7 +88,7 @@ def add_hb_model_shades_to_variant(
 
     # -- Group HB-Shades by their Display Name
     hb_shade_groups: defaultdict[str, list[Shade]] = defaultdict(list)
-    for hb_shade in _hb_model.orphaned_shades:
+    for hb_shade in create_geometry.hb_context_shades(_hb_model):
         hb_shade_groups[hb_shade.display_name].append(hb_shade)
 
     # -- Create new component(s) from the groups
