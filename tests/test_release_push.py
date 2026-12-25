@@ -1,6 +1,7 @@
 """The release job: what makes a run release, the deploy key reaches the push alone, and version commits skip CI."""
 
 import os
+import shutil
 import stat
 import subprocess
 import textwrap
@@ -80,10 +81,10 @@ def test_a_version_commit_without_the_marker_stops_the_release(tmp_path, message
     assert (done.returncode == 0) == passes
 
 
-def _sync(tmp_path, commits, event="push", run_for=-1):
-    """Run the sync step after 'commits' (each a list of files) landed on a main tagged v1.0.0.
+def _sync(tmp_path, commits, event="push", run_for=-1, tag="v1.0.0", diff_fails=False):
+    """Run the sync step after 'commits' (each a list of files) landed on a tagged main.
 
-    'run_for' picks the commit that started the run: 0 is the tagged one. Returns the step's outputs.
+    'run_for' picks the commit that started the run: 0 is the tagged one. Returns True if the run may release.
     """
     origin, runner, bin_dir = tmp_path / "origin", tmp_path / "runner", tmp_path / "bin"
     user = ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"]
@@ -99,7 +100,8 @@ def _sync(tmp_path, commits, event="push", run_for=-1):
     shas = []
     subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
     commit(["PHX/model.py"])
-    subprocess.run(["git", "tag", "v1.0.0"], cwd=origin, check=True)
+    if tag:
+        subprocess.run(["git", "tag", tag], cwd=origin, check=True)
     subprocess.run(["git", "clone", "-q", str(origin), str(runner)], check=True)
     for files in commits:
         commit(files)
@@ -107,6 +109,9 @@ def _sync(tmp_path, commits, event="push", run_for=-1):
     bin_dir.mkdir()
     (bin_dir / "python").write_text("#!/bin/sh\necho true\n")
     (bin_dir / "python").chmod(0o755)
+    if diff_fails:
+        (bin_dir / "git").write_text(f'#!/bin/sh\n[ "$1" = diff ] && exit 128\nexec "{shutil.which("git")}" "$@"\n')
+        (bin_dir / "git").chmod(0o755)
     outputs = tmp_path / "outputs"
     env = dict(
         os.environ,
@@ -117,7 +122,7 @@ def _sync(tmp_path, commits, event="push", run_for=-1):
         GITHUB_OUTPUT=str(outputs),
     )
     subprocess.run(["bash", "-e", "-c", _script("Sync to current main")], cwd=runner, env=env, check=True)
-    return dict(line.split("=", 1) for line in outputs.read_text().splitlines())
+    return "nothing_to_release=true" not in outputs.read_text().splitlines()
 
 
 @pytest.mark.parametrize(
@@ -129,15 +134,19 @@ def _sync(tmp_path, commits, event="push", run_for=-1):
     ],
 )
 def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, releases):
-    assert (_sync(tmp_path, commits).get("nothing_to_release") != "true") == releases
+    assert _sync(tmp_path, commits) == releases
 
 
-def test_a_run_for_a_released_commit_still_releases_newer_code(tmp_path):
-    """Its place in the queue may have been taken from the newer commit's run."""
-    assert "nothing_to_release" not in _sync(tmp_path, [["PHX/new.py"]], run_for=0)
+@pytest.mark.parametrize("run_for", [0, 1])
+def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, run_for):
+    assert not _sync(tmp_path, [["docs/guide.md"], ["PHX/new.py"]], run_for=run_for)
+
+
+@pytest.mark.parametrize("doubt", [{"tag": ""}, {"diff_fails": True}])
+def test_a_push_releases_when_the_comparison_is_not_possible(tmp_path, doubt):
+    assert _sync(tmp_path, [["docs/guide.md"]], **doubt)
 
 
 @pytest.mark.parametrize("run_for, releases", [(0, False), (1, True)])
 def test_a_manual_run_releases_any_commit_newer_than_the_tag(tmp_path, run_for, releases):
-    outputs = _sync(tmp_path, [["docs/guide.md"]], event="workflow_dispatch", run_for=run_for)
-    assert (outputs.get("nothing_to_release") != "true") == releases
+    assert _sync(tmp_path, [["docs/guide.md"]], event="workflow_dispatch", run_for=run_for) == releases
