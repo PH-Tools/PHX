@@ -42,9 +42,11 @@ class BaseConverter:
         if not isinstance(v, dict):
             return cls.__value_type__(v)
 
-        # If _input IS a dictionary but does NOT contain a 'value', return None
+        # If _input IS a dictionary but does NOT contain a 'value', the element
+        # is blank. Optional fields are turned into None before this runs (see
+        # WufiBaseModel), so a blank here is a required field with no value.
         if not v.get("value", None):
-            return None
+            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {v.get('unit_type')}).")
 
         # -- Otherwise, pull the value out of the dict and convert the value to the right unit
         try:
@@ -185,8 +187,10 @@ class kWh_per_kWh(float):
         value = v.get("value", None)
         unit_type = v.get("unit_type", None)
 
-        # If value is not present or unit_type is "-", cast value to the correct type and return it
-        if not value or (unit_type == "-"):
+        # A blank value is a required field with no value (see BaseConverter)
+        if not value:
+            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {unit_type}).")
+        if unit_type == "-":
             return cls.__value_type__(value)
 
         # Try to convert the value
@@ -257,8 +261,8 @@ class Liter(float):
         if not isinstance(v, dict):
             return cls.__value_type__(v)
 
-        if not v["value"]:
-            return None
+        if not v.get("value"):
+            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {v.get('unit_type')}).")
 
         if v["unit_type"] == "-":
             return cls.__value_type__(v["value"])
@@ -423,8 +427,8 @@ class WUFI_Vapor_Resistance_Factor(float):
         if not isinstance(v, dict):
             return cls.__value_type__(v)
 
-        if not v["value"]:
-            return None
+        if not v.get("value"):
+            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {v.get('unit_type')}).")
 
         if v["unit_type"] == "-":
             return cls.__value_type__(v["value"])
