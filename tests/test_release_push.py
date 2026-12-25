@@ -137,9 +137,26 @@ def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, re
     assert _sync(tmp_path, commits) == releases
 
 
-@pytest.mark.parametrize("run_for", [0, 1])
-def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, run_for):
-    assert not _sync(tmp_path, [["docs/guide.md"], ["PHX/new.py"]], run_for=run_for)
+@pytest.mark.parametrize(
+    "commits, run_for, releases",
+    [
+        ([["docs/guide.md"], ["PHX/new.py"]], 0, False),
+        ([["docs/guide.md"], ["PHX/new.py"]], 1, False),  # -- the docs run leaves the newer code to its own run
+        ([["PHX/first.py"], ["docs/guide.md"], ["PHX/second.py"]], 2, False),
+        ([["PHX/first.py"], ["docs/guide.md"], ["PHX/second.py"]], 3, True),  # -- the newer run releases both
+        ([["PHX/first.py"], ["PHX/second.py"]], 1, False),  # -- untested code after the pushed commit
+        ([["PHX/first.py"], ["docs/guide.md"]], 1, True),  # -- only docs landed after it
+    ],
+)
+def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, commits, run_for, releases):
+    assert _sync(tmp_path, commits, run_for=run_for) == releases
+
+
+def test_the_release_job_keeps_every_waiting_run():
+    lines = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").splitlines()
+    job = lines.index("  bump-and-release:")
+    concurrency = lines.index("    concurrency:", job)
+    assert "      queue: max" in lines[concurrency : concurrency + 4]
 
 
 @pytest.mark.parametrize("doubt", [{"tag": ""}, {"diff_fails": True}])
