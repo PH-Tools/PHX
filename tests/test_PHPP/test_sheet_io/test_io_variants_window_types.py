@@ -29,10 +29,10 @@ def _variants(_shape_filename: str, _row_step: int, _slots: int = 3) -> tuple[Va
         # -- An ID beyond the block, which must not be taken for a window type.
         f"{id_col}{end_row + 1}": "z",
     }
+    seed.update({"B11": "01ud", "B13": "02ud", "B15": "03ud"})
     for slot in range(_slots):
         row = first_row + slot * _row_step
-        seed[f"{id_col}{row}"] = "abcdefg"[slot]
-        seed[f"{name_col}{row + _row_step - 1}"] = "label"
+        seed.update({f"{id_col}{row}": "abcdefg"[slot], f"{name_col}{row + _row_step - 1}": "label"})
     fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
     warnings: list[str] = []
 
