@@ -414,9 +414,7 @@ class Variants:
             for slot in _slots
         ]
 
-    def write_assembly_layers(
-        self, _assembly_names: Iterable[str]
-    ) -> list[VariantAssemblyLayerName]:
+    def write_assembly_layers(self, _assembly_names: Iterable[str]) -> list[VariantAssemblyLayerName]:
         """Write each distinct Assembly name to its own slot on the Variants worksheet.
 
         A name already on the sheet keeps its slot, so re-exporting does not
