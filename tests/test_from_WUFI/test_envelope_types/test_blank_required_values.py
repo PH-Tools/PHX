@@ -31,9 +31,7 @@ def test_blank_optional_number_still_reads_as_none() -> None:
     layer = WufiLayer.model_validate(
         {
             "Thickness": Tag("0.1", "Thickness", {"unit": "m"}),
-            "Material": _material(
-                ReferenceWaterContent=Tag(None, "ReferenceWaterContent", {"unit": "kg/m³"})
-            ),
+            "Material": _material(ReferenceWaterContent=Tag(None, "ReferenceWaterContent", {"unit": "kg/m³"})),
         }
     )
 
