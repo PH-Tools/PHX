@@ -38,6 +38,10 @@ class BaseConverter:
             * '7.5'
         """
 
+        # A blank element without a unit unpacks to None: a required field
+        # with no value (optional fields allow None, so they never get here).
+        if v is None:
+            raise ValueError(f"Blank value for '{cls.__name__}'.")
         # If _input is NOT a dictionary, just cast it to the correct type and return it
         if not isinstance(v, dict):
             return cls.__value_type__(v)
