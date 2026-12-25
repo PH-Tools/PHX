@@ -337,8 +337,8 @@ class Variants:
  
     @staticmethod
     def _clean_variant_slot_name(_name) -> str:
-        """Return a slot name as written, without Excel's leading text marker."""
-        return str(_name).strip().lstrip("'").strip() if _name else ""
+        """Return a slot name as written, without surrounding whitespace."""
+        return str(_name).strip() if _name else ""
 
     @classmethod
     def _plan_variant_slots(cls, _names, _existing):
@@ -367,7 +367,7 @@ class Variants:
         for slot, name in _existing:
             cleaned = cls._clean_variant_slot_name(name)
             if cleaned and cleaned not in existing_by_name:
-                existing_by_name[cleaned] = slot
+                cls._remember_variant_slot(existing_by_name, cleaned, slot)
 
         assigned = {
             name: existing_by_name[name] for name in _names if name in existing_by_name
@@ -494,3 +494,9 @@ class Variants:
         """Write a window-type name to its slot, unless it already holds it."""
         if _name in _new:
             self._write_window_type_name(_name, _row)
+
+    @staticmethod
+    def _remember_variant_slot(_existing_by_name, _cleaned: str, _slot) -> None:
+        """Remember a slot by its name, with or without Excel's text marker."""
+        _existing_by_name.setdefault(_cleaned, _slot)
+        _existing_by_name.setdefault(_cleaned.lstrip("'").strip(), _slot)
