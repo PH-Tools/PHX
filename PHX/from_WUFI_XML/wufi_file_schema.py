@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from honeybee_ph_standards.sourcefactors import factors, phius_CO2_factors, phius_source_energy_factors
 from ph_units.converter import convert
@@ -67,8 +67,29 @@ class WufiBaseModel(BaseModel):
     @classmethod
     def unpack_all_xml_tags(cls, data: Any) -> Any:
         if isinstance(data, dict):
-            return {k: unpack_xml_tag(v) for k, v in data.items()}
+            return {k: cls._unpack_field_value(k, v) for k, v in data.items()}
         return data
+
+    @classmethod
+    def _unpack_field_value(cls, field_name: str, value: Any) -> Any:
+        unpacked = unpack_xml_tag(value)
+        # -- A blank unit-tagged element unpacks to {'value': None, 'unit_type': ...}.
+        # -- Where the field allows None, that is a blank optional value. Where it
+        # -- does not, leave it for the unit type to refuse, so the error names
+        # -- the field.
+        if (
+            isinstance(unpacked, dict)
+            and "unit_type" in unpacked
+            and not unpacked.get("value")
+            and cls._field_allows_none(field_name)
+        ):
+            return None
+        return unpacked
+
+    @classmethod
+    def _field_allows_none(cls, field_name: str) -> bool:
+        field = cls.model_fields.get(field_name)
+        return field is not None and type(None) in get_args(field.annotation)
 
 
 # ------------------------------------------------------------------------------
