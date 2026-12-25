@@ -943,7 +943,7 @@ def _PhxComponentAperture(_c: components.PhxComponentAperture, _index: int) -> d
 # -- ZONES ---------------------------------------------------------------------
 
 
-def _zone_design_conditions() -> dict:
+def _zone_design_conditions(_z: building.PhxZone) -> dict:
     """Default zone design conditions, referencing value profiles by ID."""
     return {
         "minTZ": {"PF": 1, "PTVid": [[-1, 1, 1]], "FCid": [-1, -1]},
@@ -967,7 +967,7 @@ def _zone_design_conditions() -> dict:
         "sumVentNight": 0.0,
         "lSumVentD": [],
         "lSumVentN": [],
-        "TRedUD": 1.0,
+        "TRedUD": _z.attached_zone_reduction_factor,
     }
 
 
@@ -1197,7 +1197,7 @@ def _PhxZone(
         "iCliZ": 1,
         "indexCurvZ": -1,
         "idOptCliZ": -1,
-        "desCondZ": _zone_design_conditions(),
+        "desCondZ": _zone_design_conditions(_z),
         "loadsZ": _zone_loads(_z),
         "calcParZ": _zone_calc_params(),
         "boundCondZ": {
@@ -1228,7 +1228,7 @@ def _PhxZone(
         "dVent4108": 1,
         "nVent4108": 1,
         "nMVent4108": 1,
-        "tAttZ": 0,
+        "tAttZ": _z.attached_zone_type.value,
         "iCliAZ": 1,
         "idOptCliAZ": -1,
     }
