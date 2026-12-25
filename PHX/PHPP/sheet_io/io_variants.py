@@ -255,7 +255,7 @@ class Variants:
     def write_window_types(self, _window_type_names: Iterable[str]) -> dict[str, VariantWindowTypeName]:
         """Write each distinct Window Type name to its own slot on the Variants worksheet.
 
-        Warns, and leaves out the last names, if there are more names than slots.
+        Names already on the sheet keep their slots; new names take empty slots.
 
         Arguments:
         ----------
@@ -268,20 +268,20 @@ class Variants:
                 ie: {'Casement': VariantWindowTypeName('a', 'Casement'), ...}
         """
         names = sorted({name for name in _window_type_names if name})
-        if not names:
-            return {}
-
         slots = self.get_window_type_slots()
-        if len(names) > len(slots):
+        assigned, new, overflow = self._plan_window_type_slots(names, slots)
+
+        # -- Warn about names that did not fit in the empty slots
+        if overflow:
             self.xl.warn(
                 f"\nPHPPVariantsCapacityWarning: the model has {len(names)} window types but worksheet "
                 f"'{self.shape.name}' has room for {len(slots)}. Not written, and left blank on their "
-                f"windows: {', '.join(names[len(slots) :])}.\n"
+                f"windows: {', '.join(overflow)}.\n"
             )
 
         window_type_ids: dict[str, VariantWindowTypeName] = {}
-        for name, (id_letter, row) in zip(names, slots, strict=False):
-            self._write_window_type_name(name, row)
+        for name, (id_letter, row) in assigned.items():
+            self._write_window_type_name_if_new(name, row, new)
             window_type_ids[name] = VariantWindowTypeName(id_letter, name)
         return window_type_ids
 
@@ -334,3 +334,195 @@ class Variants:
             _range_address=rng,
         )
         return data
+
+    @staticmethod
+    def _clean_variant_slot_name(_name) -> str:
+        """Return a slot name as written, without surrounding whitespace."""
+        return str(_name).strip() if _name else ""
+
+    @classmethod
+    def _plan_variant_slots(cls, _names, _existing):
+        """Assign names to variant slots, keeping the slots names already hold.
+
+        A name already on the sheet keeps its slot, so the values entered
+        under it stay with it on a re-export. New names take the empty
+        slots. Slots holding names that are not in this export are never
+        reused, so their values are not handed to another name.
+
+        Arguments:
+        ----------
+            * _names: The sorted, de-duplicated names in this export.
+            * _existing: (slot, name-or-None) pairs for every slot on the
+                sheet, in slot order.
+
+        Returns:
+        --------
+            * (assigned, new, stale, overflow): name -> slot for every name
+                that got a slot (in name order), the subset of those written
+                for the first time, the names left on the sheet from an
+                earlier export, and the names that did not fit in the
+                empty slots.
+        """
+        existing_by_name = {}
+        for slot, name in _existing:
+            cleaned = cls._clean_variant_slot_name(name)
+            if cleaned and cleaned not in existing_by_name:
+                cls._remember_variant_slot(existing_by_name, cleaned, slot)
+
+        assigned = {  # -- names already on the sheet keep their slots
+            name: existing_by_name[name] for name in _names if name in existing_by_name
+        }
+        empty_slots = [  # -- empty slots, in sheet order
+            slot for slot, name in _existing if not cls._clean_variant_slot_name(name)
+        ]
+        new = {}
+        overflow = []
+        for name in _names:
+            if name in assigned:
+                continue
+            if empty_slots:
+                new[name] = empty_slots.pop(0)
+                assigned[name] = new[name]
+            else:
+                overflow.append(name)
+
+        stale = []
+        for slot, name in _existing:
+            cleaned = cls._clean_variant_slot_name(name)
+            if cleaned and cls._is_stale_variant_slot(assigned, cleaned, slot):
+                stale.append((slot, cleaned))
+
+        assigned = {name: assigned[name] for name in _names if name in assigned}
+        return assigned, new, stale, overflow
+
+    def _warn_stale_variant_slots(self, _kind: str, _stale: list[str]) -> None:
+        """Warn about variant slots still holding names from an earlier export."""
+        if _stale:
+            self.xl.warn(
+                f"\nPHPPVariantsStaleWarning: worksheet '{self.shape.name}' still holds "
+                f"{_kind} that are not in this export: {', '.join(_stale)}. They were "
+                f"left in place; clear them in PHPP to free their slots.\n"
+            )
+
+    def _existing_window_type_slots(self, _slots):
+        """Return (slot, name-or-None) for each window-type slot on the sheet."""
+        return [
+            (
+                slot,
+                self.xl.get_single_data_item(self.shape.name, f"{self.shape.windows.input_col}{slot[1]}"),
+            )
+            for slot in _slots
+        ]
+
+    def write_assembly_layers(self, _assembly_names: Iterable[str]) -> list[VariantAssemblyLayerName]:
+        """Write each distinct Assembly name to its own slot on the Variants worksheet.
+
+        A name already on the sheet keeps its slot, so re-exporting does not
+        move the values entered under it to another assembly. New names take
+        the empty slots. Warns about names left on the sheet from an earlier
+        export, and about names that do not fit in the empty slots.
+
+        Arguments:
+        ----------
+            * _assembly_names (Iterable[str]): The names to write. Repeats are
+                written once, and blank names are ignored.
+
+        Returns:
+        --------
+            * list[VariantAssemblyLayerName]: The PHPP ID of each name written
+                or kept, in name order.
+        """
+        names = sorted({name for name in _assembly_names if name})
+        if not self.start_assembly_layers:
+            self.start_assembly_layers = self.get_assembly_layers_start()
+
+        col_data = self.xl.get_multiple_column_data(
+            _sheet_name=self.shape.name,
+            _col_start=col_offset(self.shape.assemblies.input_col, -1),
+            _col_end=self.shape.assemblies.input_col,
+            _row_start=self.start_assembly_layers + 1,
+            _row_end=self.start_assembly_layers + 2 * self.ASSEMBLY_LAYER_SLOTS,
+        )
+        existing = []
+        prefixes = {}
+        for slot in range(self.ASSEMBLY_LAYER_SLOTS):
+            row_index = 2 * slot
+            prefix = col_data[row_index][0] if row_index < len(col_data) else None
+            name = col_data[row_index][1] if row_index < len(col_data) else None
+            existing.append((slot, name))
+            prefixes[slot] = prefix
+
+        assigned, new, stale, overflow = self._plan_assemblies(names, existing, prefixes)
+        if overflow:
+            self.xl.warn(
+                f"\nPHPPVariantsCapacityWarning: the model has {len(names)} assemblies "
+                f"but worksheet '{self.shape.name}' has room for "
+                f"{self.ASSEMBLY_LAYER_SLOTS}. Not written, and left with their "
+                f"standard (non-variant) values: {', '.join(overflow)}.\n"
+            )
+        self._warn_stale_variant_slots("assemblies", self._stale_labels(stale, prefixes))
+
+        for name, slot in new.items():
+            self.write_assembly_layer(name, slot)
+        return [
+            VariantAssemblyLayerName(prefix=str(prefixes[slot]), display_name=name)
+            for name, slot in assigned.items()
+            if prefixes.get(slot)
+        ]
+
+    def _plan_window_type_slots(self, _names, _slots):
+        """Plan window-type slots against the names already on the sheet.
+
+        Warns about names left on the sheet from an earlier export.
+
+        Returns:
+        --------
+            * (assigned, new, overflow): name -> slot for every name that got
+                a slot, the subset written for the first time, and the names
+                that did not fit in the empty slots.
+        """
+        existing = self._existing_window_type_slots(_slots)
+        assigned, new, stale, overflow = self._plan_variant_slots(_names, existing)
+        self._warn_stale_variant_slots("window types", self._stale_labels(stale))
+        return assigned, new, overflow
+
+    def _write_window_type_name_if_new(self, _name, _row, _new) -> None:
+        """Write a window-type name to its slot, unless it already holds it."""
+        if _name in _new:
+            self._write_window_type_name(_name, _row)
+
+    @staticmethod
+    def _remember_variant_slot(_existing_by_name, _cleaned: str, _slot) -> None:
+        """Remember a slot by its name, with or without Excel's text marker."""
+        _existing_by_name.setdefault(_cleaned, _slot)
+        _existing_by_name.setdefault(_cleaned.lstrip("'").strip(), _slot)
+
+    @staticmethod
+    def _is_stale_variant_slot(_assigned, _cleaned: str, _slot) -> bool:
+        """Return True if a slot holds a name that is not in this export."""
+        if _assigned.get(_cleaned) == _slot:
+            return False
+        return _assigned.get(_cleaned.lstrip("'").strip()) != _slot
+
+    @staticmethod
+    def _stale_labels(_stale, _prefixes=None) -> list[str]:
+        """Return 'name (slot X)' labels for stale variant slots."""
+        labels = []
+        for slot, name in _stale:
+            if isinstance(slot, tuple):
+                label = slot[0]
+            elif _prefixes and _prefixes.get(slot):
+                label = _prefixes[slot]
+            else:
+                label = slot
+            labels.append(f"{name} (slot {label})")
+        return labels
+
+    def _plan_assemblies(self, _names, _existing, _prefixes):
+        """Plan assembly slots, ignoring rows without a PHPP prefix.
+
+        Rows without a prefix are section labels, not assembly slots.
+        """
+        if any(_prefixes.values()):
+            _existing = [(slot, name) for slot, name in _existing if _prefixes.get(slot)]
+        return self._plan_variant_slots(_names, _existing)

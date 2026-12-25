@@ -1470,12 +1470,12 @@ class PHPPConnection:
 
         # -- Collect all the assemblies from the U-Values page
         # -- and add each one to the Variants assembly-layers section
-        assembly_names = self.u_values.get_used_constructor_names()[: self.variants.ASSEMBLY_LAYER_SLOTS]
-        for i, assembly_name in enumerate(assembly_names):
-            self.variants.write_assembly_layer(assembly_name, i)
+        assembly_names = self.u_values.get_used_constructor_names()
+        assembly_phpp_ids = self.variants.write_assembly_layers(assembly_names)
+        # -- Names already on the sheet keep their slots on a re-export.
 
-        # -- Get all the Variant assembly names with prefix
-        assembly_phpp_ids = self.variants.get_assembly_layer_phpp_ids()
+        # -- Link only the assemblies in this export, by name
+        # -- (stale names on the sheet are warned about, and left in place)
 
         # -- Make all Variants--->U-Values links
         if not_linked := self.u_values.activate_variants(assembly_phpp_ids):
