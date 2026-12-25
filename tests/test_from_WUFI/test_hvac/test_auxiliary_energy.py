@@ -1,6 +1,6 @@
 # -*- Python Version: 3.10 -*-
 
-"""Tests that heaters and heat pumps keep their auxiliary energy and location through WUFI XML (#396)."""
+"""Tests that heaters, heat pumps and hot water tanks keep their auxiliary energy and location through WUFI XML (#396, #402)."""
 
 import pytest
 from lxml import etree
@@ -10,6 +10,7 @@ from PHX.from_WUFI_XML.read_WUFI_XML_file import xml_to_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WufiDevice
 from PHX.model.hvac.heat_pumps import PhxHeatPumpAnnual, PhxHeatPumpCombined, PhxHeatPumpHotWater, PhxHeatPumpMonthly
 from PHX.model.hvac.heating import PhxHeaterBoilerFossil, PhxHeaterElectric
+from PHX.model.hvac.water import PhxHotWaterTank
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 WRITER_SCHEMAS = {
@@ -19,6 +20,7 @@ WRITER_SCHEMAS = {
     PhxHeatPumpMonthly: "_PhxDeviceHeaterHeatPump",
     PhxHeatPumpHotWater: "_PhxDeviceHeaterHeatPump",
     PhxHeatPumpCombined: "_PhxDeviceHeaterHeatPump",
+    PhxHotWaterTank: "_PhxDeviceWaterStorage",
 }
 
 
