@@ -334,7 +334,7 @@ class Variants:
             _range_address=rng,
         )
         return data
- 
+
     @staticmethod
     def _clean_variant_slot_name(_name) -> str:
         """Return a slot name as written, without surrounding whitespace."""
@@ -370,10 +370,10 @@ class Variants:
                 cls._remember_variant_slot(existing_by_name, cleaned, slot)
 
         assigned = {
-            name: existing_by_name[name] for name in _names if name in existing_by_name
+            name: existing_by_name[name] for name in _names if name in existing_by_name,
         }
         empty_slots = [
-            slot for slot, name in _existing if not cls._clean_variant_slot_name(name)
+            slot for slot, name in _existing if not cls._clean_variant_slot_name(name),
         ]
         new = {}
         overflow = []
@@ -410,14 +410,14 @@ class Variants:
             (
                 slot,
                 self.xl.get_single_data_item(
-                    self.shape.name, f"{self.shape.windows.input_col}{slot[1]}"
+                    self.shape.name, f"{self.shape.windows.input_col}{slot[1]}",
                 ),
             )
             for slot in _slots
         ]
 
     def write_assembly_layers(
-        self, _assembly_names: Iterable[str]
+        self, _assembly_names: Iterable[str],
     ) -> list[VariantAssemblyLayerName]:
         """Write each distinct Assembly name to its own slot on the Variants worksheet.
 
@@ -456,7 +456,7 @@ class Variants:
             existing.append((slot, name))
             prefixes[slot] = prefix
 
-        assigned, new, stale, overflow = self._plan_variant_slots(names, existing)
+        assigned, new, stale, overflow = self._plan_assemblies(names, existing, prefixes)
         if overflow:
             self.xl.warn(
                 f"\nPHPPVariantsCapacityWarning: the model has {len(names)} assemblies "
@@ -469,7 +469,7 @@ class Variants:
         for name, slot in new.items():
             self.write_assembly_layer(name, slot)
         return [
-            VariantAssemblyLayerName(str(prefixes[slot]), name)
+            VariantAssemblyLayerName(prefix=str(prefixes[slot]), display_name=name)
             for name, slot in assigned.items()
             if prefixes.get(slot)
         ]
@@ -521,3 +521,12 @@ class Variants:
                 label = slot
             labels.append(f"{name} (slot {label})")
         return labels
+
+    def _plan_assemblies(self, _names, _existing, _prefixes):
+        """Plan assembly slots, ignoring rows without a PHPP prefix.
+
+        Rows without a prefix are section labels, not assembly slots.
+        """
+        if any(_prefixes.values()):
+            _existing = [(slot, name) for slot, name in _existing if _prefixes.get(slot)]
+        return self._plan_variant_slots(_names, _existing)
