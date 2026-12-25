@@ -369,11 +369,11 @@ class Variants:
             if cleaned and cleaned not in existing_by_name:
                 cls._remember_variant_slot(existing_by_name, cleaned, slot)
 
-        assigned = {
-            name: existing_by_name[name] for name in _names if name in existing_by_name,
+        assigned = {  # -- names already on the sheet keep their slots
+            name: existing_by_name[name] for name in _names if name in existing_by_name
         }
-        empty_slots = [
-            slot for slot, name in _existing if not cls._clean_variant_slot_name(name),
+        empty_slots = [  # -- empty slots, in sheet order
+            slot for slot, name in _existing if not cls._clean_variant_slot_name(name)
         ]
         new = {}
         overflow = []
