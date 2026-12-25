@@ -38,6 +38,8 @@ def test_metr_json_writes_foundations_on_the_heated_zone_only():
     assert heated["typFoundSel"] == 6
     assert attached["typFoundSel"] == 6
     assert attached["lFoundPH"] == []
+    assert attached["tAttZ"] == 1
+    assert attached["desCondZ"]["TRedUD"] == 0.95
 
 
 def test_wufi_xml_writes_each_foundation_once():
