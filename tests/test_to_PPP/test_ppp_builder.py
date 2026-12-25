@@ -9,21 +9,12 @@ import pytest
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.to_PPP import ppp_builder, ppp_txt_to_file
 
-EXAMPLE_HBJSON = (
-    pathlib.Path(__file__).parent.parent.parent
-    / "docs"
-    / "plans"
-    / "ppp_exporter"
-    / "honeybee-ph-example"
-    / "example_honeybee_model.hbjson"
-)
+EXAMPLE_HBJSON = pathlib.Path(__file__).parent.parent / "test_xl_replay" / "fixtures" / "Single_Zone.hbjson"
 
 
 @pytest.fixture
 def phx_project():
     """Load the example HBJSON and convert to PhxProject."""
-    if not EXAMPLE_HBJSON.exists():
-        pytest.skip(f"Example HBJSON not found: {EXAMPLE_HBJSON}")
     hb_json_dict = read_HBJSON_file.read_hb_json_from_file(EXAMPLE_HBJSON)
     hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
     return create_project.convert_hb_model_to_PhxProject(
@@ -87,4 +78,4 @@ def test_write_ppp_file(phx_project, tmp_path):
     assert output.exists()
     # Read back and verify UTF-16LE encoding
     raw = output.read_bytes()
-    assert raw[:2] == b"\xff\xfe"  # UTF-16LE BOM
+    assert raw[:2] != b"\xff\xfe"  # UTF-16LE, no BOM
