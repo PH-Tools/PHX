@@ -147,10 +147,11 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi
-    # -- One release at a time; a queued run bumps from the version the previous one pushed.
+    # -- One release at a time; a queued run bumps from the version the previous one pushed. Every
+    # -- waiting run stays queued: a run that defers to a newer commit needs that commit's run to exist.
     concurrency:
       group: release
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       id-token: write
@@ -179,16 +180,24 @@ jobs:
           git checkout -B main origin/main
           latest_tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
           # -- A push releases if anything shippable changed between the latest tag and the pushed commit, whichever
-          # -- push brought it: the release of an earlier push may have failed because this one landed. Code that
-          # -- landed after this commit does not count: this run did not test it, and it has its own run.
-          # -- Without a tag, or if git diff fails, it releases. A manual run releases any commit newer than the tag.
-          nothing_to_release() {
-            [ -n "$latest_tag" ] || return 1
-            if git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then return 0; fi
-            [ "$GITHUB_EVENT_NAME" = "push" ] || return 1
-            git diff --quiet --no-renames "$latest_tag" "$GITHUB_SHA" -- . \
+          # -- push brought it: the release of an earlier push may have failed because this one landed. If shippable
+          # -- code landed after this commit, this run releases nothing: it did not test that code, the synced tip
+          # -- holds it, and its own run releases both. Without a tag, or if git diff fails, it releases. A manual
+          # -- run releases any commit newer than the tag.
+          shippable_diff() {
+            git diff --quiet --no-renames "$1" "$2" -- . \
               ':(exclude)planning/' ':(exclude)context/' ':(exclude)docs/' ':(exclude).github/' ':(exclude)tests/' \
               ':(exclude,icase)*.md' ':(exclude).gitignore'
+          }
+          nothing_to_release() {
+            if [ -n "$latest_tag" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then return 0; fi
+            [ "$GITHUB_EVENT_NAME" = "push" ] || return 1
+            newer=0
+            shippable_diff "$GITHUB_SHA" HEAD || newer=$?
+            [ "$newer" -eq 1 ] && return 0
+            [ "$newer" -eq 0 ] || return 1
+            [ -n "$latest_tag" ] || return 1
+            shippable_diff "$latest_tag" "$GITHUB_SHA"
           }
           if nothing_to_release; then
             echo "nothing_to_release=true" >> "$GITHUB_OUTPUT"
