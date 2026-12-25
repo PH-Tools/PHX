@@ -128,3 +128,67 @@ def test_activating_variants_leaves_a_window_without_a_type_on_its_own_component
     assert written[f"{glazing}10"].startswith("=")
     assert f"{glazing}11" not in written and f"{inputs.frame_id.column}11" not in written
     assert f"{glazing}12" in written  # -- an empty row is still linked, for windows added later
+
+
+def test_reexport_keeps_a_window_types_slot() -> None:
+    variants, fake_xl, warnings = _variants("EN_10_6.json", 9)
+    variants.write_window_types(["Casement"])
+
+    ids = variants.write_window_types(["Awning", "Casement"])
+
+    assert {name: item.phpp_id for name, item in ids.items()} == {
+        "Awning": "b-Awning",
+        "Casement": "a-Casement",
+    }
+    assert fake_xl.written_state() == {"Variants": {"C21": "Casement", "C30": "Awning"}}
+    assert warnings == []
+
+
+def test_reexport_leaves_a_stale_window_type_in_its_slot() -> None:
+    variants, fake_xl, warnings = _variants("EN_10_6.json", 9)
+    variants.write_window_types(["Old"])
+
+    ids = variants.write_window_types(["Casement"])
+
+    assert {name: item.phpp_id for name, item in ids.items()} == {"Casement": "b-Casement"}
+    assert fake_xl.written_state() == {"Variants": {"C21": "Old", "C30": "Casement"}}
+    assert len(warnings) == 1
+    assert "Old" in warnings[0]
+
+
+def test_stale_window_types_can_leave_no_slot_for_a_new_type() -> None:
+    variants, fake_xl, warnings = _variants("EN_10_6.json", 9, _slots=2)
+    variants.write_window_types(["Old1", "Old2"])
+
+    ids = variants.write_window_types(["Casement"])
+
+    assert ids == {}
+    assert fake_xl.written_state() == {"Variants": {"C21": "Old1", "C30": "Old2"}}
+    assert any("Casement" in warning for warning in warnings)
+    assert any("Old1" in warning and "Old2" in warning for warning in warnings)
+
+
+def test_reexport_keeps_an_assemblys_slot() -> None:
+    variants, fake_xl, warnings = _variants("EN_10_6.json", 9)
+    variants.write_assembly_layers(["Roof"])
+
+    variants.write_assembly_layers(["Attic", "Roof"])
+
+    written = fake_xl.written_state()["Variants"]
+    assert written["C11"].endswith("Roof")
+    assert written["C13"].endswith("Attic")
+    assert warnings == []
+
+
+def test_reexport_leaves_a_stale_assembly_in_its_slot() -> None:
+    variants, fake_xl, warnings = _variants("EN_10_6.json", 9)
+    variants.write_assembly_layers(["Old", "Roof"])
+
+    variants.write_assembly_layers(["Roof", "Wall"])
+
+    written = fake_xl.written_state()["Variants"]
+    assert written["C11"].endswith("Old")
+    assert written["C13"].endswith("Roof")
+    assert written["C15"].endswith("Wall")
+    assert len(warnings) == 1
+    assert "Old" in warnings[0]
