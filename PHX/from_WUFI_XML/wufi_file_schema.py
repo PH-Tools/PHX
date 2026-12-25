@@ -358,7 +358,7 @@ class WufiLoadPerson(WufiBaseModel):
     IdentNrUtilizationPattern: int
     ChoiceActivityPersons: int
     NumberOccupants: wufi_unit._Float
-    FloorAreaUtilizationZone: wufi_unit.M2
+    FloorAreaUtilizationZone: wufi_unit.M2 | None = None
 
 
 class WufiLoadsLighting(WufiBaseModel):
