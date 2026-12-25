@@ -161,3 +161,8 @@ def test_PhxElevatorGearlessTraction(reset_class_counters):
     assert obj_1 != obj_2
     assert obj_1.id_num == 1
     assert obj_2.id_num == 2
+
+
+def test_every_device_class_has_a_display_name(reset_class_counters):
+    for device_class in elec_equip.PhxElectricalDevice.__subclasses__():
+        assert device_class().display_name != "_unnamed_equipment_"
