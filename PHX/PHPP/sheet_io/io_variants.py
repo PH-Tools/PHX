@@ -409,9 +409,7 @@ class Variants:
         return [
             (
                 slot,
-                self.xl.get_single_data_item(
-                    self.shape.name, f"{self.shape.windows.input_col}{slot[1]}"
-                ),
+                self.xl.get_single_data_item(self.shape.name, f"{self.shape.windows.input_col}{slot[1]}"),
             )
             for slot in _slots
         ]
