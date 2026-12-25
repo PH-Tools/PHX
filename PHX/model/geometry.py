@@ -515,8 +515,10 @@ class PhxPolygon:
         self.opaque_children_area += _child.area
 
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
-        """Set a vertex at a specific index."""
+        """Set a vertex at a specific index, and forget the kept area and center."""
         self.vertices[index] = _phx_vertix
+        self._area = None
+        self._center = None
 
     def calculate_area(self) -> float:
         """Calculate the area of the polygon."""
@@ -550,22 +552,26 @@ class PhxPolygon:
     def scale(self, _scale_factor: float = 1.0) -> None:
         """Scale the polygon in-place about its centroid by the given factor.
 
+        The polygon gets new corner vertices, and the old ones stay where they
+        are: a corner may be shared with a neighbouring polygon or with the host
+        wall. The new corners are numbered from the active identity scope, so
+        scale the polygons of a converted project inside
+        ``PhxProject.identity_scope(owner=variant.id_num)``.
+
         Arguments:
         ----------
             * _scale_factor (float): The scale multiplier. Default: 1.0.
         """
-        for vertex in self.vertices:
-            vertex.x -= self.center.x
-            vertex.y -= self.center.y
-            vertex.z -= self.center.z
-
-            vertex.x *= _scale_factor
-            vertex.y *= _scale_factor
-            vertex.z *= _scale_factor
-
-            vertex.x += self.center.x
-            vertex.y += self.center.y
-            vertex.z += self.center.z
+        center = self.center
+        for index, vertex in enumerate(list(self.vertices)):
+            self.set_vertex(
+                PhxVertix(
+                    center.x + (vertex.x - center.x) * _scale_factor,
+                    center.y + (vertex.y - center.y) * _scale_factor,
+                    center.z + (vertex.z - center.z) * _scale_factor,
+                ),
+                index,
+            )
 
     def perimeter_length(self) -> float:
         """Calculate the total perimeter length of the polygon."""
@@ -654,9 +660,10 @@ class PhxPolygonRectangular(PhxPolygon):
         return [v for v in corner_vertices if v]
 
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
-        """Set a vertex at a specific index."""
+        """Set a vertex at a specific index, and forget the kept center."""
         vert_name = self.VERTEX_ORDER[index]
         setattr(self, vert_name, _phx_vertix)
+        self._center = None
 
     @property
     def area(self) -> float:
