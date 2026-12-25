@@ -1,4 +1,4 @@
-"""The release job's push step: the deploy key reaches the push alone, and version commits skip CI."""
+"""The release job: what makes a run release, the deploy key reaches the push alone, and version commits skip CI."""
 
 import os
 import stat
@@ -78,3 +78,66 @@ def test_a_version_commit_without_the_marker_stops_the_release(tmp_path, message
         ["bash", "-e", "-c", _script("Check the version commit skips CI")], cwd=tmp_path, capture_output=True, text=True
     )
     assert (done.returncode == 0) == passes
+
+
+def _sync(tmp_path, commits, event="push", run_for=-1):
+    """Run the sync step after 'commits' (each a list of files) landed on a main tagged v1.0.0.
+
+    'run_for' picks the commit that started the run: 0 is the tagged one. Returns the step's outputs.
+    """
+    origin, runner, bin_dir = tmp_path / "origin", tmp_path / "runner", tmp_path / "bin"
+    user = ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"]
+
+    def commit(files):
+        for name in files:
+            (origin / name).parent.mkdir(parents=True, exist_ok=True)
+            (origin / name).write_text(name + str(len(shas)))
+        subprocess.run(["git", "add", "-A"], cwd=origin, check=True)
+        subprocess.run(["git", *user, "commit", "-q", "-m", "a change"], cwd=origin, check=True)
+        shas.append(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=origin, text=True).strip())
+
+    shas = []
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+    commit(["PHX/model.py"])
+    subprocess.run(["git", "tag", "v1.0.0"], cwd=origin, check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(runner)], check=True)
+    for files in commits:
+        commit(files)
+    # -- A manual run asks PyPI for the latest tag. This stub answers that it is there.
+    bin_dir.mkdir()
+    (bin_dir / "python").write_text("#!/bin/sh\necho true\n")
+    (bin_dir / "python").chmod(0o755)
+    outputs = tmp_path / "outputs"
+    env = dict(
+        os.environ,
+        PATH="{}:{}".format(bin_dir, os.environ["PATH"]),
+        GITHUB_SHA=shas[run_for],
+        GITHUB_EVENT_NAME=event,
+        GITHUB_RUN_ATTEMPT="1",
+        GITHUB_OUTPUT=str(outputs),
+    )
+    subprocess.run(["bash", "-e", "-c", _script("Sync to current main")], cwd=runner, env=env, check=True)
+    return dict(line.split("=", 1) for line in outputs.read_text().splitlines())
+
+
+@pytest.mark.parametrize(
+    "commits, releases",
+    [
+        ([["PHX/new.py"], ["docs/guide.md", "tests/test_new.py"]], True),  # -- the code merge's own release failed
+        ([["planning/a.txt", "context/a.txt"], ["docs/a.png", ".github/a.yml", "tests/a.py", "PHX/README.md"]], False),
+        ([["PHX/docs/new.py"]], True),
+    ],
+)
+def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, releases):
+    assert (_sync(tmp_path, commits).get("nothing_to_release") != "true") == releases
+
+
+def test_a_run_for_a_released_commit_still_releases_newer_code(tmp_path):
+    """Its place in the queue may have been taken from the newer commit's run."""
+    assert "nothing_to_release" not in _sync(tmp_path, [["PHX/new.py"]], run_for=0)
+
+
+@pytest.mark.parametrize("run_for, releases", [(0, False), (1, True)])
+def test_a_manual_run_releases_any_commit_newer_than_the_tag(tmp_path, run_for, releases):
+    outputs = _sync(tmp_path, [["docs/guide.md"]], event="workflow_dispatch", run_for=run_for)
+    assert (outputs.get("nothing_to_release") != "true") == releases
