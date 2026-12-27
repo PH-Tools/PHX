@@ -505,6 +505,7 @@ Confirmed on METr v1.98 (`index-BfPtcLzv.js`, `FormZonePH-xsCt1fTn.js`) and with
 
 - **`TRedUD` scales the heat loss to the attached Zone.** On one model with `tAttZ` 1, factors 1.0, 0.5 and 0.0 gave
   heating loads of 2613, 2579 and 2545 W/m²: equal steps.
+  With `tAttZ` 0 the form hides the factor, but the calculation still uses it.
 - **A cellar or crawlspace ignores the factor.** With `tAttZ` 2 or 3 and a factor of 0.5, the results equal those for a factor
   of 1.0. PHX does not write the basement or crawlspace fields of an attached Zone. Only a WUFI XML import can carry
   types 2 to 6; an HBJSON always gives type 1.
