@@ -50,7 +50,7 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 
 New issues found by this run are filed and left:
 
-- #400: custom electrical devices lose their built-in name.
+- #400: custom electrical devices and elevators lost their built-in name. Fixed in #422 (PHX 2.1.43).
 - #402: WUFI import drops a hot water tank's auxiliary energy.
 - #406: WUFI import accepts a blank required number that has a unit.
 - #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
@@ -75,6 +75,7 @@ New issues found by this run are filed and left:
   | #405 | 2.1.36 | Live models with a moved Space use the HVAC of the Room that contains it |
   | #415 | 2.1.38 | METr: a boiler inside the thermal envelope loads as inside; a boiler's solar fraction |
   | #435 | 2.1.42 | Phius non-residential: a Room with no Spaces adds its electric equipment and Process loads |
+  | #422 | 2.1.43 | Projects read from WUFI XML: a custom electrical device with no comment shows "User defined...", and custom devices can change order |
 
 ## What each worker is told
 
