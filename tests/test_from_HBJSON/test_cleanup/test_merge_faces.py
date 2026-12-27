@@ -3,6 +3,7 @@
 """Tests that merging coplanar Faces keeps the envelope area when they cannot become one Face (PHX#255)."""
 
 import math
+import random
 import time
 
 import pytest
@@ -18,7 +19,7 @@ from ladybug_geometry.geometry2d.polygon import Polygon2D
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
-from PHX.from_HBJSON.cleanup_merge_faces import _is_inside, merge_hb_faces, merge_hb_shades
+from PHX.from_HBJSON.cleanup_merge_faces import _is_inside, _point_inside, merge_hb_faces, merge_hb_shades
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
 from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _pair_faces, _wall_construction
@@ -136,6 +137,39 @@ def test_sub_face_which_does_not_fit_leaves_only_its_own_part_unmerged(sub_face_
         ("c", pytest.approx(4.0), []),
         ("d", pytest.approx(4.0), ["sub_face"]),
     ]
+
+
+def _polygon(*_points: tuple[float, float]) -> Face3D:
+    return Face3D([Point3D(x, 0, z) for x, z in _points])
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+@pytest.mark.parametrize(
+    "geometry, other, area",
+    [
+        # -- The upper edge of the second face is moved by half of the tolerance
+        (_rectangle(0, 12, 1, 2), _rectangle(0, 10, 0, 2.0005), 23.0),
+        # -- Ladybug's point near a corner is outside of the first face
+        (_polygon((0, 0), (4, 0), (8, 2.999072918861477), (4, 4), (3, 3), (0, 3)), _rectangle(1, 3, -1, 1), 23.498),
+    ],
+    ids=["snapped_edge", "point_near_corner"],
+)
+def test_overlap_is_counted_once_beside_a_corner_face(geometry: Face3D, other: Face3D, area: float, merge, type_: type):
+    faces = [type_("a", geometry), type_("b", other), type_("corner", _rectangle(-1, 0, -1, 0))]
+
+    merged = merge(faces, 0.001, 1.0)
+
+    assert [f.identifier for f in merged] == ["a", "corner"]
+    assert sum(f.area for f in merged) == pytest.approx(area, abs=0.01)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_point_inside_is_inside_any_outline(seed: int):
+    rand = random.Random(seed)
+    angles = sorted(rand.uniform(0, 2 * math.pi) for _ in range(12))
+    vertices = [Point2D(r * math.cos(a), r * math.sin(a)) for a in angles for r in [rand.uniform(1, 10)]]
+
+    assert Polygon2D(vertices).is_point_inside_check(_point_inside(vertices))
 
 
 def test_long_walls_which_touch_at_a_corner_are_split_quickly():

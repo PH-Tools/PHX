@@ -6,6 +6,7 @@ import logging
 import math
 from collections import defaultdict
 from collections.abc import Sequence
+from itertools import pairwise
 from typing import TypeVar
 
 try:
@@ -148,31 +149,48 @@ def face3Ds(_faces: Sequence[TFaceOrShade]) -> list[Face3D]:
     return [f.geometry for f in _faces]
 
 
+def _crossings(_vertices: Sequence[Point2D], _y: float) -> list[float]:
+    """Return the x of each place where an outline crosses a horizontal line, from left to right."""
+    crossings = []
+    for v1, v2 in zip(_vertices, [*_vertices[1:], _vertices[0]], strict=True):
+        # -- Each vertex is either above the line or not, so an edge is never counted twice at its vertex
+        if (v1.y > _y) != (v2.y > _y):
+            crossings.append(v1.x + (v2.x - v1.x) * (_y - v1.y) / (v2.y - v1.y))
+    return sorted(crossings)
+
+
 def _is_inside(_point: Point2D, _outline: Polygon2D) -> bool:
     """Return True if a point is inside an outline.
 
     Ladybug's `is_point_inside()` can be wrong if the ray it follows from the point goes exactly through a vertex.
     """
-    inside = False
-    for edge in _outline.segments:
-        p1, p2 = edge.p1, edge.p2
-        # -- Each vertex is either above the point or not, so an edge is never counted twice at its vertex
-        if (p1.y > _point.y) != (p2.y > _point.y):
-            if _point.x < p1.x + (p2.x - p1.x) * (_point.y - p1.y) / (p2.y - p1.y):
-                inside = not inside
-    return inside
+    return sum(x > _point.x for x in _crossings(_outline.vertices, _point.y)) % 2 == 1
 
 
-def _split_by_outline(
-    _faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D], _tolerance: float
-) -> list[list[TFaceOrShade]]:
+def _point_inside(_vertices: Sequence[Point2D]) -> Point2D:
+    """Return a point inside an outline and away from its edges.
+
+    Ladybug's `pole_of_inaccessibility()` needs more than a second for a long wall, and its `_point_on_face()` is
+    so near a corner that the point can lie outside of the merged outline.
+    """
+    # -- Look halfway up the largest step between two vertices, and take the middle of the widest part there
+    heights = sorted(v.y for v in _vertices)
+    low, high = max(pairwise(heights), key=lambda step: step[1] - step[0])
+    y = (low + high) / 2
+    crossings = _crossings(_vertices, y)
+    if not crossings:
+        return _vertices[0]  # -- The outline has no height
+    left, right = max(zip(crossings[::2], crossings[1::2], strict=True), key=lambda part: part[1] - part[0])
+    return Point2D((left + right) / 2, y)
+
+
+def _split_by_outline(_faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D]) -> list[list[TFaceOrShade]]:
     """Return the faces in one list for each merged outline they lie in.
 
     Arguments:
     ----------
         * _faces (Sequence[Face | Shade]): The co-planar faces which were merged into the outlines.
         * _outlines (Sequence[Polygon2D]): The merged outlines, in the plane of the first face.
-        * _tolerance (float): Distance tolerance for finding a point inside each face.
 
     Returns:
     --------
@@ -181,8 +199,7 @@ def _split_by_outline(
     plane = _faces[0].geometry.plane
     parts: defaultdict[int | None, list[TFaceOrShade]] = defaultdict(list)
     for f in _faces:
-        # -- Not pole_of_inaccessibility(), which needs more than a second for a long wall
-        point = plane.xyz_to_xy(f.geometry._point_on_face(_tolerance))
+        point = _point_inside([plane.xyz_to_xy(v) for v in f.geometry.vertices])
         around = [i for i, outline in enumerate(_outlines) if _is_inside(point, outline)]
         # -- The smallest one, since a face can also lie in the hole of another outline
         parts[min(around, key=lambda i: abs(_outlines[i].area), default=None)].append(f)
@@ -248,7 +265,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
         # -- Check the results
         if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
             # -- The faces do not make one face, with or without holes: some only touch at a corner. Merge each part.
-            parts = _split_by_outline(_faces, merged_polygon2ds, _tolerance)
+            parts = _split_by_outline(_faces, merged_polygon2ds)
             if len(parts) == 1:
                 return list(_faces)
             return [f for part in parts for f in merge_hb_faces(part, _tolerance, _angle_tolerance_degrees)]
@@ -326,7 +343,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
         # -- Check the results
         if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
             # -- The shades do not make one shade, with or without holes: some only touch at a corner. Merge each part.
-            parts = _split_by_outline(_faces, merged_polygon2ds, _tolerance)
+            parts = _split_by_outline(_faces, merged_polygon2ds)
             if len(parts) == 1:
                 return list(_faces)
             return [f for part in parts for f in merge_hb_shades(part, _tolerance, _angle_tolerance_degrees)]
