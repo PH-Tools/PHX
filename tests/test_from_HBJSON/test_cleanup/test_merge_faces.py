@@ -145,19 +145,33 @@ def _polygon(*_points: tuple[float, float]) -> Face3D:
 
 @pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
 @pytest.mark.parametrize(
-    "geometry, other, area",
+    "geometry, other, tolerance, area",
     [
         # -- The upper edge of the second face is moved by half of the tolerance
-        (_rectangle(0, 12, 1, 2), _rectangle(0, 10, 0, 2.0005), 23.0),
+        (_rectangle(0, 12, 1, 2), _rectangle(0, 10, 0, 2.0005), 0.001, 23.0),
+        # -- The second face has a tall projection, which is hardly wider than the tolerance
+        (
+            _rectangle(0, 2.007, 0, 5),
+            _polygon((0, 0), (4, 0), (4, 2), (2.015, 2), (2.015, 5), (2, 5), (2, 2), (0, 2)),
+            0.01,
+            15.021,
+        ),
         # -- Ladybug's point near a corner is outside of the first face
-        (_polygon((0, 0), (4, 0), (8, 2.999072918861477), (4, 4), (3, 3), (0, 3)), _rectangle(1, 3, -1, 1), 23.498),
+        (
+            _polygon((0, 0), (4, 0), (8, 2.999072918861477), (4, 4), (3, 3), (0, 3)),
+            _rectangle(1, 3, -1, 1),
+            0.001,
+            23.498,
+        ),
     ],
-    ids=["snapped_edge", "point_near_corner"],
+    ids=["snapped_edge", "narrow_projection", "point_near_corner"],
 )
-def test_overlap_is_counted_once_beside_a_corner_face(geometry: Face3D, other: Face3D, area: float, merge, type_: type):
+def test_overlap_is_counted_once_beside_a_corner_face(
+    geometry: Face3D, other: Face3D, tolerance: float, area: float, merge, type_: type
+):
     faces = [type_("a", geometry), type_("b", other), type_("corner", _rectangle(-1, 0, -1, 0))]
 
-    merged = merge(faces, 0.001, 1.0)
+    merged = merge(faces, tolerance, 1.0)
 
     assert [f.identifier for f in merged] == ["a", "corner"]
     assert sum(f.area for f in merged) == pytest.approx(area, abs=0.01)

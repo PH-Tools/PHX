@@ -173,15 +173,18 @@ def _point_inside(_vertices: Sequence[Point2D]) -> Point2D:
     Ladybug's `pole_of_inaccessibility()` needs more than a second for a long wall, and its `_point_on_face()` is
     so near a corner that the point can lie outside of the merged outline.
     """
-    # -- Look halfway up the largest step between two vertices, and take the middle of the widest part there
-    heights = sorted(v.y for v in _vertices)
-    low, high = max(pairwise(heights), key=lambda step: step[1] - step[0])
-    y = (low + high) / 2
-    crossings = _crossings(_vertices, y)
-    if not crossings:
-        return _vertices[0]  # -- The outline has no height
-    left, right = max(zip(crossings[::2], crossings[1::2], strict=True), key=lambda part: part[1] - part[0])
-    return Point2D((left + right) / 2, y)
+    # -- Look halfway up each of the tallest steps between two vertices, and take the middle of the part with the
+    # -- most room around it. Ten are enough to pass by narrow projections, and quick for a detailed outline.
+    point, most_room = _vertices[0], 0.0
+    steps = sorted(pairwise(sorted(v.y for v in _vertices)), key=lambda step: step[0] - step[1])
+    for low, high in steps[:10]:
+        y = (low + high) / 2
+        crossings = _crossings(_vertices, y)
+        for left, right in zip(crossings[::2], crossings[1::2], strict=True):
+            room = min(high - low, right - left)
+            if room > most_room:
+                point, most_room = Point2D((left + right) / 2, y), room
+    return point
 
 
 def _split_by_outline(_faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D]) -> list[list[TFaceOrShade]]:
