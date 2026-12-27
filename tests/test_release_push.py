@@ -137,6 +137,7 @@ def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, re
     assert _sync(tmp_path, commits) == releases
 
 
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
 @pytest.mark.parametrize(
     "commits, run_for, releases",
     [
@@ -144,12 +145,17 @@ def test_a_push_releases_what_changed_since_the_latest_tag(tmp_path, commits, re
         ([["docs/guide.md"], ["PHX/new.py"]], 1, False),  # -- the docs run leaves the newer code to its own run
         ([["PHX/first.py"], ["docs/guide.md"], ["PHX/second.py"]], 2, False),
         ([["PHX/first.py"], ["docs/guide.md"], ["PHX/second.py"]], 3, True),  # -- the newer run releases both
-        ([["PHX/first.py"], ["PHX/second.py"]], 1, False),  # -- untested code after the pushed commit
+        ([["PHX/first.py"], ["PHX/second.py"]], 1, False),  # -- untested code after the run's own commit
+        ([["PHX/first.py"], ["PHX/second.py"]], 2, True),
         ([["PHX/first.py"], ["docs/guide.md"]], 1, True),  # -- only docs landed after it
     ],
 )
-def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, commits, run_for, releases):
-    assert _sync(tmp_path, commits, run_for=run_for) == releases
+def test_a_run_leaves_code_it_did_not_test_to_that_code_s_own_run(tmp_path, event, commits, run_for, releases):
+    assert _sync(tmp_path, commits, event=event, run_for=run_for) == releases
+
+
+def test_a_run_releases_nothing_if_it_cannot_compare_with_newer_commits(tmp_path):
+    assert not _sync(tmp_path, [["PHX/first.py"], ["docs/guide.md"]], run_for=1, diff_fails=True)
 
 
 def test_the_release_job_keeps_every_waiting_run():

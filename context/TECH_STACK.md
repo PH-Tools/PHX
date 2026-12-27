@@ -48,4 +48,6 @@ true (see `context/ARCHITECTURE.md`).
   push holds only docs. A run that reaches the release job after newer shippable code has landed releases nothing and
   leaves both changes to that code's own run, because it tested only its own commit while the job builds the current
   tip. The job's concurrency queue keeps every waiting run (`queue: max`), so a deferring run cannot lose the later
-  run it defers to.
+  run it defers to. This holds for a manual run too. If the checks of the newer commit fail, nothing is released until
+  a later push fixes them. If the newer commit has no run (`[skip ci]` in its message), run the CI workflow by hand on
+  `main`.
