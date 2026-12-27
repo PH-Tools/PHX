@@ -140,4 +140,3 @@ def test_room_without_spaces_still_contributes_its_process_loads():
     assert [row.display_name for row in zones[0].process_loads] == [
         f"{hb_room.display_name}: Electric Equipment" for hb_room in hb_model.rooms
     ]
-
