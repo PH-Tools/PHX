@@ -54,8 +54,7 @@ New issues found by this run are filed and left:
 - #402: WUFI import drops a hot water tank's auxiliary energy.
 - #406: WUFI import accepts a blank required number that has a unit.
 - #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
-- #411: a non-residential Room with no Spaces loses its process loads. Since #291 this also applies to a live model where
-  a move empties a Room, as it already did for its saved file.
+- #411: a non-residential Room with no Spaces lost its process loads. Fixed in #435 (PHX 2.1.42): it counts, with no warning.
 - #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
 ## Owed at the end
@@ -75,6 +74,7 @@ New issues found by this run are filed and left:
   | #403 | 2.1.33 | Projects read from WUFI XML: trunk recirculation, auxiliary energy, device location, basement slab area |
   | #405 | 2.1.36 | Live models with a moved Space use the HVAC of the Room that contains it |
   | #415 | 2.1.38 | METr: a boiler inside the thermal envelope loads as inside; a boiler's solar fraction |
+  | #435 | 2.1.42 | Phius non-residential: a Room with no Spaces adds its electric equipment and Process loads |
 
 ## What each worker is told
 
