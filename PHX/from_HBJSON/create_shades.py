@@ -78,7 +78,7 @@ def add_hb_model_shades_to_variant(
     Arguments:
     ----------
         * _var (project.Variant): The PhxVariant to add the Shading Objects to.
-        * _hb_model (model.Model): The Honeybee-Model to get the orphaned shades from.
+        * _hb_model (model.Model): The Honeybee-Model to get the orphaned shades and shade meshes from.
 
     Returns:
     --------

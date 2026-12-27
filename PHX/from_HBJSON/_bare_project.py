@@ -10,7 +10,7 @@ the Passive House properties of any Honeybee object, even when they exist.
 The Bare PHX Model holds: default project data; opaque Assemblies from the honeybee-energy
 constructions; Window Types from the window constructions; one Variant; one Zone per
 Honeybee Room with its volume and floor area; opaque and aperture Components with their
-geometry and exposure; and the orphaned shades as shading Components. Everything else
+geometry and exposure; and the orphaned shades and shade meshes as shading Components. Everything else
 (Spaces, HVAC, loads and schedules, climate, certification, foundations, thermal bridges)
 stays at the PHX model defaults.
 """

@@ -2,11 +2,16 @@
 
 """Functions for building PHX-Geometry from Ladybug / Honeybee Geometry."""
 
+import logging
+
 from honeybee import aperture, face, model, shade
+from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.plane import Plane
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from PHX.model import geometry
+
+logger = logging.getLogger(__name__)
 
 
 class InvalidRectangularFaceError(Exception):
@@ -129,6 +134,9 @@ def hb_context_shades(_hb_model: model.Model) -> list[shade.Shade]:
     Each mesh face becomes one Shade named like its ShadeMesh, so a mesh is grouped by display-name
     just as Shades are, and a Shade and a mesh with one name end up in one shading Component.
 
+    A PhxPolygon is planar, so a mesh face with four vertices that are not in one plane becomes two
+    triangles, and a face with no area is left out. The meshes of the HB-Model are not changed.
+
     Arguments:
     ----------
         * _hb_model (model.Model): The Honeybee-Model to read the shading from.
@@ -138,8 +146,21 @@ def hb_context_shades(_hb_model: model.Model) -> list[shade.Shade]:
         * (list[shade.Shade]): The orphaned Shades, followed by one Shade per ShadeMesh face.
     """
     hb_shades = list(_hb_model.orphaned_shades)
-    for hb_shade_mesh in _hb_model.shade_meshes:
-        for hb_shade in hb_shade_mesh.to_shades():
+    for mesh_index, hb_shade_mesh in enumerate(_hb_model.shade_meshes):
+        planar_mesh = hb_shade_mesh.duplicate()
+        try:
+            planar_mesh.triangulate_and_remove_degenerate_faces(_hb_model.tolerance)
+        except AssertionError:
+            # -- Ladybug cannot make a mesh with no faces.
+            logger.warning(f"ShadeMesh '{hb_shade_mesh.display_name}' has no face with an area, and is left out.")
+            continue
+
+        for face_index, face_vertices in enumerate(planar_mesh.geometry.face_vertices):
+            # -- Not `ShadeMesh.to_shades()`: it adds the face number to the mesh's identifier, which
+            # -- Honeybee refuses when the result is longer than 100 characters.
+            hb_shade = shade.Shade(
+                f"ShadeMesh_{mesh_index}_{face_index}", Face3D(face_vertices), hb_shade_mesh.is_detached
+            )
             hb_shade.display_name = hb_shade_mesh.display_name
             hb_shades.append(hb_shade)
     return hb_shades

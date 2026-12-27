@@ -11,7 +11,7 @@ from honeybee.shade import Shade
 from honeybee.shademesh import ShadeMesh
 from ladybug_geometry.geometry3d import Face3D, Mesh3D, Point3D, Vector3D
 
-from PHX.from_HBJSON import _bare_project, create_shades
+from PHX.from_HBJSON import _bare_project, create_geometry, create_shades
 from PHX.model import project
 
 QUAD = [Point3D(10, 0, 0), Point3D(13, 0, 0), Point3D(13, 0, 5), Point3D(10, 0, 5)]
@@ -49,6 +49,43 @@ def test_a_shade_mesh_gives_the_same_shading_as_shades(merge_faces):
 
     assert as_shades == {"Trees": pytest.approx(15.0)}
     assert as_mesh == as_shades
+
+
+@pytest.mark.parametrize("merge_faces, polygon_count", [(False, 2), (True, 1)])
+def test_merge_faces_applies_to_the_faces_of_a_mesh(merge_faces, polygon_count):
+    model = _model(meshes=[_mesh("Trees", faces=((0, 1, 2), (0, 2, 3)))])
+    variant = project.PhxVariant()
+    create_shades.add_hb_model_shades_to_variant(variant, model, merge_faces, model.tolerance, model.angle_tolerance)
+
+    (component,) = variant.building.shading_components
+    assert component.display_name == "Trees"
+    assert len(component.polygons) == polygon_count
+    assert sum(polygon.area for polygon in component.polygons) == pytest.approx(15.0)
+
+
+def test_a_non_planar_quad_keeps_its_area_and_the_mesh_is_not_changed():
+    mesh = _mesh("Terrain", [Point3D(10, 0, 0), Point3D(11, 0, 1), Point3D(11, 1, 0), Point3D(10, 1, 1)])
+
+    assert _shading(_model(meshes=[mesh]), merge_faces=False) == {"Terrain": pytest.approx(3**0.5)}
+    assert mesh.faces == ((0, 1, 2, 3),)
+
+
+def test_mesh_faces_with_no_area_are_left_out(caplog):
+    points = [*QUAD, Point3D(16, 0, 0)]
+    partly = _mesh("Trees", points, faces=((0, 1, 2, 3), (0, 1, 4)))
+    entirely = _mesh("Line", points, faces=((0, 1, 4),))
+
+    shades = create_geometry.hb_context_shades(_model(meshes=[partly, entirely]))
+
+    assert [(shade.display_name, shade.area) for shade in shades] == [("Trees", pytest.approx(15.0))]
+    assert "'Line' has no face with an area" in caplog.text
+
+
+def test_a_mesh_with_the_longest_identifier_is_converted():
+    mesh = ShadeMesh("x" * 100, Mesh3D(QUAD, [(0, 1, 2, 3)]))
+    mesh.display_name = "Trees"
+
+    assert _shading(_model(meshes=[mesh]), merge_faces=False) == {"Trees": pytest.approx(15.0)}
 
 
 def test_quad_and_triangle_faces_of_one_mesh_are_one_component():
