@@ -4,7 +4,7 @@
 
 import logging
 
-from honeybee import aperture, face, model, shade
+from honeybee import aperture, face, model, shade, shademesh
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.plane import Plane
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
@@ -128,6 +128,34 @@ def create_PhxPolygonRectangular_from_hb_Face(
     return phx_polygon
 
 
+# -- A mesh face smaller than this (in m2) has no area. The small value only allows for rounding.
+MIN_MESH_FACE_AREA = 1e-9
+
+
+def _planar_faces_from_hb_shade_mesh(_hb_shade_mesh: shademesh.ShadeMesh, _tolerance: float) -> list[Face3D]:
+    """Return the faces of an HB-ShadeMesh as planar LBT-Face3Ds.
+
+    A quad that is not planar, or whose edges cross, becomes two triangles.
+
+    A thin face is kept, as it is for an HB-Shade. Only a face with no area is left out. This is why
+    `ShadeMesh.triangulate_and_remove_degenerate_faces()` is not used: it also removes thin faces.
+    """
+    # -- An HB-Model tolerance can be 0, and then rounding alone would make a flat quad non-planar.
+    planar_tolerance = max(_tolerance, 1e-6)
+
+    planar_faces: list[Face3D] = []
+    for vertices in _hb_shade_mesh.geometry.face_vertices:
+        lbt_face = Face3D(vertices)
+        if len(vertices) == 4 and (
+            not lbt_face.check_planar(planar_tolerance, raise_exception=False) or lbt_face.is_self_intersecting
+        ):
+            v0, v1, v2, v3 = vertices
+            planar_faces += [Face3D((v0, v1, v2)), Face3D((v2, v3, v0))]
+        else:
+            planar_faces.append(lbt_face)
+    return [lbt_face for lbt_face in planar_faces if lbt_face.area > MIN_MESH_FACE_AREA]
+
+
 def hb_context_shades(_hb_model: model.Model) -> list[shade.Shade]:
     """Return the HB-Model's context shading as HB-Shades: its orphaned Shades, then the faces of its ShadeMeshes.
 
@@ -135,7 +163,7 @@ def hb_context_shades(_hb_model: model.Model) -> list[shade.Shade]:
     just as Shades are, and a Shade and a mesh with one name end up in one shading Component.
 
     A PhxPolygon is planar, so a mesh face with four vertices that are not in one plane becomes two
-    triangles, and a face with no area is left out. The meshes of the HB-Model are not changed.
+    Shades, and a face with no area is left out. The meshes of the HB-Model are not changed.
 
     Arguments:
     ----------
@@ -143,24 +171,18 @@ def hb_context_shades(_hb_model: model.Model) -> list[shade.Shade]:
 
     Returns:
     --------
-        * (list[shade.Shade]): The orphaned Shades, followed by one Shade per ShadeMesh face.
+        * (list[shade.Shade]): The orphaned Shades, followed by the Shades made from the ShadeMesh faces.
     """
     hb_shades = list(_hb_model.orphaned_shades)
     for mesh_index, hb_shade_mesh in enumerate(_hb_model.shade_meshes):
-        planar_mesh = hb_shade_mesh.duplicate()
-        try:
-            planar_mesh.triangulate_and_remove_degenerate_faces(_hb_model.tolerance)
-        except AssertionError:
-            # -- Ladybug cannot make a mesh with no faces.
+        lbt_faces = _planar_faces_from_hb_shade_mesh(hb_shade_mesh, _hb_model.tolerance)
+        if not lbt_faces:
             logger.warning(f"ShadeMesh '{hb_shade_mesh.display_name}' has no face with an area, and is left out.")
-            continue
 
-        for face_index, face_vertices in enumerate(planar_mesh.geometry.face_vertices):
+        for face_index, lbt_face in enumerate(lbt_faces):
             # -- Not `ShadeMesh.to_shades()`: it adds the face number to the mesh's identifier, which
             # -- Honeybee refuses when the result is longer than 100 characters.
-            hb_shade = shade.Shade(
-                f"ShadeMesh_{mesh_index}_{face_index}", Face3D(face_vertices), hb_shade_mesh.is_detached
-            )
+            hb_shade = shade.Shade(f"ShadeMesh_{mesh_index}_{face_index}", lbt_face, hb_shade_mesh.is_detached)
             hb_shade.display_name = hb_shade_mesh.display_name
             hb_shades.append(hb_shade)
     return hb_shades

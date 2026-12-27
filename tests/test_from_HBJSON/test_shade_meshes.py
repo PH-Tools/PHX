@@ -70,15 +70,42 @@ def test_a_non_planar_quad_keeps_its_area_and_the_mesh_is_not_changed():
     assert mesh.faces == ((0, 1, 2, 3),)
 
 
-def test_mesh_faces_with_no_area_are_left_out(caplog):
+def test_a_thin_mesh_face_is_kept_like_a_thin_shade():
+    sliver = [Point3D(20, 0, 0), Point3D(30, 0, 0), Point3D(25, 0, 0.004)]
+    mesh = _mesh("Trees", QUAD + sliver, faces=((0, 1, 2, 3), (4, 5, 6)))
+    as_shades = _shading(_model(shades=[_shade("Trees"), _shade("Trees", sliver)]), merge_faces=False)
+
+    assert as_shades == {"Trees": pytest.approx(15.02)}
+    assert _shading(_model(meshes=[mesh]), merge_faces=False) == {"Trees": pytest.approx(15.02)}
+
+
+@pytest.mark.parametrize("tolerance", [0.0, 0.01])
+def test_mesh_faces_with_no_area_are_left_out(tolerance, caplog):
     points = [*QUAD, Point3D(16, 0, 0)]
     partly = _mesh("Trees", points, faces=((0, 1, 2, 3), (0, 1, 4)))
-    entirely = _mesh("Line", points, faces=((0, 1, 4),))
+    in_line = _mesh("Line", points, faces=((0, 1, 4),))
+    model = _model(meshes=[partly, in_line])
+    model.tolerance = tolerance
 
-    shades = create_geometry.hb_context_shades(_model(meshes=[partly, entirely]))
+    shades = create_geometry.hb_context_shades(model)
 
     assert [(shade.display_name, shade.area) for shade in shades] == [("Trees", pytest.approx(15.0))]
     assert "'Line' has no face with an area" in caplog.text
+
+
+@pytest.mark.parametrize("points", [QUAD, [Point3D(p.x, p.z, 0) for p in QUAD]], ids=["vertical", "flat"])
+def test_a_quad_with_crossing_edges_keeps_the_area_of_the_mesh(points):
+    mesh = _mesh("Trees", points, faces=((0, 2, 3, 1),))
+
+    assert _shading(_model(meshes=[mesh]), merge_faces=False) == {"Trees": pytest.approx(mesh.area)}
+
+
+@pytest.mark.parametrize("is_detached", [True, False])
+def test_the_shades_of_a_mesh_are_detached_like_the_mesh(is_detached):
+    mesh = _mesh("Trees")
+    mesh.is_detached = is_detached
+
+    assert [shade.is_detached for shade in create_geometry.hb_context_shades(_model(meshes=[mesh]))] == [is_detached]
 
 
 def test_a_mesh_with_the_longest_identifier_is_converted():
