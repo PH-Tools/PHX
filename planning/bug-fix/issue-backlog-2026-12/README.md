@@ -53,7 +53,7 @@ New issues found by this run are filed and left:
 - #400: custom electrical devices and elevators lost their built-in name. Fixed in #422 (PHX 2.1.43).
 - #402: WUFI import drops a hot water tank's auxiliary energy.
 - #406: WUFI import accepts a blank required number that has a unit. Fixed in #426 (PHX 2.1.46). The types that only
-  cast a value are left for #438.
+  cast a value: #438, fixed in #439 (PHX 2.1.47).
 - #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
 - #411: a non-residential Room with no Spaces lost its process loads. Fixed in #435 (PHX 2.1.42): it counts, with no warning.
 - #437: WUFI import reads a reduction factor of 0 as 1.0, for attached Zones and solar protection. Found by #430.
