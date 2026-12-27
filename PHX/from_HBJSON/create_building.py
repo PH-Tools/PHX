@@ -570,11 +570,15 @@ def create_zone_from_hb_room(
     # -- Phius non-residential: equipment and annual-average occupants come from the Honeybee-Energy
     # -- loads and schedules per source Room.
     if is_phius_non_residential(_hb_room):
-        space_host_rooms = {sp.host.identifier: sp.host for sp in sorted_spaces if sp.host} or {"": _hb_room}
-        new_zone.process_loads = build_process_loads_from_hb_rooms(space_host_rooms.values())
+        hosts = {sp.host.identifier: sp.host for sp in sorted_spaces if sp.host}
+        sources = {rm.identifier: rm for rm in _source_hb_rooms} or hosts or {"": _hb_room}
+        # -- The Rooms hosting Spaces come first, in Space order, then the Rooms with no Spaces. A host
+        # -- outside the source Rooms is the old host of a moved Space, so its loads are not this zone's.
+        load_rooms = [sources[key] for key in hosts if key in sources]
+        load_rooms += [rm for key, rm in sources.items() if key not in hosts]
+        new_zone.process_loads = build_process_loads_from_hb_rooms(load_rooms)
         if new_zone.res_occupant_quantity == 0:
-            occ_source_rooms = list(_source_hb_rooms) if _source_hb_rooms else list(space_host_rooms.values())
-            new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(occ_source_rooms)
+            new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(load_rooms)
 
     # --  Set the ICFA / TFA Override Values
     new_zone.icfa_override = room_prop_ph.ph_bldg_segment.phius_certification.icfa_override
