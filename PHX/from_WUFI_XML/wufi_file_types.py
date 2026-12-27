@@ -15,8 +15,8 @@ from pydantic_core import CoreSchema, core_schema
 
 
 def is_blank(value: Any) -> bool:
-    """True if an XML element holds no value: it is empty, or holds only whitespace."""
-    return value is None or not str(value).strip()
+    """True if an XML element holds no value: it is empty, or holds only whitespace or the text 'None'."""
+    return value is None or str(value).strip().upper() in ("", "NONE")
 
 
 def refuse_blank(type_name: str, v: Any) -> None:
@@ -94,22 +94,16 @@ class BaseCaster:
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]):
-        # def validate(cls, v: Union[Dict[str, Union[float, int]], None, float]):
         """
-        _input: Dict[str, Any] | None | float
+        _input: Dict[str, Any] | str
             * {value: 7.5, unit_type: "hr"}
-            * None
             * '7.5'
         """
 
-        # If v is a dictionary, get the 'value' key.
-        # If 'value' key is not present, default to None.
-        # If v is not a dictionary, use it as is.
-        value = v.get("value", None) if isinstance(v, dict) else v
+        refuse_blank(cls.__name__, v)
 
-        # If value is None or the string "NONE", return None.
-        if value is None or str(value).upper() == "NONE":
-            return None
+        # If v is a dictionary, get the 'value' key. If v is not a dictionary, use it as is.
+        value = v["value"] if isinstance(v, dict) else v
 
         # Cast the value to the correct type and return it.
         return cls.__value_type__(value)
