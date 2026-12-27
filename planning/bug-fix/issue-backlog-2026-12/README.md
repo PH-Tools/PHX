@@ -25,6 +25,7 @@ One unattended run on 2026-12-24 did the simple issues (batches W, D, P and H). 
 | W4 | #412, METr half of #396 | 1 | Merged, PR #415, PHX 2.1.38. Added by Ed, 2026-12-24 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | Merged, PR #405, PHX 2.1.36. Ed's rule: a Space always uses the Room that contains it |
+| #332 | #332 | | Merged, PR #430, PHX 2.1.45. METr check passed, closed |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
 
 ## Questions for Ed
@@ -38,11 +39,10 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 
 | Issue | Note |
 |---|---|
-| #332 | METr writer. Also needs the METr sign-in |
 | #105 | WUFI importer |
 | #49 | PHPP Ground |
 | #66 | PHPP SummVent, after #49 |
-| #65 | PHPP Areas, after #66 and #332 |
+| #65 | PHPP Areas, after #66 |
 | #11 | PHPP Addl vent, after #65 |
 | #64 | PHPP Cooling Units, after #11 |
 | #240 | Waits for #105, and comes last of all |
@@ -55,12 +55,14 @@ New issues found by this run are filed and left:
 - #406: WUFI import accepts a blank required number that has a unit.
 - #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
 - #411: a non-residential Room with no Spaces lost its process loads. Fixed in #435 (PHX 2.1.42): it counts, with no warning.
+- #437: WUFI import reads a reduction factor of 0 as 1.0, for attached Zones and solar protection. Found by #430.
 - #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
 ## Owed at the end
 
-- One METr sign-in: #165, #245, #332. In the same sitting, load a boiler export from PHX 2.1.38 (#412), and a project
+- One METr sign-in: #165, #245. In the same sitting, load a boiler export from PHX 2.1.38 (#412), and a project
   read from WUFI XML and exported again (#403). Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
+  Done on 2026-12-27: #332.
 - One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360. Done on 2026-12-24: the wind protection
   classes from #391.
 - The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results. So far:
@@ -77,6 +79,7 @@ New issues found by this run are filed and left:
   | #435 | 2.1.42 | Phius non-residential: a Room with no Spaces adds its electric equipment and Process loads |
   | #422 | 2.1.43 | Projects read from WUFI XML: a custom electrical device with no comment shows "User defined...", and custom devices can change order |
   | #433 | 2.1.44 | Context shading stored as a `ShadeMesh` is now exported. Before, it was left out with no warning |
+  | #430 | 2.1.45 | METr: heat loss to an attached Zone goes down when its temperature reduction factor is below 1.0 |
 
 ## What each worker is told
 
