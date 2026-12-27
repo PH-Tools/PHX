@@ -193,7 +193,7 @@ jobs:
           nothing_to_release() {
             if [ -n "$latest_tag" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$latest_tag"; then return 0; fi
             if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] && ! same_package "$GITHUB_SHA" HEAD; then
-              echo "::notice::Newer code is on main, and this run did not test it. This run releases nothing: the run of that newer code releases both. If it has no run, start this workflow by hand on main."
+              echo "::notice::This run releases nothing: main holds newer code that it did not test, or git could not compare the two commits. The run of the newest commit on main releases everything. If that commit has no run, start this workflow by hand on main."
               return 0
             fi
             [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$latest_tag" ] && same_package "$latest_tag" "$GITHUB_SHA"
