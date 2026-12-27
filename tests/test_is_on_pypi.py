@@ -102,6 +102,7 @@ def _git(*args, cwd):
         ("workflow_dispatch", 1, "true", "false", "v2.0.1"),
         ("push", 2, "true", "false", "v2.0.1"),
         ("push", 1, "true", "false", ""),
+        ("push", 1, None, None, ""),  # -- a normal push asks neither, so an outage cannot stop it
         ("workflow_dispatch", 1, None, "true", "stops"),  # -- PyPI is down
         ("workflow_dispatch", 1, "true", None, "stops"),  # -- GitHub is down
         ("push", 2, "true", None, "stops"),
