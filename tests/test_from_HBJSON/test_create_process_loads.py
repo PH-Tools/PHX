@@ -120,7 +120,7 @@ def test_merged_rooms_keep_one_row_and_one_schedule_per_source_room():
 
 
 def test_room_without_spaces_still_contributes_its_process_loads():
-    """A merged source Room with no PH Spaces is not a Space host, but its loads still count."""
+    """A merged source Room with no PH Spaces counts too, after the Space hosts, which keep their Space order."""
     hb_model = load_hb_model(NON_RES_FIXTURE)
     segment = hb_model.rooms[0].properties.ph.ph_bldg_segment.duplicate()
     segment.phius_certification.building_category_type = 2
@@ -131,12 +131,15 @@ def test_room_without_spaces_still_contributes_its_process_loads():
         hb_room.properties.energy.electric_equipment = ElectricEquipment(
             f"Equipment_{i}", 10.0, _constant(f"Equipment_Schedule_{i}", i / 10)
         )
-    hb_model.rooms[-1].properties.ph.spaces.clear()
+        for space in hb_room.properties.ph.spaces:
+            space.number = str(9 - i)  # -- Spaces sort in the reverse of the Rooms' order
+    room_1, room_2, room_3, room_4 = hb_model.rooms
+    room_2.properties.ph.spaces.clear()
 
     project = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True, _merge_faces=False)
     zones = [zone for variant in project.variants for zone in variant.building.zones]
 
     assert len(zones) == 1
     assert [row.display_name for row in zones[0].process_loads] == [
-        f"{hb_room.display_name}: Electric Equipment" for hb_room in hb_model.rooms
+        f"{hb_room.display_name}: Electric Equipment" for hb_room in (room_4, room_3, room_1, room_2)
     ]

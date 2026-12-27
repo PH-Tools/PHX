@@ -412,6 +412,10 @@ its peak design occupancy (`NumberOccupants` / `lPersZ[].nOcc`) for internal gai
 writers take `res_occupant_quantity` truncated to a whole number, as before. WUFI-Passive
 holds the value as an integer.
 
+`PhxZone.process_loads` reads the same pre-merge Rooms, so a Room with no PH-Spaces still
+contributes its electric equipment and Process loads. The Rooms hosting PH-Spaces come first,
+in Space order, then the Rooms with none.
+
 `PhxScheduleLighting.full_load_lighting_hours` is an equivalent-full-load-hours (EFLH) value:
 the schedule's annual operating-window hours multiplied by its relative utilization factor,
 clamped to 0-8760. It is not merely the operating window. This follows the Phius non-residential
