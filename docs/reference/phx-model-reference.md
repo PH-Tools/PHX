@@ -372,7 +372,8 @@ first three such Spaces, each with its old host and both segments, and counts th
 PHX makes no shading between segments on its own. `shade_between_segments` adds the
 exterior faces of every other segment, certified or not, to each Variant, which is right
 for parts of one site and wrong for versions of one building. The Honeybee
-model's orphaned shades reach every Variant, as always.
+model's orphaned shades and shade meshes reach every Variant, as always. Shades and
+meshes with one display name become one shading Component.
 
 Call `PhxVariant.ventilation_assignment_issues()` to collect every invalid
 Space and duct reference, or `assert_ventilation_assignments_ready()` to raise
@@ -411,6 +412,10 @@ its peak design occupancy (`NumberOccupants` / `lPersZ[].nOcc`) for internal gai
 `res_occupant_quantity > 0` (residential cases or files read from WUFI-Passive XML), both
 writers take `res_occupant_quantity` truncated to a whole number, as before. WUFI-Passive
 holds the value as an integer.
+
+`PhxZone.process_loads` reads the same pre-merge Rooms, so a Room with no PH-Spaces still
+contributes its electric equipment and Process loads. The Rooms hosting PH-Spaces come first,
+in Space order, then the Rooms with none.
 
 `PhxScheduleLighting.full_load_lighting_hours` is an equivalent-full-load-hours (EFLH) value:
 the schedule's annual operating-window hours multiplied by its relative utilization factor,
@@ -564,7 +569,7 @@ for the file-oriented CLI workflows:
 - `create_hvac.py` — HVAC device conversion
 - `create_schedules.py` — schedule conversion
 - `create_elec_equip.py` — electrical equipment conversion
-- `create_shades.py` — orphaned shade and optional inter-Segment shading conversion
+- `create_shades.py` — orphaned shade, shade mesh and optional inter-Segment shading conversion
 - `create_shw_devices.py` — service hot water device conversion
 - `create_foundations.py` — foundation/ground conversion
 - `cleanup.py`, `cleanup_merge_faces.py` — post-conversion cleanup (vertex welding, face merging, component grouping)
