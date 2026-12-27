@@ -73,22 +73,25 @@ class WufiBaseModel(BaseModel):
     @classmethod
     def _unpack_field_value(cls, field_name: str, value: Any) -> Any:
         unpacked = unpack_xml_tag(value)
-        # -- A blank unit-tagged element unpacks to {'value': None, 'unit_type': ...}, or to a value of
-        # -- only whitespace. Where the field allows None, that is a blank optional value. Where it does
-        # -- not, leave it as it is for the unit type to refuse, so the error names the field.
+        has_unit = isinstance(unpacked, dict) and "unit_type" in unpacked
+        content = unpacked.get("value") if has_unit else unpacked
+        # -- A blank number is None where the field allows None. Where it does not, leave it as it is for
+        # -- the unit type to refuse, so the error names the field. Text fields keep their whitespace.
         if (
-            isinstance(unpacked, dict)
-            and "unit_type" in unpacked
-            and wufi_unit.is_blank(unpacked.get("value"))
-            and cls._field_allows_none(field_name)
+            (has_unit or cls._field_holds(field_name, int, float))
+            and wufi_unit.is_blank(content)
+            and cls._field_holds(field_name, type(None))
         ):
             return None
         return unpacked
 
     @classmethod
-    def _field_allows_none(cls, field_name: str) -> bool:
+    def _field_holds(cls, field_name: str, *types: type) -> bool:
+        """True if the field is a union ('X | None') with a member of one of the types."""
         field = cls.model_fields.get(field_name)
-        return field is not None and type(None) in get_args(field.annotation)
+        return field is not None and any(
+            isinstance(t, type) and issubclass(t, types) for t in get_args(field.annotation)
+        )
 
 
 # ------------------------------------------------------------------------------
@@ -100,16 +103,19 @@ def _convert_user_def_factor(v: Any, target_unit: str) -> Any:
         return v
     # -- Have to do it this way cus' the WUFI file structure is a mess
     # Input is a dict like: '{'PEF0': Tag(text='1.1', tag='PEF0', attrib={'unit': 'Btu/Btu'})}'
-    input_tag = list(v.values())[-1]
-    input_dict: dict = unpack_xml_tag(input_tag)  # type: ignore
-    raw_value = input_dict["value"]
-    if raw_value is None or str(raw_value).strip() == "":
-        msg = f"Error converting {raw_value} from {input_dict['unit_type']} to {target_unit}"
-        raise Exception(msg)
-    result = convert(raw_value, str(input_dict["unit_type"]), target_unit)
+    tag_name, input_tag = list(v.items())[-1]
+    unpacked = unpack_xml_tag(input_tag)
+    raw_value, unit = (unpacked["value"], unpacked["unit_type"]) if isinstance(unpacked, dict) else (unpacked, None)
+    # -- Name the tag: the location in Pydantic's error is only the factor's place in the list.
+    msg = f"Error converting '{tag_name}': {raw_value} from {unit} to {target_unit}"
+    if wufi_unit.is_blank(raw_value) or unit is None:
+        raise ValueError(msg)
+    try:
+        result = convert(raw_value, str(unit), target_unit)
+    except Exception as e:  # -- An unknown unit, or one of another kind
+        raise ValueError(f"{msg}\n{e}") from e
     if result is None:
-        msg = f"Error converting {raw_value} from {input_dict['unit_type']} to {target_unit}"
-        raise Exception(msg)
+        raise ValueError(msg)
     return float(result)
 
 
@@ -732,13 +738,13 @@ class WufiPH_Parameters(WufiBaseModel):
 
 
 class WufiDHW_Parameters(WufiBaseModel):
-    CoverageWithinSystem: wufi_unit._Percentage
+    CoverageWithinSystem: wufi_unit._Percentage | None  # -- WUFI may leave this blank. Read as 0.
     Unit: float
     Selection: int
 
 
 class WufiHeating_Parameters(WufiBaseModel):
-    CoverageWithinSystem: wufi_unit._Percentage
+    CoverageWithinSystem: wufi_unit._Percentage | None  # -- As for WufiDHW_Parameters
     Unit: float
     Selection: int
 
@@ -998,7 +1004,7 @@ class WufiWindowType(WufiBaseModel):
     U_Value_Glazing: wufi_unit.Watts_per_M2K
     MeanEmissivity: wufi_unit._Percentage
     g_Value: wufi_unit._Percentage
-    SHGC_Hemispherical: wufi_unit._Percentage
+    SHGC_Hemispherical: wufi_unit._Percentage | None  # -- WUFI may leave this blank. The import uses g_Value.
     U_Value_Frame: wufi_unit.Watts_per_M2K | None  # -- WUFI may leave this blank
 
     # -- WUFI might not provide these...
