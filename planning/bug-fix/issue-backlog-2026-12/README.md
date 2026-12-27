@@ -61,6 +61,8 @@ New issues found by this run are filed and left:
 - #440: WUFI import reads a circulation running time of 0 hours as 24. Found by #437. Fixed in #443 (PHX 2.1.49),
   with the room and flow temperatures and the trunk count.
 - #442: WUFI import fills a blank flow temperature and running time with values WUFI-Passive does not use. Found by #440.
+  Fixed in #444 (PHX 2.1.50): 60 °C and 0 hours, as WUFI-Passive 3.6.0.1 calculates them.
+- #445: WUFI import changes the circulation pipe heat loss coefficient, and stops on a high one. Found by #444.
 - #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
 ## Owed at the end
