@@ -123,6 +123,21 @@ def test_overlapping_faces_merge_if_another_one_touches_a_corner(merge, type_: t
     ]
 
 
+@pytest.mark.parametrize("sub_face_type", [Aperture, Door])
+def test_sub_face_which_does_not_fit_leaves_only_its_own_part_unmerged(sub_face_type: type):
+    # -- The sub-face lies past the free edge of its wall
+    faces = [_wall("a", 0, 2, 0, 2), _wall("b", 2, 4, 0, 2), _wall("c", 4, 6, 2, 4), _wall("d", 6, 8, 2, 4)]
+    faces[3].add_sub_face(sub_face_type("sub_face", _rectangle(7, 9, 2.5, 3.5)))
+
+    merged = merge_hb_faces(faces, 0.001, 1.0)
+
+    assert [(f.identifier, f.area, _sub_face_names([f])) for f in merged] == [
+        ("a", pytest.approx(8.0), []),
+        ("c", pytest.approx(4.0), []),
+        ("d", pytest.approx(4.0), ["sub_face"]),
+    ]
+
+
 def test_long_walls_which_touch_at_a_corner_are_split_quickly():
     """Ladybug's search for the innermost point of a face takes 15 s for a wall of 1000 m."""
     faces = [_wall("a", 0, 1000, 0, 3), _wall("b", 1000, 2000, 0, 3), _wall("corner", 2000, 3000, 3, 6)]
