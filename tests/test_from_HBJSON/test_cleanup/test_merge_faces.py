@@ -3,6 +3,7 @@
 """Tests that merging coplanar Faces keeps the envelope area when they cannot become one Face (PHX#255)."""
 
 import math
+import time
 
 import pytest
 from honeybee.aperture import Aperture
@@ -84,6 +85,17 @@ def test_overlapping_faces_merge_if_another_one_touches_a_corner(merge, type_: t
         ("a", pytest.approx(6.0)),
         ("corner", pytest.approx(1.0)),
     ]
+
+
+def test_long_walls_which_touch_at_a_corner_are_split_quickly():
+    """Ladybug's search for the innermost point of a face takes 15 s for a wall of 1000 m."""
+    faces = [_wall("a", 0, 1000, 0, 3), _wall("b", 1000, 2000, 0, 3), _wall("corner", 2000, 3000, 3, 6)]
+
+    start = time.perf_counter()
+    merged = merge_hb_faces(faces, 0.001, 1.0)
+
+    assert time.perf_counter() - start < 5
+    assert [f.area for f in merged] == [pytest.approx(6000.0), pytest.approx(3000.0)]
 
 
 def test_sub_faces_stay_with_the_part_they_lie_in():

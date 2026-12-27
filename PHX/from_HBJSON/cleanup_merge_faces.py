@@ -165,7 +165,8 @@ def _split_by_outline(
     plane = _faces[0].geometry.plane
     parts: defaultdict[int | None, list[TFaceOrShade]] = defaultdict(list)
     for f in _faces:
-        point = plane.xyz_to_xy(f.geometry.pole_of_inaccessibility(_tolerance))
+        # -- Not pole_of_inaccessibility(), which needs more than a second for a long wall
+        point = plane.xyz_to_xy(f.geometry._point_on_face(_tolerance))
         around = [i for i, outline in enumerate(_outlines) if outline.is_point_inside_bound_rect(point)]
         # -- The smallest one, since a face can also lie in the hole of another outline
         parts[min(around, key=lambda i: abs(_outlines[i].area), default=None)].append(f)
