@@ -444,7 +444,8 @@ def _PhxWindowShade(_data: wufi_xml.WufiSolarProtectionType) -> PhxWindowShade:
     phx_obj.identifier = str(_data.IdentNr)
     phx_obj.display_name = _data.Name
     phx_obj.operation_mode = _data.OperationMode
-    phx_obj.reduction_factor = _data.MaxRedFactorRadiation or 1.0
+    if _data.MaxRedFactorRadiation is not None:
+        phx_obj.reduction_factor = _data.MaxRedFactorRadiation
     return phx_obj
 
 
@@ -1422,7 +1423,8 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
 
     phx_obj.zone_type = ZoneType(_data.KindZone)
     phx_obj.attached_zone_type = AttachedZoneType(_data.KindAttachedZone or 0)
-    phx_obj.attached_zone_reduction_factor = _data.TemperatureReductionFactorUserDefined or 1.0
+    if _data.TemperatureReductionFactorUserDefined is not None:
+        phx_obj.attached_zone_reduction_factor = _data.TemperatureReductionFactorUserDefined
     _claim_object_identity(phx_obj, IdentityNamespaces.ZONES, _data.IdentNr, f"Zone[{_data.Name}]")
     phx_obj.display_name = _data.Name
     phx_obj.volume_gross = _data.GrossVolume or 0.0
