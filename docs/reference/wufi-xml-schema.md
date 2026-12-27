@@ -380,8 +380,9 @@ HVAC
             │   ├── NumberOfBathrooms, AllPipesAreInsulated
             │   ├── SelectionUnitsOrFloors, PipeMaterialSimplifiedMethod
             │   ├── PipeDiameterSimplifiedMethod (pipe size index 1–8, as PipingDiameter; not mm)
-            │   ├── TemperatureRoom_WR, DesignFlowTemperature_WR
-            │   ├── DailyRunningHoursCirculation_WR
+            │   ├── TemperatureRoom_WR
+            │   ├── DesignFlowTemperature_WR (WUFI-Passive calculates a blank as 60 °C)
+            │   ├── DailyRunningHoursCirculation_WR (blank: no circulation loss, with a warning)
             │   ├── LengthCirculationPipes_WR, HeatLossCoefficient_WR
             │   ├── LengthIndividualPipes_WR, ExteriorPipeDiameter_WR
             │   └── Truncs > Trunc

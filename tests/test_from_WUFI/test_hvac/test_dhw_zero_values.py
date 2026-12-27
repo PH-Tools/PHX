@@ -1,6 +1,6 @@
 # -*- Python Version: 3.10 -*-
 
-"""Tests that a 0 in the hot water circulation and trunk inputs of WUFI XML stays 0 (#440)."""
+"""Tests how a 0 (#440) and a blank (#442) in the hot water circulation and trunk inputs of WUFI XML are read."""
 
 import json
 
@@ -94,8 +94,18 @@ def test_a_room_at_32_f_reads_as_0_c(reset_class_counters):
 @pytest.mark.parametrize(
     "element", ["", "<{tag}/>", '<{tag} unit="{unit}"/>'], ids=["missing", "blank", "blank with unit"]
 )
-def test_a_missing_or_blank_circulation_input_reads_as_the_import_default(element, reset_class_counters):
-    assert _circulation_values(_read_with_circulation_inputs(element)) == (20.0, 50.0, 24.0)
+def test_a_missing_or_blank_circulation_input_reads_as_wufi_passive_calculates_it(element, reset_class_counters):
+    project = _read_with_circulation_inputs(element)
+
+    # -- WUFI-Passive calculates a blank flow temperature as 60 C, and a blank running time as no circulation loss
+    expected = (20.0, 60.0, 0.0)
+    assert _circulation_values(project) == expected
+
+    xml_text = generate_WUFI_XML_from_object(project)
+    metr_dhw = _metr_dhw(project)
+    for (tag, metr_key, _), value in zip(CIRCULATION_INPUTS, expected, strict=True):
+        assert f"<{tag}>{value}</{tag}>" in xml_text
+        assert metr_dhw[metr_key][0] == value
 
 
 def test_a_trunk_count_of_zero_stays_zero_in_the_model_and_the_exports(reset_class_counters):
