@@ -15,7 +15,7 @@ from honeybee_ph.bldg_segment import BldgSegment
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
-from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces
+from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces, merge_hb_shades
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
 from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _pair_faces, _wall_construction
@@ -58,7 +58,42 @@ def test_ring_of_faces_merges_to_one_face_with_a_hole():
 def test_face_outside_a_ring_is_not_cut_out_of_it():
     merged = merge_hb_faces([*_ring(), _wall("outside", 6, 8, 6, 8)], 0.001, 1.0)
 
-    assert sum(f.area for f in merged) == pytest.approx(36.0)
+    assert [(f.identifier, f.geometry.has_holes, f.area) for f in merged] == [
+        ("ring_0", True, pytest.approx(32.0)),
+        ("outside", False, pytest.approx(4.0)),
+    ]
+
+
+def test_face_in_the_hole_of_a_ring_is_kept_apart_from_it():
+    # -- It touches the hole at one corner only
+    merged = merge_hb_faces([_wall("inside", 2, 3, 2, 3), *_ring(), _wall("over_ring", 1, 3, 0, 2)], 0.001, 1.0)
+
+    assert sum(f.area for f in merged) == pytest.approx(33.0)
+
+
+@pytest.mark.parametrize("corner_first", [True, False])
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_overlapping_faces_merge_if_another_one_touches_a_corner(merge, type_: type, corner_first: bool):
+    """(#446)"""
+    faces = [type_("a", _rectangle(0, 2, 0, 2)), type_("b", _rectangle(1, 3, 0, 2))]
+    faces.insert(0 if corner_first else 2, type_("corner", _rectangle(3, 4, 2, 3)))
+
+    merged = merge(faces, 0.001, 1.0)
+
+    assert sorted((f.identifier, f.area) for f in merged) == [
+        ("a", pytest.approx(6.0)),
+        ("corner", pytest.approx(1.0)),
+    ]
+
+
+def test_sub_faces_stay_with_the_part_they_lie_in():
+    faces = [_wall("a", 0, 2, 0, 2), _wall("corner", 4, 7, 2, 5), _wall("b", 2, 4, 0, 2)]
+    faces[1].add_aperture(Aperture("corner_window", _rectangle(5, 6, 3, 4)))
+    faces[2].add_door(Door("door", _rectangle(3, 3.5, 0, 1)))
+
+    merged = merge_hb_faces(faces, 0.001, 1.0)
+
+    assert [(f.identifier, _sub_face_names([f])) for f in merged] == [("a", ["door"]), ("corner", ["corner_window"])]
 
 
 @pytest.mark.parametrize("lower_first", [True, False])

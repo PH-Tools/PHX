@@ -4,6 +4,7 @@
 
 import logging
 import math
+from collections import defaultdict
 from collections.abc import Sequence
 from typing import TypeVar
 
@@ -146,12 +147,38 @@ def face3Ds(_faces: Sequence[TFaceOrShade]) -> list[Face3D]:
     return [f.geometry for f in _faces]
 
 
+def _split_by_outline(
+    _faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D], _tolerance: float
+) -> list[list[TFaceOrShade]]:
+    """Return the faces in one list for each merged outline they lie in.
+
+    Arguments:
+    ----------
+        * _faces (Sequence[Face | Shade]): The co-planar faces which were merged into the outlines.
+        * _outlines (Sequence[Polygon2D]): The merged outlines, in the plane of the first face.
+        * _tolerance (float): Distance tolerance for finding a point inside each face.
+
+    Returns:
+    --------
+        * (list[list[Face | Shade]]): The faces of each outline, in the order given.
+    """
+    plane = _faces[0].geometry.plane
+    parts: defaultdict[int | None, list[TFaceOrShade]] = defaultdict(list)
+    for f in _faces:
+        point = plane.xyz_to_xy(f.geometry.pole_of_inaccessibility(_tolerance))
+        around = [i for i, outline in enumerate(_outlines) if outline.is_point_inside_bound_rect(point)]
+        # -- The smallest one, since a face can also lie in the hole of another outline
+        parts[min(around, key=lambda i: abs(_outlines[i].area), default=None)].append(f)
+    return list(parts.values())
+
+
 def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
     """Merge a group of co-planar HB Faces into the fewest number of faces possible.
 
     Preserves apertures (windows/doors) by removing them before the merge and
     re-adding them to the resulting faces. Handles surfaces with holes (punched geometry).
     If any aperture does not fit the merged face, the input faces are returned unmerged.
+    Parts of the group which only touch at a corner are merged separately.
 
     Arguments:
     ----------
@@ -202,8 +229,11 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
 
         # -- Check the results
         if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
-            # -- The faces do not make one face, with or without holes. Leave them as they are.
-            return list(_faces)
+            # -- The faces do not make one face, with or without holes: some only touch at a corner. Merge each part.
+            parts = _split_by_outline(_faces, merged_polygon2ds, _tolerance)
+            if len(parts) == 1:
+                return list(_faces)
+            return [f for part in parts for f in merge_hb_faces(part, _tolerance, _angle_tolerance_degrees)]
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]
@@ -234,6 +264,8 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
 
 def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_degrees: float) -> list[Shade]:
     """Merge a group of co-planar HB Shades into the fewest number of shades possible.
+
+    Parts of the group which only touch at a corner are merged separately.
 
     Arguments:
     ----------
@@ -275,8 +307,11 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
 
         # -- Check the results
         if len(parent_polygon) != 1 or not all(parent_polygon[0].is_polygon_inside(child) for child in child_polygons):
-            # -- Something went wrong, give up.
-            return list(_faces)
+            # -- The shades do not make one shade, with or without holes: some only touch at a corner. Merge each part.
+            parts = _split_by_outline(_faces, merged_polygon2ds, _tolerance)
+            if len(parts) == 1:
+                return list(_faces)
+            return [f for part in parts for f in merge_hb_shades(part, _tolerance, _angle_tolerance_degrees)]
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]
