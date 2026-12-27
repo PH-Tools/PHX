@@ -773,12 +773,14 @@ def _PhxRecirculationParameters(
     new_params.units_or_floors = PhxHotWaterSelectionUnitsOrFloors(_data.SelectionUnitsOrFloors)
     if (pipe_diameter_mm := _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)) is not None:
         new_params.pipe_diameter = pipe_diameter_mm
-    # -- Only a blank gets a default. WUFI calculates with a 0, so it stays 0.
-    new_params.air_temp = 20.0 if _data.TemperatureRoom_WR is None else _data.TemperatureRoom_WR
-    new_params.water_temp = 50.0 if _data.DesignFlowTemperature_WR is None else _data.DesignFlowTemperature_WR
-    new_params.daily_recirc_hours = (
-        24.0 if _data.DailyRunningHoursCirculation_WR is None else _data.DailyRunningHoursCirculation_WR
-    )
+    # -- WUFI-Passive calculates with a 0, so it stays 0. It calculates a blank flow temperature as 60 C and a
+    # -- blank running time as no circulation loss (checked in 3.6.0.1), which are the defaults of the PHX model.
+    if _data.TemperatureRoom_WR is not None:
+        new_params.air_temp = _data.TemperatureRoom_WR
+    if _data.DesignFlowTemperature_WR is not None:
+        new_params.water_temp = _data.DesignFlowTemperature_WR
+    if _data.DailyRunningHoursCirculation_WR is not None:
+        new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR
 
     # -- Keep the saved Simplified Individual Pipes values, so a re-export writes them back.
     if new_params.calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
