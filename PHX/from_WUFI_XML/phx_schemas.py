@@ -625,6 +625,7 @@ def _PhxSupportiveDevice(_data: wufi_xml.WufiSupportiveDevice) -> PhxSupportiveD
     new_supportive_device = PhxSupportiveDevice()
 
     new_supportive_device.display_name = _data.Name or ""
+    # -- WUFI's types are 4, 6, 7 and 10, so a 0 is not a real choice. Read it as 10 (Other).
     new_supportive_device.device_type = PhxSupportiveDeviceType(_data.Type or 10)
     new_supportive_device.quantity = _data.Quantity or 0
     new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace or False
@@ -772,9 +773,12 @@ def _PhxRecirculationParameters(
     new_params.units_or_floors = PhxHotWaterSelectionUnitsOrFloors(_data.SelectionUnitsOrFloors)
     if (pipe_diameter_mm := _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)) is not None:
         new_params.pipe_diameter = pipe_diameter_mm
-    new_params.air_temp = _data.TemperatureRoom_WR or 20.0
-    new_params.water_temp = _data.DesignFlowTemperature_WR or 50.0
-    new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR or 24.0
+    # -- Only a blank gets a default. WUFI calculates with a 0, so it stays 0.
+    new_params.air_temp = 20.0 if _data.TemperatureRoom_WR is None else _data.TemperatureRoom_WR
+    new_params.water_temp = 50.0 if _data.DesignFlowTemperature_WR is None else _data.DesignFlowTemperature_WR
+    new_params.daily_recirc_hours = (
+        24.0 if _data.DailyRunningHoursCirculation_WR is None else _data.DailyRunningHoursCirculation_WR
+    )
 
     # -- Keep the saved Simplified Individual Pipes values, so a re-export writes them back.
     if new_params.calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
@@ -819,7 +823,7 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
 def _Trunc(_data: wufi_xml.WufiTrunc) -> PhxPipeTrunk:
     new_trunc = PhxPipeTrunk()
     new_trunc.display_name = _data.Name or ""
-    new_trunc.multiplier = _data.CountUnitsOrFloors or 1
+    new_trunc.multiplier = _data.CountUnitsOrFloors
     new_trunc.demand_recirculation = _data.DemandRecirculation
 
     # -- Since we lose the actual geometry in WUFI,
@@ -1763,7 +1767,7 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
         phx_obj.params.temperature_below_defrost_used = _data.PH_Parameters.TemperatureBelowDefrostUsed or 0.0
         phx_obj.params.subsoil_heat_exchange_efficiency = _data.PH_Parameters.SubsoilHeatExchangeEfficiency
         phx_obj.params.preheated_intake_temperature_c = _data.PH_Parameters.PreheatedIntakeTemperature
-        # -- Default to 1 (balanced) when the PHX-extension node is absent.
+        # -- Default to 1 (balanced) when the PHX-extension node is absent. The types start at 1, so a 0 is not a real one.
         phx_obj.params.sys_type = _data.PH_Parameters.SystemTypeVentilation or 1
 
     return phx_obj
@@ -2117,6 +2121,7 @@ def _PhxDeviceClothesWasher(_data: wufi_xml.WufiHomeDevice) -> PhxDeviceClothesW
 
 def _PhxDeviceClothesDryer(_data: wufi_xml.WufiHomeDevice) -> PhxDeviceClothesDryer:
     phx_obj = PhxDeviceClothesDryer()
+    # -- WUFI's dryer types are 1 to 6, so a 0 is not a real choice. Read it as 4 (Condensation dryer).
     phx_obj.dryer_type = _data.Dryer_Choice or 4
     phx_obj.gas_consumption = _data.GasConsumption
     phx_obj.gas_efficiency_factor = _data.EfficiencyFactorGas
