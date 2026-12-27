@@ -24,7 +24,7 @@ from PHX.model import (
     shades,
     spaces,
 )
-from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, ZoneType
+from PHX.model.enums.building import AttachedZoneType, ComponentExposureExterior, ComponentFaceType, ZoneType
 from PHX.model.enums.foundations import PerimeterInsulationPosition
 from PHX.model.enums.hvac import (
     DeviceType,
@@ -943,7 +943,7 @@ def _PhxComponentAperture(_c: components.PhxComponentAperture, _index: int) -> d
 # -- ZONES ---------------------------------------------------------------------
 
 
-def _zone_design_conditions(_z: building.PhxZone) -> dict:
+def _zone_design_conditions(_reduction_factor: float) -> dict:
     """Default zone design conditions, referencing value profiles by ID."""
     return {
         "minTZ": {"PF": 1, "PTVid": [[-1, 1, 1]], "FCid": [-1, -1]},
@@ -967,7 +967,7 @@ def _zone_design_conditions(_z: building.PhxZone) -> dict:
         "sumVentNight": 0.0,
         "lSumVentD": [],
         "lSumVentN": [],
-        "TRedUD": _z.attached_zone_reduction_factor,
+        "TRedUD": _reduction_factor,
     }
 
 
@@ -1170,9 +1170,12 @@ def _PhxZone(
     """Convert a PhxZone to a METR JSON zone dict.
 
     The foundations belong to the Variant's heated zone. An attached zone gets an empty list.
+    Only an attached zone writes its attached-zone type and temperature reduction factor.
     """
+    is_attached = _z.zone_type == ZoneType.ATTACHED
+    reduction_factor = _z.attached_zone_reduction_factor if is_attached else 1.0
     room_list = [_ventilation_room(room) for room in ventilation_rooms(_z)]
-    zone_foundations = [] if _z.zone_type == ZoneType.ATTACHED else (_foundations or [])
+    zone_foundations = [] if is_attached else (_foundations or [])
 
     return {
         "n": _z.display_name,
@@ -1197,7 +1200,7 @@ def _PhxZone(
         "iCliZ": 1,
         "indexCurvZ": -1,
         "idOptCliZ": -1,
-        "desCondZ": _zone_design_conditions(_z),
+        "desCondZ": _zone_design_conditions(reduction_factor),
         "loadsZ": _zone_loads(_z),
         "calcParZ": _zone_calc_params(),
         "boundCondZ": {
@@ -1228,7 +1231,9 @@ def _PhxZone(
         "dVent4108": 1,
         "nVent4108": 1,
         "nMVent4108": 1,
-        "tAttZ": _z.attached_zone_type.value,
+        "tAttZ": _z.attached_zone_type.value if is_attached else AttachedZoneType.NONE.value,
+        # -- METr reads 'TRedUD' here, and on load moves it up from 'desCondZ' only when it is not 0.
+        **({"TRedUD": reduction_factor} if is_attached else {}),
         "iCliAZ": 1,
         "idOptCliAZ": -1,
     }
