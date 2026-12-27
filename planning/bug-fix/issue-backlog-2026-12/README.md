@@ -76,6 +76,7 @@ New issues found by this run are filed and left:
   | #415 | 2.1.38 | METr: a boiler inside the thermal envelope loads as inside; a boiler's solar fraction |
   | #435 | 2.1.42 | Phius non-residential: a Room with no Spaces adds its electric equipment and Process loads |
   | #422 | 2.1.43 | Projects read from WUFI XML: a custom electrical device with no comment shows "User defined...", and custom devices can change order |
+  | #433 | 2.1.44 | Context shading stored as a `ShadeMesh` is now exported. Before, it was left out with no warning |
 
 ## What each worker is told
 
