@@ -110,7 +110,10 @@ def _convert_user_def_factor(v: Any, target_unit: str) -> Any:
     msg = f"Error converting '{tag_name}': {raw_value} from {unit} to {target_unit}"
     if wufi_unit.is_blank(raw_value) or unit is None:
         raise ValueError(msg)
-    result = convert(raw_value, str(unit), target_unit)
+    try:
+        result = convert(raw_value, str(unit), target_unit)
+    except Exception as e:  # -- An unknown unit, or one of another kind
+        raise ValueError(f"{msg}\n{e}") from e
     if result is None:
         raise ValueError(msg)
     return float(result)

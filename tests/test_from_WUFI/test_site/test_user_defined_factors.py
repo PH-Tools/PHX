@@ -63,13 +63,23 @@ def test_user_def_factors_reject_missing_or_blank_values(
 
 
 @pytest.mark.parametrize("tag", ["PEF5", "CO2F4"])
-@pytest.mark.parametrize("attributes", ["", ' unit="kWh/kWh"'], ids=["without unit", "with unit"])
-def test_xml_import_names_the_tag_of_a_blank_custom_factor(tmp_path: Path, tag: str, attributes: str) -> None:
+@pytest.mark.parametrize(
+    "element",
+    [
+        "<{tag}/>",
+        '<{tag} unit="kWh/kWh"/>',
+        "<{tag}>1</{tag}>",
+        '<{tag} unit="m">1</{tag}>',
+        '<{tag} unit="x">1</{tag}>',
+    ],
+    ids=["blank without unit", "blank with unit", "no unit", "unit of another kind", "unknown unit"],
+)
+def test_xml_import_names_the_tag_of_an_unusable_custom_factor(tmp_path: Path, tag: str, element: str) -> None:
     source_xml = Path("tests/reference_files/from_grasshopper_tests/wufi_xml/_multifamily_midrise.xml")
     xml_text = source_xml.read_text(encoding="utf-8")
-    patched_xml = tmp_path / "blank_factor.xml"
+    patched_xml = tmp_path / "unusable_factor.xml"
     patched_xml.write_text(
-        xml_text.replace(_factor_element(xml_text, tag), f"<{tag}{attributes}></{tag}>", 1), encoding="utf-8"
+        xml_text.replace(_factor_element(xml_text, tag), element.format(tag=tag), 1), encoding="utf-8"
     )
 
     with pytest.raises(ValidationError, match=f"Error converting '{tag}'"):
