@@ -73,14 +73,13 @@ class WufiBaseModel(BaseModel):
     @classmethod
     def _unpack_field_value(cls, field_name: str, value: Any) -> Any:
         unpacked = unpack_xml_tag(value)
-        # -- A blank unit-tagged element unpacks to {'value': None, 'unit_type': ...}.
-        # -- Where the field allows None, that is a blank optional value. Where it
-        # -- does not, leave it for the unit type to refuse, so the error names
-        # -- the field.
+        # -- A blank unit-tagged element unpacks to {'value': None, 'unit_type': ...}, or to a value of
+        # -- only whitespace. Where the field allows None, that is a blank optional value. Where it does
+        # -- not, leave it as it is for the unit type to refuse, so the error names the field.
         if (
             isinstance(unpacked, dict)
             and "unit_type" in unpacked
-            and not unpacked.get("value")
+            and wufi_unit.is_blank(unpacked.get("value"))
             and cls._field_allows_none(field_name)
         ):
             return None
@@ -358,7 +357,7 @@ class WufiLoadPerson(WufiBaseModel):
     IdentNrUtilizationPattern: int
     ChoiceActivityPersons: int
     NumberOccupants: wufi_unit._Float
-    FloorAreaUtilizationZone: wufi_unit.M2 | None = None
+    FloorAreaUtilizationZone: wufi_unit.M2 | None  # -- WUFI may leave this blank
 
 
 class WufiLoadsLighting(WufiBaseModel):

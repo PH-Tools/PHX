@@ -11,6 +11,28 @@ from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
 # ------------------------------------------------------------------------------
+# -- Blank values
+
+
+def is_blank(value: Any) -> bool:
+    """True if an XML element holds no value: it is empty, or holds only whitespace."""
+    return value is None or not str(value).strip()
+
+
+def refuse_blank(type_name: str, v: Any) -> None:
+    """Raise a ValueError if the input holds no value.
+
+    Only a required field gets here with a blank: WufiBaseModel turns a blank optional field into None
+    first. It has to be a ValueError, because Pydantic adds the field's name to that and not to a TypeError.
+    """
+    if isinstance(v, dict):
+        if is_blank(v.get("value")):
+            raise ValueError(f"Blank value for '{type_name}' (unit: {v.get('unit_type')}).")
+    elif is_blank(v):
+        raise ValueError(f"Blank value for '{type_name}'.")
+
+
+# ------------------------------------------------------------------------------
 # -- Base Unit Type Converters
 
 
@@ -38,19 +60,11 @@ class BaseConverter:
             * '7.5'
         """
 
-        # A blank element without a unit unpacks to None: a required field
-        # with no value (optional fields allow None, so they never get here).
-        if v is None:
-            raise ValueError(f"Blank value for '{cls.__name__}'.")
+        refuse_blank(cls.__name__, v)
+
         # If _input is NOT a dictionary, just cast it to the correct type and return it
         if not isinstance(v, dict):
             return cls.__value_type__(v)
-
-        # If _input IS a dictionary but does NOT contain a 'value', the element
-        # is blank. Optional fields are turned into None before this runs (see
-        # WufiBaseModel), so a blank here is a required field with no value.
-        if not v.get("value", None):
-            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {v.get('unit_type')}).")
 
         # -- Otherwise, pull the value out of the dict and convert the value to the right unit
         try:
@@ -183,6 +197,8 @@ class kWh_per_kWh(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]) -> float | None:
+        refuse_blank(cls.__name__, v)
+
         # If v is not a dictionary, cast it to the correct type and return it
         if not isinstance(v, dict):
             return cls.__value_type__(v)
@@ -191,9 +207,6 @@ class kWh_per_kWh(float):
         value = v.get("value", None)
         unit_type = v.get("unit_type", None)
 
-        # A blank value is a required field with no value (see BaseConverter)
-        if not value:
-            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {unit_type}).")
         if unit_type == "-":
             return cls.__value_type__(value)
 
@@ -262,11 +275,10 @@ class Liter(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]) -> float | None:
+        refuse_blank(cls.__name__, v)
+
         if not isinstance(v, dict):
             return cls.__value_type__(v)
-
-        if not v.get("value"):
-            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {v.get('unit_type')}).")
 
         if v["unit_type"] == "-":
             return cls.__value_type__(v["value"])
@@ -293,6 +305,8 @@ class DegreeDeltaK(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]):
+        refuse_blank(cls.__name__, v)
+
         if not isinstance(v, dict):
             return float(v)
 
@@ -428,11 +442,10 @@ class WUFI_Vapor_Resistance_Factor(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]) -> float | None:
+        refuse_blank(cls.__name__, v)
+
         if not isinstance(v, dict):
             return cls.__value_type__(v)
-
-        if not v.get("value"):
-            raise ValueError(f"Blank value for '{cls.__name__}' (unit: {v.get('unit_type')}).")
 
         if v["unit_type"] == "-":
             return cls.__value_type__(v["value"])
