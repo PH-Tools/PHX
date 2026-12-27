@@ -45,4 +45,9 @@ true (see `context/ARCHITECTURE.md`).
 - GitHub Actions runs pytest on Python 3.10; `.github/workflows/notify-hub.yml` triggers a ph-docs rebuild on doc changes.
 - **A push to `main` during a release** makes the release's own push fail. It pushes the version commit and the tag
   together (`--atomic`), so nothing is left behind. The run of the later push then releases both changes, even if that
-  push holds only docs.
+  push holds only docs. A run that reaches the release job after newer shippable code has landed releases nothing and
+  leaves both changes to that code's own run, because it tested only its own commit while the job builds the current
+  tip. The job's concurrency queue keeps every waiting run (`queue: max`), so a deferring run cannot lose the later
+  run it defers to. This holds for a manual run too. If the checks of the newer commit fail, nothing is released until
+  a later push fixes them. If the newer commit has no run (`[skip ci]` in its message), run the CI workflow by hand on
+  `main`.
