@@ -578,7 +578,7 @@ def create_zone_from_hb_room(
         )
         new_zone.process_loads = build_process_loads_from_hb_rooms(source_rooms)
         if new_zone.res_occupant_quantity == 0:
-        new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(source_rooms)
+            new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(source_rooms)
 
     # --  Set the ICFA / TFA Override Values
     new_zone.icfa_override = room_prop_ph.ph_bldg_segment.phius_certification.icfa_override
