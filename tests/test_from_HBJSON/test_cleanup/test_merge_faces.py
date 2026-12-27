@@ -13,10 +13,12 @@ from honeybee.model import Model
 from honeybee.shade import Shade
 from honeybee_energy_ph.boundarycondition import PhAdditionalZone
 from honeybee_ph.bldg_segment import BldgSegment
+from ladybug_geometry.geometry2d.pointvector import Point2D
+from ladybug_geometry.geometry2d.polygon import Polygon2D
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
-from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces, merge_hb_shades
+from PHX.from_HBJSON.cleanup_merge_faces import _is_inside, merge_hb_faces, merge_hb_shades
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.enums.building import ZoneType
 from tests.test_from_HBJSON.test_shared_segment_exposure import _box_room, _pair_faces, _wall_construction
@@ -65,11 +67,45 @@ def test_face_outside_a_ring_is_not_cut_out_of_it():
     ]
 
 
-def test_face_in_the_hole_of_a_ring_is_kept_apart_from_it():
-    # -- It touches the hole at one corner only
-    merged = merge_hb_faces([_wall("inside", 2, 3, 2, 3), *_ring(), _wall("over_ring", 1, 3, 0, 2)], 0.001, 1.0)
+def _as_shades(_faces: list[Face]) -> list[Shade]:
+    return [Shade(f.identifier, f.geometry) for f in _faces]
 
-    assert sum(f.area for f in merged) == pytest.approx(33.0)
+
+@pytest.mark.parametrize("merge, convert", [(merge_hb_faces, list), (merge_hb_shades, _as_shades)])
+def test_face_in_the_hole_of_a_ring_is_kept_apart_from_it(merge, convert):
+    merged = merge(convert([_wall("island", 2.5, 3.5, 2.5, 3.5), *_ring()]), 0.001, 1.0)
+
+    assert [(f.identifier, f.geometry.has_holes, f.area) for f in merged] == [
+        ("island", False, pytest.approx(1.0)),
+        ("ring_0", True, pytest.approx(32.0)),
+    ]
+
+
+@pytest.mark.parametrize("merge, convert", [(merge_hb_faces, list), (merge_hb_shades, _as_shades)])
+def test_ring_open_at_a_corner_is_returned_unmerged(merge, convert):
+    # -- Its hole touches the outline at one corner, so the outlines are not one face, but the faces are one part
+    faces = convert(_ring()[1:])
+
+    merged = merge(faces, 0.001, 1.0)
+
+    assert merged == faces
+
+
+def test_face_is_found_in_its_outline_if_ladybug_reports_it_as_outside():
+    # -- Ladybug follows a ray in the direction (1, 0.00001). It goes exactly through the tip of the outline
+    tip = [(-2, 0, -2), (2, 0, -2), (9.9, 0, 0.0001), (2, 0, 2), (-2, 0, 2)]
+    outline = Polygon2D([Point2D(x, z) for x, _, z in tip])
+    point = Point2D(-0.1, 0)
+
+    assert not outline.is_point_inside_bound_rect(point)
+    assert _is_inside(point, outline)
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_merge_tolerance_of_zero_does_not_stall(merge, type_: type):
+    faces = [type_("a", _rectangle(0, 2, 0, 1)), type_("corner", _rectangle(2, 4, 1, 2))]
+
+    assert merge(faces, 0.0, 1.0) == faces
 
 
 @pytest.mark.parametrize("corner_first", [True, False])

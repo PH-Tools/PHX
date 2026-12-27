@@ -16,6 +16,7 @@ except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee:\n\t{e}")
 
 try:
+    from ladybug_geometry.geometry2d.pointvector import Point2D
     from ladybug_geometry.geometry2d.polygon import Polygon2D
     from ladybug_geometry.geometry3d.face import Face3D
     from ladybug_geometry.geometry3d.plane import Plane
@@ -147,6 +148,21 @@ def face3Ds(_faces: Sequence[TFaceOrShade]) -> list[Face3D]:
     return [f.geometry for f in _faces]
 
 
+def _is_inside(_point: Point2D, _outline: Polygon2D) -> bool:
+    """Return True if a point is inside an outline.
+
+    Ladybug's `is_point_inside()` can be wrong if the ray it follows from the point goes exactly through a vertex.
+    """
+    inside = False
+    for edge in _outline.segments:
+        p1, p2 = edge.p1, edge.p2
+        # -- Each vertex is either above the point or not, so an edge is never counted twice at its vertex
+        if (p1.y > _point.y) != (p2.y > _point.y):
+            if _point.x < p1.x + (p2.x - p1.x) * (_point.y - p1.y) / (p2.y - p1.y):
+                inside = not inside
+    return inside
+
+
 def _split_by_outline(
     _faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D], _tolerance: float
 ) -> list[list[TFaceOrShade]]:
@@ -167,7 +183,7 @@ def _split_by_outline(
     for f in _faces:
         # -- Not pole_of_inaccessibility(), which needs more than a second for a long wall
         point = plane.xyz_to_xy(f.geometry._point_on_face(_tolerance))
-        around = [i for i, outline in enumerate(_outlines) if outline.is_point_inside_bound_rect(point)]
+        around = [i for i, outline in enumerate(_outlines) if _is_inside(point, outline)]
         # -- The smallest one, since a face can also lie in the hole of another outline
         parts[min(around, key=lambda i: abs(_outlines[i].area), default=None)].append(f)
     return list(parts.values())
@@ -179,7 +195,8 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     Preserves apertures (windows/doors) by removing them before the merge and
     re-adding them to the resulting faces. Handles surfaces with holes (punched geometry).
     If any aperture does not fit the merged face, the input faces are returned unmerged.
-    Parts of the group which only touch at a corner are merged separately.
+    Parts of the group which only touch at a corner are merged separately. An aperture which
+    does not fit then leaves only the faces of its own part unmerged.
 
     Arguments:
     ----------
