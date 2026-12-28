@@ -563,8 +563,8 @@ class PhxPolygon:
         ----------
             * _scale_factor (float): The scale multiplier. Default: 1.0.
         """
-        center = self.center
         with self._identity_context.entered():
+            center = self.center
             for index, vertex in enumerate(list(self.vertices)):
                 self.set_vertex(
                     PhxVertix(

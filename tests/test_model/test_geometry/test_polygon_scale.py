@@ -12,6 +12,7 @@ from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model import geometry
+from PHX.model.identity import identity_scope
 from PHX.model.identity_validation import validate_project_identities
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
@@ -190,16 +191,40 @@ def test_scaling_one_component_needs_no_identity_scope(reset_class_counters, mon
     validate_project_identities(project, "wufi")
 
 
-def test_a_polygon_added_after_the_conversion_is_numbered_by_the_project(reset_class_counters):
+def test_a_polygon_added_after_the_conversion_is_numbered_by_the_project(reset_class_counters, monkeypatch):
     project = _read_wufi_xml(SKYLIGHT_XML)
     variant = project.variants[0]
     used = {vertex.id_num for vertex in variant.graphics3D.vertices}
     with project.identity_scope(owner=variant.id_num):
         polygon = _square(1.0)
     used.update(polygon.vertices_id_numbers)
+    # -- A corner numbered by the class counter would now repeat a number in use.
+    monkeypatch.setattr(geometry.PhxVertix, "_count", min(used) - 1)
 
     polygon.scale(HALF_AREA)
     with project.identity_scope(owner=variant.id_num):
+        later_corner = geometry.PhxVertix()
+
+    assert used.isdisjoint(polygon.vertices_id_numbers)
+    assert later_corner.id_num not in used.union(polygon.vertices_id_numbers)
+
+
+def test_scaling_takes_no_identity_from_another_project(reset_class_counters):
+    with identity_scope():
+        polygon = _square(1.0)
+
+    with identity_scope() as other_project:
+        polygon.scale(HALF_AREA)
+
+    assert other_project.snapshot() == {}
+
+
+def test_a_polygon_of_no_project_is_numbered_by_the_active_scope(reset_class_counters):
+    polygon = _square(1.0)
+
+    with identity_scope():
+        used = {geometry.PhxVertix().id_num for _ in range(8)}
+        polygon.scale(HALF_AREA)
         later_corner = geometry.PhxVertix()
 
     assert used.isdisjoint(polygon.vertices_id_numbers)
