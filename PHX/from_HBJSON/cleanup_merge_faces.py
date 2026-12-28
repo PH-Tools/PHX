@@ -210,9 +210,12 @@ def _split_by_outline(_faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygo
 
 
 def _is_narrow(_face: Face | Shade, _tolerance: float) -> bool:
-    """Return True if a face is narrower than the tolerance, so that a union can drop it without an error."""
-    # -- For a long strip, 2 x area / perimeter is its width
-    return 2 * _face.area < _tolerance * _face.perimeter
+    """Return True if a face is so narrow that a union can drop it without an error.
+
+    The union compares x and y one by one, so it can drop a slanted strip up to 1.4 x the tolerance wide. The limit
+    here is 2 x: for a long strip, area / perimeter is half of its width.
+    """
+    return _face.area < _tolerance * _face.perimeter
 
 
 def _uncovered(_narrow_faces: Sequence[TFaceOrShade], _merged_faces: Sequence[TFaceOrShade]) -> list[TFaceOrShade]:
@@ -221,6 +224,9 @@ def _uncovered(_narrow_faces: Sequence[TFaceOrShade], _merged_faces: Sequence[TF
     Merged faces can cover a narrow one: the union closes gaps smaller than the tolerance. Only the middle of a
     narrow face is looked at, so the area can be wrong by a part of that face if a merged one covers a part of it.
     """
+    if not _narrow_faces:
+        return []
+
     plane = _narrow_faces[0].geometry.plane
     outlines = [Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices]) for f in _merged_faces]
     uncovered = []
@@ -241,7 +247,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     If any aperture does not fit the merged face, the input faces are returned unmerged.
     Parts of the group which only touch at a corner are merged separately. An aperture which
     does not fit then leaves only the faces of its own part unmerged.
-    A face narrower than the tolerance is returned as it is, unless the merged face covers it.
+    A narrow face is returned as it is, unless the merged face covers it and it has no apertures.
 
     Arguments:
     ----------
@@ -268,11 +274,9 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     if narrow:
         wide = [f for f in _faces if not _is_narrow(f, _tolerance)]
         merged = merge_hb_faces(wide, _tolerance, _angle_tolerance_degrees)
-        uncovered = _uncovered(narrow, merged)
-        if sum(len(f.sub_faces) for f in [*merged, *uncovered]) < sum(len(f.sub_faces) for f in _faces):
-            # -- A covered face has Apertures or Doors: keep them.
-            return list(_faces)
-        return [*merged, *uncovered]
+        # -- Keep a covered one too if it has Apertures or Doors
+        with_sub_faces = [f for f in narrow if f.sub_faces]
+        return [*merged, *with_sub_faces, *_uncovered([f for f in narrow if not f.sub_faces], merged)]
 
     # -------------------------------------------------------------------------
     # -- Before anything else, preserve the Apertures and Doors for adding back in later
@@ -341,7 +345,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
     """Merge a group of co-planar HB Shades into the fewest number of shades possible.
 
     Parts of the group which only touch at a corner are merged separately.
-    A shade narrower than the tolerance is returned as it is, unless the merged shade covers it.
+    A narrow shade is returned as it is, unless the merged shade covers it.
 
     Arguments:
     ----------

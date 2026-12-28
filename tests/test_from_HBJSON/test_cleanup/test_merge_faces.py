@@ -18,7 +18,8 @@ from honeybee_ph.bldg_segment import BldgSegment
 from ladybug_geometry.geometry2d.pointvector import Point2D
 from ladybug_geometry.geometry2d.polygon import Polygon2D
 from ladybug_geometry.geometry3d.face import Face3D
-from ladybug_geometry.geometry3d.pointvector import Point3D
+from ladybug_geometry.geometry3d.plane import Plane
+from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from PHX.from_HBJSON.cleanup_merge_faces import _is_inside, _point_inside, merge_hb_faces, merge_hb_shades
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
@@ -289,13 +290,27 @@ def test_adjacent_narrow_faces_are_counted_once(merge, type_: type):
     assert sum(f.area for f in merged) == pytest.approx(12.099)
 
 
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_slanted_strip_wider_than_the_tolerance_is_kept(merge, type_: type):
+    """The union compares x and y one by one, here in a plane turned by 45 degrees."""
+    first = _rectangle(0, 2, 0, 3)
+    first = Face3D(first.boundary, Plane(first.plane.n, first.plane.o, Vector3D(-1, 0, 1)))
+    others = [_rectangle(2, 4, 0, 3), _rectangle(4, 4.012, 0, 3)]
+    faces = [type_(f"face_{i}", geometry) for i, geometry in enumerate([first, *others])]
+
+    merged = merge(faces, 0.01, 1.0)
+
+    # -- Ladybug rounds the corners of the merged face
+    assert sum(f.area for f in merged) == pytest.approx(12.036, abs=0.001)
+
+
 @pytest.mark.parametrize("sub_face_type", [Aperture, Door])
 @pytest.mark.parametrize(
-    "x_ranges, face_count",
-    [([(0, 2), (2, 4), (4, 4.005)], 2), ([(0, 2), (2.005, 4), (2, 2.005)], 3)],
-    ids=["uncovered", "covered"],
+    "x_ranges",
+    [[(0, 2), (2, 4), (4, 4.005)], [(0, 2), (2.005, 4), (2, 2.005)], [(0, 2), (2.005, 4), (2, 2.005), (3, 4)]],
+    ids=["uncovered", "covered", "covered_beside_an_overlap"],
 )
-def test_sub_face_of_a_narrow_face_stays_on_it(sub_face_type: type, x_ranges: list, face_count: int):
+def test_sub_face_of_a_narrow_face_stays_on_it(sub_face_type: type, x_ranges: list):
     faces = [_wall(f"wall_{i}", x0, x1, 0, 3) for i, (x0, x1) in enumerate(x_ranges)]
     faces[0].add_aperture(Aperture("window", _rectangle(0.5, 1.5, 1, 2)))
     x0 = x_ranges[2][0]
@@ -303,10 +318,8 @@ def test_sub_face_of_a_narrow_face_stays_on_it(sub_face_type: type, x_ranges: li
 
     merged = merge_hb_faces(faces, 0.01, 1.0)
 
-    assert len(merged) == face_count
-    assert _sub_face_names([merged[0]]) == ["window"]
-    assert merged[-1] is faces[2]
-    assert _sub_face_names([faces[2]]) == ["slot"]
+    assert [(f.identifier, _sub_face_names([f])) for f in merged] == [("wall_0", ["window"]), ("wall_2", ["slot"])]
+    assert merged[0].area == pytest.approx(12.0)
 
 
 def _sub_face_names(_faces: list[Face]) -> list[str]:
