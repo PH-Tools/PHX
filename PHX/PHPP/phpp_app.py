@@ -6,8 +6,6 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
-from ladybug_geometry.geometry2d import Point2D, Polygon2D
-
 from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
 from PHX.PHPP import phpp_localization, sheet_io
@@ -136,42 +134,20 @@ class _HostedWindow(NamedTuple):
     host_surface: geometry.PhxPolygon | None
 
 
-# -- How far a window may be out of the plane of a surface, in m, and turned from it, as a cosine (about 1 degree)
-_SAME_PLANE_DISTANCE = 0.01
-_SAME_DIRECTION_COSINE = 0.9998
-
-
-def _is_in_plane_of(_window: geometry.PhxPolygon, _surface: geometry.PhxPolygon) -> bool:
-    """Return True if a window is in the plane of a surface and faces the same way."""
-    normal, origin = _surface.normal_vector, _surface.plane.origin
-    if normal.dot(_window.normal_vector) < _SAME_DIRECTION_COSINE:
-        return False
-    return all(
-        abs(normal.dot(geometry.PhxVector(v.x - origin.x, v.y - origin.y, v.z - origin.z))) <= _SAME_PLANE_DISTANCE
-        for v in _window.vertices
-    )
-
-
-def _distance_in_plane(_window: geometry.PhxPolygon, _surface: geometry.PhxPolygon) -> float:
-    """Return the distance from the center of a window to the outline of a surface, or 0 if it is inside."""
-    corners = [_surface.plane.xyz_to_xy(vertex) for vertex in _surface.vertices]
-    center = _surface.plane.xyz_to_xy(_window.center)
-    return Polygon2D([Point2D(v.x, v.y) for v in corners]).distance_to_point(Point2D(center.x, center.y))
-
-
 def _find_host_surface(
     _component: components.PhxComponentOpaque, _window: geometry.PhxPolygon
 ) -> geometry.PhxPolygon | None:
     """Return the surface of a Component that a window is in, or None.
 
     A WUFI file can leave a window out of the child polygons of every surface. PHPP takes the orientation of a
-    window from its surface, so the window then gets the surface in its own plane that it lies in, or the nearest.
+    window from its surface, so the window then gets the surface in its own plane that it fits best, or the nearest.
     """
     for surface in _component.polygons:
-        if _window.id_num in surface.child_polygon_ids:
+        if _window.id_num in surface.child_polygon_ids or _window.id_num in surface.gap_opening_areas:
             return surface
-    in_plane = [surface for surface in _component.polygons if _is_in_plane_of(_window, surface)]
-    return min(in_plane, key=lambda surface: _distance_in_plane(_window, surface), default=None)
+    fits = [(surface.fit_of_opening(_window), surface) for surface in _component.polygons]
+    in_plane = [(fit, surface) for fit, surface in fits if fit is not None]
+    return min(in_plane, key=lambda fit_and_surface: fit_and_surface[0], default=(None, None))[1]
 
 
 class PHPPConnection:
