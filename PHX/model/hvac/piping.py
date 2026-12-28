@@ -225,17 +225,15 @@ class PhxPipeSegment:
         """Return an insulation conductivity (W/mk) when given a known heat-loss-coeff (W/MK).
 
         Be sure to set the known (or assumed) pipe-diameter and insulation-thickness of the Segment before trying to solve.
-        Raises ValueError if target_result cannot be reached within positive conductivity bounds.
+
+        If no conductivity gives the target, this returns the one with the nearest result. That is so for a target
+        outside of what the pipe can reach, and at the small steps where the iteration in
+        `_solve_for_pipe_heat_loss_coeff` ends one round earlier. Compare the result if the difference matters.
         """
         TOLERANCE = 1e-5
         MIN_CONDUCTIVITY = 1e-9
         MAX_CONDUCTIVITY = 1e6
         MAX_ITERATIONS = 100
-
-        if target_result <= 0.0:
-            raise ValueError(
-                f"Cannot solve for insulation conductivity with non-positive target heat-loss coefficient: {target_result} W/mK."
-            )
 
         def _forward(conductivity: float) -> float:
             return self._solve_for_pipe_heat_loss_coeff(_conductivity=conductivity)
@@ -253,11 +251,8 @@ class PhxPipeSegment:
             low = max(low / 2.0, MIN_CONDUCTIVITY)
             k_low = _forward(low)
 
-        if k_low > target_result + TOLERANCE:
-            raise ValueError(
-                f"Target heat-loss coefficient {target_result} W/mK is below minimum reachable value {k_low:.6f} W/mK "
-                f"(at conductivity {low:g} W/mK)."
-            )
+        if k_low > target_result:
+            return low
 
         # -- Expand bracket upward if the starting conductivity is too low
         k_high = _forward(high)
@@ -266,11 +261,8 @@ class PhxPipeSegment:
             high = min(high * 2.0, MAX_CONDUCTIVITY)
             k_high = _forward(high)
 
-        if k_high < target_result - TOLERANCE:
-            raise ValueError(
-                f"Target heat-loss coefficient {target_result} W/mK exceeds maximum reachable value {k_high:.6f} W/mK "
-                f"(at conductivity {high:g} W/mK)."
-            )
+        if k_high < target_result:
+            return high
 
         # -- Bisect using the exact same forward solver so round-trips do not drift
         mid = (low + high) / 2.0

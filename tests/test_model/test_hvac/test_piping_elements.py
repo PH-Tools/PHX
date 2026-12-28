@@ -96,6 +96,7 @@ def test_add_multiple_segment_to_PhxPipeElement():
     assert ele.weighted_pipe_heat_loss_coefficient == pytest.approx(0.21131471364804555)
     assert ele.weighted_diameter_mm == pytest.approx(25.399999999999995)
 
+
 @pytest.mark.parametrize("target", [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 1.0])
 def test_reverse_solve_round_trip_no_drift(target):
     seg = PhxPipeSegment.from_length(
@@ -140,8 +141,8 @@ def test_reverse_solve_round_trip_reflective(target):
     assert seg.pipe_heat_loss_coefficient == pytest.approx(target, abs=1e-4)
 
 
-@pytest.mark.parametrize("target", [0.0, -0.1, 5.0])
-def test_reverse_solve_unreachable_target_raises_value_error(target):
+@pytest.mark.parametrize(("target", "nearest"), [(0.0, 0.0), (-0.1, 0.0), (5.0, 1.97)])
+def test_reverse_solve_unreachable_target_returns_the_nearest(target, nearest):
     seg = PhxPipeSegment.from_length(
         "Recirculation Pipe",
         10.0,
@@ -151,10 +152,13 @@ def test_reverse_solve_unreachable_target_raises_value_error(target):
     seg.insulation_thickness_m = 25.4 / 1_000
     seg.insulation_conductivity = 0.04
 
-    with pytest.raises(ValueError):
-        seg.reverse_solve_for_insulation_conductivity(
-            target_result=target,
-            starting_conductivity=0.1,
-        )
-    # Must not mutate segment conductivity on failure
+    lam = seg.reverse_solve_for_insulation_conductivity(
+        target_result=target,
+        starting_conductivity=0.1,
+    )
+    # Must not mutate segment conductivity
     assert seg.insulation_conductivity == 0.04
+
+    assert lam > 0.0
+    seg.insulation_conductivity = lam
+    assert seg.pipe_heat_loss_coefficient == pytest.approx(nearest, abs=0.001)
