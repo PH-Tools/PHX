@@ -167,6 +167,8 @@ PhxProject
 |---------------------|----------------|
 | Wall/floor/roof surfaces | `PhxBuilding._components` (list of `PhxComponentOpaque`) |
 | Windows in a wall | `PhxComponentOpaque.apertures` (list of `PhxComponentAperture`). From a WUFI file, one `PhxComponentAperture` can be in several opaque components: use `PhxComponentOpaque.hosted_aperture_elements` for the windows of this wall only |
+| Area of a wall surface | `PhxPolygon.component_area`, windows included. The outline of a WUFI wall can go around a window, so `PhxPolygon.area` leaves it out: the import adds it as `gap_openings_area` |
+| A window that no WUFI polygon lists | The import puts it in the wall or roof that it fits (`PhxPolygon.fit_of_opening`), and logs a warning if there is none or several. `child_polygon_ids` stays as in the file |
 | Exterior doors | `PhxBuilding._components`, where `PhxComponentOpaque.is_exterior_door` is True |
 | Any opaque door, louver or panel | A `PhxComponentOpaque` whose polygon is in another opaque Component's `PhxPolygon.child_polygon_ids`. The Bare PHX Model sets no exterior door flag |
 | Construction/U-value | `PhxComponentOpaque.assembly` → `PhxConstructionOpaque` |

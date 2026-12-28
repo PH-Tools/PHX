@@ -7,8 +7,10 @@ from __future__ import annotations
 import math
 from collections.abc import Collection
 from dataclasses import dataclass, field
+from enum import IntEnum
 from typing import ClassVar
 
+from ladybug_geometry.geometry2d import Point2D, Polygon2D
 from ladybug_geometry.geometry3d import Face3D, Point3D
 
 from PHX.model.identity import IdentityContext, IdentityNamespaces, allocate_identity
@@ -307,6 +309,22 @@ class PhxLineSegment:
         return bool(self.vertix_1 == other.vertix_2 and self.vertix_2 == other.vertix_1)
 
 
+# -- How far an opening may be out of the plane or off the edge of a surface, in m, and how far it may be turned
+# -- from it, as a cosine (about 1 degree)
+_OPENING_DISTANCE = 0.01
+_OPENING_DIRECTION_COSINE = 0.9998
+
+
+class OpeningFit(IntEnum):
+    """Where an opening is in the plane of a surface, the best place for it first."""
+
+    INSIDE = 0  # -- the outline holds it
+    IN_GAP = 1  # -- it shares an edge with the outline, which goes around it
+    BESIDE = 2  # -- it shares an edge with the outline
+    SURROUNDED = 3  # -- the outline goes around it and they share no edge, as for a window that was scaled down
+    APART = 4
+
+
 @dataclass
 class PhxPolygon:
     """A 3D polygon surface defined by 3 or more coplanar vertices.
@@ -321,6 +339,8 @@ class PhxPolygon:
         child_polygon_ids (list[int]): IDs of child polygons (e.g., window openings in a wall).
         opaque_children_area (float): The area of the child polygons which are opaque Components
             of their own (e.g., a door in a wall). Default: 0.0.
+        gap_openings_area (float): The area of the windows which fill a gap in the outline, so that the polygon's
+            own area leaves them out. Default: 0.0.
     """
 
     _count: ClassVar[int] = 0
@@ -334,6 +354,7 @@ class PhxPolygon:
     _vertices: list[PhxVertix] = field(init=False, default_factory=list)
     child_polygon_ids: list[int] = field(init=False, default_factory=list)
     opaque_children_area: float = field(init=False, default=0.0)
+    gap_openings_area: float = field(init=False, default=0.0)
 
     id_num: int = field(init=False, default=0)
     _identity_context: IdentityContext = field(init=False, repr=False, compare=False)
@@ -366,11 +387,11 @@ class PhxPolygon:
 
     @property
     def component_area(self) -> float:
-        """The area this polygon gives its Component: its own, less any opaque children's.
+        """The area this polygon gives its Component: its own, less any opaque children's, windows included.
 
         Aperture children are not taken out. The Component does that for its net area.
         """
-        return self.area - self.opaque_children_area
+        return self.area - self.opaque_children_area + self.gap_openings_area
 
     @property
     def center(self) -> PhxVertix:
@@ -518,6 +539,41 @@ class PhxPolygon:
         self.add_child_poly_id(_child.id_num)
         self.opaque_children_area += _child.area
 
+    def fit_of_opening(self, _opening: PhxPolygon) -> tuple[OpeningFit, float] | None:
+        """Return how well an opening fits this surface, or None if it is not in its plane or faces another way.
+
+        The lowest result is the best surface for the opening. The number tells apart two surfaces with the same
+        OpeningFit: the longest shared edge is the lowest, or the shortest distance if no edge is shared.
+        """
+        normal, origin = self.normal_vector, self.plane.origin
+        if normal.dot(_opening.normal_vector) < _OPENING_DIRECTION_COSINE:
+            return None
+        for v in _opening.vertices:
+            if abs(normal.dot(PhxVector(v.x - origin.x, v.y - origin.y, v.z - origin.z))) > _OPENING_DISTANCE:
+                return None
+
+        outline = self._corners_in_plane_of_self(self)
+        center_xy = self.plane.xyz_to_xy(_opening.center)
+        center = Point2D(center_xy.x, center_xy.y)
+        distance = Polygon2D(outline).distance_to_point(center)
+        if distance == 0:
+            return OpeningFit.INSIDE, 0.0
+
+        # -- The outline goes around the center if no half of the plane is free of corners, as seen from there
+        angles = sorted(math.atan2(corner.y - center.y, corner.x - center.x) for corner in outline)
+        widest = max(b - a for a, b in zip(angles, [*angles[1:], angles[0] + math.tau], strict=True))
+        is_surrounded = widest < math.pi
+
+        shared_length = _shared_edge_length(self._corners_in_plane_of_self(_opening), outline)
+        if shared_length:
+            return (OpeningFit.IN_GAP if is_surrounded else OpeningFit.BESIDE), -shared_length
+        return (OpeningFit.SURROUNDED if is_surrounded else OpeningFit.APART), distance
+
+    def _corners_in_plane_of_self(self, _polygon: PhxPolygon) -> list[Point2D]:
+        """Return the corners of a polygon in the 2D coordinates of this polygon's plane."""
+        corners = [self.plane.xyz_to_xy(vertex) for vertex in _polygon.vertices]
+        return [Point2D(corner.x, corner.y) for corner in corners]
+
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
         """Set a vertex at a specific index, and forget the kept area and center."""
         self.vertices[index] = _phx_vertix
@@ -619,6 +675,25 @@ class PhxPolygon:
         for i in range(len(self.vertices)):
             perimeter += self.vertices[i].distance_to(self.vertices[i - 1])
         return perimeter
+
+
+def _shared_edge_length(_corners: list[Point2D], _other_corners: list[Point2D]) -> float:
+    """Return the length over which the edges of two outlines lie on each other. A shared corner has none."""
+    shared_length = 0.0
+    for start, end in zip(_corners, [*_corners[1:], _corners[0]], strict=True):
+        edge = end - start
+        if edge.magnitude <= _OPENING_DISTANCE:
+            continue
+        along = edge.normalize()
+        for other_ends in zip(_other_corners, [*_other_corners[1:], _other_corners[0]], strict=True):
+            offsets = [point - start for point in other_ends]
+            if any(abs(along.determinant(offset)) > _OPENING_DISTANCE for offset in offsets):
+                continue
+            first, last = sorted(along.dot(offset) for offset in offsets)
+            overlap = min(edge.magnitude, last) - max(0.0, first)
+            if overlap > _OPENING_DISTANCE:
+                shared_length += overlap
+    return shared_length
 
 
 @dataclass

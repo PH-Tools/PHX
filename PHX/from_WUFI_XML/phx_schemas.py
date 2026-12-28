@@ -72,7 +72,7 @@ from PHX.model.enums.phius_certification import (
     PhiusCertificationProgram,
 )
 from PHX.model.enums.phx_site import SiteClimateSelection, SiteEnergyFactorSelection, SiteSelection
-from PHX.model.geometry import PhxLineSegment, PhxPlane, PhxPolygon, PhxVector, PhxVertix
+from PHX.model.geometry import OpeningFit, PhxLineSegment, PhxPlane, PhxPolygon, PhxVector, PhxVertix
 from PHX.model.ground import PhxFoundation, PhxHeatedBasement, PhxSlabOnGrade, PhxUnHeatedBasement, PhxVentedCrawlspace
 from PHX.model.hvac import (
     AnyPhxHeaterBoiler,
@@ -928,28 +928,75 @@ def _get_compo_data_by_type(
     return opaque_dicts, ap_dicts
 
 
+def _find_component_that_window_fits(
+    _window: PhxPolygon, _window_name: str, _components: list[PhxComponentOpaque]
+) -> PhxComponentOpaque | None:
+    """Return the Component with the surface that a window fits best, or None if it is in no surface.
+
+    An inner partition comes last, since an export leaves out its windows. A shade is never the host.
+    """
+    fits = []
+    for component in _components:
+        if component.is_shade:
+            continue
+        for surface in component.polygons:
+            fit = surface.fit_of_opening(_window)
+            if fit is not None and fit[0] != OpeningFit.APART:
+                fits.append(((component.is_inner_partition, *fit), component, surface))
+    if not fits:
+        return None
+
+    rank, host, surface = min(fits, key=lambda fit: fit[0])
+    if rank[1] != OpeningFit.INSIDE:
+        surface.gap_openings_area += _window.area
+
+    # -- Two Components can fit alike, and then only the shared edge or the distance decides
+    others = {c.id_num: c.display_name for other, c, _ in fits if other[:2] == rank[:2] and c is not host}
+    if others:
+        names = ", ".join(f"'{name}'" for name in others.values())
+        logger.warning(f"{_window_name} It is counted in '{host.display_name}', but it also fits {names}.")
+    return host
+
+
 def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: list[PhxComponentOpaque]) -> None:
-    """Record, on each Component that has this Aperture, the windows which are in another one.
+    """Put each window in one Component, and record on the others that have this Aperture that it is not in them.
 
     A window is in the Component whose polygon lists it as a child, or in the first one if several do. The file
-    can leave a window out of every list. It then goes to the first Component with the face type of its own
-    angle, or to the first.
+    can leave a window out of every list. It then goes to the Component that it fits. If there is none, it stays
+    in a Component that has this Aperture, and is left out if none has.
     """
     hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
-    if len(hosts) < 2:
-        return
-
     child_ids = [{child_id for polygon in host.polygons for child_id in polygon.child_polygon_ids} for host in hosts]
+    owners: dict[int, PhxComponentOpaque] = {}
+    in_no_surface: list[tuple[PhxPolygon, str]] = []
     for window in _aperture.polygons:
-        owners = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids]
-        # -- An export leaves out the windows of an inner partition or a shade, so another owner comes first
-        owners = sorted(owners, key=lambda host: host.is_inner_partition or host.is_shade)[:1]
-        if not owners:
-            face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
-            owners = [host for host in hosts if host.face_type == face_type][:1] or hosts[:1]
-        for host in hosts:
-            if not any(host is owner for owner in owners):
-                host.aperture_polygon_ids_elsewhere.add(window.id_num)
+        listed_in = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids]
+        if listed_in:
+            # -- An export leaves out the windows of an inner partition or a shade, so another owner comes first
+            owners[window.id_num] = min(listed_in, key=lambda host: host.is_inner_partition or host.is_shade)
+            continue
+        name = f"No wall or roof lists window polygon {window.id_num} of Component '{_aperture.display_name}'."
+        owner = _find_component_that_window_fits(window, name, _components)
+        if owner is None:
+            in_no_surface.append((window, name))
+            continue
+        owner.add_aperture(_aperture)
+        owners[window.id_num] = owner
+
+    hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
+    for window, name in in_no_surface:
+        if not hosts:
+            logger.warning(f"{name} It is not in or beside any surface in its plane, so it is left out.")
+            continue
+        face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
+        owner = next((host for host in hosts if host.face_type == face_type), hosts[0])
+        logger.warning(
+            f"{name} It is not in or beside any surface in its plane, so it is counted in '{owner.display_name}'."
+        )
+        owners[window.id_num] = owner
+
+    for host in hosts:
+        host.aperture_polygon_ids_elsewhere.update(id_num for id_num, owner in owners.items() if owner is not host)
 
 
 def _PhxBuilding(
