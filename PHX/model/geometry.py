@@ -9,6 +9,8 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from ladybug_geometry.geometry3d import Face3D, Point3D
+
 from PHX.model.identity import IdentityContext, IdentityNamespaces, allocate_identity
 
 
@@ -574,6 +576,42 @@ class PhxPolygon:
                     ),
                     index,
                 )
+
+    def calculate_width_and_height(self) -> tuple[float, float]:
+        """Return the width and height of the polygon, as seen from straight in front of it.
+
+        A rectangle gives the lengths of its edges. Ladybug decides which corner is the upper left one, as it does
+        for a window from an HBJSON file. Any other shape gives its full horizontal width, and the height of a
+        rectangle with that width and the same area.
+        """
+        TOLERANCE = 0.001  # -- m, and also the part of the area
+        if len(self.vertices) < 3 or self.area < TOLERANCE**2:
+            return 0.0, 0.0
+
+        face = Face3D([Point3D(v.x, v.y, v.z) for v in self.vertices]).remove_colinear_vertices(TOLERANCE)
+        if len(face.vertices) == 4:
+            upper_left, lower_left, lower_right, upper_right = face.upper_left_counter_clockwise_vertices
+            width = upper_left.distance_to_point(upper_right)
+            height = upper_left.distance_to_point(lower_left)
+            # -- The diagonals of a rectangle are equal and cross in the middle. The area shows if corners were
+            # -- taken out of a flat arch.
+            diagonal_1, diagonal_2 = lower_right - upper_left, upper_right - lower_left
+            middle_offset = ((upper_left + lower_right) - (lower_left + upper_right)).magnitude / 2
+            if (
+                abs(diagonal_1.magnitude - diagonal_2.magnitude) <= TOLERANCE
+                and middle_offset <= TOLERANCE
+                and abs(width * height - self.area) <= TOLERANCE * self.area
+            ):
+                return width, height
+
+        # -- The horizontal direction in the plane. Ladybug takes a rise of up to 10 mm as flat, with Y as up.
+        across = PhxVector(1.0, 0.0, 0.0)
+        if not face.is_horizontal(0.01):
+            across = PhxVector(-face.plane.n.y, face.plane.n.x, 0.0)
+            across.unitize()
+        positions = [across.x * v.x + across.y * v.y for v in self.vertices]
+        width = max(positions) - min(positions)
+        return width, self.area / width
 
     def perimeter_length(self) -> float:
         """Calculate the total perimeter length of the polygon."""

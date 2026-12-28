@@ -38,7 +38,7 @@ class WindowRow:
         "phpp_id_variant_type",
     )
     shape: shape_model.Windows
-    phx_polygon: geometry.PhxPolygonRectangular
+    phx_polygon: geometry.PhxPolygon
     phx_aperture_element: components.PhxApertureElement
     phpp_host_surface_id_name: str | None
     phpp_id_frame: str | None
@@ -84,13 +84,13 @@ class WindowRow:
             XLItemWindows(create_range("frame_id"), self.phpp_id_frame),
             XLItemWindows(
                 create_range("width"),
-                self.phx_polygon.width,
+                self.phx_aperture_element.width,
                 "M",
                 self._get_target_unit("width"),
             ),
             XLItemWindows(
                 create_range("height"),
-                self.phx_polygon.height,
+                self.phx_aperture_element.height,
                 "M",
                 self._get_target_unit("height"),
             ),

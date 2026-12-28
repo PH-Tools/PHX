@@ -491,25 +491,21 @@ class PhxApertureElement(PhxComponentBase):
 
     @property
     def width(self) -> float:
-        """Width of the element's polygon, or perimeter/4 as fallback for non-rectangular shapes."""
+        """Width of the element's polygon. See PhxPolygon.calculate_width_and_height for other shapes."""
         if not self.polygon:
             return 0.0
-
-        try:
-            return self.polygon.width  # type: ignore
-        except AttributeError:
-            return self.polygon.perimeter_length() / 4
+        if isinstance(self.polygon, geometry.PhxPolygonRectangular):
+            return self.polygon.width
+        return self.polygon.calculate_width_and_height()[0]
 
     @property
     def height(self) -> float:
-        """Height of the element's polygon, or perimeter/4 as fallback for non-rectangular shapes."""
+        """Height of the element's polygon. See PhxPolygon.calculate_width_and_height for other shapes."""
         if not self.polygon:
             return 0.0
-
-        try:
-            return self.polygon.height  # type: ignore
-        except AttributeError:
-            return self.polygon.perimeter_length() / 4
+        if isinstance(self.polygon, geometry.PhxPolygonRectangular):
+            return self.polygon.height
+        return self.polygon.calculate_width_and_height()[1]
 
     @property
     def frame_element_areas(self) -> list[tuple[constructions.PhxWindowFrameElement, float]]:

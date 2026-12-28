@@ -125,7 +125,7 @@ class _HostedWindow(NamedTuple):
 
     aperture: components.PhxComponentAperture
     element: components.PhxApertureElement
-    polygon: geometry.PhxPolygonRectangular
+    polygon: geometry.PhxPolygon
     host_surface: geometry.PhxPolygon | None
 
 
@@ -1005,7 +1005,6 @@ class PHPPConnection:
             )
             window_type_id_num = window.aperture.window_type.id_num
 
-            # TODO: Convert PhxPolygon to PhxPolygonRectangular
             phpp_windows.append(
                 windows_rows.WindowRow(
                     shape=self.shape.WINDOWS,
