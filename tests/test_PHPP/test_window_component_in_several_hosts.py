@@ -54,7 +54,6 @@ def _phpp_hosts(_project: PhxProject) -> list[tuple[int, int]]:
 def _window_rows_written(_project: PhxProject) -> list[tuple[str, str, float, float]]:
     """The name, host surface, width and height that the PHPP export writes for each window."""
     connection = _connection()
-    connection.areas.surfaces.get_surface_phpp_id_by_name = lambda name, **_: name
     connection.write_project_window_surfaces(_project)
 
     inputs = connection.shape.WINDOWS.window_rows.inputs
@@ -203,7 +202,10 @@ def test_each_phpp_window_row_has_its_own_host_surface_and_size(separate, tmp_pa
     assert len({round(width, 3) for *_, width, _ in expected}) > 1
 
     for project in (separate, _read_project(_write_shared(tmp_path / "shared.xml"))):
-        rows = sorted((int(name.strip("'")), int(host), *size) for name, host, *size in _window_rows_written(project))
+        rows = sorted(
+            (int(name.strip("'")), int(host.split("-")[1]), *size)
+            for name, host, *size in _window_rows_written(project)
+        )
 
         assert rows == [pytest.approx(window, abs=1e-6) for window in expected]
 

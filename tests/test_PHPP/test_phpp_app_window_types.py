@@ -41,7 +41,12 @@ def _connection(
         write_window_types=Mock(return_value={"Casement": VariantWindowTypeName("a", "Casement")})
     )
     connection.areas = SimpleNamespace(
-        surfaces=SimpleNamespace(row_capacity=_surface_rows, get_surface_phpp_id_by_name=Mock(return_value="1-Wall"))
+        surfaces=SimpleNamespace(
+            row_capacity=_surface_rows,
+            get_phpp_ids_in_row_order=lambda names: [
+                f"{i}-{name}" for i, name in enumerate(names[:_surface_rows], start=1)
+            ],
+        )
     )
     connection.components = _components(_frame_rows, _glazing_rows)
     connection.windows = SimpleNamespace(write_windows=Mock(), row_capacity=_window_rows)
@@ -77,6 +82,21 @@ def test_a_window_is_left_out_when_its_host_surface_did_not_fit() -> None:
     (warning,) = connection.xl.warn.call_args.args
     assert "PHPPWindowsCapacityWarning: 1 windows are not written" in warning
     assert "'Areas'" in warning
+
+
+def test_windows_in_two_surfaces_with_one_name_each_refer_to_their_own_row() -> None:
+    phx_project = _project_with(_aperture_element(_polygon_name="W1"), _aperture_element(_polygon_name="W2"))
+    for phx_component in phx_project.variants[0].building.opaque_components:
+        phx_component.polygons[0].display_name = "Wall"
+    connection = _connection()
+
+    connection.write_project_window_surfaces(phx_project)
+
+    rows = connection.windows.write_windows.call_args.args[0]
+    assert [(row.phx_polygon.display_name, row.phpp_host_surface_id_name) for row in rows] == [
+        ("W1", "1-Wall"),
+        ("W2", "2-Wall"),
+    ]
 
 
 def test_a_window_is_left_out_when_its_host_shares_a_name_with_a_surface_that_fits() -> None:

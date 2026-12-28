@@ -876,7 +876,20 @@ class PHPPConnection:
 
         By identity, not by name: PHX allows two surfaces with the same name.
         """
-        polygons = sorted(
+        polygons = self._surfaces_in_worksheet_order(phx_project)
+        return {id(polygon) for polygon in polygons[self.areas.surfaces.row_capacity :]}
+
+    def _phpp_ids_by_surface(self, phx_project: project.PhxProject) -> dict[int, str]:
+        """Return the PHPP ID of each surface polygon on the 'Areas' worksheet, by polygon 'id()'."""
+        polygons = self._surfaces_in_worksheet_order(phx_project)
+        phpp_ids = self.areas.surfaces.get_phpp_ids_in_row_order([polygon.display_name for polygon in polygons])
+        # -- 'phpp_ids' is shorter if some did not fit
+        return {id(polygon): phpp_id for polygon, phpp_id in zip(polygons, phpp_ids, strict=False)}
+
+    @staticmethod
+    def _surfaces_in_worksheet_order(phx_project: project.PhxProject) -> list[geometry.PhxPolygon]:
+        """Return the surface polygons in the order of their rows on the PHPP 'Areas' worksheet."""
+        return sorted(
             (
                 phx_polygon
                 for phx_variant in phx_project.variants
@@ -886,7 +899,6 @@ class PHPPConnection:
             ),
             key=lambda polygon: _worksheet_order(polygon.display_name),
         )
-        return {id(polygon) for polygon in polygons[self.areas.surfaces.row_capacity :]}
 
     def _windows_in_worksheet_order(
         self, phx_project: project.PhxProject
@@ -967,7 +979,8 @@ class PHPPConnection:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
 
         A window is left out, with a warning, when it has no host surface or that one did not fit on 'Areas'.
-        Call 'write_project_window_components' first, with the same project: frames and glazings are found by row.
+        Call 'write_project_opaque_surfaces' and 'write_project_window_components' first, with the same project:
+        host surfaces, frames and glazings are found by row.
         """
 
         windows, windows_without_host = self._windows_in_worksheet_order(phx_project)
@@ -993,16 +1006,15 @@ class PHPPConnection:
 
         frame_ids: dict[int, str | None] = {}
         glazing_ids: dict[int, str | None] = {}
+        surface_ids: dict[int, str] = {}
         if windows:
+            surface_ids = self._phpp_ids_by_surface(phx_project)
             frame_ids = self._component_ids_by_window_type(phx_project, self.components.frames, _frame_entry)
             glazing_ids = self._component_ids_by_window_type(phx_project, self.components.glazings, _glazing_entry)
         phpp_windows: list[windows_rows.WindowRow] = []
         for window in windows:
             # -- None if the Variants worksheet had no room for the type
             variant_type = window_type_phpp_ids.get(window.aperture.variant_type_name)
-            phpp_host_surface_id_name = self.areas.surfaces.get_surface_phpp_id_by_name(
-                window.host_surface.display_name, _use_cache=True
-            )
             window_type_id_num = window.aperture.window_type.id_num
 
             phpp_windows.append(
@@ -1010,7 +1022,7 @@ class PHPPConnection:
                     shape=self.shape.WINDOWS,
                     phx_polygon=window.polygon,
                     phx_aperture_element=window.element,
-                    phpp_host_surface_id_name=phpp_host_surface_id_name,
+                    phpp_host_surface_id_name=surface_ids[id(window.host_surface)],
                     phpp_id_frame=frame_ids.get(window_type_id_num),
                     phpp_id_glazing=glazing_ids.get(window_type_id_num),
                     phpp_id_variant_type=variant_type.phpp_id if variant_type else None,
