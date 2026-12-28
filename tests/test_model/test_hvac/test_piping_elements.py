@@ -207,3 +207,11 @@ def test_a_bare_pipe_has_the_same_heat_loss_for_any_insulation_conductivity():
     seg.insulation_conductivity = 0.04
 
     assert coefficient == seg.pipe_heat_loss_coefficient == pytest.approx(1.5176, abs=0.001)
+
+
+def test_an_insulated_pipe_with_a_conductivity_of_zero_raises():
+    seg = PhxPipeSegment.from_length("Pipe", 10.0, PhxHotWaterPipingMaterial.COPPER_K, 0.0254)
+    seg.insulation_thickness_m = 0.0254
+
+    with pytest.raises(ZeroDivisionError):
+        _ = seg.pipe_heat_loss_coefficient
