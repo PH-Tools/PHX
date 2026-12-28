@@ -337,7 +337,9 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    the empty row after it. On `Windows` and `Shading` the end marker sits a few
    rows below the last row that has formulas; the last entry row is the one with
    formulas (152 window rows on a standard blank). A window whose host surface did
-   not fit is left out too. `Windows` and `Shading` take their rows from one
+   not fit is left out too. A window that no surface lists as a child gets the
+   surface of its Component in the same plane that it lies in, or the nearest one. It is left
+   out with a warning if there is none. `Windows` and `Shading` take their rows from one
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
    A `Components` block ends above PHPP's own entries (see below). A window type
    that did not fit there uses the row of a type with the same name and values. The psi

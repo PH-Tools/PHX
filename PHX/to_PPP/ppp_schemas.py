@@ -452,9 +452,7 @@ def exported_window_elements(
     for comp in _variant.building.opaque_components:
         if comp.is_inner_partition:
             continue
-        for aperture in comp.apertures:
-            for element in aperture.elements:
-                results.append((element, comp))
+        results.extend((element, comp) for element in comp.hosted_aperture_elements)
     return sorted(results, key=lambda x: x[0].display_name)
 
 

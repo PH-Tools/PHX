@@ -931,8 +931,9 @@ def _get_compo_data_by_type(
 def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: list[PhxComponentOpaque]) -> None:
     """Record, on each Component that has this Aperture, the windows which are in another one.
 
-    A window is in the Component whose polygon lists it as a child. The file can leave a window out of
-    every list. It then goes to the first Component with the face type of its own angle, or to the first.
+    A window is in the Component whose polygon lists it as a child, or in the first one if several do. The file
+    can leave a window out of every list. It then goes to the first Component with the face type of its own
+    angle, or to the first.
     """
     hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
     if len(hosts) < 2:
@@ -941,6 +942,8 @@ def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: lis
     child_ids = [{child_id for polygon in host.polygons for child_id in polygon.child_polygon_ids} for host in hosts]
     for window in _aperture.polygons:
         owners = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids]
+        # -- An export leaves out the windows of an inner partition or a shade, so another owner comes first
+        owners = sorted(owners, key=lambda host: host.is_inner_partition or host.is_shade)[:1]
         if not owners:
             face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
             owners = [host for host in hosts if host.face_type == face_type][:1] or hosts[:1]
