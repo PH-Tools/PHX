@@ -590,10 +590,18 @@ class PhxPolygon:
 
         face = Face3D([Point3D(v.x, v.y, v.z) for v in self.vertices]).remove_colinear_vertices(TOLERANCE)
         if len(face.vertices) == 4:
-            upper_left, lower_left, _, upper_right = face.upper_left_counter_clockwise_vertices
+            upper_left, lower_left, lower_right, upper_right = face.upper_left_counter_clockwise_vertices
             width = upper_left.distance_to_point(upper_right)
             height = upper_left.distance_to_point(lower_left)
-            if abs(width * height - self.area) <= TOLERANCE * self.area:
+            # -- The diagonals of a rectangle are equal and cross in the middle. The area shows if corners were
+            # -- taken out of a flat arch.
+            diagonal_1, diagonal_2 = lower_right - upper_left, upper_right - lower_left
+            middle_offset = ((upper_left + lower_right) - (lower_left + upper_right)).magnitude / 2
+            if (
+                abs(diagonal_1.magnitude - diagonal_2.magnitude) <= TOLERANCE
+                and middle_offset <= TOLERANCE
+                and abs(width * height - self.area) <= TOLERANCE * self.area
+            ):
                 return width, height
 
         # -- The horizontal direction in the plane. Ladybug takes a rise of up to 10 mm as flat, with Y as up.

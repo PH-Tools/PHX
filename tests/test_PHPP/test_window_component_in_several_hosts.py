@@ -194,6 +194,7 @@ def _expected_windows(_project: PhxProject) -> list[tuple[int, int, float, float
     source = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True)
     sizes = {_place(e.polygon): (e.width, e.height) for e in source.variants[0].building.aperture_elements}
     places = {e.polygon.id_num: _place(e.polygon) for e in _project.variants[0].building.aperture_elements}
+    assert sorted(places.values()) == sorted(sizes)  # -- each window of the HBJSON file is in the WUFI file, once
     return [(window_id, host_id, *sizes[places[window_id]]) for window_id, host_id in _phpp_hosts(_project)]
 
 

@@ -71,9 +71,12 @@ ARCH = [(1 - i / 128, 0.0, 1 + 0.05 * (1 - (1 - i / 128) ** 2)) for i in range(2
     [
         pytest.param([(-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), *ARCH], 2.0, id="arch-of-256-parts"),
         pytest.param([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (1.98, 0.0, 1.0), (0.0, 0.0, 1.0)], 2.0, id="tapered"),
+        # -- The top edge times the left edge is the area of this one
+        pytest.param([(0.0, 0.0, 0.0), (3.0, 0.0, 0.0), (2.75, 0.0, 1.0), (0.75, 0.0, 1.0)], 3.0, id="trapezoid"),
+        pytest.param([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.04, 0.0, 1.0), (0.04, 0.0, 1.0)], 2.04, id="slanted"),
     ],
 )
-def test_a_shape_that_is_almost_a_rectangle_keeps_its_area(vertices, width):
+def test_a_shape_that_is_not_a_rectangle_keeps_its_full_width_and_its_area(vertices, width):
     polygon = _polygon(SOUTH, *vertices)
 
     result = polygon.calculate_width_and_height()
@@ -82,7 +85,7 @@ def test_a_shape_that_is_almost_a_rectangle_keeps_its_area(vertices, width):
     assert result[0] * result[1] == pytest.approx(polygon.area)
 
 
-def test_a_window_that_is_not_a_rectangle_keeps_its_width_and_area():
+def test_an_aperture_element_has_the_width_and_height_of_its_polygon():
     element = components.PhxApertureElement(components.PhxComponentAperture(components.PhxComponentOpaque()))
     element.polygon = _polygon(SOUTH, (0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (1.0, 0.0, 3.0))
 
