@@ -333,6 +333,16 @@ def test_sub_face_of_a_narrow_face_is_kept_once(
 
 
 @pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_narrow_faces_replace_a_merged_one_which_covers_none_of_them(merge, type_: type):
+    faces = [
+        type_("a", _polygon((0, 0), (0.003, 0), (0.008, 3), (0, 3))),
+        type_("b", _rectangle(-0.008, 0, 0, 3)),
+    ]
+
+    assert merge(faces, 0.01, 1.0) == faces
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
 def test_strip_wider_than_the_tolerance_still_merges(merge, type_: type):
     faces = [
         type_(f"face_{i}", _rectangle(x0, x1, 0, 3)) for i, (x0, x1) in enumerate([(0, 2), (2, 2.015), (2.015, 4)])

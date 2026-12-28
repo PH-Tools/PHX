@@ -401,15 +401,18 @@ def _with_dropped_faces(
 
     # -- A merged face has the names of the first face of its group. If that one is dropped, take those of the next.
     dropped_identifiers = {f.identifier for f in dropped}
+    kept = [f for f in _faces if f.identifier not in dropped_identifiers]
+    result = []
     for merged_face, merged_outline in zip(_merged, outlines, strict=False):
         if merged_face.identifier in dropped_identifiers and not any(merged_face is f for f in _faces):
-            for f in _faces:
-                if f.identifier not in dropped_identifiers and covers(
-                    merged_outline, _point_inside(outline(f).vertices)
-                ):
-                    merged_face.identifier, merged_face.display_name = f.identifier, f.display_name
-                    break
-    return [*_merged, *dropped]
+            source = next((f for f in kept if covers(merged_outline, _point_inside(outline(f).vertices))), None)
+            if source is not None:
+                merged_face.identifier, merged_face.display_name = source.identifier, source.display_name
+            elif not getattr(merged_face, "sub_faces", ()):
+                # -- The union of a few strips can lie beside all of them
+                continue
+        result.append(merged_face)
+    return [*result, *dropped]
 
 
 def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
