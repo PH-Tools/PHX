@@ -23,7 +23,8 @@ classifiers = [
 dependencies = [
     "honeybee-core>=1.64.9",
     "honeybee-energy>=1.116.103",
-    "honeybee-ph>=2.0.0,<3",
+    # -- 2.0.13: finds all connected faces in any order, and returns no wrong outline if they cannot be merged.
+    "honeybee-ph>=2.0.13,<3",
     "pydantic>=2.0",
     "PH-units>=1.5.26",
 ]
