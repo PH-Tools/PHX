@@ -805,18 +805,28 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
     new_segment.insulation_thickness_m = 25.4 / 1_000
     new_segment.insulation_conductivity = 0.04
 
-    known_heat_loss_WMK = _data.HeatLossCoefficient_WR or 0.0
+    if _data.HeatLossCoefficient_WR is not None:
+        known_heat_loss_WMK = _data.HeatLossCoefficient_WR
 
-    # -- Try and determine the insulation conductivity, using the
-    # -- known heat-loss conductivity value as a target.
-    # -- We have to do this since the heat-loss-coeff is only solved for
-    # -- based on the piping when exporting to WUFI-XML from PHX.
-    # -- And for some reason the actual Pipe values are not saved in the XML?
-    insul_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
-        target_result=known_heat_loss_WMK,
-        starting_conductivity=0.1,
-    )
-    new_segment.insulation_conductivity = insul_conductivity
+        # -- Try and determine the insulation conductivity, using the
+        # -- known heat-loss conductivity value as a target.
+        # -- We have to do this since the heat-loss-coeff is only solved for
+        # -- based on the piping when exporting to WUFI-XML from PHX.
+        # -- And for some reason the actual Pipe values are not saved in the XML?
+        try:
+            new_segment.insulation_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
+                target_result=known_heat_loss_WMK,
+                starting_conductivity=0.1,
+            )
+        except ValueError as e:
+            logger.warning(
+                "Could not match WUFI HeatLossCoefficient_WR=%s W/mK for recirculation pipe; "
+                "keeping default insulation conductivity %s W/mK (resulting in %.4f W/mK). Reason: %s",
+                known_heat_loss_WMK,
+                new_segment.insulation_conductivity,
+                new_segment.pipe_heat_loss_coefficient,
+                e,
+            )
     new_recirc_pipe.add_segment(new_segment)
 
     return new_recirc_pipe
