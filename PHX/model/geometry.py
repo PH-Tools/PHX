@@ -9,7 +9,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from PHX.model.identity import IdentityNamespaces, allocate_identity
+from PHX.model.identity import IdentityContext, IdentityNamespaces, allocate_identity
 
 
 class PolygonEdgeError(Exception):
@@ -334,6 +334,7 @@ class PhxPolygon:
     opaque_children_area: float = field(init=False, default=0.0)
 
     id_num: int = field(init=False, default=0)
+    _identity_context: IdentityContext = field(init=False, repr=False, compare=False)
 
     def __eq__(self, other: PhxPolygon) -> bool:
         # -- Check the PolyIds
@@ -383,6 +384,7 @@ class PhxPolygon:
 
     def __post_init__(self):
         self.id_num = allocate_identity(IdentityNamespaces.POLYGONS, PhxPolygon)
+        self._identity_context = IdentityContext.current()
 
     @property
     def display_name(self) -> str:
@@ -515,8 +517,10 @@ class PhxPolygon:
         self.opaque_children_area += _child.area
 
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
-        """Set a vertex at a specific index."""
+        """Set a vertex at a specific index, and forget the kept area and center."""
         self.vertices[index] = _phx_vertix
+        self._area = None
+        self._center = None
 
     def calculate_area(self) -> float:
         """Calculate the area of the polygon."""
@@ -550,22 +554,26 @@ class PhxPolygon:
     def scale(self, _scale_factor: float = 1.0) -> None:
         """Scale the polygon in-place about its centroid by the given factor.
 
+        The polygon gets new corner vertices, and the old ones stay where they
+        are: a corner may be shared with a neighbouring polygon or with the host
+        wall. The new corners are numbered by the project the polygon was made in,
+        so the caller does not have to open ``PhxProject.identity_scope()``.
+
         Arguments:
         ----------
             * _scale_factor (float): The scale multiplier. Default: 1.0.
         """
-        for vertex in self.vertices:
-            vertex.x -= self.center.x
-            vertex.y -= self.center.y
-            vertex.z -= self.center.z
-
-            vertex.x *= _scale_factor
-            vertex.y *= _scale_factor
-            vertex.z *= _scale_factor
-
-            vertex.x += self.center.x
-            vertex.y += self.center.y
-            vertex.z += self.center.z
+        with self._identity_context.entered():
+            center = self.center
+            for index, vertex in enumerate(list(self.vertices)):
+                self.set_vertex(
+                    PhxVertix(
+                        center.x + (vertex.x - center.x) * _scale_factor,
+                        center.y + (vertex.y - center.y) * _scale_factor,
+                        center.z + (vertex.z - center.z) * _scale_factor,
+                    ),
+                    index,
+                )
 
     def perimeter_length(self) -> float:
         """Calculate the total perimeter length of the polygon."""
@@ -654,9 +662,10 @@ class PhxPolygonRectangular(PhxPolygon):
         return [v for v in corner_vertices if v]
 
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
-        """Set a vertex at a specific index."""
+        """Set a vertex at a specific index, and forget the kept center."""
         vert_name = self.VERTEX_ORDER[index]
         setattr(self, vert_name, _phx_vertix)
+        self._center = None
 
     @property
     def area(self) -> float:
