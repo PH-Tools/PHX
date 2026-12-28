@@ -984,13 +984,13 @@ def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: lis
         owners[window.id_num] = owner
 
     hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
-    eligible = sorted((host for host in hosts if not host.is_shade), key=lambda host: host.is_inner_partition)
+    eligible = [host for host in hosts if not host.is_shade]
     for window, name in in_no_surface:
         if not eligible:
             logger.warning(f"{name} It is not in or beside any surface in its plane, so it is left out.")
             continue
         face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
-        owner = next((host for host in eligible if host.face_type == face_type), eligible[0])
+        owner = min(eligible, key=lambda host: (host.is_inner_partition, host.face_type != face_type))
         logger.warning(
             f"{name} It is not in or beside any surface in its plane, so it is counted in '{owner.display_name}'."
         )

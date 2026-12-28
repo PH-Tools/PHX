@@ -12,6 +12,7 @@ from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model.building import PhxBuilding
 from PHX.model.components import PhxComponentOpaque
+from PHX.model.enums.building import ComponentExposureExterior
 from PHX.model.geometry import OpeningFit, PhxPlane, PhxPolygon, PhxVector, PhxVertix
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import _find_host_surface
@@ -188,6 +189,24 @@ def test_an_l_shaped_window_in_an_l_shaped_wall_is_inside_it():
     assert wall.fit_of_opening(window) == (OpeningFit.INSIDE, 0.0)
 
 
+def test_a_triangular_window_beside_a_triangular_roof_is_not_inside_it():
+    """The middle of its bounding box is on the edge that they share."""
+    roof, window = _wall_polygon((0, 0), (4, 0), (0, 4)), _wall_polygon((0, 4), (4, 0), (4, 4))
+
+    assert roof.fit_of_opening(window) == (OpeningFit.BESIDE, pytest.approx(-(32**0.5)))
+
+
+@pytest.mark.parametrize(("distance", "fits"), [(0.0099, True), (0.01005, False)])
+def test_the_distance_to_the_plane_does_not_depend_on_the_length_of_the_normal(distance, fits):
+    wall = _wall_polygon((0, 0), (4, 0), (4, 3), (0, 3))
+    wall.normal_vector = PhxVector(0.0, -0.99, 0.0)
+    window = _wall_polygon((1, 1), (2, 1), (2, 2), (1, 2))
+    for vertex in window.vertices:
+        vertex.y = distance
+
+    assert (wall.fit_of_opening(window) is not None) == fits
+
+
 def test_a_window_fits_a_sloped_roof_when_the_file_rounds_their_normals():
     roof = _wall_polygon((0, 0), (4, 0), (4, 3), (0, 3))
     window = _wall_polygon((1, 1), (2, 1), (2, 2), (1, 2))
@@ -214,21 +233,27 @@ def test_a_window_that_faces_the_other_way_does_not_fit():
     assert wall.fit_of_opening(window) is None
 
 
-def test_a_window_in_no_surface_is_not_counted_in_a_shade(listed):
-    [wall] = listed.above_grade_wall_components
-    window = wall.apertures[0]
-    [element, *_] = window.elements
-    window.elements = [element]
-    element.polygon = _wall_polygon((50, 50), (51, 50), (51, 51), (50, 51))
-    shade = PhxComponentOpaque()
-    shade.exposure_interior = -1
-    shade.add_aperture(window)
-    assert shade.is_shade
+@pytest.mark.parametrize("other", ["shade", "inner partition"])
+def test_a_window_in_no_surface_is_counted_in_the_envelope(listed, other):
+    """Also if the other Component has the face type of the window, and the envelope Component does not."""
+    window = listed.aperture_components[0]
+    window.elements[1:] = []
+    window.elements[0].polygon = _wall_polygon((50, 50), (51, 50), (51, 51), (50, 51))
+    [roof] = listed.roof_components
+    wall = PhxComponentOpaque()
+    if other == "shade":
+        wall.exposure_interior = -1
+    else:
+        wall.exposure_exterior = ComponentExposureExterior(wall.exposure_interior)
+    assert wall.is_shade or wall.is_inner_partition
+    roof.apertures = []
+    for component in (wall, roof):
+        component.add_aperture(window)
 
-    _give_each_window_one_host(window, [shade, wall])
+    _give_each_window_one_host(window, [wall, roof])
 
-    assert shade.hosted_aperture_elements == []
-    assert element in wall.hosted_aperture_elements
+    assert wall.hosted_aperture_elements == []
+    assert roof.hosted_aperture_elements == window.elements
 
 
 def test_a_window_between_two_walls_is_in_the_one_with_the_longer_edge_and_reported(listed, caplog):
@@ -248,3 +273,23 @@ def test_a_window_between_two_walls_is_in_the_one_with_the_longer_edge_and_repor
     (message,) = _host_messages(caplog)
     assert "'Right'" in message
     assert "'Left'" in message
+
+
+def test_phpp_keeps_the_surface_of_a_window_that_was_scaled_down(listed):
+    """The window touches both surfaces of one Component. When it is smaller, it is as far from one as the other."""
+    window = listed.aperture_components[0]
+    window.elements[1:] = []
+    [element] = window.elements
+    element.polygon = _wall_polygon((4, 0), (5, 0), (5, 3), (4, 3))
+    wall = PhxComponentOpaque()
+    left, right = _wall_polygon((0, 0), (4, 0), (4, 2), (0, 2)), _wall_polygon((5, 0), (9, 0), (9, 3), (5, 3))
+    wall.add_polygons([left, right])
+    _give_each_window_one_host(window, [wall])
+    assert (left.component_area, right.component_area) == (8.0, 15.0)
+
+    element.scale(0.9)
+
+    assert left.fit_of_opening(element.polygon) == right.fit_of_opening(element.polygon)
+    assert _find_host_surface(wall, element.polygon) is right
+    assert wall.get_total_gross_component_area() == pytest.approx(23.0)
+    assert wall.get_total_net_component_area() == pytest.approx(23.0 - 3.0 * 0.9**2)

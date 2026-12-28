@@ -549,19 +549,27 @@ class PhxPolygon:
             return None
 
         # -- A file can round the normals, so they are not quite of length 1
-        normal, origin = self.normal_vector, self.plane.origin
-        lengths = math.sqrt(normal.dot(normal) * _opening.normal_vector.dot(_opening.normal_vector))
-        if not lengths or normal.dot(_opening.normal_vector) / lengths < _OPENING_DIRECTION_COSINE:
+        normal, opening_normal = (PhxVector(n.x, n.y, n.z) for n in (self.normal_vector, _opening.normal_vector))
+        if not normal.dot(normal) or not opening_normal.dot(opening_normal):
             return None
+        normal.unitize()
+        opening_normal.unitize()
+        if normal.dot(opening_normal) < _OPENING_DIRECTION_COSINE:
+            return None
+
+        origin = self.plane.origin
         for v in _opening.vertices:
             if abs(normal.dot(PhxVector(v.x - origin.x, v.y - origin.y, v.z - origin.z))) > _OPENING_DISTANCE:
                 return None
 
         outline = self._corners_in_plane_of_self(self)
         corners = self._corners_in_plane_of_self(_opening)
-        # -- The average of the corners of an L shape can be outside it
+        # -- The average of the corners is inside a convex shape, but it can be outside an L shape
         opening = Polygon2D(corners)
-        center = opening.center if opening.is_convex else opening.pole_of_inaccessibility(_OPENING_DISTANCE)
+        average = self.plane.xyz_to_xy(_opening.center)
+        center = Point2D(average.x, average.y)
+        if not opening.is_convex:
+            center = opening.pole_of_inaccessibility(_OPENING_DISTANCE)
         distance = Polygon2D(outline).distance_to_point(center)
         if distance == 0:
             return OpeningFit.INSIDE, 0.0
