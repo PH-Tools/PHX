@@ -819,7 +819,8 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
         target_result=known_heat_loss_WMK,
         starting_conductivity=0.1,
     )
-    if abs(new_segment.pipe_heat_loss_coefficient - known_heat_loss_WMK) > PIPE_HEAT_LOSS_TOLERANCE_WMK:
+    # -- 'not <=', so that a NaN in the file gives the warning too
+    if not abs(new_segment.pipe_heat_loss_coefficient - known_heat_loss_WMK) <= PIPE_HEAT_LOSS_TOLERANCE_WMK:
         logger.warning(
             "HeatLossCoefficient_WR: PHX cannot model hot water circulation pipes with a heat loss coefficient of "
             "%s W/mK. The nearest value, %.4f W/mK, is used.",

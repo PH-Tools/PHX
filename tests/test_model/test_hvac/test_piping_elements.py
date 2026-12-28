@@ -162,3 +162,14 @@ def test_reverse_solve_unreachable_target_returns_the_nearest(target, nearest):
     assert lam > 0.0
     seg.insulation_conductivity = lam
     assert seg.pipe_heat_loss_coefficient == pytest.approx(nearest, abs=0.001)
+
+
+def test_reverse_solve_returns_the_nearer_side_of_a_step():
+    seg = PhxPipeSegment.from_length("Pipe", 10.0, PhxHotWaterPipingMaterial.COPPER_K, 0.0254)
+    seg.insulation_thickness_m = 0.0254
+    seg.insulation_reflective = True
+
+    # -- The result steps from about 0.02708 to 0.02741 here
+    for target, nearest in [(0.02715, 0.02708), (0.02735, 0.02741)]:
+        seg.insulation_conductivity = seg.reverse_solve_for_insulation_conductivity(target)
+        assert seg.pipe_heat_loss_coefficient == pytest.approx(nearest, abs=2e-5)

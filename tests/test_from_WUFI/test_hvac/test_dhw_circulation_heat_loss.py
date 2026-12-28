@@ -44,8 +44,8 @@ def _metr_coefficient(_project: PhxProject) -> float:
     return float(value)
 
 
-# -- 0.0704 is at a step of the pipe calculation: no conductivity gives exactly this value
-@pytest.mark.parametrize("coefficient", [0.0704, 0.1, 0.2, 0.3, 0.4, 0.5, 1.0, 1.9])
+# -- 0.07039 and 0.0704 are at a step of the pipe calculation: no conductivity gives exactly these values
+@pytest.mark.parametrize("coefficient", [0.07039, 0.0704, 0.1, 0.2, 0.3, 0.4, 0.5, 1.0, 1.9])
 def test_the_coefficient_does_not_drift_over_four_imports_and_exports(coefficient, reset_class_counters, caplog):
     xml_text = _xml_with_coefficient(f"<HeatLossCoefficient_WR>{coefficient}</HeatLossCoefficient_WR>")
 
@@ -58,6 +58,15 @@ def test_the_coefficient_does_not_drift_over_four_imports_and_exports(coefficien
             assert _metr_coefficient(project) == pytest.approx(coefficient, abs=TOLERANCE)
 
     assert "HeatLossCoefficient_WR" not in caplog.text
+
+
+def test_a_coefficient_that_is_not_a_number_imports_with_a_warning(reset_class_counters, caplog):
+    xml_text = _xml_with_coefficient("<HeatLossCoefficient_WR>NaN</HeatLossCoefficient_WR>")
+
+    with caplog.at_level(logging.WARNING, logger="PHX.from_WUFI_XML"):
+        read_wufi_xml(xml_text)
+
+    assert "HeatLossCoefficient_WR" in caplog.text
 
 
 @pytest.mark.parametrize(

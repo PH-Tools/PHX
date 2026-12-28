@@ -235,8 +235,14 @@ class PhxPipeSegment:
         MAX_CONDUCTIVITY = 1e6
         MAX_ITERATIONS = 100
 
+        results: dict[float, float] = {}
+
         def _forward(conductivity: float) -> float:
-            return self._solve_for_pipe_heat_loss_coeff(_conductivity=conductivity)
+            results[conductivity] = self._solve_for_pipe_heat_loss_coeff(_conductivity=conductivity)
+            return results[conductivity]
+
+        def _nearest() -> float:
+            return min(results, key=lambda conductivity: abs(results[conductivity] - target_result))
 
         low = min(max(starting_conductivity, MIN_CONDUCTIVITY), MAX_CONDUCTIVITY)
         high = low
@@ -252,7 +258,7 @@ class PhxPipeSegment:
             k_low = _forward(low)
 
         if k_low > target_result:
-            return low
+            return _nearest()
 
         # -- Expand bracket upward if the starting conductivity is too low
         k_high = _forward(high)
@@ -262,21 +268,20 @@ class PhxPipeSegment:
             k_high = _forward(high)
 
         if k_high < target_result:
-            return high
+            return _nearest()
 
         # -- Bisect using the exact same forward solver so round-trips do not drift
-        mid = (low + high) / 2.0
         for _ in range(MAX_ITERATIONS):
             mid = (low + high) / 2.0
             k_mid = _forward(mid)
             if abs(k_mid - target_result) <= TOLERANCE or (high - low) <= 1e-12:
-                return mid
+                break
             if k_mid < target_result:
                 low = mid
             else:
                 high = mid
 
-        return mid
+        return _nearest()
 
     @classmethod
     def from_length(
