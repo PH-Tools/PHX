@@ -209,37 +209,7 @@ def _split_by_outline(_faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygo
     return list(parts.values())
 
 
-def _is_narrow(_face: Face | Shade, _tolerance: float) -> bool:
-    """Return True if a face is so narrow that a union can drop it without an error.
-
-    The union compares x and y one by one, so it can drop a slanted strip up to 1.4 x the tolerance wide. The limit
-    here is 2 x: for a long strip, area / perimeter is half of its width.
-    """
-    return _face.area < _tolerance * _face.perimeter
-
-
-def _uncovered(_narrow_faces: Sequence[TFaceOrShade], _merged_faces: Sequence[TFaceOrShade]) -> list[TFaceOrShade]:
-    """Return the narrow faces which lie in none of the merged faces, nor in one another.
-
-    Merged faces can cover a narrow one: the union closes gaps smaller than the tolerance. Only the middle of a
-    narrow face is looked at, so the area can be wrong by a part of that face if a merged one covers a part of it.
-    """
-    if not _narrow_faces:
-        return []
-
-    plane = _narrow_faces[0].geometry.plane
-    outlines = [Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices]) for f in _merged_faces]
-    uncovered = []
-    for f in _narrow_faces:
-        outline = Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices])
-        point = _point_inside(outline.vertices)
-        if not any(o.min.y <= point.y <= o.max.y and _is_inside(point, o) for o in outlines):
-            uncovered.append(f)
-            outlines.append(outline)
-    return uncovered
-
-
-def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
+def _merge_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
     """Merge a group of co-planar HB Faces into the fewest number of faces possible.
 
     Preserves apertures (windows/doors) by removing them before the merge and
@@ -247,7 +217,6 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     If any aperture does not fit the merged face, the input faces are returned unmerged.
     Parts of the group which only touch at a corner are merged separately. An aperture which
     does not fit then leaves only the faces of its own part unmerged.
-    A narrow face is returned as it is, unless the merged face covers it and it has no apertures.
 
     Arguments:
     ----------
@@ -267,16 +236,6 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     if len(_faces) == 1:
         logger.debug(f"Single face: {_faces[0].display_name} in group. Skipping merge.")
         return _faces
-
-    # -------------------------------------------------------------------------
-    # -- Merge the wide faces without the narrow ones, which the union can drop
-    narrow = [f for f in _faces if _is_narrow(f, _tolerance)]
-    if narrow:
-        wide = [f for f in _faces if not _is_narrow(f, _tolerance)]
-        merged = merge_hb_faces(wide, _tolerance, _angle_tolerance_degrees)
-        # -- Keep a covered one too if it has Apertures or Doors
-        with_sub_faces = [f for f in narrow if f.sub_faces]
-        return [*merged, *with_sub_faces, *_uncovered([f for f in narrow if not f.sub_faces], merged)]
 
     # -------------------------------------------------------------------------
     # -- Before anything else, preserve the Apertures and Doors for adding back in later
@@ -312,7 +271,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
             parts = _split_by_outline(_faces, merged_polygon2ds)
             if len(parts) == 1:
                 return list(_faces)
-            return [f for part in parts for f in merge_hb_faces(part, _tolerance, _angle_tolerance_degrees)]
+            return [f for part in parts for f in _merge_faces(part, _tolerance, _angle_tolerance_degrees)]
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]
@@ -341,11 +300,10 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     return [merged_face]
 
 
-def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_degrees: float) -> list[Shade]:
+def _merge_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_degrees: float) -> list[Shade]:
     """Merge a group of co-planar HB Shades into the fewest number of shades possible.
 
     Parts of the group which only touch at a corner are merged separately.
-    A narrow shade is returned as it is, unless the merged shade covers it.
 
     Arguments:
     ----------
@@ -362,14 +320,6 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
 
     if len(_faces) == 1:
         return list(_faces)
-
-    # -------------------------------------------------------------------------
-    # -- Merge the wide shades without the narrow ones, which the union can drop
-    narrow = [f for f in _faces if _is_narrow(f, _tolerance)]
-    if narrow:
-        wide = [f for f in _faces if not _is_narrow(f, _tolerance)]
-        merged = merge_hb_shades(wide, _tolerance, _angle_tolerance_degrees)
-        return [*merged, *_uncovered(narrow, merged)]
 
     # -------------------------------------------------------------------------
     # -- Merge the HB-Face's Polygons together
@@ -399,7 +349,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
             parts = _split_by_outline(_faces, merged_polygon2ds)
             if len(parts) == 1:
                 return list(_faces)
-            return [f for part in parts for f in merge_hb_shades(part, _tolerance, _angle_tolerance_degrees)]
+            return [f for part in parts for f in _merge_shades(part, _tolerance, _angle_tolerance_degrees)]
 
         # -- If only 1 parent, lets make some Face3Ds and Faces
         parent_face_3d = [_create_new_Face3D(p, ref_plane, ref_face) for p in parent_polygon]
@@ -408,3 +358,46 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
         hb_shades_ = [_create_new_HB_Shade(face_3d, ref_face)]
 
     return hb_shades_
+
+
+def _is_narrow(_face: Face | Shade, _tolerance: float) -> bool:
+    """Return True if a face is so narrow that a union can drop it without an error.
+
+    The union compares x and y one by one, so it can drop a slanted strip up to 1.4 x the tolerance wide. The limit
+    here is 2 x: for a long strip, area / perimeter is half of its width.
+    """
+    return _face.area < _tolerance * _face.perimeter
+
+
+def _with_dropped_faces(
+    _merged: list[TFaceOrShade], _faces: Sequence[TFaceOrShade], _tolerance: float
+) -> list[TFaceOrShade]:
+    """Return the merged faces and, as they were, the narrow faces which lie in none of them.
+
+    Only the middle of a narrow face is looked at, so the area can be wrong by a part of that face if a merged one
+    covers a part of it.
+    """
+    narrow_faces = [f for f in _faces if _is_narrow(f, _tolerance)]
+    if not narrow_faces:
+        return _merged
+
+    plane = _faces[0].geometry.plane
+    result = list(_merged)
+    outlines = [Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices]) for f in _merged]
+    for f in narrow_faces:
+        outline = Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices])
+        point = _point_inside(outline.vertices)
+        if not any(o.min.y <= point.y <= o.max.y and _is_inside(point, o) for o in outlines):
+            result.append(f)
+            outlines.append(outline)
+    return result
+
+
+def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
+    """Merge a group of co-planar HB Faces, and keep the narrow ones which the union drops. See '_merge_faces'."""
+    return _with_dropped_faces(_merge_faces(_faces, _tolerance, _angle_tolerance_degrees), _faces, _tolerance)
+
+
+def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_degrees: float) -> list[Shade]:
+    """Merge a group of co-planar HB Shades, and keep the narrow ones which the union drops. See '_merge_shades'."""
+    return _with_dropped_faces(_merge_shades(_faces, _tolerance, _angle_tolerance_degrees), _faces, _tolerance)
