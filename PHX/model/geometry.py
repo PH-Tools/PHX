@@ -566,8 +566,7 @@ class PhxPolygon:
         corners = self._corners_in_plane_of_self(_opening)
         # -- The average of the corners is inside a convex shape, but it can be outside an L shape
         opening = Polygon2D(corners)
-        average = self.plane.xyz_to_xy(_opening.center)
-        center = Point2D(average.x, average.y)
+        center = Point2D(sum(c.x for c in corners) / len(corners), sum(c.y for c in corners) / len(corners))
         if not opening.is_convex:
             center = opening.pole_of_inaccessibility(_OPENING_DISTANCE)
         distance = Polygon2D(outline).distance_to_point(center)

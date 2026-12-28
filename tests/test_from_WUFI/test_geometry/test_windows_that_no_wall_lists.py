@@ -189,6 +189,30 @@ def test_an_l_shaped_window_in_an_l_shaped_wall_is_inside_it():
     assert wall.fit_of_opening(window) == (OpeningFit.INSIDE, 0.0)
 
 
+def test_a_window_in_no_surface_goes_with_the_walls_and_not_with_the_roof(listed):
+    window = listed.aperture_components[0]
+    window.elements[1:] = []
+    window.elements[0].polygon = _wall_polygon((50, 50), (51, 50), (51, 51), (50, 51))
+    hosts = [*listed.roof_components, *listed.above_grade_wall_components]
+    for host in hosts:
+        host.apertures = []
+        host.add_aperture(window)
+
+    _give_each_window_one_host(window, hosts)
+
+    assert [len(host.hosted_aperture_elements) for host in hosts] == [0, 1]
+
+
+def test_the_fit_follows_a_window_that_was_moved():
+    """The center that the polygon keeps does not change when its corners are moved in place."""
+    wall, window = _wall_polygon((0, 0), (4, 0), (4, 3), (0, 3)), _wall_polygon((1, 1), (2, 1), (2, 2), (1, 2))
+    assert window.center.x == 1.5
+    for vertex in window.vertices:
+        vertex.x += 5.0
+
+    assert wall.fit_of_opening(window)[0] == OpeningFit.APART
+
+
 def test_a_triangular_window_beside_a_triangular_roof_is_not_inside_it():
     """The middle of its bounding box is on the edge that they share."""
     roof, window = _wall_polygon((0, 0), (4, 0), (0, 4)), _wall_polygon((0, 4), (4, 0), (4, 4))
