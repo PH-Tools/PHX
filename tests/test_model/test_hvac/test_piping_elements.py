@@ -141,7 +141,7 @@ def test_reverse_solve_round_trip_reflective(target):
     assert seg.pipe_heat_loss_coefficient == pytest.approx(target, abs=1e-4)
 
 
-@pytest.mark.parametrize(("target", "nearest"), [(0.0, 0.0), (-0.1, 0.0), (5.0, 1.97)])
+@pytest.mark.parametrize(("target", "nearest"), [(0.0, 0.0), (-0.1, 0.0), (5.0, 2.243), (1e20, 2.243), (-1e20, 0.0)])
 def test_reverse_solve_unreachable_target_returns_the_nearest(target, nearest):
     seg = PhxPipeSegment.from_length(
         "Recirculation Pipe",
@@ -173,3 +173,27 @@ def test_reverse_solve_returns_the_nearer_side_of_a_step():
     for target, nearest in [(0.02715, 0.02708), (0.02735, 0.02741)]:
         seg.insulation_conductivity = seg.reverse_solve_for_insulation_conductivity(target)
         assert seg.pipe_heat_loss_coefficient == pytest.approx(nearest, abs=2e-5)
+
+
+# -- Each expected value is the same calculation after 300 rounds
+@pytest.mark.parametrize(
+    ("diameter_m", "insulation_m", "expected"),
+    [(0.0254, 0.0254, 0.2100), (0.1016, 0.0254, 0.5300), (0.1524, 0.0127, 1.1841), (0.0508, 0.001, 1.2409)],
+)
+def test_heat_loss_coefficient_is_converged_for_small_and_large_losses(diameter_m, insulation_m, expected):
+    seg = PhxPipeSegment.from_length("Pipe", 10.0, PhxHotWaterPipingMaterial.COPPER_K, diameter_m)
+    seg.insulation_thickness_m = insulation_m
+    seg.insulation_conductivity = 0.04
+
+    assert seg.pipe_heat_loss_coefficient == pytest.approx(expected, rel=0.005)
+
+
+def test_reverse_solve_finds_a_result_above_1_w_mk():
+    seg = PhxPipeSegment.from_length("Pipe", 10.0, PhxHotWaterPipingMaterial.COPPER_K, 0.0127)
+    seg.insulation_thickness_m = 0.0127
+    seg.insulation_conductivity = 10.5
+    target = seg.pipe_heat_loss_coefficient
+
+    seg.insulation_conductivity = seg.reverse_solve_for_insulation_conductivity(target)
+
+    assert seg.pipe_heat_loss_coefficient == pytest.approx(target, abs=1e-4)

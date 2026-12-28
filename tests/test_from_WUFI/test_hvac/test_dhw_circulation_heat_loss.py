@@ -81,7 +81,7 @@ def test_a_missing_blank_or_zero_coefficient_adds_no_heat_loss(element, reset_cl
     assert _metr_coefficient(project) == pytest.approx(0.0, abs=TOLERANCE)
 
 
-@pytest.mark.parametrize(("coefficient", "nearest"), [(5.0, 1.97), (-0.1, 0.0)])
+@pytest.mark.parametrize(("coefficient", "nearest"), [(5.0, 2.243), (-0.1, 0.0)])
 def test_a_coefficient_out_of_reach_imports_as_the_nearest_with_a_warning(
     coefficient, nearest, reset_class_counters, caplog
 ):

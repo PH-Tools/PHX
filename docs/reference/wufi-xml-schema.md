@@ -384,7 +384,7 @@ HVAC
             │   ├── DesignFlowTemperature_WR (WUFI-Passive calculates a blank as 60 °C)
             │   ├── DailyRunningHoursCirculation_WR (blank: no circulation loss, with a warning)
             │   ├── LengthCirculationPipes_WR
-            │   ├── HeatLossCoefficient_WR (PHX import: kept within 1e-4 W/mK, at most about 1.97 with a warning;
+            │   ├── HeatLossCoefficient_WR (PHX import: kept within 1e-4 W/mK, at most about 2.24 with a warning;
             │   │   a blank is read as 0)
             │   ├── LengthIndividualPipes_WR, ExteriorPipeDiameter_WR
             │   └── Truncs > Trunc
