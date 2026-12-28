@@ -197,3 +197,21 @@ def test_reverse_solve_finds_a_result_above_1_w_mk():
     seg.insulation_conductivity = seg.reverse_solve_for_insulation_conductivity(target)
 
     assert seg.pipe_heat_loss_coefficient == pytest.approx(target, abs=1e-4)
+
+
+def test_a_bare_pipe_has_the_same_heat_loss_for_any_insulation_conductivity():
+    seg = PhxPipeSegment.from_length("Bare Pipe", 10.0, PhxHotWaterPipingMaterial.COPPER_K, 0.0508)
+    assert (seg.insulation_thickness_m, seg.insulation_conductivity) == (0.0, 0.0)
+    coefficient = seg.pipe_heat_loss_coefficient
+
+    seg.insulation_conductivity = 0.04
+
+    assert coefficient == seg.pipe_heat_loss_coefficient == pytest.approx(1.5176, abs=0.001)
+
+
+def test_an_insulated_pipe_with_a_conductivity_of_zero_raises():
+    seg = PhxPipeSegment.from_length("Pipe", 10.0, PhxHotWaterPipingMaterial.COPPER_K, 0.0254)
+    seg.insulation_thickness_m = 0.0254
+
+    with pytest.raises(ZeroDivisionError):
+        _ = seg.pipe_heat_loss_coefficient

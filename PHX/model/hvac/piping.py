@@ -155,31 +155,25 @@ class PhxPipeSegment:
         else:
             return 8.0
 
-    def _calc_pipe_heat_loss_coeff(self, _alpha: float, _conductivity: float | None = None) -> float:
-        """Calculate the pipe heat-loss coefficient (W/mk) with a known Alpha (W/m2k) value."""
+    def _calc_pipe_resistance(self, _conductivity: float | None = None) -> float:
+        """Return the thermal resistance of the pipe wall and the insulation, times pi (mk/W)."""
 
         # -- Allow for 'reverse' solver....
         conductivity = _conductivity or self.insulation_conductivity
 
-        _a = self.diameter_outer_m / self.diameter_inner_m
-        _b = self.diameter_with_insulation_m / self.diameter_outer_m
-        _c = (
-            1 / 2 / 55 * math.log(_a)
-            + 1 / 2 / conductivity * math.log(_b)
-            + 1 / self.diameter_with_insulation_m / _alpha
-        )
-        return math.pi / _c
+        resistance = 1 / 2 / 55 * math.log(self.diameter_outer_m / self.diameter_inner_m)
+        # -- A bare pipe can have a conductivity of 0, since it has no insulation
+        if self.insulation_thickness_m:
+            resistance += 1 / 2 / conductivity * math.log(self.diameter_with_insulation_m / self.diameter_outer_m)
+        return resistance
+
+    def _calc_pipe_heat_loss_coeff(self, _alpha: float, _conductivity: float | None = None) -> float:
+        """Calculate the pipe heat-loss coefficient (W/mk) with a known Alpha (W/m2k) value."""
+        return math.pi / (self._calc_pipe_resistance(_conductivity) + 1 / self.diameter_with_insulation_m / _alpha)
 
     def _calc_pipe_surface_temp(self, dT, _k, _conductivity: float | None = None) -> float:
         """Return a surface temp (k) for the pipe with a known heat-loss-coefficient (W/mk) value."""
-
-        # -- Allow for 'reverse' solver....
-        conductivity = _conductivity or self.insulation_conductivity
-
-        _a = self.diameter_outer_m / self.diameter_inner_m
-        _b = self.diameter_with_insulation_m / self.diameter_outer_m
-        _c = 1 / 2 / 55 * math.log(_a) + 1 / 2 / conductivity * math.log(_b)
-        return dT - 1 / math.pi * _c * _k * dT
+        return dT - 1 / math.pi * self._calc_pipe_resistance(_conductivity) * _k * dT
 
     def _solve_for_pipe_heat_loss_coeff(self, _conductivity: float | None = None) -> float:
         """Return a heat-loss coefficient (W/mk) considering the diameter and insulation.
