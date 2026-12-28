@@ -6,8 +6,11 @@ from pathlib import Path
 import pytest
 
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
+from PHX.from_WUFI_XML.phx_schemas import _give_each_window_one_host
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
+from PHX.model.components import PhxComponentOpaque
+from PHX.model.enums.building import ComponentExposureExterior
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import _find_host_surface
 from PHX.to_PPP.ppp_builder import build_ppp_file
@@ -90,6 +93,22 @@ def test_phpp_leaves_out_and_names_a_window_that_is_in_the_plane_of_no_surface(s
     assert skylight.polygon.id_num not in [row.phx_polygon.id_num for row in rows]
     (warning,) = connection.xl.warn.call_args.args
     assert f"'{skylight.polygon.display_name}'" in warning
+
+
+def test_a_window_that_an_inner_partition_and_a_wall_list_is_in_the_wall(separate):
+    phx_building = separate.variants[0].building
+    [wall] = phx_building.above_grade_wall_components
+    window = wall.apertures[0].elements[0]
+    partition = PhxComponentOpaque()
+    partition.exposure_exterior = ComponentExposureExterior(partition.exposure_interior)
+    partition.add_polygons(wall.polygons)
+    partition.add_aperture(window.host)
+    assert partition.is_inner_partition
+
+    _give_each_window_one_host(window.host, [partition, wall])
+
+    assert window not in partition.hosted_aperture_elements
+    assert window in wall.hosted_aperture_elements
 
 
 def test_an_unlisted_window_gets_the_surface_it_lies_in_and_not_the_one_with_the_nearest_center():

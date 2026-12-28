@@ -941,7 +941,9 @@ def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: lis
 
     child_ids = [{child_id for polygon in host.polygons for child_id in polygon.child_polygon_ids} for host in hosts]
     for window in _aperture.polygons:
-        owners = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids][:1]
+        owners = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids]
+        # -- An export leaves out the windows of an inner partition or a shade, so another owner comes first
+        owners = sorted(owners, key=lambda host: host.is_inner_partition or host.is_shade)[:1]
         if not owners:
             face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
             owners = [host for host in hosts if host.face_type == face_type][:1] or hosts[:1]
