@@ -66,6 +66,13 @@ New issues found by this run are filed and left:
 - #459: windows are scaled twice if one WUFI component spans a wall and a roof. Found by #432.
   Fixed in #462 (PHX 2.1.58).
 - #461: the PHPP export stops, and PPP repeats windows, if one WUFI component spans several walls or roofs. Found by #459.
+  Fixed in #464 and #469 (PHX 2.1.59 and 2.1.60).
+- #467: windows from a WUFI file have no width and height. Found by #464. Fixed in #469 (PHX 2.1.60).
+- #468: PHPP windows go to the wrong wall if two surfaces share a name. Found by #464. Fixed in #471 (PHX 2.1.61).
+- #470: the PHPP export of a WUFI model stops without a circulation pipe or airflow. Found by #469.
+  Fixed in #472 (PHX 2.1.62).
+- #473: a PHPP export with fewer hot water pipes keeps the earlier ones. Found by #472. Fixed in #475 (PHX 2.1.63).
+- #474: the same for hot water tanks. Found by #475. Open: check first in Excel what PHPP counts for a tank with no type.
 - #463: WUFI import drops or misplaces a window that no wall lists as its child. Found by #462.
 - #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
@@ -92,6 +99,8 @@ New issues found by this run are filed and left:
   | #433 | 2.1.44 | Context shading stored as a `ShadeMesh` is now exported. Before, it was left out with no warning |
   | #430 | 2.1.45 | METr: heat loss to an attached Zone goes down when its temperature reduction factor is below 1.0 |
   | #462 | 2.1.58 | Projects read from WUFI XML: METr net wall and roof areas, where one window component is in several walls or roofs |
+  | #464, #469 | 2.1.59, 2.1.60 | Projects read from WUFI XML: PPP window count and sizes. The PHPP export no longer stops at the windows |
+  | #471 | 2.1.61 | PHPP: windows of surfaces that share a name are on their own surface, with its orientation |
 
 ## What each worker is told
 
