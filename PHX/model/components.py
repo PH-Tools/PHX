@@ -73,6 +73,9 @@ class PhxComponentOpaque(PhxComponentBase):
             this surface. Default: [].
         polygons (list[PhxPolygon]): Geometry polygons defining this component's area.
             Default: [].
+        aperture_polygon_ids_elsewhere (set[int]): IDs of the Aperture Element polygons which are in one of
+            this Component's Apertures, but in another Component. A WUFI window component may hold the windows
+            of a wall and of a roof, and both then have the same Aperture. Default: set().
         is_exterior_door (bool): True for an opaque door which people use to enter or leave the
             building. Default: False.
     """
@@ -95,6 +98,7 @@ class PhxComponentOpaque(PhxComponentBase):
 
         self.apertures: list[PhxComponentAperture] = []
         self.polygons: list[geometry.PhxPolygon] = []
+        self.aperture_polygon_ids_elsewhere: set[int] = set()
 
     def __eq__(self, other: PhxComponentOpaque) -> bool:
         if (
@@ -217,25 +221,16 @@ class PhxComponentOpaque(PhxComponentBase):
         return [element for aperture in self.apertures for element in aperture.elements]
 
     @property
-    def child_polygon_ids(self) -> set[int]:
-        """Return the ID of every Polygon (window or opaque door) which is in one of the Component's Polygons."""
-        return {child_id for polygon in self.polygons for child_id in polygon.child_polygon_ids}
-
-    @property
     def hosted_aperture_elements(self) -> list[PhxApertureElement]:
-        """Return the Aperture Elements which are in this Component's own Polygons.
+        """Return the Aperture Elements which are in this Component.
 
-        One Aperture can be in several Components: a WUFI window component may hold the windows of a
-        wall and of a roof. An Element is in this Component if its Polygon is a child of one of the
-        Component's Polygons. If that is true of none of an Aperture's Elements, as in a model built
-        by hand, all of them count.
+        This leaves out the Elements which are in another Component that has the same Aperture.
         """
-        child_ids = self.child_polygon_ids
-        hosted: list[PhxApertureElement] = []
-        for aperture in self.apertures:
-            children = [el for el in aperture.elements if el.polygon and el.polygon.id_num in child_ids]
-            hosted.extend(children or aperture.elements)
-        return hosted
+        return [
+            element
+            for element in self.aperture_elements
+            if element.polygon is None or element.polygon.id_num not in self.aperture_polygon_ids_elsewhere
+        ]
 
     def __add__(self, other: PhxComponentOpaque) -> PhxComponentOpaque:
         """Merge with another Component into a single new Component.
@@ -248,11 +243,17 @@ class PhxComponentOpaque(PhxComponentBase):
         --------
             * (PhxComponentOpaque): A new Component with attributes merged.
         """
+        # -- Before the apertures are merged, since the new Component shares the list of this one
+        hosted = self.hosted_aperture_elements + other.hosted_aperture_elements
+        hosted_ids = {element.polygon.id_num for element in hosted if element.polygon}
+        ids_elsewhere = (self.aperture_polygon_ids_elsewhere | other.aperture_polygon_ids_elsewhere) - hosted_ids
+
         new_compo = self.__class__()
         for attr_name, attr_val in vars(self).items():
             if attr_name.startswith("_"):
                 continue
             setattr(new_compo, attr_name, attr_val)
+        new_compo.aperture_polygon_ids_elsewhere = ids_elsewhere
 
         new_compo.display_name = f"{self.face_type.name} [{self.assembly.display_name}]"
         new_compo.polygons = self.polygons + other.polygons
@@ -356,7 +357,7 @@ class PhxComponentOpaque(PhxComponentBase):
         return sum([polygon.component_area for polygon in self.polygons])
 
     def get_total_aperture_area(self) -> float:
-        """Return the total Gross area of the Aperture Elements which are in the Component's own Polygons."""
+        """Return the total Gross area of the Aperture Elements which are in the Component."""
         return sum(element.area for element in self.hosted_aperture_elements)
 
     def get_total_net_component_area(self) -> float:

@@ -15,7 +15,6 @@ from PHX.model import elec_equip, geometry, spaces
 from PHX.model.components import PhxApertureElement, PhxComponentAperture, PhxComponentOpaque, PhxComponentThermalBridge
 from PHX.model.enums.building import (
     AttachedZoneType,
-    ComponentFaceType,
     SpecificHeatCapacityType,
     WufiVolumeGrossMode,
     WufiVolumeNetMode,
@@ -401,35 +400,11 @@ class PhxBuilding:
         """Return all aperture components in the building (currently unfiltered)."""
         return [ap for ap in self.aperture_components]
 
-    def _aperture_elements_in(self, _hosts: Sequence[PhxComponentOpaque]) -> list[PhxApertureElement]:
-        """Return the Aperture Elements in the given walls or roofs, each one once.
-
-        An Element belongs to the Component whose Polygon has the Element's Polygon as a child. A WUFI file
-        can leave a window out of every such list. It then goes with the Components its Aperture is in, and
-        by its own angle if those are walls and roofs.
-        """
-        host_child_ids = {child_id for host in _hosts for child_id in host.child_polygon_ids}
-        all_child_ids = {child_id for c in self.opaque_components for child_id in c.child_polygon_ids}
-        in_walls = {id(ap) for ap in self.wall_aperture_components}
-        in_roofs = {id(ap) for ap in self.roof_aperture_components}
-
-        elements: dict[int, PhxApertureElement] = {}
-        for host in _hosts:
-            for aperture in host.apertures:
-                is_in_both = id(aperture) in in_walls and id(aperture) in in_roofs
-                for element in aperture.elements:
-                    if element.polygon is None:
-                        continue
-                    if element.polygon.id_num in all_child_ids:
-                        is_in_hosts = element.polygon.id_num in host_child_ids
-                    elif is_in_both:
-                        face_type = ComponentFaceType.by_angle(element.polygon.angle_from_horizontal)
-                        is_in_hosts = host.is_roof == (face_type == ComponentFaceType.ROOF_CEILING)
-                    else:
-                        is_in_hosts = True
-                    if is_in_hosts:
-                        elements[id(element)] = element
-        return list(elements.values())
+    @staticmethod
+    def _aperture_elements_in(_hosts: Sequence[PhxComponentOpaque]) -> list[PhxApertureElement]:
+        """Return the Aperture Elements which are in the given Components, each one once."""
+        unique_elements = {id(element): element for host in _hosts for element in host.hosted_aperture_elements}
+        return list(unique_elements.values())
 
     @property
     def wall_aperture_components(self) -> list[PhxComponentAperture]:

@@ -12,6 +12,7 @@ from PHX.model import building, components
 
 # -- Four wall windows and one skylight, in a WUFI component each.
 SOURCE_XML = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "Multi_Room_Complete.xml")
+SEVERAL_WALLS_XML = SOURCE_XML.with_name("_multifamily_lowrise.xml")
 WINDOW_COMPONENT = "2"
 WALL_FACTOR, ROOF_FACTOR = 0.9, 0.5
 
@@ -92,15 +93,41 @@ def test_wall_and_roof_areas_do_not_depend_on_how_windows_are_grouped(separate, 
     assert getattr(shared, area_method)() == pytest.approx(getattr(separate, area_method)())
 
 
-def test_a_window_in_two_wall_components_is_scaled_and_counted_once(shared):
-    """The other wall component registers the same window polygons, so both of them own the windows."""
-    [wall] = shared.above_grade_wall_components
-    area = shared.get_total_wall_aperture_area()
-    shared.add_component(wall)
+def test_a_window_in_two_wall_components_is_scaled_and_counted_once(separate):
+    [wall] = separate.above_grade_wall_components
+    area = separate.get_total_wall_aperture_area()
+    same_wall = components.PhxComponentOpaque()
+    same_wall.add_polygons(wall.polygons)
+    same_wall.add_aperture(wall.apertures[0])
+    separate.add_component(same_wall)
+    assert separate.get_total_wall_aperture_area() == pytest.approx(area)
 
-    shared.scale_all_wall_aperture_components(WALL_FACTOR)
+    separate.scale_all_wall_aperture_components(WALL_FACTOR)
 
-    assert shared.get_total_wall_aperture_area() == pytest.approx(area * WALL_FACTOR**2)
+    assert separate.get_total_wall_aperture_area() == pytest.approx(area * WALL_FACTOR**2)
+
+
+def test_each_window_is_in_one_component_only():
+    """In this file, 7 window components are in several walls, and 5 windows are in no wall's list."""
+    phx_building = _read_building(SEVERAL_WALLS_XML)
+    hosts = phx_building.opaque_components
+    assert sum(len(host.apertures) for host in hosts) > len(phx_building.aperture_components)
+
+    hosted_ids = [element.polygon.id_num for host in hosts for element in host.hosted_aperture_elements]
+
+    assert sorted(hosted_ids) == sorted(element.polygon.id_num for element in phx_building.aperture_elements)
+    assert phx_building.get_total_gross_wall_area() == pytest.approx(
+        phx_building.get_total_net_wall_area() + phx_building.get_total_wall_aperture_area()
+    )
+
+
+def test_merged_components_keep_only_their_own_windows(shared):
+    """A roof merged with a roof still leaves out the wall windows, and with the wall it has all of them."""
+    [wall], [roof] = shared.above_grade_wall_components, shared.roof_components
+
+    assert len((roof + components.PhxComponentOpaque()).hosted_aperture_elements) == 1
+    assert len((components.PhxComponentOpaque() + roof).hosted_aperture_elements) == 1
+    assert len((roof + wall).hosted_aperture_elements) == 5
 
 
 def test_a_window_that_the_file_lists_in_no_wall_goes_with_the_walls(separate, tmp_path):
@@ -110,6 +137,7 @@ def test_a_window_that_the_file_lists_in_no_wall_goes_with_the_walls(separate, t
     wall_area, roof_area = separate.get_total_wall_aperture_area(), separate.get_total_roof_aperture_area()
     assert unlisted.get_total_wall_aperture_area() == pytest.approx(wall_area)
     assert unlisted.get_total_roof_aperture_area() == pytest.approx(roof_area)
+    assert unlisted.get_total_net_wall_area() == pytest.approx(separate.get_total_net_wall_area())
 
     unlisted.scale_all_wall_aperture_components(WALL_FACTOR)
     unlisted.scale_all_roof_aperture_components(ROOF_FACTOR)
@@ -118,18 +146,19 @@ def test_a_window_that_the_file_lists_in_no_wall_goes_with_the_walls(separate, t
     assert unlisted.get_total_roof_aperture_area() == pytest.approx(roof_area * ROOF_FACTOR**2)
 
 
-def test_a_window_added_by_hand_without_a_child_id_still_counts(reset_class_counters, polygon_1x1x0):
+def test_a_window_added_by_hand_without_a_child_id_still_counts(separate):
     """A model built by hand may add a window to a wall and not to the wall's polygon."""
     wall = components.PhxComponentOpaque()
     window = components.PhxComponentAperture(_host=wall)
     element = components.PhxApertureElement(_host=window)
-    element.polygon = polygon_1x1x0
+    element.polygon = separate.aperture_elements[0].polygon
     window.add_element(element)
     wall.add_aperture(window)
     phx_building = building.PhxBuilding()
     phx_building.add_component(wall)
-    assert phx_building.get_total_wall_aperture_area() == element.area
+    area = element.area
+    assert phx_building.get_total_wall_aperture_area() == wall.get_total_aperture_area() == area
 
     phx_building.scale_all_wall_aperture_components(WALL_FACTOR)
 
-    assert wall.get_total_aperture_area() == pytest.approx(WALL_FACTOR**2)
+    assert phx_building.get_total_wall_aperture_area() == pytest.approx(area * WALL_FACTOR**2)
