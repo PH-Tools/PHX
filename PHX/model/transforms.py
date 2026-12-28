@@ -148,8 +148,8 @@ def fill_gaps_around_scaled_windows(_phx_project: PhxProject) -> None:
     its size, and the exported wall has a hole. All windows which fill gaps of the surface are joined with it, since
     they can touch each other.
 
-    Mutates the project in place. The areas of the Components stay the same. Idempotent, and a surface with no
-    scaled window is untouched.
+    Mutates the project in place. Idempotent, and a surface with no scaled window is untouched. For the areas, see
+    PhxPolygon.fill_gaps.
     """
     for phx_variant in _phx_project.variants:
         polygons = {polygon.id_num: polygon for polygon in phx_variant.graphics3D.polygons}

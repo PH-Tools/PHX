@@ -601,7 +601,7 @@ def _PhxPolygon(_p: geometry.PhxPolygon) -> dict:
         "vertH": round(vert_height, 6),
         "nVec": [_p.normal_vector.x, _p.normal_vector.y, _p.normal_vector.z],
         "idVert": _p.vertices_id_numbers,
-        "idPolyI": _p.child_polygon_ids,
+        "idPolyI": list(_p.child_polygon_ids),
     }
 
 

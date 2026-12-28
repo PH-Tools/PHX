@@ -5,10 +5,11 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from copy import copy
 from dataclasses import dataclass, field
 from enum import IntEnum
+from types import MappingProxyType
 from typing import ClassVar
 
 from ladybug_geometry.geometry2d import Point2D, Polygon2D
@@ -388,9 +389,12 @@ class PhxPolygon:
             self._area = _in
 
     @property
-    def gap_opening_areas(self) -> dict[int, float]:
-        """The area of each window which fills a gap in the outline, by polygon ID, as it was when it was added."""
-        return {id_num: opening.area for id_num, opening in self.gap_openings.items()}
+    def gap_opening_areas(self) -> Mapping[int, float]:
+        """The area of each window which fills a gap in the outline, by polygon ID, as it was when it was added.
+
+        Read-only. Use 'add_gap_opening' to add a window.
+        """
+        return MappingProxyType({id_num: opening.area for id_num, opening in self.gap_openings.items()})
 
     @property
     def component_area(self) -> float:
@@ -555,9 +559,10 @@ class PhxPolygon:
     def fill_gaps(self) -> list[int]:
         """Join the outline with the windows which fill gaps in it, and return the IDs of these windows.
 
-        The area of the Component stays the same. A joined window is no longer in 'gap_openings', and the caller
-        lists it as a child polygon. A window which does not connect to the outline stays a gap opening. If the
-        outline cannot be joined to a single polygon, nothing changes and no ID is returned.
+        A joined window is no longer in 'gap_openings', and the caller lists it as a child polygon. The area of the
+        Component stays the same, except that a strip between a window and the edge of its gap (up to 10 mm wide)
+        becomes wall. A window which does not connect to the outline stays a gap opening. If the outline cannot be
+        joined to a single polygon, nothing changes and no ID is returned.
         """
         outline = self._corners_in_plane_of_self(self)
         apart = {id_num: self._corners_in_plane_of_self(opening) for id_num, opening in self.gap_openings.items()}
@@ -583,7 +588,7 @@ class PhxPolygon:
         indices = [min(range(len(points)), key=lambda i: points[i].distance_to_point(p)) for p in union[0].vertices]
         filled = Polygon2D([points[i] for i in indices])
 
-        # -- A window can be up to the distance off the edge of its gap, and that strip becomes wall
+        # -- A window can be a little smaller than its gap, and the strip around it becomes wall
         expected_area = sum(polygon.area for polygon in polygons)
         strip_area = _OPENING_DISTANCE * sum(polygon.perimeter for polygon in polygons[1:])
         if abs(filled.area - expected_area) > strip_area:
@@ -593,7 +598,7 @@ class PhxPolygon:
         if filled.is_clockwise != polygons[0].is_clockwise:
             indices.reverse()
         start = indices.index(min(indices))
-        self._vertices = [vertices[i] for i in indices[start:] + indices[:start]]
+        self._vertices = [self._in_plane_of_self(vertices[i], points[i]) for i in indices[start:] + indices[:start]]
         self._area = None
         self._center = None
         for id_num in joined_ids:
@@ -643,6 +648,12 @@ class PhxPolygon:
         if shared_length:
             return (OpeningFit.IN_GAP if is_surrounded else OpeningFit.BESIDE), -shared_length
         return (OpeningFit.SURROUNDED if is_surrounded else OpeningFit.APART), distance
+
+    def _in_plane_of_self(self, _vertex: PhxVertix, _point: Point2D) -> PhxVertix:
+        """Return a vertex, or a new one at its 2D point if it is out of this polygon's plane by more than 1 mm."""
+        with self._identity_context.entered():
+            in_plane = self.plane.xy_to_xyz(_point)
+        return _vertex if _vertex.is_equivalent(in_plane) else in_plane
 
     def _corners_in_plane_of_self(self, _polygon: PhxPolygon) -> list[Point2D]:
         """Return the corners of a polygon in the 2D coordinates of this polygon's plane."""

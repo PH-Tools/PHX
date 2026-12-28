@@ -91,19 +91,27 @@ def test_a_scaled_model_keeps_its_areas_in_a_wufi_round_trip(tmp_path, factor):
     assert surface.gap_openings == {}
 
 
+def _metr_wall(_project: PhxProject) -> tuple[dict, dict]:
+    """The polygon and the Component of the wall with the gap, in the METr JSON of the first Variant."""
+    variant = generate_metr_json_dict(_project)["lVariant"][0]
+    [polygon] = [p for p in variant["geom"]["lPoly"] if p["id"] == GAPPED_WALL_ID]
+    [component] = [c for c in variant["building"]["lComponent"] if GAPPED_WALL_ID in c["idPolyC"]]
+    return polygon, component
+
+
 def test_metr_gets_the_full_outline_and_the_same_wall_area():
     project = _read_project(SEVERAL_WALLS_XML)
     building = project.variants[0].building
     building.scale_all_wall_aperture_components(0.5)
     gross_area = _gapped_surface(building).component_area
-    areas = _areas(building)
+    [wall] = [c for c in building.opaque_components if GAPPED_WALL_ID in c.polygon_ids]
+    net_area = wall.get_total_net_component_area()
 
-    variant = generate_metr_json_dict(project)["lVariant"][0]
+    polygon, component = _metr_wall(project)
 
-    [polygon] = [p for p in variant["geom"]["lPoly"] if p["id"] == GAPPED_WALL_ID]
     assert polygon["areaP"] == pytest.approx(gross_area, rel=1e-5)
     assert set(polygon["idPolyI"]) >= GAP_WINDOW_IDS
-    _assert_same_areas(building, areas)
+    assert component["areaC"] == pytest.approx(net_area, rel=1e-5)
 
 
 @pytest.mark.parametrize("factor", [None, 1.0])
@@ -116,10 +124,18 @@ def test_a_wall_with_no_scaled_window_is_exported_as_it_was(factor):
     vertices, child_ids = list(surface.vertices), list(surface.child_polygon_ids)
 
     generate_WUFI_XML_from_object(project)
+    polygon, _ = _metr_wall(project)
 
+    assert polygon["idVert"] == [vertex.id_num for vertex in vertices]
+    assert polygon["idPolyI"] == child_ids
     assert surface.vertices == vertices
     assert surface.child_polygon_ids == child_ids
     assert surface.gap_openings.keys() == GAP_WINDOW_IDS
+
+    # -- A later export of the scaled model leaves the earlier METr dictionary as it was
+    building.scale_all_wall_aperture_components(0.5)
+    generate_WUFI_XML_from_object(project)
+    assert polygon["idPolyI"] == child_ids
 
 
 def test_a_scaled_window_at_the_end_of_a_wall_stays_in_the_wall(tmp_path):
@@ -193,12 +209,30 @@ def test_a_window_that_only_touches_other_windows_is_joined_too():
     assert _corners(wall) == [(0, 0), (5, 0), (5, 5), (0, 5)]
 
 
+def test_an_end_window_out_of_the_plane_of_the_wall_does_not_bend_it(tmp_path):
+    """The import takes the plane of a polygon from its first edge, so a bent outline gets another area."""
+    window = _wall_polygon((3, 0.1), (4, 0.1), (4, 2.1), (3, 2.1))
+    for vertex in window.vertices:
+        vertex.y = 0.008
+    project, wall = _project_with_one_wall(_wall_polygon((4, 0), (8, 0), (8, 3), (4, 3)), window)
+    window.scale(0.5)
+
+    exported = _round_trip(project, tmp_path)
+
+    assert _areas(exported)[wall.id_num] == pytest.approx((14.0, 13.5))
+    assert {vertex.y for vertex in exported.opaque_components[0].polygons[0].vertices} == {0.0}
+
+
 def test_a_window_a_little_smaller_than_its_gap_is_joined():
+    """The strip around the window becomes wall."""
     wall, window = _wall_polygon(*NOTCHED_WALL), _wall_polygon((1.008, 0), (1.992, 0), (1.992, 1.992), (1.008, 1.992))
     wall.add_gap_opening(window)
 
+    assert wall.component_area == pytest.approx(13.0 + 0.984 * 1.992)
+
     assert wall.fill_gaps() == [window.id_num]
     assert _corners(wall) == [(0, 0), (5, 0), (5, 3), (0, 3)]
+    assert wall.component_area == pytest.approx(15.0)
 
 
 def test_a_wall_with_a_second_hole_is_not_joined():

@@ -530,6 +530,7 @@ unless noted:
 | Foundation-style fields (`slabFlU`, `flPer`, `flSArea`, `bmentFlU` …) | Stored as native `[[[value, 1, 0, 0]], 0]` ArDF lists; `_c3r_.SetArDF` converts legacy `{sel, val, iV}` dicts and leaves native ArDF lists unchanged, filling `[[[NaN, 1, 0, 0]], 0]` on `lZone` |
 | `geom.lIDXYZ` vertices | Translated as a whole (re-centered), so every coordinate changes |
 | `geom.lPoly[]` | Rounds `areaP`/`perim`/`incl` to 4 dp, **swaps `horW`/`vertH`**, adds `pos3P`, `tri3P`, `azimN`, `U` |
+| `lComponent[].areaC` | Worked out again from the polygons: the outline less its `idPolyI` children. A hole in the outline is not wall, whatever `areaC` we write (checked 2026-12-28, [#481](https://github.com/PH-Tools/PHX/issues/481)) |
 | `tv`, `ntv`, `nr`, `view`, `uuid`, `jobNr`, `vFE`, `vBE` … | UI tree and session state |
 | `HVAC…distrib.lVentDuct[].id` | Renumbered from 1 |
 | `lZone[].desCondZ.TRedUD` | Moved up to `lZone[].TRedUD`, unless it is 0 (§2, "Attached Zones") |
