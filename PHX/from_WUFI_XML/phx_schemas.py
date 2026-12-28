@@ -928,6 +928,27 @@ def _get_compo_data_by_type(
     return opaque_dicts, ap_dicts
 
 
+def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: list[PhxComponentOpaque]) -> None:
+    """Record, on each Component that has this Aperture, the windows which are in another one.
+
+    A window is in the Component whose polygon lists it as a child. The file can leave a window out of
+    every list. It then goes to the first Component with the face type of its own angle, or to the first.
+    """
+    hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
+    if len(hosts) < 2:
+        return
+
+    child_ids = [{child_id for polygon in host.polygons for child_id in polygon.child_polygon_ids} for host in hosts]
+    for window in _aperture.polygons:
+        owners = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids]
+        if not owners:
+            face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
+            owners = [host for host in hosts if host.face_type == face_type][:1] or hosts[:1]
+        for host in hosts:
+            if not any(host is owner for owner in owners):
+                host.aperture_polygon_ids_elsewhere.add(window.id_num)
+
+
 def _PhxBuilding(
     _data: tuple[wufi_xml.WufiBuilding, wufi_xml.WufiGraphics_3D],
     _phx_project_host: PhxProject,
@@ -967,6 +988,9 @@ def _PhxBuilding(
             _aperture_dict=aperture_dict,
         )
         phx_obj.add_component(op_component)
+
+    for ap_component in aperture_dict.values():
+        _give_each_window_one_host(ap_component, phx_obj._components)
 
     # ------------------------------------------------------------------
     # -- Build and add the Zones

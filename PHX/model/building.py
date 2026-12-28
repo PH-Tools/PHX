@@ -400,9 +400,17 @@ class PhxBuilding:
         """Return all aperture components in the building (currently unfiltered)."""
         return [ap for ap in self.aperture_components]
 
+    @staticmethod
+    def _aperture_elements_in(_hosts: Sequence[PhxComponentOpaque]) -> list[PhxApertureElement]:
+        """Return the Aperture Elements which are in the given Components, each one once."""
+        unique_elements = {id(element): element for host in _hosts for element in host.hosted_aperture_elements}
+        return list(unique_elements.values())
+
     @property
     def wall_aperture_components(self) -> list[PhxComponentAperture]:
         """Returns a sorted list (by display name) of all the wall aperture (window) components in the building.
+
+        A component which also has skylights is in 'roof_aperture_components' as well.
 
         Returns:
         --------
@@ -419,6 +427,8 @@ class PhxBuilding:
     @property
     def roof_aperture_components(self) -> list[PhxComponentAperture]:
         """Returns a sorted list (by display name) of all the roof aperture (skylight) components in the building.
+
+        A component which also has wall windows is in 'wall_aperture_components' as well.
 
         Returns:
         --------
@@ -513,33 +523,33 @@ class PhxBuilding:
         return sum(c.get_total_net_component_area() for c in self.roof_components)
 
     def get_total_wall_aperture_area(self) -> float:
-        """Returns the total window area of all the opaque components in the building."""
-        return sum(c.get_total_aperture_area() for c in self.wall_aperture_components)
+        """Returns the total area of the windows in the building's above grade walls."""
+        return sum(element.area for element in self._aperture_elements_in(self.above_grade_wall_components))
 
     def get_total_roof_aperture_area(self) -> float:
-        """Returns the total skylight area of all the opaque components in the building."""
-        return sum(c.get_total_aperture_area() for c in self.roof_aperture_components)
+        """Returns the total area of the skylights in the building's roofs."""
+        return sum(element.area for element in self._aperture_elements_in(self.roof_components))
 
     def get_total_gross_envelope_area(self) -> float:
         """Returns the total gross envelope area of envelope opaque components (excluding inner partitions)."""
         return sum(c.get_total_gross_component_area() for c in self.opaque_components if not c.is_inner_partition)
 
     def scale_all_wall_aperture_components(self, _scale_factor: float = 1.0) -> None:
-        """Scale all the wall-aperture component's polygons by a given factor.
+        """Scale the windows in the above grade walls by a given factor, and no skylight.
 
         Args:
         -----
-            * scale_factor (float): The factor to scale the aperture components by.
+            * scale_factor (float): The factor to scale the width and height of each opening by.
         """
-        for c in self.wall_aperture_components:
-            c.scale(_scale_factor)
+        for element in self._aperture_elements_in(self.above_grade_wall_components):
+            element.scale(_scale_factor)
 
     def scale_all_roof_aperture_components(self, _scale_factor: float = 1.0) -> None:
-        """Scale all the roof-aperture component's polygons by a given factor.
+        """Scale the skylights in the roofs by a given factor, and no wall window.
 
         Args:
         -----
-            * scale_factor (float): The factor to scale the aperture components by.
+            * scale_factor (float): The factor to scale the width and height of each opening by.
         """
-        for c in self.roof_aperture_components:
-            c.scale(_scale_factor)
+        for element in self._aperture_elements_in(self.roof_components):
+            element.scale(_scale_factor)

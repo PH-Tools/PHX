@@ -73,6 +73,9 @@ class PhxComponentOpaque(PhxComponentBase):
             this surface. Default: [].
         polygons (list[PhxPolygon]): Geometry polygons defining this component's area.
             Default: [].
+        aperture_polygon_ids_elsewhere (set[int]): IDs of the Aperture Element polygons which are in one of
+            this Component's Apertures, but in another Component. A WUFI window component may hold the windows
+            of a wall and of a roof, and both then have the same Aperture. Default: set().
         is_exterior_door (bool): True for an opaque door which people use to enter or leave the
             building. Default: False.
     """
@@ -95,6 +98,7 @@ class PhxComponentOpaque(PhxComponentBase):
 
         self.apertures: list[PhxComponentAperture] = []
         self.polygons: list[geometry.PhxPolygon] = []
+        self.aperture_polygon_ids_elsewhere: set[int] = set()
 
     def __eq__(self, other: PhxComponentOpaque) -> bool:
         if (
@@ -216,6 +220,18 @@ class PhxComponentOpaque(PhxComponentBase):
         """Return a list of all the Aperture Elements found in the Component's Aperture group."""
         return [element for aperture in self.apertures for element in aperture.elements]
 
+    @property
+    def hosted_aperture_elements(self) -> list[PhxApertureElement]:
+        """Return the Aperture Elements which are in this Component.
+
+        This leaves out the Elements which are in another Component that has the same Aperture.
+        """
+        return [
+            element
+            for element in self.aperture_elements
+            if element.polygon is None or element.polygon.id_num not in self.aperture_polygon_ids_elsewhere
+        ]
+
     def __add__(self, other: PhxComponentOpaque) -> PhxComponentOpaque:
         """Merge with another Component into a single new Component.
 
@@ -227,11 +243,17 @@ class PhxComponentOpaque(PhxComponentBase):
         --------
             * (PhxComponentOpaque): A new Component with attributes merged.
         """
+        # -- Before the apertures are merged, since the new Component shares the list of this one
+        hosted = self.hosted_aperture_elements + other.hosted_aperture_elements
+        hosted_ids = {element.polygon.id_num for element in hosted if element.polygon}
+        ids_elsewhere = (self.aperture_polygon_ids_elsewhere | other.aperture_polygon_ids_elsewhere) - hosted_ids
+
         new_compo = self.__class__()
         for attr_name, attr_val in vars(self).items():
             if attr_name.startswith("_"):
                 continue
             setattr(new_compo, attr_name, attr_val)
+        new_compo.aperture_polygon_ids_elsewhere = ids_elsewhere
 
         new_compo.display_name = f"{self.face_type.name} [{self.assembly.display_name}]"
         new_compo.polygons = self.polygons + other.polygons
@@ -335,8 +357,8 @@ class PhxComponentOpaque(PhxComponentBase):
         return sum([polygon.component_area for polygon in self.polygons])
 
     def get_total_aperture_area(self) -> float:
-        """Return the total Gross aperture area of the Component."""
-        return sum([aperture.get_total_aperture_area() for aperture in self.apertures])
+        """Return the total Gross area of the Aperture Elements which are in the Component."""
+        return sum(element.area for element in self.hosted_aperture_elements)
 
     def get_total_net_component_area(self) -> float:
         """Return the total net area of the Component (gross - apertures)."""
