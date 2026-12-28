@@ -187,6 +187,7 @@ class PhxPipeSegment:
         _k1: float = 100.0,
         _k2: float = 1.0,
         _surface_temp: float | None = None,
+        _conductivity: float | None = None,
     ) -> float:
         """Return a heat-loss coefficient (W/mk) considering the diameter and insulation.
 
@@ -205,53 +206,85 @@ class PhxPipeSegment:
                 _alpha = self._starting_alpha
 
             # -- Calc the new K (W/mk), and new surface temp of the pipe
-            _k2 = self._calc_pipe_heat_loss_coeff(_alpha)
-            _surface_temp = self._calc_pipe_surface_temp(DELTA_T, _k2)
+            _k2 = self._calc_pipe_heat_loss_coeff(_alpha, _conductivity)
+            _surface_temp = self._calc_pipe_surface_temp(DELTA_T, _k2, _conductivity)
 
             # -- calc new alpha W/m2k value
             _alpha = N * 4.8 + 1.62 * _surface_temp**0.333
 
             # -- Run the solver until the k result is < the tolerance
-            self._solve_for_pipe_heat_loss_coeff(_alpha, _k1, _k2, _surface_temp)
+            self._solve_for_pipe_heat_loss_coeff(_alpha, _k1, _k2, _surface_temp, _conductivity)
 
         return _k2
 
     def reverse_solve_for_insulation_conductivity(
         self,
         target_result: float,
-        starting_conductivity: float,
+        starting_conductivity: float = 0.04,
     ) -> float:
         """Return an insulation conductivity (W/mk) when given a known heat-loss-coeff (W/MK).
 
         Be sure to set the known (or assumed) pipe-diameter and insulation-thickness of the Segment before trying to solve.
+        Raises ValueError if target_result cannot be reached within positive conductivity bounds.
         """
-        TOLERANCE_A = 0.001
-        TOLERANCE_B = 0.01
-        DELTA_T = 30  # K
+        TOLERANCE = 1e-5
+        MIN_CONDUCTIVITY = 1e-9
+        MAX_CONDUCTIVITY = 1e6
+        MAX_ITERATIONS = 100
 
-        N = 0.1 if self.insulation_reflective else 0.85
+        if target_result <= 0.0:
+            raise ValueError(
+                f"Cannot solve for insulation conductivity with non-positive target heat-loss coefficient: {target_result} W/mK."
+            )
 
-        conductivity = starting_conductivity
+        def _forward(conductivity: float) -> float:
+            return self._solve_for_pipe_heat_loss_coeff(_conductivity=conductivity)
 
-        while True:
-            alpha = 5.0  # Assuming a known starting value for _alpha
-            k1 = 2.0  # Assuming a high initial value for _k1
-            k2 = 0.01  # Assuming a low initial value for _k2
-            surface_temp = None  # Placeholder for surface temp
+        low = min(max(starting_conductivity, MIN_CONDUCTIVITY), MAX_CONDUCTIVITY)
+        high = low
 
-            # -- Use the values and calc the heat-loss-coefficient...
-            while k1 - k2 > TOLERANCE_A:
-                k1 = k2
-                k2 = self._calc_pipe_heat_loss_coeff(alpha, conductivity)
-                surface_temp = self._calc_pipe_surface_temp(DELTA_T, k2, conductivity)
-                alpha = N * 4.8 + 1.62 * surface_temp**0.333
+        k_low = _forward(low)
+        if abs(k_low - target_result) <= TOLERANCE:
+            return low
 
-            if abs(k2 - target_result) < TOLERANCE_B:
-                return conductivity
+        # -- Expand bracket downward if the starting conductivity is too high
+        while k_low > target_result and low > MIN_CONDUCTIVITY:
+            high = low
+            low = max(low / 2.0, MIN_CONDUCTIVITY)
+            k_low = _forward(low)
 
-            # Adjust conductivity for the next iteration
-            STEP = 0.001  # You can adjust the step size as needed
-            conductivity -= STEP
+        if k_low > target_result + TOLERANCE:
+            raise ValueError(
+                f"Target heat-loss coefficient {target_result} W/mK is below minimum reachable value {k_low:.6f} W/mK "
+                f"(at conductivity {low:g} W/mK)."
+            )
+
+        # -- Expand bracket upward if the starting conductivity is too low
+        k_high = _forward(high)
+        while k_high < target_result and high < MAX_CONDUCTIVITY:
+            low = high
+            high = min(high * 2.0, MAX_CONDUCTIVITY)
+            k_high = _forward(high)
+
+        if k_high < target_result - TOLERANCE:
+            raise ValueError(
+                f"Target heat-loss coefficient {target_result} W/mK exceeds maximum reachable value {k_high:.6f} W/mK "
+                f"(at conductivity {high:g} W/mK)."
+            )
+
+        # -- Bisect using the exact same forward solver so round-trips do not drift
+        mid = (low + high) / 2.0
+        for _ in range(MAX_ITERATIONS):
+            mid = (low + high) / 2.0
+            k_mid = _forward(mid)
+            if abs(k_mid - target_result) <= TOLERANCE or (high - low) <= 1e-12:
+                return mid
+            if k_mid < target_result:
+                low = mid
+            else:
+                high = mid
+
+        return mid
 
     @classmethod
     def from_length(
