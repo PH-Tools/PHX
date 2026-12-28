@@ -9,7 +9,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from PHX.model.identity import IdentityNamespaces, allocate_identity
+from PHX.model.identity import IdentityContext, IdentityNamespaces, allocate_identity
 
 
 class PolygonEdgeError(Exception):
@@ -334,6 +334,7 @@ class PhxPolygon:
     opaque_children_area: float = field(init=False, default=0.0)
 
     id_num: int = field(init=False, default=0)
+    _identity_context: IdentityContext = field(init=False, repr=False, compare=False)
 
     def __eq__(self, other: PhxPolygon) -> bool:
         # -- Check the PolyIds
@@ -383,6 +384,7 @@ class PhxPolygon:
 
     def __post_init__(self):
         self.id_num = allocate_identity(IdentityNamespaces.POLYGONS, PhxPolygon)
+        self._identity_context = IdentityContext.current()
 
     @property
     def display_name(self) -> str:
@@ -554,25 +556,24 @@ class PhxPolygon:
 
         The polygon gets new corner vertices, and the old ones stay where they
         are: a corner may be shared with a neighbouring polygon or with the host
-        wall. The new corners are numbered from the active identity scope. The
-        ``PhxBuilding.scale_all_..._aperture_components()`` methods open it; to scale
-        one polygon or Component of a converted project, call this inside
-        ``PhxProject.identity_scope(owner=variant.id_num)``.
+        wall. The new corners are numbered by the project the polygon was made in,
+        so the caller does not have to open ``PhxProject.identity_scope()``.
 
         Arguments:
         ----------
             * _scale_factor (float): The scale multiplier. Default: 1.0.
         """
         center = self.center
-        for index, vertex in enumerate(list(self.vertices)):
-            self.set_vertex(
-                PhxVertix(
-                    center.x + (vertex.x - center.x) * _scale_factor,
-                    center.y + (vertex.y - center.y) * _scale_factor,
-                    center.z + (vertex.z - center.z) * _scale_factor,
-                ),
-                index,
-            )
+        with self._identity_context.entered():
+            for index, vertex in enumerate(list(self.vertices)):
+                self.set_vertex(
+                    PhxVertix(
+                        center.x + (vertex.x - center.x) * _scale_factor,
+                        center.y + (vertex.y - center.y) * _scale_factor,
+                        center.z + (vertex.z - center.z) * _scale_factor,
+                    ),
+                    index,
+                )
 
     def perimeter_length(self) -> float:
         """Calculate the total perimeter length of the polygon."""

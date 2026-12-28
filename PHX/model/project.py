@@ -476,8 +476,6 @@ class PhxProject:
     def _attach_identity_allocator(self, allocator: IdentityAllocator) -> None:
         """Retain the allocator that owns identities in this project graph."""
         self._identity_allocator = allocator
-        for variant in self.variants:
-            variant.building._attach_identity_allocator(allocator, variant.id_num)
 
     @contextmanager
     def identity_scope(self, owner: Hashable | None = None) -> Iterator[IdentityAllocator | None]:

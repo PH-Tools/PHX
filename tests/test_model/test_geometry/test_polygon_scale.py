@@ -12,6 +12,7 @@ from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model import geometry
+from PHX.model.identity_validation import validate_project_identities
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
@@ -180,12 +181,38 @@ def test_the_touching_windows_model_has_windows_that_share_corners(reset_class_c
     assert max(users.values()) > 1
 
 
-def test_a_corner_made_after_scaling_gets_an_unused_identity(reset_class_counters):
+def test_scaling_one_component_needs_no_identity_scope(reset_class_counters, monkeypatch):
+    project = _read_wufi_xml(TOUCHING_WINDOWS_XML)
+    monkeypatch.setattr(geometry.PhxVertix, "_count", 0)
+
+    project.variants[0].building.wall_aperture_components[0].scale(HALF_AREA)
+
+    validate_project_identities(project, "wufi")
+
+
+def test_a_polygon_added_after_the_conversion_is_numbered_by_the_project(reset_class_counters):
     project = _read_wufi_xml(SKYLIGHT_XML)
     variant = project.variants[0]
-    _scale_all_windows(project)
-
+    used = {vertex.id_num for vertex in variant.graphics3D.vertices}
     with project.identity_scope(owner=variant.id_num):
-        corner = geometry.PhxVertix()
+        polygon = _square(1.0)
+    used.update(polygon.vertices_id_numbers)
 
-    assert corner.id_num not in {vertex.id_num for vertex in variant.graphics3D.vertices}
+    polygon.scale(HALF_AREA)
+    with project.identity_scope(owner=variant.id_num):
+        later_corner = geometry.PhxVertix()
+
+    assert used.isdisjoint(polygon.vertices_id_numbers)
+    assert later_corner.id_num not in used.union(polygon.vertices_id_numbers)
+
+
+def test_rectangle_scales_about_its_new_center_after_its_corners_change(reset_class_counters):
+    rectangle = geometry.PhxPolygonRectangular("window", None, None, geometry.PhxVector(0, 0, 1), _square(1.0).plane)
+    for x in (0, 1):  # -- The second pass moves the rectangle 1 m, after its center was read.
+        for index, (dx, y) in enumerate(((0, 1), (0, 0), (1, 0), (1, 1))):
+            rectangle.set_vertex(geometry.PhxVertix(x + dx, y, 0), index)
+        assert rectangle.center.x == pytest.approx(x + 0.5)
+
+    rectangle.scale(0.5)
+
+    assert sorted({vertex.x for vertex in rectangle.vertices}) == pytest.approx([1.25, 1.75])

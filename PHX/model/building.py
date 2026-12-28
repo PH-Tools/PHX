@@ -7,8 +7,6 @@ from __future__ import annotations
 import math
 import operator
 from collections import defaultdict
-from collections.abc import Hashable
-from contextlib import ExitStack
 from dataclasses import dataclass, field
 from functools import reduce
 from typing import Any, ClassVar, NamedTuple, Optional, Sequence, Union, ValuesView
@@ -24,13 +22,7 @@ from PHX.model.enums.building import (
     ZoneType,
 )
 from PHX.model.hvac import collection
-from PHX.model.identity import (
-    IdentityAllocator,
-    IdentityNamespaces,
-    allocate_identity,
-    identity_owner_scope,
-    identity_scope,
-)
+from PHX.model.identity import IdentityNamespaces, allocate_identity
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.programs import occupancy
 
@@ -238,16 +230,6 @@ class PhxBuilding:
     # -- as the apertures are stored in the opaque components themselves
     _components: list[PhxComponentOpaque] = field(default_factory=list)
     zones: list[PhxZone] = field(default_factory=list)
-
-    # -- The allocator of the project, and the ID of the variant, which number this building's geometry.
-    # -- None in a project built from bare constructors.
-    _identity_allocator: IdentityAllocator | None = field(default=None, init=False, repr=False, compare=False)
-    _identity_owner: Hashable | None = field(default=None, init=False, repr=False, compare=False)
-
-    def _attach_identity_allocator(self, _allocator: IdentityAllocator, _owner: Hashable) -> None:
-        """Retain the allocator and owner which number this building's geometry."""
-        self._identity_allocator = _allocator
-        self._identity_owner = _owner
 
     @property
     def weighted_net_floor_area(self) -> float:
@@ -542,15 +524,6 @@ class PhxBuilding:
         """Returns the total gross envelope area of envelope opaque components (excluding inner partitions)."""
         return sum(c.get_total_gross_component_area() for c in self.opaque_components if not c.is_inner_partition)
 
-    def _scale_aperture_components(self, _apertures: list[PhxComponentAperture], _scale_factor: float) -> None:
-        """Scale the apertures, and number their new corners from the project, so the caller needs no identity scope."""
-        with ExitStack() as stack:
-            if self._identity_allocator is not None:
-                stack.enter_context(identity_scope(self._identity_allocator))
-                stack.enter_context(identity_owner_scope(self._identity_owner))
-            for aperture in _apertures:
-                aperture.scale(_scale_factor)
-
     def scale_all_wall_aperture_components(self, _scale_factor: float = 1.0) -> None:
         """Scale all the wall-aperture component's polygons by a given factor.
 
@@ -558,7 +531,8 @@ class PhxBuilding:
         -----
             * scale_factor (float): The factor to scale the aperture components by.
         """
-        self._scale_aperture_components(self.wall_aperture_components, _scale_factor)
+        for c in self.wall_aperture_components:
+            c.scale(_scale_factor)
 
     def scale_all_roof_aperture_components(self, _scale_factor: float = 1.0) -> None:
         """Scale all the roof-aperture component's polygons by a given factor.
@@ -567,4 +541,5 @@ class PhxBuilding:
         -----
             * scale_factor (float): The factor to scale the aperture components by.
         """
-        self._scale_aperture_components(self.roof_aperture_components, _scale_factor)
+        for c in self.roof_aperture_components:
+            c.scale(_scale_factor)

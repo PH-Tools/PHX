@@ -276,9 +276,9 @@ later allocation.
 
 The completed project retains its allocator. Later model construction that must
 join the project graph uses `with phx_project.identity_scope(owner=variant.id_num):`
-for variant-owned objects. `PhxBuilding.scale_all_wall_aperture_components()` and
-`scale_all_roof_aperture_components()` give the scaled windows new corners and
-open that scope themselves. Concurrent mutation of the same project is not
+for variant-owned objects. Scaling needs no scope: `PhxPolygon.scale()`, and the
+Component and `PhxBuilding` methods that call it, number the new corners from the
+project the polygon was made in. Concurrent mutation of the same project is not
 supported. Legacy `_count` ClassVars remain only as a compatibility fallback for
 standalone constructors outside a project identity scope.
 
