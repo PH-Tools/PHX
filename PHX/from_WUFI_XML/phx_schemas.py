@@ -154,6 +154,9 @@ class _WritableIdentity(Protocol):
 
 logger = logging.getLogger(__name__)
 
+# -- How far an imported circulation pipe heat loss coefficient can be from the file's value without a warning (W/mK)
+PIPE_HEAT_LOSS_TOLERANCE_WMK = 1e-4
+
 # -- Collection-key for the shared Occupancy Pattern used by Spaces with no person-load.
 _UNOCCUPIED_PATTERN_IDENTIFIER = "__phx_unoccupied__"
 
@@ -444,7 +447,8 @@ def _PhxWindowShade(_data: wufi_xml.WufiSolarProtectionType) -> PhxWindowShade:
     phx_obj.identifier = str(_data.IdentNr)
     phx_obj.display_name = _data.Name
     phx_obj.operation_mode = _data.OperationMode
-    phx_obj.reduction_factor = _data.MaxRedFactorRadiation or 1.0
+    if _data.MaxRedFactorRadiation is not None:
+        phx_obj.reduction_factor = _data.MaxRedFactorRadiation
     return phx_obj
 
 
@@ -624,6 +628,7 @@ def _PhxSupportiveDevice(_data: wufi_xml.WufiSupportiveDevice) -> PhxSupportiveD
     new_supportive_device = PhxSupportiveDevice()
 
     new_supportive_device.display_name = _data.Name or ""
+    # -- WUFI's types are 4, 6, 7 and 10, so a 0 is not a real choice. Read it as 10 (Other).
     new_supportive_device.device_type = PhxSupportiveDeviceType(_data.Type or 10)
     new_supportive_device.quantity = _data.Quantity or 0
     new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace or False
@@ -771,9 +776,14 @@ def _PhxRecirculationParameters(
     new_params.units_or_floors = PhxHotWaterSelectionUnitsOrFloors(_data.SelectionUnitsOrFloors)
     if (pipe_diameter_mm := _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)) is not None:
         new_params.pipe_diameter = pipe_diameter_mm
-    new_params.air_temp = _data.TemperatureRoom_WR or 20.0
-    new_params.water_temp = _data.DesignFlowTemperature_WR or 50.0
-    new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR or 24.0
+    # -- WUFI-Passive calculates with a 0, so it stays 0. It calculates a blank flow temperature as 60 C and a
+    # -- blank running time as no circulation loss (checked in 3.6.0.1), which are the defaults of the PHX model.
+    if _data.TemperatureRoom_WR is not None:
+        new_params.air_temp = _data.TemperatureRoom_WR
+    if _data.DesignFlowTemperature_WR is not None:
+        new_params.water_temp = _data.DesignFlowTemperature_WR
+    if _data.DailyRunningHoursCirculation_WR is not None:
+        new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR
 
     # -- Keep the saved Simplified Individual Pipes values, so a re-export writes them back.
     if new_params.calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
@@ -805,11 +815,18 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
     # -- We have to do this since the heat-loss-coeff is only solved for
     # -- based on the piping when exporting to WUFI-XML from PHX.
     # -- And for some reason the actual Pipe values are not saved in the XML?
-    insul_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
+    new_segment.insulation_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
         target_result=known_heat_loss_WMK,
         starting_conductivity=0.1,
     )
-    new_segment.insulation_conductivity = insul_conductivity
+    # -- 'not <=', so that a NaN in the file gives the warning too
+    if not abs(new_segment.pipe_heat_loss_coefficient - known_heat_loss_WMK) <= PIPE_HEAT_LOSS_TOLERANCE_WMK:
+        logger.warning(
+            "HeatLossCoefficient_WR: PHX cannot model hot water circulation pipes with a heat loss coefficient of "
+            "%s W/mK. The nearest value, %.4f W/mK, is used.",
+            known_heat_loss_WMK,
+            new_segment.pipe_heat_loss_coefficient,
+        )
     new_recirc_pipe.add_segment(new_segment)
 
     return new_recirc_pipe
@@ -818,7 +835,7 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
 def _Trunc(_data: wufi_xml.WufiTrunc) -> PhxPipeTrunk:
     new_trunc = PhxPipeTrunk()
     new_trunc.display_name = _data.Name or ""
-    new_trunc.multiplier = _data.CountUnitsOrFloors or 1
+    new_trunc.multiplier = _data.CountUnitsOrFloors
     new_trunc.demand_recirculation = _data.DemandRecirculation
 
     # -- Since we lose the actual geometry in WUFI,
@@ -1422,7 +1439,8 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
 
     phx_obj.zone_type = ZoneType(_data.KindZone)
     phx_obj.attached_zone_type = AttachedZoneType(_data.KindAttachedZone or 0)
-    phx_obj.attached_zone_reduction_factor = _data.TemperatureReductionFactorUserDefined or 1.0
+    if _data.TemperatureReductionFactorUserDefined is not None:
+        phx_obj.attached_zone_reduction_factor = _data.TemperatureReductionFactorUserDefined
     _claim_object_identity(phx_obj, IdentityNamespaces.ZONES, _data.IdentNr, f"Zone[{_data.Name}]")
     phx_obj.display_name = _data.Name
     phx_obj.volume_gross = _data.GrossVolume or 0.0
@@ -1761,7 +1779,7 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
         phx_obj.params.temperature_below_defrost_used = _data.PH_Parameters.TemperatureBelowDefrostUsed or 0.0
         phx_obj.params.subsoil_heat_exchange_efficiency = _data.PH_Parameters.SubsoilHeatExchangeEfficiency
         phx_obj.params.preheated_intake_temperature_c = _data.PH_Parameters.PreheatedIntakeTemperature
-        # -- Default to 1 (balanced) when the PHX-extension node is absent.
+        # -- Default to 1 (balanced) when the PHX-extension node is absent. The types start at 1, so a 0 is not a real one.
         phx_obj.params.sys_type = _data.PH_Parameters.SystemTypeVentilation or 1
 
     return phx_obj
@@ -2115,6 +2133,7 @@ def _PhxDeviceClothesWasher(_data: wufi_xml.WufiHomeDevice) -> PhxDeviceClothesW
 
 def _PhxDeviceClothesDryer(_data: wufi_xml.WufiHomeDevice) -> PhxDeviceClothesDryer:
     phx_obj = PhxDeviceClothesDryer()
+    # -- WUFI's dryer types are 1 to 6, so a 0 is not a real choice. Read it as 4 (Condensation dryer).
     phx_obj.dryer_type = _data.Dryer_Choice or 4
     phx_obj.gas_consumption = _data.GasConsumption
     phx_obj.gas_efficiency_factor = _data.EfficiencyFactorGas

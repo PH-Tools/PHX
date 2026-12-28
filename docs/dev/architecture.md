@@ -40,7 +40,7 @@ on a copy before either converter runs, so the model passed in is not changed.
 
 When honeybee-ph is not importable, `from_honeybee()` builds a **bare** PHX model instead and
 logs a warning: assemblies, window types, one variant, one zone per Honeybee room, the
-envelope components and the orphaned shades, from the Honeybee and honeybee-energy data
+envelope components, the orphaned shades and the shade meshes, from the Honeybee and honeybee-energy data
 alone (`from_HBJSON/_bare_project.py`). Everything else stays at the PHX model defaults.
 With honeybee-ph importable, a model or room without `properties.ph` still raises
 `MissingHoneybeePhPropertiesError`.

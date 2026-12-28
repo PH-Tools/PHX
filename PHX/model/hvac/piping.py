@@ -155,39 +155,27 @@ class PhxPipeSegment:
         else:
             return 8.0
 
-    def _calc_pipe_heat_loss_coeff(self, _alpha: float, _conductivity: float | None = None) -> float:
-        """Calculate the pipe heat-loss coefficient (W/mk) with a known Alpha (W/m2k) value."""
+    def _calc_pipe_resistance(self, _conductivity: float | None = None) -> float:
+        """Return the thermal resistance of the pipe wall and the insulation, times pi (mk/W)."""
 
         # -- Allow for 'reverse' solver....
         conductivity = _conductivity or self.insulation_conductivity
 
-        _a = self.diameter_outer_m / self.diameter_inner_m
-        _b = self.diameter_with_insulation_m / self.diameter_outer_m
-        _c = (
-            1 / 2 / 55 * math.log(_a)
-            + 1 / 2 / conductivity * math.log(_b)
-            + 1 / self.diameter_with_insulation_m / _alpha
-        )
-        return math.pi / _c
+        resistance = 1 / 2 / 55 * math.log(self.diameter_outer_m / self.diameter_inner_m)
+        # -- A bare pipe can have a conductivity of 0, since it has no insulation
+        if self.insulation_thickness_m:
+            resistance += 1 / 2 / conductivity * math.log(self.diameter_with_insulation_m / self.diameter_outer_m)
+        return resistance
+
+    def _calc_pipe_heat_loss_coeff(self, _alpha: float, _conductivity: float | None = None) -> float:
+        """Calculate the pipe heat-loss coefficient (W/mk) with a known Alpha (W/m2k) value."""
+        return math.pi / (self._calc_pipe_resistance(_conductivity) + 1 / self.diameter_with_insulation_m / _alpha)
 
     def _calc_pipe_surface_temp(self, dT, _k, _conductivity: float | None = None) -> float:
         """Return a surface temp (k) for the pipe with a known heat-loss-coefficient (W/mk) value."""
+        return dT - 1 / math.pi * self._calc_pipe_resistance(_conductivity) * _k * dT
 
-        # -- Allow for 'reverse' solver....
-        conductivity = _conductivity or self.insulation_conductivity
-
-        _a = self.diameter_outer_m / self.diameter_inner_m
-        _b = self.diameter_with_insulation_m / self.diameter_outer_m
-        _c = 1 / 2 / 55 * math.log(_a) + 1 / 2 / conductivity * math.log(_b)
-        return dT - 1 / math.pi * _c * _k * dT
-
-    def _solve_for_pipe_heat_loss_coeff(
-        self,
-        _alpha: float | None = None,
-        _k1: float = 100.0,
-        _k2: float = 1.0,
-        _surface_temp: float | None = None,
-    ) -> float:
+    def _solve_for_pipe_heat_loss_coeff(self, _conductivity: float | None = None) -> float:
         """Return a heat-loss coefficient (W/mk) considering the diameter and insulation.
 
         Approximates the recursive algorithm found in the PHPP "DHW" worksheet.
@@ -195,63 +183,86 @@ class PhxPipeSegment:
         TOLERANCE = 0.001
         DELTA_T = 30  # K
         N = 0.1 if self.insulation_reflective else 0.85
+        MAX_ITERATIONS = 100
 
-        while _k1 - _k2 > TOLERANCE:
+        k = self._calc_pipe_heat_loss_coeff(self._starting_alpha, _conductivity)
+        for _ in range(MAX_ITERATIONS):
             # -- hang onto the old k to test against tolerance later
-            _k1 = _k2
+            previous_k = k
 
-            # -- If W/m2k alpha is not provided (ie: at the start) use the starting-alpha constant
-            if not _alpha:
-                _alpha = self._starting_alpha
+            # -- calc the surface temp of the pipe, the new alpha W/m2k value, and the new K (W/mk)
+            surface_temp = self._calc_pipe_surface_temp(DELTA_T, k, _conductivity)
+            alpha = N * 4.8 + 1.62 * surface_temp**0.333
+            k = self._calc_pipe_heat_loss_coeff(alpha, _conductivity)
 
-            # -- Calc the new K (W/mk), and new surface temp of the pipe
-            _k2 = self._calc_pipe_heat_loss_coeff(_alpha)
-            _surface_temp = self._calc_pipe_surface_temp(DELTA_T, _k2)
+            # -- Run the solver until the k result no longer falls by more than the tolerance
+            if previous_k - k <= TOLERANCE:
+                break
 
-            # -- calc new alpha W/m2k value
-            _alpha = N * 4.8 + 1.62 * _surface_temp**0.333
-
-            # -- Run the solver until the k result is < the tolerance
-            self._solve_for_pipe_heat_loss_coeff(_alpha, _k1, _k2, _surface_temp)
-
-        return _k2
+        return k
 
     def reverse_solve_for_insulation_conductivity(
         self,
         target_result: float,
-        starting_conductivity: float,
+        starting_conductivity: float = 0.04,
     ) -> float:
         """Return an insulation conductivity (W/mk) when given a known heat-loss-coeff (W/MK).
 
         Be sure to set the known (or assumed) pipe-diameter and insulation-thickness of the Segment before trying to solve.
+
+        If no conductivity gives the target, this returns the one with the nearest result. That is so for a target
+        outside of what the pipe can reach, and at the small steps where the iteration in
+        `_solve_for_pipe_heat_loss_coeff` ends one round earlier. Compare the result if the difference matters.
         """
-        TOLERANCE_A = 0.001
-        TOLERANCE_B = 0.01
-        DELTA_T = 30  # K
+        TOLERANCE = 1e-5
+        MIN_CONDUCTIVITY = 1e-9
+        MAX_CONDUCTIVITY = 1e6
+        MAX_ITERATIONS = 100
 
-        N = 0.1 if self.insulation_reflective else 0.85
+        results: dict[float, float] = {}
 
-        conductivity = starting_conductivity
+        def _forward(conductivity: float) -> float:
+            results[conductivity] = self._solve_for_pipe_heat_loss_coeff(_conductivity=conductivity)
+            return results[conductivity]
 
-        while True:
-            alpha = 5.0  # Assuming a known starting value for _alpha
-            k1 = 2.0  # Assuming a high initial value for _k1
-            k2 = 0.01  # Assuming a low initial value for _k2
-            surface_temp = None  # Placeholder for surface temp
+        low = min(max(starting_conductivity, MIN_CONDUCTIVITY), MAX_CONDUCTIVITY)
+        high = low
 
-            # -- Use the values and calc the heat-loss-coefficient...
-            while k1 - k2 > TOLERANCE_A:
-                k1 = k2
-                k2 = self._calc_pipe_heat_loss_coeff(alpha, conductivity)
-                surface_temp = self._calc_pipe_surface_temp(DELTA_T, k2, conductivity)
-                alpha = N * 4.8 + 1.62 * surface_temp**0.333
+        k_low = _forward(low)
+        if abs(k_low - target_result) <= TOLERANCE:
+            return low
 
-            if abs(k2 - target_result) < TOLERANCE_B:
-                return conductivity
+        # -- Expand bracket downward if the starting conductivity is too high
+        while k_low > target_result and low > MIN_CONDUCTIVITY:
+            high = low
+            low = max(low / 2.0, MIN_CONDUCTIVITY)
+            k_low = _forward(low)
 
-            # Adjust conductivity for the next iteration
-            STEP = 0.001  # You can adjust the step size as needed
-            conductivity -= STEP
+        if k_low > target_result:
+            return low
+
+        # -- Expand bracket upward if the starting conductivity is too low
+        k_high = _forward(high)
+        while k_high < target_result and high < MAX_CONDUCTIVITY:
+            low = high
+            high = min(high * 2.0, MAX_CONDUCTIVITY)
+            k_high = _forward(high)
+
+        if k_high < target_result:
+            return high
+
+        # -- Bisect using the exact same forward solver so round-trips do not drift
+        for _ in range(MAX_ITERATIONS):
+            mid = (low + high) / 2.0
+            k_mid = _forward(mid)
+            if abs(k_mid - target_result) <= TOLERANCE or (high - low) <= 1e-12:
+                break
+            if k_mid < target_result:
+                low = mid
+            else:
+                high = mid
+
+        return min(results, key=lambda conductivity: abs(results[conductivity] - target_result))
 
     @classmethod
     def from_length(

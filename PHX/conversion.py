@@ -119,7 +119,7 @@ def from_honeybee(
     When honeybee-ph is not importable, it builds a Bare PHX Model from the
     Honeybee and honeybee-energy data alone and logs a warning: assemblies,
     window types, one variant, one zone per room, the envelope components and the
-    orphaned shades. Everything else stays at the PHX model defaults.
+    orphaned shades and shade meshes. Everything else stays at the PHX model defaults.
     ``group_components`` applies, ``merge_faces`` is ignored with a warning, and
     ``merge_spaces_by_erv``, ``merge_exhaust_vent_devices`` and ``shade_between_segments``
     have nothing to act on.
@@ -147,7 +147,8 @@ def from_honeybee(
         * shade_between_segments (bool): Add the exterior faces of every other Building
             Segment, certified or not, to each Variant as shading. Only right when the
             segments are parts of one site, and not alternative versions of one building.
-            The Honeybee model's own orphaned shades are always converted. Default: False.
+            The Honeybee model's own orphaned shades and shade meshes are always converted.
+            Default: False.
 
     Returns:
     --------
