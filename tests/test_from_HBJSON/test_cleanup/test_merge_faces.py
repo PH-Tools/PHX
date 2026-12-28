@@ -278,14 +278,35 @@ def test_narrow_face_which_the_merged_outline_covers_is_counted_once(merge, type
     assert merged.area == pytest.approx(12.0)
 
 
-def test_sub_faces_of_a_kept_narrow_face_stay_on_it():
-    faces = [_wall("a", 0, 2, 0, 3), _wall("b", 2, 3.995, 0, 3), _wall("narrow", 3.995, 4, 0, 3)]
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_adjacent_narrow_faces_are_counted_once(merge, type_: type):
+    """A union without the narrow faces covers more than one with them."""
+    x_ranges = [(0.023, 0.028), (2.033, 4.033), (0, 0.023), (0.028, 0.033), (0.033, 2.033)]
+    faces = [type_(f"face_{i}", _rectangle(x0, x1, 0, 3)) for i, (x0, x1) in enumerate(x_ranges)]
+
+    merged = merge(faces, 0.01, 1.0)
+
+    assert sum(f.area for f in merged) == pytest.approx(12.099)
+
+
+@pytest.mark.parametrize("sub_face_type", [Aperture, Door])
+@pytest.mark.parametrize(
+    "x_ranges, face_count",
+    [([(0, 2), (2, 4), (4, 4.005)], 2), ([(0, 2), (2.005, 4), (2, 2.005)], 3)],
+    ids=["uncovered", "covered"],
+)
+def test_sub_face_of_a_narrow_face_stays_on_it(sub_face_type: type, x_ranges: list, face_count: int):
+    faces = [_wall(f"wall_{i}", x0, x1, 0, 3) for i, (x0, x1) in enumerate(x_ranges)]
     faces[0].add_aperture(Aperture("window", _rectangle(0.5, 1.5, 1, 2)))
-    faces[2].add_aperture(Aperture("slot", _rectangle(3.996, 3.999, 1, 2)))
+    x0 = x_ranges[2][0]
+    faces[2].add_sub_face(sub_face_type("slot", _rectangle(x0 + 0.001, x0 + 0.004, 1, 2)))
 
     merged = merge_hb_faces(faces, 0.01, 1.0)
 
-    assert [(f.identifier, _sub_face_names([f])) for f in merged] == [("a", ["window"]), ("narrow", ["slot"])]
+    assert len(merged) == face_count
+    assert _sub_face_names([merged[0]]) == ["window"]
+    assert merged[-1] is faces[2]
+    assert _sub_face_names([faces[2]]) == ["slot"]
 
 
 def _sub_face_names(_faces: list[Face]) -> list[str]:

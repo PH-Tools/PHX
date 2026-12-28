@@ -209,35 +209,28 @@ def _split_by_outline(_faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygo
     return list(parts.values())
 
 
-def _split_off_lost_faces(
-    _faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D], _tolerance: float
-) -> tuple[list[TFaceOrShade], list[TFaceOrShade]]:
-    """Separate the faces which the merged outlines cover from those which the union dropped.
+def _is_narrow(_face: Face | Shade, _tolerance: float) -> bool:
+    """Return True if a face is narrower than the tolerance, so that a union can drop it without an error."""
+    # -- For a long strip, 2 x area / perimeter is its width
+    return 2 * _face.area < _tolerance * _face.perimeter
 
-    The union can drop a face narrower than the tolerance, without an error.
 
-    Arguments:
-    ----------
-        * _faces (Sequence[Face | Shade]): The co-planar faces which were merged into the outlines.
-        * _outlines (Sequence[Polygon2D]): The merged outlines, holes included, in the plane of the first face.
-        * _tolerance (float): The distance tolerance of the merge.
+def _uncovered(_narrow_faces: Sequence[TFaceOrShade], _merged_faces: Sequence[TFaceOrShade]) -> list[TFaceOrShade]:
+    """Return the narrow faces which lie in none of the merged faces, nor in one another.
 
-    Returns:
-    --------
-        * (tuple[list[Face | Shade], list[Face | Shade]]): The covered and the dropped faces, in the order given.
+    Merged faces can cover a narrow one: the union closes gaps smaller than the tolerance. Only the middle of a
+    narrow face is looked at, so the area can be wrong by a part of that face if a merged one covers a part of it.
     """
-    plane = _faces[0].geometry.plane
-    covered, lost = [], []
-    for f in _faces:
-        # -- Area / perimeter is less than half the width, so only faces up to some 2 x the tolerance wide are checked
-        if f.area < _tolerance * f.perimeter:
-            point = _point_inside([plane.xyz_to_xy(v) for v in f.geometry.vertices])
-            # -- A point in a hole is inside of two outlines
-            if sum(_is_inside(point, outline) for outline in _outlines) % 2 == 0:
-                lost.append(f)
-                continue
-        covered.append(f)
-    return covered, lost
+    plane = _narrow_faces[0].geometry.plane
+    outlines = [Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices]) for f in _merged_faces]
+    uncovered = []
+    for f in _narrow_faces:
+        outline = Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices])
+        point = _point_inside(outline.vertices)
+        if not any(o.min.y <= point.y <= o.max.y and _is_inside(point, o) for o in outlines):
+            uncovered.append(f)
+            outlines.append(outline)
+    return uncovered
 
 
 def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
@@ -248,7 +241,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     If any aperture does not fit the merged face, the input faces are returned unmerged.
     Parts of the group which only touch at a corner are merged separately. An aperture which
     does not fit then leaves only the faces of its own part unmerged.
-    A face narrower than the tolerance which the merge would drop is returned as it is.
+    A face narrower than the tolerance is returned as it is, unless the merged face covers it.
 
     Arguments:
     ----------
@@ -270,6 +263,18 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
         return _faces
 
     # -------------------------------------------------------------------------
+    # -- Merge the wide faces without the narrow ones, which the union can drop
+    narrow = [f for f in _faces if _is_narrow(f, _tolerance)]
+    if narrow:
+        wide = [f for f in _faces if not _is_narrow(f, _tolerance)]
+        merged = merge_hb_faces(wide, _tolerance, _angle_tolerance_degrees)
+        uncovered = _uncovered(narrow, merged)
+        if sum(len(f.sub_faces) for f in [*merged, *uncovered]) < sum(len(f.sub_faces) for f in _faces):
+            # -- A covered face has Apertures or Doors: keep them.
+            return list(_faces)
+        return [*merged, *uncovered]
+
+    # -------------------------------------------------------------------------
     # -- Before anything else, preserve the Apertures and Doors for adding back in later
     apertures = []
     for f in _faces:
@@ -281,10 +286,6 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     if not merged_polygon2ds:
         # -- The union can come back empty when a face is narrower than the tolerance.
         return list(_faces)
-
-    covered, lost = _split_off_lost_faces(_faces, merged_polygon2ds, _tolerance)
-    if lost:
-        return [*merge_hb_faces(covered, _tolerance, _angle_tolerance_degrees), *lost]
 
     # -------------------------------------------------------------------------
     # -- Create new LBT-Face3D, and HB-Faces from the Polygon2Ds
@@ -340,7 +341,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
     """Merge a group of co-planar HB Shades into the fewest number of shades possible.
 
     Parts of the group which only touch at a corner are merged separately.
-    A shade narrower than the tolerance which the merge would drop is returned as it is.
+    A shade narrower than the tolerance is returned as it is, unless the merged shade covers it.
 
     Arguments:
     ----------
@@ -359,15 +360,19 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
         return list(_faces)
 
     # -------------------------------------------------------------------------
+    # -- Merge the wide shades without the narrow ones, which the union can drop
+    narrow = [f for f in _faces if _is_narrow(f, _tolerance)]
+    if narrow:
+        wide = [f for f in _faces if not _is_narrow(f, _tolerance)]
+        merged = merge_hb_shades(wide, _tolerance, _angle_tolerance_degrees)
+        return [*merged, *_uncovered(narrow, merged)]
+
+    # -------------------------------------------------------------------------
     # -- Merge the HB-Face's Polygons together
     merged_polygon2ds = polygon2d_tools.merge_lbt_face_polygons(face3Ds(_faces), _tolerance)
     if not merged_polygon2ds:
         # -- The union can come back empty when a shade is narrower than the tolerance.
         return list(_faces)
-
-    covered, lost = _split_off_lost_faces(_faces, merged_polygon2ds, _tolerance)
-    if lost:
-        return [*merge_hb_shades(covered, _tolerance, _angle_tolerance_degrees), *lost]
 
     # -------------------------------------------------------------------------
     # -- Create new LBT-Face3D, and HB-Faces from the Polygon2Ds
