@@ -316,6 +316,9 @@ class PhxLineSegment:
 _OPENING_DISTANCE = 0.01
 _OPENING_DIRECTION_COSINE = 0.9998
 
+# -- Two positions closer than this, in m, are the same but for rounding in a file
+_COORDINATE_PRECISION = 1e-6
+
 
 class OpeningFit(IntEnum):
     """Where an opening is in the plane of a surface, the best place for it first."""
@@ -598,7 +601,11 @@ class PhxPolygon:
         if filled.is_clockwise != polygons[0].is_clockwise:
             indices.reverse()
         start = indices.index(min(indices))
-        self._vertices = [self._in_plane_of_self(vertices[i], points[i]) for i in indices[start:] + indices[:start]]
+        # -- The plane of an imported polygon comes from its first edge, so a corner out of the plane changes the area
+        self._vertices = [
+            vertices[i] if i < len(outline) else self._in_plane_of_self(vertices[i])
+            for i in indices[start:] + indices[:start]
+        ]
         self._area = None
         self._center = None
         for id_num in joined_ids:
@@ -649,11 +656,11 @@ class PhxPolygon:
             return (OpeningFit.IN_GAP if is_surrounded else OpeningFit.BESIDE), -shared_length
         return (OpeningFit.SURROUNDED if is_surrounded else OpeningFit.APART), distance
 
-    def _in_plane_of_self(self, _vertex: PhxVertix, _point: Point2D) -> PhxVertix:
-        """Return a vertex, or a new one at its 2D point if it is out of this polygon's plane by more than 1 mm."""
+    def _in_plane_of_self(self, _vertex: PhxVertix) -> PhxVertix:
+        """Return a vertex, or a new one at the nearest point if it is out of this polygon's plane."""
         with self._identity_context.entered():
-            in_plane = self.plane.xy_to_xyz(_point)
-        return _vertex if _vertex.is_equivalent(in_plane) else in_plane
+            in_plane = self.plane.xy_to_xyz(self.plane.xyz_to_xy(_vertex))
+        return _vertex if _vertex.distance_to(in_plane) < _COORDINATE_PRECISION else in_plane
 
     def _corners_in_plane_of_self(self, _polygon: PhxPolygon) -> list[Point2D]:
         """Return the corners of a polygon in the 2D coordinates of this polygon's plane."""

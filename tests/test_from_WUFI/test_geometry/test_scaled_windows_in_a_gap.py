@@ -209,11 +209,12 @@ def test_a_window_that_only_touches_other_windows_is_joined_too():
     assert _corners(wall) == [(0, 0), (5, 0), (5, 5), (0, 5)]
 
 
-def test_an_end_window_out_of_the_plane_of_the_wall_does_not_bend_it(tmp_path):
-    """The import takes the plane of a polygon from its first edge, so a bent outline gets another area."""
-    window = _wall_polygon((3, 0.1), (4, 0.1), (4, 2.1), (3, 2.1))
+@pytest.mark.parametrize("offset", [0.0005, 0.008])
+def test_an_end_window_out_of_the_plane_of_the_wall_does_not_bend_it(tmp_path, offset):
+    """The import takes the plane of a polygon from its first edge, here 20 mm long, so a bent outline loses area."""
+    window = _wall_polygon((3, 0.02), (4, 0.02), (4, 2.02), (3, 2.02))
     for vertex in window.vertices:
-        vertex.y = 0.008
+        vertex.y = offset
     project, wall = _project_with_one_wall(_wall_polygon((4, 0), (8, 0), (8, 3), (4, 3)), window)
     window.scale(0.5)
 
@@ -221,6 +222,17 @@ def test_an_end_window_out_of_the_plane_of_the_wall_does_not_bend_it(tmp_path):
 
     assert _areas(exported)[wall.id_num] == pytest.approx((14.0, 13.5))
     assert {vertex.y for vertex in exported.opaque_components[0].polygons[0].vertices} == {0.0}
+
+
+def test_the_areas_of_gap_openings_are_read_only():
+    wall, window = _wall_polygon(*NOTCHED_WALL), _wall_polygon((1, 0), (2, 0), (2, 2), (1, 2))
+    with pytest.raises(TypeError):
+        wall.gap_opening_areas[window.id_num] = 2.0
+
+    wall.add_gap_opening(window)
+
+    assert wall.gap_opening_areas == {window.id_num: 2.0}
+    assert wall.component_area == pytest.approx(15.0)
 
 
 def test_a_window_a_little_smaller_than_its_gap_is_joined():
