@@ -948,7 +948,7 @@ def _find_component_that_window_fits(
 
     rank, host, surface = min(fits, key=lambda fit: fit[0])
     if rank[1] != OpeningFit.INSIDE:
-        surface.gap_openings_area += _window.area
+        surface.gap_opening_areas[_window.id_num] = _window.area
 
     # -- Two Components can fit alike, and then only the shared edge or the distance decides
     others = {c.id_num: c.display_name for other, c, _ in fits if other[:2] == rank[:2] and c is not host}
@@ -963,7 +963,7 @@ def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: lis
 
     A window is in the Component whose polygon lists it as a child, or in the first one if several do. The file
     can leave a window out of every list. It then goes to the Component that it fits. If there is none, it stays
-    in a Component that has this Aperture, and is left out if none has.
+    in a wall, roof or floor that has this Aperture, and is left out if none has.
     """
     hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
     child_ids = [{child_id for polygon in host.polygons for child_id in polygon.child_polygon_ids} for host in hosts]
@@ -984,12 +984,13 @@ def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: lis
         owners[window.id_num] = owner
 
     hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
+    eligible = sorted((host for host in hosts if not host.is_shade), key=lambda host: host.is_inner_partition)
     for window, name in in_no_surface:
-        if not hosts:
+        if not eligible:
             logger.warning(f"{name} It is not in or beside any surface in its plane, so it is left out.")
             continue
         face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
-        owner = next((host for host in hosts if host.face_type == face_type), hosts[0])
+        owner = next((host for host in eligible if host.face_type == face_type), eligible[0])
         logger.warning(
             f"{name} It is not in or beside any surface in its plane, so it is counted in '{owner.display_name}'."
         )

@@ -339,8 +339,8 @@ class PhxPolygon:
         child_polygon_ids (list[int]): IDs of child polygons (e.g., window openings in a wall).
         opaque_children_area (float): The area of the child polygons which are opaque Components
             of their own (e.g., a door in a wall). Default: 0.0.
-        gap_openings_area (float): The area of the windows which fill a gap in the outline, so that the polygon's
-            own area leaves them out. Default: 0.0.
+        gap_opening_areas (dict[int, float]): The area of each window which fills a gap in the outline, by polygon
+            ID. The polygon's own area leaves these out. Scaling the window does not change it. Default: {}.
     """
 
     _count: ClassVar[int] = 0
@@ -354,7 +354,7 @@ class PhxPolygon:
     _vertices: list[PhxVertix] = field(init=False, default_factory=list)
     child_polygon_ids: list[int] = field(init=False, default_factory=list)
     opaque_children_area: float = field(init=False, default=0.0)
-    gap_openings_area: float = field(init=False, default=0.0)
+    gap_opening_areas: dict[int, float] = field(init=False, default_factory=dict)
 
     id_num: int = field(init=False, default=0)
     _identity_context: IdentityContext = field(init=False, repr=False, compare=False)
@@ -391,7 +391,7 @@ class PhxPolygon:
 
         Aperture children are not taken out. The Component does that for its net area.
         """
-        return self.area - self.opaque_children_area + self.gap_openings_area
+        return self.area - self.opaque_children_area + sum(self.gap_opening_areas.values())
 
     @property
     def center(self) -> PhxVertix:
@@ -545,16 +545,23 @@ class PhxPolygon:
         The lowest result is the best surface for the opening. The number tells apart two surfaces with the same
         OpeningFit: the longest shared edge is the lowest, or the shortest distance if no edge is shared.
         """
+        if len(self.vertices) < 3 or len(_opening.vertices) < 3:
+            return None
+
+        # -- A file can round the normals, so they are not quite of length 1
         normal, origin = self.normal_vector, self.plane.origin
-        if normal.dot(_opening.normal_vector) < _OPENING_DIRECTION_COSINE:
+        lengths = math.sqrt(normal.dot(normal) * _opening.normal_vector.dot(_opening.normal_vector))
+        if not lengths or normal.dot(_opening.normal_vector) / lengths < _OPENING_DIRECTION_COSINE:
             return None
         for v in _opening.vertices:
             if abs(normal.dot(PhxVector(v.x - origin.x, v.y - origin.y, v.z - origin.z))) > _OPENING_DISTANCE:
                 return None
 
         outline = self._corners_in_plane_of_self(self)
-        center_xy = self.plane.xyz_to_xy(_opening.center)
-        center = Point2D(center_xy.x, center_xy.y)
+        corners = self._corners_in_plane_of_self(_opening)
+        # -- The average of the corners of an L shape can be outside it
+        opening = Polygon2D(corners)
+        center = opening.center if opening.is_convex else opening.pole_of_inaccessibility(_OPENING_DISTANCE)
         distance = Polygon2D(outline).distance_to_point(center)
         if distance == 0:
             return OpeningFit.INSIDE, 0.0
@@ -564,7 +571,7 @@ class PhxPolygon:
         widest = max(b - a for a, b in zip(angles, [*angles[1:], angles[0] + math.tau], strict=True))
         is_surrounded = widest < math.pi
 
-        shared_length = _shared_edge_length(self._corners_in_plane_of_self(_opening), outline)
+        shared_length = _shared_edge_length(corners, outline)
         if shared_length:
             return (OpeningFit.IN_GAP if is_surrounded else OpeningFit.BESIDE), -shared_length
         return (OpeningFit.SURROUNDED if is_surrounded else OpeningFit.APART), distance

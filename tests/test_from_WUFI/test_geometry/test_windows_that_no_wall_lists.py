@@ -95,7 +95,10 @@ def test_a_window_in_no_surface_is_left_out_with_a_message(skylight_id, tmp_path
     assert "left out" in message
 
 
-def test_a_window_in_no_surface_stays_with_the_windows_of_its_component(listed, skylight_id, tmp_path, caplog):
+@pytest.mark.parametrize("lists_wall_windows", [True, False])
+def test_a_window_in_no_surface_stays_with_the_windows_of_its_component(
+    listed, skylight_id, tmp_path, caplog, lists_wall_windows
+):
     path = _write_shared(tmp_path / "shared.xml", str(skylight_id))
     tree = ET.parse(path)
     [window] = [p for p in tree.iter("Polygon") if p.findtext("IdentNr") == str(skylight_id)]
@@ -108,6 +111,10 @@ def test_a_window_in_no_surface_stays_with_the_windows_of_its_component(listed, 
     [skylight] = [i for i in window_ids if i.text == str(skylight_id)]
     window_ids.remove(skylight)
     window_ids.insert(0, skylight)
+    if not lists_wall_windows:
+        for children in tree.iter("IdentNrPolygonsInside"):
+            children.clear()
+            children.set("count", "0")
     tree.write(path, encoding="utf-8")
 
     with caplog.at_level(logging.WARNING, IMPORT_LOGGER):
@@ -124,7 +131,9 @@ def test_windows_in_a_gap_of_a_wall_are_in_that_wall_and_take_nothing_off_it(cap
     with caplog.at_level(logging.WARNING, IMPORT_LOGGER):
         building = _read_project(SEVERAL_WALLS_XML).variants[0].building
 
-    assert len(building.aperture_elements) == 643
+    [first_components, *_] = ET.parse(SEVERAL_WALLS_XML).iter("Components")
+    window_components = [c for c in first_components if c.findtext("Type") == "2"]
+    assert len(building.aperture_elements) == sum(len(c.find("IdentNrPolygons")) for c in window_components)
     [(wall, surface)] = [(c, p) for c in building.opaque_components for p in c.polygons if p.id_num == GAPPED_WALL_ID]
     hosts = _window_hosts(building)
     assert {hosts[window_id] for window_id in GAP_WINDOW_IDS} == {wall.id_num}
@@ -136,8 +145,11 @@ def test_windows_in_a_gap_of_a_wall_are_in_that_wall_and_take_nothing_off_it(cap
     listed_area = sum(polygon.area for window_id, polygon in windows.items() if window_id not in GAP_WINDOW_IDS)
     assert wall.get_total_net_component_area() == pytest.approx(sum(p.area for p in wall.polygons) - listed_area)
 
-    # -- The PHPP export writes these windows with the surface whose area includes them
-    assert all(_find_host_surface(wall, windows[window_id]) is surface for window_id in GAP_WINDOW_IDS)
+    # -- The PHPP export writes these windows with the surface whose area includes them, also if they are smaller
+    for scale_factor in (1.0, 0.5):
+        building.scale_all_wall_aperture_components(scale_factor)
+        assert all(_find_host_surface(wall, windows[window_id]) is surface for window_id in GAP_WINDOW_IDS)
+        assert surface.component_area == pytest.approx(surface.area + gap_area)
 
 
 def _wall_polygon(*_corners: tuple[float, float]) -> PhxPolygon:
@@ -168,12 +180,55 @@ def test_the_fit_of_a_window_in_a_wall_with_a_door_gap(window, expected):
     assert wall.fit_of_opening(_wall_polygon(*window)) == expected
 
 
+def test_an_l_shaped_window_in_an_l_shaped_wall_is_inside_it():
+    """The average of its corners is outside the wall."""
+    wall = _wall_polygon((0, 0), (6, 0), (6, 2), (2, 2), (2, 6), (0, 6))
+    window = _wall_polygon((0.25, 0.25), (5.75, 0.25), (5.75, 1.75), (1.75, 1.75), (1.75, 5.75), (0.25, 5.75))
+
+    assert wall.fit_of_opening(window) == (OpeningFit.INSIDE, 0.0)
+
+
+def test_a_window_fits_a_sloped_roof_when_the_file_rounds_their_normals():
+    roof = _wall_polygon((0, 0), (4, 0), (4, 3), (0, 3))
+    window = _wall_polygon((1, 1), (2, 1), (2, 2), (1, 2))
+    for polygon in (roof, window):
+        for vertex in polygon.vertices:
+            vertex.y = vertex.z
+        polygon.normal_vector = PhxVector(0.0, -0.707, 0.707)
+        polygon.plane.y = PhxVector(0.0, 0.5**0.5, 0.5**0.5)
+
+    assert roof.fit_of_opening(window) == (OpeningFit.INSIDE, 0.0)
+
+
+def test_a_surface_with_two_corners_holds_no_window():
+    line = _wall_polygon((0, 0), (4, 0))
+
+    assert line.fit_of_opening(_wall_polygon((1, 0), (2, 0), (2, 1), (1, 1))) is None
+
+
 def test_a_window_that_faces_the_other_way_does_not_fit():
     wall = _wall_polygon((0, 0), (4, 0), (4, 3), (0, 3))
     window = _wall_polygon((1, 1), (2, 1), (2, 2), (1, 2))
     window.normal_vector = PhxVector(0.0, 1.0, 0.0)
 
     assert wall.fit_of_opening(window) is None
+
+
+def test_a_window_in_no_surface_is_not_counted_in_a_shade(listed):
+    [wall] = listed.above_grade_wall_components
+    window = wall.apertures[0]
+    [element, *_] = window.elements
+    window.elements = [element]
+    element.polygon = _wall_polygon((50, 50), (51, 50), (51, 51), (50, 51))
+    shade = PhxComponentOpaque()
+    shade.exposure_interior = -1
+    shade.add_aperture(window)
+    assert shade.is_shade
+
+    _give_each_window_one_host(window, [shade, wall])
+
+    assert shade.hosted_aperture_elements == []
+    assert element in wall.hosted_aperture_elements
 
 
 def test_a_window_between_two_walls_is_in_the_one_with_the_longer_edge_and_reported(listed, caplog):
