@@ -1,6 +1,7 @@
 """The PHPP export of WUFI models with no circulation pipe, or with a Space that has no airflow (#470)."""
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -26,15 +27,39 @@ def _read_project(_filename: str) -> PhxProject:
     return convert_WUFI_XML_to_PHX_project(WUFIplusProject.model_validate(file_data))
 
 
-def test_circulation_pipes_without_length_write_nothing():
-    def items(*_lengths: float) -> list:
-        pipes = [
-            PhxPipeSegment.from_length("", length, PhxHotWaterPipingMaterial.COPPER_K, 0.02) for length in _lengths
-        ]
-        return RecircPipingInput(load_shape(SHAPE_FILENAME).DHW, pipes, 0).create_xl_items("DHW", 20)
+def _pipe_groups(*_lengths: float) -> list[list[PhxPipeSegment]]:
+    """One group for each length."""
+    return [[PhxPipeSegment.from_length("", length, PhxHotWaterPipingMaterial.COPPER_K, 0.02)] for length in _lengths]
 
-    assert items(0.0) == []
-    assert [item.write_value for item in items(0.0, 5.0)] == [item.write_value for item in items(5.0)] != []
+
+def test_pipe_groups_without_length_take_no_column():
+    connection = object.__new__(PHPPConnection)
+    connection.shape = load_shape(SHAPE_FILENAME)
+    connection.easyPh = False
+    connection.hot_water = Mock()
+    mech_collection = SimpleNamespace(
+        dhw_tank_devices=[],
+        dhw_distribution_piping_segments_by_diam=_pipe_groups(0, 1, 2, 3, 4, 5),
+        dhw_recirc_piping_segments_by_diam=_pipe_groups(0, 6, 7, 8, 9, 10),
+        _distribution_num_hw_tap_points=1,
+    )
+
+    connection.write_project_hot_water(
+        SimpleNamespace(variants=[SimpleNamespace(default_mech_collection=mech_collection)])
+    )
+
+    for write, lengths in (
+        (connection.hot_water.write_branch_piping, [1, 2, 3, 4, 5]),
+        (connection.hot_water.write_recirc_piping, [6, 7, 8, 9, 10]),
+    ):
+        [inputs] = write.call_args.args
+        assert [sum(segment.length_m for segment in item.phx_pipe) for item in inputs] == lengths
+        assert [item.input_column for item in inputs] == ["J", "K", "L", "M", "N"]
+
+
+def test_a_circulation_pipe_without_length_has_no_cells():
+    [pipe_group] = _pipe_groups(0)
+    assert RecircPipingInput(load_shape(SHAPE_FILENAME).DHW, pipe_group, 0).create_xl_items("DHW", 20) == []
 
 
 def test_a_space_with_no_airflow_is_written_with_its_own_schedule():

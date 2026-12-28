@@ -120,6 +120,13 @@ def _worksheet_order(_display_name: str) -> str:
     return _display_name.lower()
 
 
+def _with_length(
+    _pipe_groups: list[list[hvac.PhxPipeSegment]],
+) -> list[list[hvac.PhxPipeSegment]]:
+    """Return the pipe groups that have a length, so that an empty one takes no column on 'DHW+Distribution'."""
+    return [group for group in _pipe_groups if sum(segment.length_m for segment in group) > 0]
+
+
 class _HostedWindow(NamedTuple):
     """One window of the model, with the surface that hosts it, or None if it is in no surface."""
 
@@ -1448,7 +1455,7 @@ class PHPPConnection:
 
             # -- Branch Piping
             branch_piping_inputs = []
-            branch_pipe_groups = mech_collection.dhw_distribution_piping_segments_by_diam
+            branch_pipe_groups = _with_length(mech_collection.dhw_distribution_piping_segments_by_diam)
             if len(branch_pipe_groups) > 5:
                 pass
 
@@ -1465,7 +1472,7 @@ class PHPPConnection:
 
             # -- Recirculation Piping
             recirc_piping_inputs = []
-            recirc_pipe_groups = mech_collection.dhw_recirc_piping_segments_by_diam
+            recirc_pipe_groups = _with_length(mech_collection.dhw_recirc_piping_segments_by_diam)
             if len(recirc_pipe_groups) > 5:
                 pass
 
