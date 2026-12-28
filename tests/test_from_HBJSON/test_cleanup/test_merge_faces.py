@@ -2,6 +2,7 @@
 
 """Tests that merging coplanar Faces keeps the envelope area when they cannot become one Face (PHX#255)."""
 
+import itertools
 import math
 import random
 import time
@@ -17,7 +18,8 @@ from honeybee_ph.bldg_segment import BldgSegment
 from ladybug_geometry.geometry2d.pointvector import Point2D
 from ladybug_geometry.geometry2d.polygon import Polygon2D
 from ladybug_geometry.geometry3d.face import Face3D
-from ladybug_geometry.geometry3d.pointvector import Point3D
+from ladybug_geometry.geometry3d.plane import Plane
+from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from PHX.from_HBJSON.cleanup_merge_faces import _is_inside, _point_inside, merge_hb_faces, merge_hb_shades
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
@@ -229,6 +231,126 @@ def test_wall_narrower_than_the_tolerance_does_not_remove_its_neighbor():
     merged = merge_hb_faces(faces, 0.01, 1.0)
 
     assert sum(f.area for f in merged) == pytest.approx(12.0)
+
+
+@pytest.mark.parametrize("order", list(itertools.permutations(range(3))))
+@pytest.mark.parametrize(
+    "narrow, area",
+    [(_rectangle(4, 4.005, 0, 3), 12.015), (_rectangle(0.5, 1.5, 3, 3.005), 12.005)],
+    ids=["along_a_whole_edge", "along_a_part_of_an_edge"],
+)
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_narrow_face_beside_two_wide_ones_is_kept(
+    merge, type_: type, narrow: Face3D, area: float, order: tuple[int, ...]
+):
+    """The union returns an outline without the narrow face (#454)."""
+    faces = [
+        type_("wide_1", _rectangle(0, 2, 0, 3)),
+        type_("wide_2", _rectangle(2, 4, 0, 3)),
+        type_("narrow", narrow),
+    ]
+
+    merged = merge([faces[i] for i in order], 0.01, 1.0)
+
+    assert sum(f.area for f in merged) == pytest.approx(area)
+    assert len({f.identifier for f in merged}) == len(merged)
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_narrow_face_at_the_edge_of_a_hole_is_kept(merge, type_: type):
+    faces = [type_(f.identifier, f.geometry) for f in _ring()]
+    faces.append(type_("narrow", _rectangle(2, 2.005, 2, 4)))
+
+    merged = merge(faces, 0.01, 1.0)
+
+    assert faces[-1] in merged
+    assert sum(f.area for f in merged) == pytest.approx(32.01)
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_narrow_face_which_the_merged_outline_covers_is_counted_once(merge, type_: type):
+    faces = [
+        type_("wide_1", _rectangle(0, 2, 0, 3)),
+        type_("narrow", _rectangle(2, 2.005, 0, 3)),
+        type_("wide_2", _rectangle(2.005, 4, 0, 3)),
+    ]
+
+    (merged,) = merge(faces, 0.01, 1.0)
+
+    assert merged.area == pytest.approx(12.0)
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_adjacent_narrow_faces_are_counted_once(merge, type_: type):
+    x_ranges = [(0.023, 0.028), (2.033, 4.033), (0, 0.023), (0.028, 0.033), (0.033, 2.033)]
+    faces = [type_(f"face_{i}", _rectangle(x0, x1, 0, 3)) for i, (x0, x1) in enumerate(x_ranges)]
+
+    merged = merge(faces, 0.01, 1.0)
+
+    assert sum(f.area for f in merged) == pytest.approx(12.099)
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_slanted_strip_wider_than_the_tolerance_is_kept(merge, type_: type):
+    """The union compares x and y one by one, here in a plane turned by 45 degrees."""
+    first = _rectangle(0, 2, 0, 3)
+    first = Face3D(first.boundary, Plane(first.plane.n, first.plane.o, Vector3D(-1, 0, 1)))
+    others = [_rectangle(2, 4, 0, 3), _rectangle(4, 4.012, 0, 3)]
+    faces = [type_(f"face_{i}", geometry) for i, geometry in enumerate([first, *others])]
+
+    merged = merge(faces, 0.01, 1.0)
+
+    # -- Ladybug rounds the corners of the merged face
+    assert sum(f.area for f in merged) == pytest.approx(12.036, abs=0.001)
+
+
+@pytest.mark.parametrize("sub_face_type", [Aperture, Door])
+@pytest.mark.parametrize(
+    "narrow, others, area, sub_faces",
+    [
+        # -- An opening which does not fit the merged face leaves the group unmerged
+        ((4, 4.005, 0, 3), [(2, 4, 0, 3)], 12.015, [["window"], [], ["slot"]]),
+        ((2, 2.005, 0, 3), [(2.005, 4, 0, 3)], 12.0, [["slot", "window"]]),
+        ((2, 2.005, 0, 3), [(2.005, 4, 0, 3), (3, 5, 0, 3)], 15.0, [["slot", "window"]]),
+        # -- The merged face has the opening, so the part of the narrow face above it is left out
+        ((2, 2.005, 0, 3), [(2.005, 4, 0, 1)], 8.0, [["slot", "window"]]),
+    ],
+    ids=["dropped", "covered", "covered_beside_an_overlap", "covered_in_part"],
+)
+def test_sub_face_of_a_narrow_face_is_kept_once(
+    sub_face_type: type, narrow: tuple, others: list[tuple], area: float, sub_faces: list[list[str]]
+):
+    faces = [_wall("wide_1", 0, 2, 0, 3), *(_wall(f"other_{i}", *other) for i, other in enumerate(others))]
+    faces.append(_wall("narrow", *narrow))
+    faces[0].add_aperture(Aperture("window", _rectangle(0.5, 1.5, 1, 2)))
+    faces[-1].add_sub_face(sub_face_type("slot", _rectangle(narrow[0] + 0.001, narrow[0] + 0.004, 0.1, 0.9)))
+
+    merged = merge_hb_faces(faces, 0.01, 1.0)
+
+    assert [_sub_face_names([f]) for f in merged] == sub_faces
+    assert merged[0].identifier == "wide_1"
+    assert sum(f.area for f in merged) == pytest.approx(area)
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_narrow_faces_replace_a_merged_one_which_covers_none_of_them(merge, type_: type):
+    faces = [
+        type_("a", _polygon((0, 0), (0.003, 0), (0.008, 3), (0, 3))),
+        type_("b", _rectangle(-0.008, 0, 0, 3)),
+    ]
+
+    assert merge(faces, 0.01, 1.0) == faces
+
+
+@pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
+def test_strip_wider_than_the_tolerance_still_merges(merge, type_: type):
+    faces = [
+        type_(f"face_{i}", _rectangle(x0, x1, 0, 3)) for i, (x0, x1) in enumerate([(0, 2), (2, 2.015), (2.015, 4)])
+    ]
+
+    (merged,) = merge(faces, 0.01, 1.0)
+
+    assert merged.area == pytest.approx(12.0)
 
 
 def _sub_face_names(_faces: list[Face]) -> list[str]:
