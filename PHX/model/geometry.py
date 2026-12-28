@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
+from copy import copy
 from dataclasses import dataclass, field
 from enum import IntEnum
+from types import MappingProxyType
 from typing import ClassVar
 
 from ladybug_geometry.geometry2d import Point2D, Polygon2D
@@ -314,6 +316,9 @@ class PhxLineSegment:
 _OPENING_DISTANCE = 0.01
 _OPENING_DIRECTION_COSINE = 0.9998
 
+# -- Two positions closer than this, in m, are the same but for rounding in a file
+_COORDINATE_PRECISION = 1e-6
+
 
 class OpeningFit(IntEnum):
     """Where an opening is in the plane of a surface, the best place for it first."""
@@ -339,8 +344,9 @@ class PhxPolygon:
         child_polygon_ids (list[int]): IDs of child polygons (e.g., window openings in a wall).
         opaque_children_area (float): The area of the child polygons which are opaque Components
             of their own (e.g., a door in a wall). Default: 0.0.
-        gap_opening_areas (dict[int, float]): The area of each window which fills a gap in the outline, by polygon
-            ID. The polygon's own area leaves these out. Scaling the window does not change it. Default: {}.
+        gap_openings (dict[int, PhxPolygon]): Each window which fills a gap in the outline, by polygon ID, with the
+            corners that it had when it was added. The polygon's own area leaves these out. Scaling the window does
+            not change them. Default: {}.
     """
 
     _count: ClassVar[int] = 0
@@ -354,7 +360,7 @@ class PhxPolygon:
     _vertices: list[PhxVertix] = field(init=False, default_factory=list)
     child_polygon_ids: list[int] = field(init=False, default_factory=list)
     opaque_children_area: float = field(init=False, default=0.0)
-    gap_opening_areas: dict[int, float] = field(init=False, default_factory=dict)
+    gap_openings: dict[int, PhxPolygon] = field(init=False, default_factory=dict, repr=False)
 
     id_num: int = field(init=False, default=0)
     _identity_context: IdentityContext = field(init=False, repr=False, compare=False)
@@ -384,6 +390,14 @@ class PhxPolygon:
     def area(self, _in: float | None):
         if _in:
             self._area = _in
+
+    @property
+    def gap_opening_areas(self) -> Mapping[int, float]:
+        """The area of each window which fills a gap in the outline, by polygon ID, as it was when it was added.
+
+        Read-only. Use 'add_gap_opening' to add a window.
+        """
+        return MappingProxyType({id_num: opening.area for id_num, opening in self.gap_openings.items()})
 
     @property
     def component_area(self) -> float:
@@ -539,6 +553,65 @@ class PhxPolygon:
         self.add_child_poly_id(_child.id_num)
         self.opaque_children_area += _child.area
 
+    def add_gap_opening(self, _opening: PhxPolygon) -> None:
+        """Record a window which fills a gap in the outline, with the corners that it has now."""
+        opening = copy(_opening)
+        opening._vertices = list(_opening.vertices)
+        self.gap_openings[_opening.id_num] = opening
+
+    def fill_gaps(self) -> list[int]:
+        """Join the outline with the windows which fill gaps in it, and return the IDs of these windows.
+
+        A joined window is no longer in 'gap_openings', and the caller lists it as a child polygon. The area of the
+        Component stays the same, except that a strip between a window and the edge of its gap (up to 10 mm wide)
+        becomes wall. A window which does not connect to the outline stays a gap opening. If the outline cannot be
+        joined to a single polygon, nothing changes and no ID is returned.
+        """
+        outline = self._corners_in_plane_of_self(self)
+        apart = {id_num: self._corners_in_plane_of_self(opening) for id_num, opening in self.gap_openings.items()}
+        joined = [outline]
+        joined_ids: list[int] = []
+        # -- A window can touch the outline only through other windows. The list grows while it is read.
+        for corners in joined:
+            for id_num in [i for i, other in apart.items() if _shared_edge_length(corners, other)]:
+                joined.append(apart.pop(id_num))
+                joined_ids.append(id_num)
+        if not joined_ids:
+            return []
+
+        polygons = [Polygon2D(corners) for corners in joined]
+        union = Polygon2D.boolean_union_all(polygons, _OPENING_DISTANCE)
+        if len(union) != 1:
+            return []
+
+        # -- The union has only corners which the outline or a window had. Those of the outline come first.
+        openings = [self.gap_openings[id_num] for id_num in joined_ids]
+        vertices = [vertex for polygon in (self, *openings) for vertex in polygon.vertices]
+        points = [point for corners in joined for point in corners]
+        indices = [min(range(len(points)), key=lambda i: points[i].distance_to_point(p)) for p in union[0].vertices]
+        filled = Polygon2D([points[i] for i in indices])
+
+        # -- A window can be a little smaller than its gap, and the strip around it becomes wall
+        expected_area = sum(polygon.area for polygon in polygons)
+        strip_area = _OPENING_DISTANCE * sum(polygon.perimeter for polygon in polygons[1:])
+        if abs(filled.area - expected_area) > strip_area:
+            return []
+
+        # -- Keep the direction and, if it is still a corner, the first corner of the outline
+        if filled.is_clockwise != polygons[0].is_clockwise:
+            indices.reverse()
+        start = indices.index(min(indices))
+        # -- The plane of an imported polygon comes from its first edge, so a corner out of the plane changes the area
+        self._vertices = [
+            vertices[i] if i < len(outline) else self._in_plane_of_self(vertices[i])
+            for i in indices[start:] + indices[:start]
+        ]
+        self._area = None
+        self._center = None
+        for id_num in joined_ids:
+            del self.gap_openings[id_num]
+        return joined_ids
+
     def fit_of_opening(self, _opening: PhxPolygon) -> tuple[OpeningFit, float] | None:
         """Return how well an opening fits this surface, or None if it is not in its plane or faces another way.
 
@@ -582,6 +655,12 @@ class PhxPolygon:
         if shared_length:
             return (OpeningFit.IN_GAP if is_surrounded else OpeningFit.BESIDE), -shared_length
         return (OpeningFit.SURROUNDED if is_surrounded else OpeningFit.APART), distance
+
+    def _in_plane_of_self(self, _vertex: PhxVertix) -> PhxVertix:
+        """Return a vertex, or a new one at the nearest point if it is out of this polygon's plane."""
+        with self._identity_context.entered():
+            in_plane = self.plane.xy_to_xyz(self.plane.xyz_to_xy(_vertex))
+        return _vertex if _vertex.distance_to(in_plane) < _COORDINATE_PRECISION else in_plane
 
     def _corners_in_plane_of_self(self, _polygon: PhxPolygon) -> list[Point2D]:
         """Return the corners of a polygon in the 2D coordinates of this polygon's plane."""
