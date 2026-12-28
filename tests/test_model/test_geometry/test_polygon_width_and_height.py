@@ -3,7 +3,10 @@
 import math
 
 import pytest
+from honeybee.aperture import Aperture
+from ladybug_geometry.geometry3d import Face3D, Point3D
 
+from PHX.from_HBJSON.create_geometry import create_PhxPolygonRectangular_from_hb_Face
 from PHX.model import components, geometry
 
 HALF_SQRT = math.sqrt(0.5)  # -- 1 m up a slope of 45 degrees
@@ -29,21 +32,54 @@ SLOPE = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, HALF_SQRT, HALF_SQRT), (0.0, HA
 TURNED = [(0.0, 0.0, 0.0), (2 * 0.8, 0.0, 2 * 0.6), (1.6 - 0.6, 0.0, 1.2 + 0.8), (-0.6, 0.0, 0.8)]
 
 
+DIAGONAL = [(0.0, 0.0, 0.0), (2.0, 0.0, 2.0), (1.0, 0.0, 3.0), (-1.0, 0.0, 1.0)]
+RISE_ALONG_X = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.006), (2.0, 1.0, 0.006), (0.0, 1.0, 0.0)]
+RISE_ALONG_Y = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 1.0, 0.006), (0.0, 1.0, 0.006)]
+
+
 @pytest.mark.parametrize(
-    "normal, vertices",
+    "normal, vertices, size",
     [
-        pytest.param(SOUTH, WALL, id="wall"),
-        pytest.param(UP, FLAT, id="flat-roof"),
-        pytest.param((0.0, -HALF_SQRT, HALF_SQRT), SLOPE, id="sloped-roof"),
-        pytest.param(SOUTH, TURNED, id="turned-in-the-wall"),
-        pytest.param(SOUTH, [WALL[0], (0.7, 0.0, 0.0), *WALL[1:], (0.0, 0.0, 0.5)], id="extra-corners-on-edges"),
+        pytest.param(SOUTH, WALL, (2.0, 1.0), id="wall"),
+        pytest.param(UP, FLAT, (2.0, 1.0), id="flat-roof"),
+        pytest.param((0.0, -HALF_SQRT, HALF_SQRT), SLOPE, (2.0, 1.0), id="sloped-roof"),
+        pytest.param(SOUTH, TURNED, (2.0, 1.0), id="turned-in-the-wall"),
+        pytest.param(SOUTH, DIAGONAL, (math.sqrt(8), math.sqrt(2)), id="turned-by-45-degrees"),
+        pytest.param(UP, RISE_ALONG_X, (2.0, 1.0), id="almost-flat-rise-along-x"),
+        pytest.param(UP, RISE_ALONG_Y, (2.0, 1.0), id="almost-flat-rise-along-y"),
+        pytest.param(SOUTH, [WALL[0], (0.7, 0.0, 0.0), *WALL[1:], (0.0, 0.0, 0.5)], (2.0, 1.0), id="extra-corners"),
     ],
 )
-def test_a_rectangle_has_the_lengths_of_its_edges_from_any_first_corner(normal, vertices):
+def test_a_rectangle_has_the_same_size_as_from_an_hbjson_file_from_any_first_corner(normal, vertices, size):
     for i in range(len(vertices)):
-        polygon = _polygon(normal, *vertices[i:], *vertices[:i])
+        corners = [*vertices[i:], *vertices[:i]]
+        from_hbjson = create_PhxPolygonRectangular_from_hb_Face(
+            Aperture("window", Face3D([Point3D(*corner) for corner in corners]))
+        )
 
-        assert polygon.calculate_width_and_height() == pytest.approx((2.0, 1.0))
+        width_and_height = _polygon(normal, *corners).calculate_width_and_height()
+
+        assert width_and_height == pytest.approx(size, abs=1e-4)
+        assert width_and_height == pytest.approx((from_hbjson.width, from_hbjson.height))
+
+
+ARCH = [(1 - i / 128, 0.0, 1 + 0.05 * (1 - (1 - i / 128) ** 2)) for i in range(257)]
+
+
+@pytest.mark.parametrize(
+    "vertices, width",
+    [
+        pytest.param([(-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), *ARCH], 2.0, id="arch-of-256-parts"),
+        pytest.param([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (1.98, 0.0, 1.0), (0.0, 0.0, 1.0)], 2.0, id="tapered"),
+    ],
+)
+def test_a_shape_that_is_almost_a_rectangle_keeps_its_area(vertices, width):
+    polygon = _polygon(SOUTH, *vertices)
+
+    result = polygon.calculate_width_and_height()
+
+    assert result[0] == pytest.approx(width)
+    assert result[0] * result[1] == pytest.approx(polygon.area)
 
 
 def test_a_window_that_is_not_a_rectangle_keeps_its_width_and_area():

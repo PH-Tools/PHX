@@ -14,6 +14,7 @@ from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model.components import PhxComponentOpaque
 from PHX.model.enums.building import ComponentExposureExterior
+from PHX.model.geometry import PhxPolygon
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import PHPPConnection, _find_host_surface
 from PHX.to_PPP.ppp_builder import build_ppp_file
@@ -183,22 +184,38 @@ def test_a_file_with_windows_that_no_wall_lists_is_exported_with_each_window_onc
     assert len(windows) == sum(len(variant.building.aperture_elements) for variant in project.variants)
 
 
-def _source_sizes() -> list[tuple[float, float]]:
-    """The window sizes of the HBJSON file from which the WUFI file was exported."""
+def _place(_polygon: PhxPolygon) -> tuple[float, float, float]:
+    return tuple(round(value, 3) for value in (_polygon.center.x, _polygon.center.y, _polygon.center.z))
+
+
+def _expected_windows(_project: PhxProject) -> list[tuple[int, int, float, float]]:
+    """The window and host IDs of the WUFI model, with the size of the window in the same place of its HBJSON file."""
     hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(read_HBJSON_file.read_hb_json_from_file(SOURCE_HBJSON))
     source = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True)
-    return sorted((e.width, e.height) for e in source.variants[0].building.aperture_elements)
+    sizes = {_place(e.polygon): (e.width, e.height) for e in source.variants[0].building.aperture_elements}
+    places = {e.polygon.id_num: _place(e.polygon) for e in _project.variants[0].building.aperture_elements}
+    return [(window_id, host_id, *sizes[places[window_id]]) for window_id, host_id in _phpp_hosts(_project)]
 
 
-def test_phpp_window_rows_have_the_size_and_host_surface_of_each_window(separate, tmp_path):
-    shared = _read_project(_write_shared(tmp_path / "shared.xml"))
+def test_each_phpp_window_row_has_its_own_host_surface_and_size(separate, tmp_path):
+    expected = _expected_windows(separate)
+    assert len({round(width, 3) for *_, width, _ in expected}) > 1
 
-    rows = _window_rows_written(separate)
+    for project in (separate, _read_project(_write_shared(tmp_path / "shared.xml"))):
+        rows = sorted((int(name.strip("'")), int(host), *size) for name, host, *size in _window_rows_written(project))
 
-    assert sorted((int(name.strip("'")), int(host)) for name, host, *_ in rows) == _phpp_hosts(separate)
-    sizes = sorted((width, height) for *_, width, height in rows)
-    assert sizes == [pytest.approx(size, abs=1e-6) for size in _source_sizes()]
-    assert _window_rows_written(shared) == rows
+        assert rows == [pytest.approx(window, abs=1e-6) for window in expected]
+
+
+def test_each_ppp_window_has_its_own_size(separate, tmp_path):
+    expected = {window_id: size for window_id, _, *size in _expected_windows(separate)}
+
+    for project in (separate, _read_project(_write_shared(tmp_path / "shared.xml"))):
+        sections = {section.name: section.values for section in build_ppp_file(project).sections}
+        window_ids = [element.polygon.id_num for element, _ in exported_window_elements(project.variants[0])]
+        for i, window_id in enumerate(window_ids):
+            size = [float(sections[f"Fenster_Rohbaumasze_{side}"][i]) for side in ("Breite", "Hoehe")]
+            assert size == pytest.approx(expected[window_id], abs=2e-6)
 
 
 def test_a_wufi_model_is_exported_to_the_blank_phpp(tmp_path):
