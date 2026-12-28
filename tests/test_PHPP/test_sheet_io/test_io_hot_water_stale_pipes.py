@@ -31,6 +31,8 @@ def _export(_book: FakeXLFramework, _section: str, _count: int, _clear_stale: bo
     shape = load_shape().DHW
     hot_water = HotWater(XLConnection(xl_framework=_book, output=lambda _: None, warn=warnings.append), shape)
     pipes = [[PhxPipeSegment.from_length("", i + 1.0, PhxHotWaterPipingMaterial.COPPER_K, 0.02)] for i in range(_count)]
+    for [segment] in pipes:
+        segment.insulation_reflective = True
     if _section == "recirc_piping":
         hot_water.write_recirc_piping(
             [RecircPipingInput(shape, pipe, i) for i, pipe in enumerate(pipes)], clear_stale=_clear_stale
@@ -58,7 +60,7 @@ def _cells(_book: FakeXLFramework, _section: str, _use_field: Callable[[str], bo
 @pytest.mark.parametrize("n_left", [0, 1])
 @pytest.mark.parametrize("section", HEADER_ROWS)
 def test_fewer_pipes_warn_and_are_cleared_only_if_asked(section: str, n_left: int) -> None:
-    book, new = _workbook(), _workbook()
+    book = _workbook()
     assert _export(book, section, 3) == []
     before = _cells(book, section, lambda _: True)
     stale = ", ".join("JKL"[n_left:])
@@ -68,11 +70,26 @@ def test_fewer_pipes_warn_and_are_cleared_only_if_asked(section: str, n_left: in
     assert _cells(book, section, lambda _: True) == before
 
     assert len(_export(book, section, n_left, _clear_stale=True)) == 1
-    assert _export(new, section, n_left) == []
-    assert _cells(book, section, lambda name: name not in KEPT_FIELDS) == _cells(
-        new, section, lambda name: name not in KEPT_FIELDS
-    )
+    after = _cells(book, section, lambda _: True)
+    cleared = {cell for cell in before if cell[-1] in "JKL"[n_left:] and cell.split()[0] not in KEPT_FIELDS}
+    assert cleared and all(before[cell] is not None for cell in cleared)
+    assert after == {cell: None if cell in cleared else value for cell, value in before.items()}
     assert _export(book, section, n_left) == []
+
+
+def test_the_columns_that_were_written_count_and_not_the_number_of_pipes() -> None:
+    shape, book, warnings = load_shape().DHW, _workbook(), []
+    _export(book, "recirc_piping", 1)
+    hot_water = HotWater(XLConnection(xl_framework=book, output=lambda _: None, warn=warnings.append), shape)
+    empty, pipe = ([PhxPipeSegment.from_length("", m, PhxHotWaterPipingMaterial.COPPER_K, 0.02)] for m in (0.0, 4.0))
+
+    hot_water.write_recirc_piping(
+        [RecircPipingInput(shape, empty, 0), RecircPipingInput(shape, pipe, 1)], clear_stale=True
+    )
+
+    lengths = _cells(book, "recirc_piping", lambda name: name == "total_length")
+    assert list(lengths.values()) == [None, 4.0, None, None, None]
+    assert "stale columns J." in warnings[0]
 
 
 @pytest.mark.parametrize("section", HEADER_ROWS)

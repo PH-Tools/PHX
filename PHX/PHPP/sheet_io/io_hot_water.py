@@ -12,7 +12,7 @@ from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import hot_water_piping, hot_water_tank
-from PHX.PHPP.sheet_io._stale_rows import _cell_has_value, clear_rows
+from PHX.PHPP.sheet_io._stale_rows import _cell_has_value, _read_column_with_integrity_guard, clear_rows
 from PHX.PHPP.sheet_io.io_exceptions import PipeHeaderNotFoundException
 from PHX.xl import xl_app
 from PHX.xl.xl_data import col_offset
@@ -43,11 +43,8 @@ class RecircPiping:
         return self._header_row
 
     def find_header_row(self, _row_start: int = 100, _rows: int = 100) -> int:
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.recirc_piping.locator_col_entry,
-            _row_start=_row_start,
-            _row_end=_row_start + _rows,
+        xl_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.recirc_piping.locator_col_entry, _row_start, _row_start + _rows
         )
 
         for i, val in enumerate(xl_data, start=_row_start):
@@ -80,11 +77,8 @@ class BranchPiping:
         return self._header_row
 
     def find_header_row(self, _row_start: int = 100, _rows: int = 100) -> int:
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.branch_piping.locator_col_entry,
-            _row_start=_row_start,
-            _row_end=_row_start + _rows,
+        xl_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.branch_piping.locator_col_entry, _row_start, _row_start + _rows
         )
 
         for i, val in enumerate(xl_data, start=_row_start):
@@ -291,10 +285,12 @@ class HotWater:
                 raise
             return None  # -- Nothing to write, and no place where an earlier export can have written
 
+        written: set[str] = set()
         for pipe_inputs in _pipes:
             for item in pipe_inputs.create_xl_items(self.shape.name, header_row):
                 self.xl.write_xl_item(item)
-        self._warn_or_clear_stale_pipes(_section_name, _section.pipe_shape, header_row, len(_pipes), _clear_stale)
+                written.add(pipe_inputs.input_column)
+        self._warn_or_clear_stale_pipes(_section_name, _section.pipe_shape, header_row, written, _clear_stale)
         return None
 
     def _warn_or_clear_stale_pipes(
@@ -302,15 +298,17 @@ class HotWater:
         _section_name: str,
         _section: shape_model.DhwRecircPiping | shape_model.DhwBranchPiping,
         _header_row: int,
-        _written: int,
+        _written: set[str],
         _clear_stale: bool,
     ) -> None:
-        """Warn about the pipes in the columns after the ones just written, and clear them if '_clear_stale'."""
+        """Warn about the pipes in the columns that were not just written, and clear them if '_clear_stale'."""
         offsets = _section.input_rows_offset
         length_row = _header_row + offsets.total_length.row
-        columns = [col_offset(_section.input_col_start, i) for i in range(_written, PIPE_COLUMN_COUNT)]
+        columns = [col_offset(_section.input_col_start, i) for i in range(PIPE_COLUMN_COUNT)]
         stale = [
-            column for column in columns if _cell_has_value(self.xl.get_data(self.shape.name, f"{column}{length_row}"))
+            column
+            for column in columns
+            if column not in _written and _cell_has_value(self.xl.get_data(self.shape.name, f"{column}{length_row}"))
         ]
         if not stale:
             return None
