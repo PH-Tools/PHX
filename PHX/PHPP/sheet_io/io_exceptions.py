@@ -36,6 +36,10 @@ class ReadDataException(Exception):
         super().__init__(self.msg)
 
 
+class PipeHeaderNotFoundException(Exception):
+    """Raised when the 'DHW+Distribution' worksheet has no header for the branch or the circulation pipes."""
+
+
 class ResolveComponentIDException(Exception):
     """Raised when a component's PHPP ID cannot be built because its ID cell is empty."""
 
