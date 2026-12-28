@@ -1280,15 +1280,12 @@ class PHPPConnection:
                         )
                         phpp_row_ventilator = unit_numbers[id(phx_variant), phx_mech_ventilator.id_num]
 
-                    phx_vent_pattern = phx_project.utilization_patterns_ventilation.get_pattern_by_id_num(
-                        room.ventilation.schedule.id_num
-                    )
-
                     phpp_rm = vent_space.VentSpaceRow(
                         shape=self.shape.ADDNL_VENT,
                         phx_room_vent=room,
                         phpp_row_ventilator=phpp_row_ventilator,
-                        phx_vent_pattern=phx_vent_pattern,
+                        # -- Not from the project's collection: a WUFI Space with no airflow has a schedule of its own
+                        phx_vent_pattern=room.ventilation.schedule,
                     )
                     phpp_vent_rooms.append(phpp_rm)
 

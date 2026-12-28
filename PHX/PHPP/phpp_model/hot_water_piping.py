@@ -46,6 +46,8 @@ class RecircPipingInput:
         create_range = partial(self._create_range, _row_num=_row_num)
         XLItemDHW = partial(xl_data.XlItem, _sheet_name)
         total_length = sum(s.length_m for s in self.phx_pipe)
+        if total_length == 0:
+            return []
 
         return [
             XLItemDHW(
