@@ -95,3 +95,66 @@ def test_add_multiple_segment_to_PhxPipeElement():
     assert ele.length_m == 3
     assert ele.weighted_pipe_heat_loss_coefficient == pytest.approx(0.21131471364804555)
     assert ele.weighted_diameter_mm == pytest.approx(25.399999999999995)
+
+@pytest.mark.parametrize("target", [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 1.0])
+def test_reverse_solve_round_trip_no_drift(target):
+    seg = PhxPipeSegment.from_length(
+        "Recirculation Pipe",
+        10.0,
+        PhxHotWaterPipingMaterial.COPPER_K,
+        0.0254,
+    )
+    seg.insulation_thickness_m = 25.4 / 1_000
+    seg.insulation_conductivity = 0.04
+
+    current = target
+    for _ in range(4):
+        lam = seg.reverse_solve_for_insulation_conductivity(
+            target_result=current,
+            starting_conductivity=0.1,
+        )
+        assert isinstance(lam, float)
+        assert lam > 0.0
+        seg.insulation_conductivity = lam
+        current = seg.pipe_heat_loss_coefficient
+        assert current == pytest.approx(target, abs=1e-4)
+
+
+@pytest.mark.parametrize("target", [0.1, 0.18920200481210636, 0.3])
+def test_reverse_solve_round_trip_reflective(target):
+    seg = PhxPipeSegment.from_length(
+        "Recirculation Pipe",
+        10.0,
+        PhxHotWaterPipingMaterial.COPPER_K,
+        0.0254,
+    )
+    seg.insulation_thickness_m = 25.4 / 1_000
+    seg.insulation_conductivity = 0.04
+    seg.insulation_reflective = True
+
+    lam = seg.reverse_solve_for_insulation_conductivity(
+        target_result=target,
+        starting_conductivity=0.1,
+    )
+    seg.insulation_conductivity = lam
+    assert seg.pipe_heat_loss_coefficient == pytest.approx(target, abs=1e-4)
+
+
+@pytest.mark.parametrize("target", [0.0, -0.1, 5.0])
+def test_reverse_solve_unreachable_target_raises_value_error(target):
+    seg = PhxPipeSegment.from_length(
+        "Recirculation Pipe",
+        10.0,
+        PhxHotWaterPipingMaterial.COPPER_K,
+        0.0254,
+    )
+    seg.insulation_thickness_m = 25.4 / 1_000
+    seg.insulation_conductivity = 0.04
+
+    with pytest.raises(ValueError):
+        seg.reverse_solve_for_insulation_conductivity(
+            target_result=target,
+            starting_conductivity=0.1,
+        )
+    # Must not mutate segment conductivity on failure
+    assert seg.insulation_conductivity == 0.04
