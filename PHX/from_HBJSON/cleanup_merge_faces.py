@@ -377,20 +377,39 @@ def _with_dropped_faces(
     Only the middle of a narrow face is looked at, so the area can be wrong by a part of that face if a merged one
     covers a part of it.
     """
-    narrow_faces = [f for f in _faces if _is_narrow(f, _tolerance)]
+    # -- The merge kept the Apertures and Doors, so a face which has any would bring them in twice
+    narrow_faces = [f for f in _faces if _is_narrow(f, _tolerance) and not getattr(f, "sub_faces", ())]
     if not narrow_faces:
         return _merged
 
     plane = _faces[0].geometry.plane
-    result = list(_merged)
-    outlines = [Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices]) for f in _merged]
+
+    def outline(_face: TFaceOrShade) -> Polygon2D:
+        return Polygon2D([plane.xyz_to_xy(v) for v in _face.geometry.vertices])
+
+    def covers(_outline: Polygon2D, _point: Point2D) -> bool:
+        return _outline.min.y <= _point.y <= _outline.max.y and _is_inside(_point, _outline)
+
+    outlines = [outline(f) for f in _merged]
+    dropped = []
     for f in narrow_faces:
-        outline = Polygon2D([plane.xyz_to_xy(v) for v in f.geometry.vertices])
-        point = _point_inside(outline.vertices)
-        if not any(o.min.y <= point.y <= o.max.y and _is_inside(point, o) for o in outlines):
-            result.append(f)
-            outlines.append(outline)
-    return result
+        f_outline = outline(f)
+        point = _point_inside(f_outline.vertices)
+        if not any(covers(o, point) for o in outlines):
+            dropped.append(f)
+            outlines.append(f_outline)
+
+    # -- A merged face has the names of the first face of its group. If that one is dropped, take those of the next.
+    dropped_identifiers = {f.identifier for f in dropped}
+    for merged_face, merged_outline in zip(_merged, outlines, strict=False):
+        if merged_face.identifier in dropped_identifiers and not any(merged_face is f for f in _faces):
+            for f in _faces:
+                if f.identifier not in dropped_identifiers and covers(
+                    merged_outline, _point_inside(outline(f).vertices)
+                ):
+                    merged_face.identifier, merged_face.display_name = f.identifier, f.display_name
+                    break
+    return [*_merged, *dropped]
 
 
 def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:

@@ -253,6 +253,7 @@ def test_narrow_face_beside_two_wide_ones_is_kept(
     merged = merge([faces[i] for i in order], 0.01, 1.0)
 
     assert sum(f.area for f in merged) == pytest.approx(area)
+    assert len({f.identifier for f in merged}) == len(merged)
 
 
 @pytest.mark.parametrize("merge, type_", [(merge_hb_faces, Face), (merge_hb_shades, Shade)])
@@ -305,27 +306,29 @@ def test_slanted_strip_wider_than_the_tolerance_is_kept(merge, type_: type):
 
 @pytest.mark.parametrize("sub_face_type", [Aperture, Door])
 @pytest.mark.parametrize(
-    "x_ranges, face_count, area",
+    "narrow, others, area, sub_faces",
     [
         # -- An opening which does not fit the merged face leaves the group unmerged
-        ([(0, 2), (2, 4), (4, 4.005)], 3, 12.015),
-        ([(0, 2), (2.005, 4), (2, 2.005)], 1, 12.0),
-        ([(0, 2), (2.005, 4), (2, 2.005), (3, 5)], 1, 15.0),
+        ((4, 4.005, 0, 3), [(2, 4, 0, 3)], 12.015, [["window"], [], ["slot"]]),
+        ((2, 2.005, 0, 3), [(2.005, 4, 0, 3)], 12.0, [["slot", "window"]]),
+        ((2, 2.005, 0, 3), [(2.005, 4, 0, 3), (3, 5, 0, 3)], 15.0, [["slot", "window"]]),
+        # -- The merged face has the opening, so the part of the narrow face above it is left out
+        ((2, 2.005, 0, 3), [(2.005, 4, 0, 1)], 8.0, [["slot", "window"]]),
     ],
-    ids=["dropped", "covered", "covered_beside_an_overlap"],
+    ids=["dropped", "covered", "covered_beside_an_overlap", "covered_in_part"],
 )
-def test_sub_face_of_a_narrow_face_is_kept(
-    sub_face_type: type, x_ranges: list[tuple[float, float]], face_count: int, area: float
+def test_sub_face_of_a_narrow_face_is_kept_once(
+    sub_face_type: type, narrow: tuple, others: list[tuple], area: float, sub_faces: list[list[str]]
 ):
-    faces = [_wall(f"wall_{i}", x0, x1, 0, 3) for i, (x0, x1) in enumerate(x_ranges)]
+    faces = [_wall("wide_1", 0, 2, 0, 3), *(_wall(f"other_{i}", *other) for i, other in enumerate(others))]
+    faces.append(_wall("narrow", *narrow))
     faces[0].add_aperture(Aperture("window", _rectangle(0.5, 1.5, 1, 2)))
-    x0 = x_ranges[2][0]
-    faces[2].add_sub_face(sub_face_type("slot", _rectangle(x0 + 0.001, x0 + 0.004, 1, 2)))
+    faces[-1].add_sub_face(sub_face_type("slot", _rectangle(narrow[0] + 0.001, narrow[0] + 0.004, 0.1, 0.9)))
 
     merged = merge_hb_faces(faces, 0.01, 1.0)
 
-    assert len(merged) == face_count
-    assert _sub_face_names(merged) == ["slot", "window"]
+    assert [_sub_face_names([f]) for f in merged] == sub_faces
+    assert merged[0].identifier == "wide_1"
     assert sum(f.area for f in merged) == pytest.approx(area)
 
 
