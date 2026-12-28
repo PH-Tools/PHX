@@ -15,6 +15,7 @@ from PHX.model import elec_equip, geometry, spaces
 from PHX.model.components import PhxApertureElement, PhxComponentAperture, PhxComponentOpaque, PhxComponentThermalBridge
 from PHX.model.enums.building import (
     AttachedZoneType,
+    ComponentFaceType,
     SpecificHeatCapacityType,
     WufiVolumeGrossMode,
     WufiVolumeNetMode,
@@ -400,9 +401,41 @@ class PhxBuilding:
         """Return all aperture components in the building (currently unfiltered)."""
         return [ap for ap in self.aperture_components]
 
+    def _aperture_elements_in(self, _hosts: Sequence[PhxComponentOpaque]) -> list[PhxApertureElement]:
+        """Return the Aperture Elements in the given walls or roofs, each one once.
+
+        An Element belongs to the Component whose Polygon has the Element's Polygon as a child. A WUFI file
+        can leave a window out of every such list. It then goes with the Components its Aperture is in, and
+        by its own angle if those are walls and roofs.
+        """
+        host_child_ids = {child_id for host in _hosts for child_id in host.child_polygon_ids}
+        all_child_ids = {child_id for c in self.opaque_components for child_id in c.child_polygon_ids}
+        in_walls = {id(ap) for ap in self.wall_aperture_components}
+        in_roofs = {id(ap) for ap in self.roof_aperture_components}
+
+        elements: dict[int, PhxApertureElement] = {}
+        for host in _hosts:
+            for aperture in host.apertures:
+                is_in_both = id(aperture) in in_walls and id(aperture) in in_roofs
+                for element in aperture.elements:
+                    if element.polygon is None:
+                        continue
+                    if element.polygon.id_num in all_child_ids:
+                        is_in_hosts = element.polygon.id_num in host_child_ids
+                    elif is_in_both:
+                        face_type = ComponentFaceType.by_angle(element.polygon.angle_from_horizontal)
+                        is_in_hosts = host.is_roof == (face_type == ComponentFaceType.ROOF_CEILING)
+                    else:
+                        is_in_hosts = True
+                    if is_in_hosts:
+                        elements[id(element)] = element
+        return list(elements.values())
+
     @property
     def wall_aperture_components(self) -> list[PhxComponentAperture]:
         """Returns a sorted list (by display name) of all the wall aperture (window) components in the building.
+
+        A component which also has skylights is in 'roof_aperture_components' as well.
 
         Returns:
         --------
@@ -419,6 +452,8 @@ class PhxBuilding:
     @property
     def roof_aperture_components(self) -> list[PhxComponentAperture]:
         """Returns a sorted list (by display name) of all the roof aperture (skylight) components in the building.
+
+        A component which also has wall windows is in 'wall_aperture_components' as well.
 
         Returns:
         --------
@@ -513,33 +548,33 @@ class PhxBuilding:
         return sum(c.get_total_net_component_area() for c in self.roof_components)
 
     def get_total_wall_aperture_area(self) -> float:
-        """Returns the total window area of all the opaque components in the building."""
-        return sum(c.get_total_aperture_area() for c in self.wall_aperture_components)
+        """Returns the total area of the windows in the building's above grade walls."""
+        return sum(element.area for element in self._aperture_elements_in(self.above_grade_wall_components))
 
     def get_total_roof_aperture_area(self) -> float:
-        """Returns the total skylight area of all the opaque components in the building."""
-        return sum(c.get_total_aperture_area() for c in self.roof_aperture_components)
+        """Returns the total area of the skylights in the building's roofs."""
+        return sum(element.area for element in self._aperture_elements_in(self.roof_components))
 
     def get_total_gross_envelope_area(self) -> float:
         """Returns the total gross envelope area of envelope opaque components (excluding inner partitions)."""
         return sum(c.get_total_gross_component_area() for c in self.opaque_components if not c.is_inner_partition)
 
     def scale_all_wall_aperture_components(self, _scale_factor: float = 1.0) -> None:
-        """Scale all the wall-aperture component's polygons by a given factor.
+        """Scale the windows in the above grade walls by a given factor, and no skylight.
 
         Args:
         -----
-            * scale_factor (float): The factor to scale the aperture components by.
+            * scale_factor (float): The factor to scale the width and height of each opening by.
         """
-        for c in self.wall_aperture_components:
-            c.scale(_scale_factor)
+        for element in self._aperture_elements_in(self.above_grade_wall_components):
+            element.scale(_scale_factor)
 
     def scale_all_roof_aperture_components(self, _scale_factor: float = 1.0) -> None:
-        """Scale all the roof-aperture component's polygons by a given factor.
+        """Scale the skylights in the roofs by a given factor, and no wall window.
 
         Args:
         -----
-            * scale_factor (float): The factor to scale the aperture components by.
+            * scale_factor (float): The factor to scale the width and height of each opening by.
         """
-        for c in self.roof_aperture_components:
-            c.scale(_scale_factor)
+        for element in self._aperture_elements_in(self.roof_components):
+            element.scale(_scale_factor)

@@ -216,6 +216,27 @@ class PhxComponentOpaque(PhxComponentBase):
         """Return a list of all the Aperture Elements found in the Component's Aperture group."""
         return [element for aperture in self.apertures for element in aperture.elements]
 
+    @property
+    def child_polygon_ids(self) -> set[int]:
+        """Return the ID of every Polygon (window or opaque door) which is in one of the Component's Polygons."""
+        return {child_id for polygon in self.polygons for child_id in polygon.child_polygon_ids}
+
+    @property
+    def hosted_aperture_elements(self) -> list[PhxApertureElement]:
+        """Return the Aperture Elements which are in this Component's own Polygons.
+
+        One Aperture can be in several Components: a WUFI window component may hold the windows of a
+        wall and of a roof. An Element is in this Component if its Polygon is a child of one of the
+        Component's Polygons. If that is true of none of an Aperture's Elements, as in a model built
+        by hand, all of them count.
+        """
+        child_ids = self.child_polygon_ids
+        hosted: list[PhxApertureElement] = []
+        for aperture in self.apertures:
+            children = [el for el in aperture.elements if el.polygon and el.polygon.id_num in child_ids]
+            hosted.extend(children or aperture.elements)
+        return hosted
+
     def __add__(self, other: PhxComponentOpaque) -> PhxComponentOpaque:
         """Merge with another Component into a single new Component.
 
@@ -335,8 +356,8 @@ class PhxComponentOpaque(PhxComponentBase):
         return sum([polygon.component_area for polygon in self.polygons])
 
     def get_total_aperture_area(self) -> float:
-        """Return the total Gross aperture area of the Component."""
-        return sum([aperture.get_total_aperture_area() for aperture in self.apertures])
+        """Return the total Gross area of the Aperture Elements which are in the Component's own Polygons."""
+        return sum(element.area for element in self.hosted_aperture_elements)
 
     def get_total_net_component_area(self) -> float:
         """Return the total net area of the Component (gross - apertures)."""
