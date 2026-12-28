@@ -154,6 +154,9 @@ class _WritableIdentity(Protocol):
 
 logger = logging.getLogger(__name__)
 
+# -- How far an imported circulation pipe heat loss coefficient can be from the file's value without a warning (W/mK)
+PIPE_HEAT_LOSS_TOLERANCE_WMK = 1e-4
+
 # -- Collection-key for the shared Occupancy Pattern used by Spaces with no person-load.
 _UNOCCUPIED_PATTERN_IDENTIFIER = "__phx_unoccupied__"
 
@@ -812,11 +815,18 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
     # -- We have to do this since the heat-loss-coeff is only solved for
     # -- based on the piping when exporting to WUFI-XML from PHX.
     # -- And for some reason the actual Pipe values are not saved in the XML?
-    insul_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
+    new_segment.insulation_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
         target_result=known_heat_loss_WMK,
         starting_conductivity=0.1,
     )
-    new_segment.insulation_conductivity = insul_conductivity
+    # -- 'not <=', so that a NaN in the file gives the warning too
+    if not abs(new_segment.pipe_heat_loss_coefficient - known_heat_loss_WMK) <= PIPE_HEAT_LOSS_TOLERANCE_WMK:
+        logger.warning(
+            "HeatLossCoefficient_WR: PHX cannot model hot water circulation pipes with a heat loss coefficient of "
+            "%s W/mK. The nearest value, %.4f W/mK, is used.",
+            known_heat_loss_WMK,
+            new_segment.pipe_heat_loss_coefficient,
+        )
     new_recirc_pipe.add_segment(new_segment)
 
     return new_recirc_pipe
