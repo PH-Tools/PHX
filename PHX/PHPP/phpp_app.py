@@ -1429,7 +1429,7 @@ class PHPPConnection:
             )
         return None
 
-    def write_project_hot_water(self, phx_project: project.PhxProject) -> None:
+    def write_project_hot_water(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write the Hot Water data to the PHPP 'DHW+Distribution' worksheet."""
         if self.easyPh:
             return None
@@ -1468,7 +1468,7 @@ class PHPPConnection:
                         mech_collection._distribution_num_hw_tap_points,
                     )
                 )
-            self.hot_water.write_branch_piping(branch_piping_inputs)
+            self.hot_water.write_branch_piping(branch_piping_inputs, clear_stale=clear_stale)
 
             # -- Recirculation Piping
             recirc_piping_inputs = []
@@ -1484,7 +1484,7 @@ class PHPPConnection:
                         i,
                     )
                 )
-            self.hot_water.write_recirc_piping(recirc_piping_inputs)
+            self.hot_water.write_recirc_piping(recirc_piping_inputs, clear_stale=clear_stale)
 
         return None
 

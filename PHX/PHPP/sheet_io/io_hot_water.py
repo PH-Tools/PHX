@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,7 +12,15 @@ from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import hot_water_piping, hot_water_tank
+from PHX.PHPP.sheet_io._stale_rows import _cell_has_value, _read_column_with_integrity_guard, clear_rows
+from PHX.PHPP.sheet_io.io_exceptions import PipeHeaderNotFoundException
 from PHX.xl import xl_app
+from PHX.xl.xl_data import col_offset
+
+# -- PHPP has a column for each of five branch pipes, and for each of five circulation pipes.
+PIPE_COLUMN_COUNT = 5
+# -- The pipe inputs that are blank in an unused column. The others hold a formula or a default of the template.
+_BLANK_PIPE_FIELDS = ("total_length", "diameter", "insul_thickness", "insul_reflective", "insul_conductivity")
 
 
 class RecircPiping:
@@ -23,24 +32,26 @@ class RecircPiping:
         self._header_row: int | None = None
 
     @property
+    def pipe_shape(self) -> shape_model.DhwRecircPiping:
+        """The locations of the inputs in this section."""
+        return self.shape.recirc_piping
+
+    @property
     def header_row(self) -> int:
         if not self._header_row:
             self._header_row = self.find_header_row()
         return self._header_row
 
     def find_header_row(self, _row_start: int = 100, _rows: int = 100) -> int:
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.recirc_piping.locator_col_entry,
-            _row_start=_row_start,
-            _row_end=_row_start + _rows,
+        xl_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.recirc_piping.locator_col_entry, _row_start, _row_start + _rows
         )
 
         for i, val in enumerate(xl_data, start=_row_start):
             if self.shape.recirc_piping.locator_string_entry == val:
                 return i
 
-        raise Exception(
+        raise PipeHeaderNotFoundException(
             f"Error: Cannot find the '{self.shape.recirc_piping.locator_string_entry}' "
             f"header on the '{self.shape.name}' sheet, column {self.shape.recirc_piping.locator_string_entry}?"
         )
@@ -55,24 +66,26 @@ class BranchPiping:
         self._header_row: int | None = None
 
     @property
+    def pipe_shape(self) -> shape_model.DhwBranchPiping:
+        """The locations of the inputs in this section."""
+        return self.shape.branch_piping
+
+    @property
     def header_row(self) -> int:
         if not self._header_row:
             self._header_row = self.find_header_row()
         return self._header_row
 
     def find_header_row(self, _row_start: int = 100, _rows: int = 100) -> int:
-        xl_data = self.xl.get_single_column_data(
-            _sheet_name=self.shape.name,
-            _col=self.shape.branch_piping.locator_col_entry,
-            _row_start=_row_start,
-            _row_end=_row_start + _rows,
+        xl_data = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.branch_piping.locator_col_entry, _row_start, _row_start + _rows
         )
 
         for i, val in enumerate(xl_data, start=_row_start):
             if self.shape.branch_piping.locator_string_entry == val:
                 return i
 
-        raise Exception(
+        raise PipeHeaderNotFoundException(
             f"Error: Cannot find the '{self.shape.branch_piping.locator_string_entry}' "
             f"header on the '{self.shape.name}' sheet, column {self.shape.branch_piping.locator_string_entry}?"
         )
@@ -239,17 +252,77 @@ class HotWater:
             for item in phpp_Tank_input.create_xl_items(self.shape.name, self.tanks.tank_1.entry_row_start):
                 self.xl.write_xl_item(item)
 
-    def write_branch_piping(self, _phpp_branch_piping: list[hot_water_piping.BranchPipingInput]) -> None:
-        """Write the branch piping data to the spreadsheet."""
-        for pipe_inputs in _phpp_branch_piping:
-            for item in pipe_inputs.create_xl_items(self.shape.name, self.dhw_piping.branch_piping.header_row):
-                self.xl.write_xl_item(item)
+    def write_branch_piping(
+        self, _phpp_branch_piping: list[hot_water_piping.BranchPipingInput], *, clear_stale: bool = False
+    ) -> None:
+        """Write the branch piping data to the spreadsheet.
 
-    def write_recirc_piping(self, _phpp_recirc_piping: list[hot_water_piping.BranchPipingInput]) -> None:
-        """Write the recirc piping data to the spreadsheet."""
-        for pipe_inputs in _phpp_recirc_piping:
-            for item in pipe_inputs.create_xl_items(self.shape.name, self.dhw_piping.recirc_piping.header_row):
+        Warns about the pipes that an earlier export left in the other columns, and clears them if 'clear_stale'.
+        """
+        self._write_pipes("branch pipes", self.dhw_piping.branch_piping, _phpp_branch_piping, clear_stale)
+
+    def write_recirc_piping(
+        self, _phpp_recirc_piping: list[hot_water_piping.RecircPipingInput], *, clear_stale: bool = False
+    ) -> None:
+        """Write the recirc piping data to the spreadsheet.
+
+        Warns about the pipes that an earlier export left in the other columns, and clears them if 'clear_stale'.
+        """
+        self._write_pipes("circulation pipes", self.dhw_piping.recirc_piping, _phpp_recirc_piping, clear_stale)
+
+    def _write_pipes(
+        self,
+        _section_name: str,
+        _section: BranchPiping | RecircPiping,
+        _pipes: Sequence[hot_water_piping.BranchPipingInput | hot_water_piping.RecircPipingInput],
+        _clear_stale: bool,
+    ) -> None:
+        """Write one column for each pipe group, and check the columns after them."""
+        try:
+            header_row = _section.header_row
+        except PipeHeaderNotFoundException:
+            if _pipes:
+                raise
+            return None  # -- Nothing to write, and no place where an earlier export can have written
+
+        written: set[str] = set()
+        for pipe_inputs in _pipes:
+            for item in pipe_inputs.create_xl_items(self.shape.name, header_row):
                 self.xl.write_xl_item(item)
+                written.add(pipe_inputs.input_column)
+        self._warn_or_clear_stale_pipes(_section_name, _section.pipe_shape, header_row, written, _clear_stale)
+        return None
+
+    def _warn_or_clear_stale_pipes(
+        self,
+        _section_name: str,
+        _section: shape_model.DhwRecircPiping | shape_model.DhwBranchPiping,
+        _header_row: int,
+        _written: set[str],
+        _clear_stale: bool,
+    ) -> None:
+        """Warn about the pipes in the columns that were not just written, and clear them if '_clear_stale'."""
+        offsets = _section.input_rows_offset
+        length_row = _header_row + offsets.total_length.row
+        columns = [col_offset(_section.input_col_start, i) for i in range(PIPE_COLUMN_COUNT)]
+        stale = [
+            column
+            for column in columns
+            if column not in _written and _cell_has_value(self.xl.get_data(self.shape.name, f"{column}{length_row}"))
+        ]
+        if not stale:
+            return None
+
+        self.xl.warn(
+            f"Warning: '{self.shape.name}' worksheet {_section_name} section contains stale columns "
+            f"{', '.join(stale)}. These are leftover entries from a previous export that should be cleared or "
+            "verified. PHPP counts their heat losses."
+        )
+        if _clear_stale:
+            blank_fields = [name for name in _BLANK_PIPE_FIELDS if name in type(offsets).model_fields]
+            rows = sorted(_header_row + getattr(offsets, name).row for name in blank_fields)
+            clear_rows(self.xl, self.shape.name, stale, rows)
+        return None
 
     def get_all_tank_device_data(self) -> list[TankData]:
         """Get all the tank data from the PHPP worksheet."""

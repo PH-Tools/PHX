@@ -419,6 +419,9 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
   straight below PHX's rows is stale, so entries a user keeps below an empty row are safe.
 - **An empty list still counts.** With `clear_stale=True` it clears the section. With `False` it does
   not touch the worksheet at all (`Components` still reads and warns).
+- **Hot water pipes are in columns, not rows.** `io_hot_water.py` does the same for the columns after the
+  pipes it wrote, and always looks, because PHPP goes on counting the heat losses of a pipe left there.
+  It clears the length, diameter and insulation. The other inputs hold a formula or a default.
 - **A row that is written again can keep old cells** if its row class leaves some out. Only
   `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
 
