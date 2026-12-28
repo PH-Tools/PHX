@@ -64,6 +64,9 @@ New issues found by this run are filed and left:
   Fixed in #444 (PHX 2.1.50): 60 °C and 0 hours, as WUFI-Passive 3.6.0.1 calculates them.
 - #445: WUFI import changes the circulation pipe heat loss coefficient, and stops on a high one. Found by #444.
 - #459: windows are scaled twice if one WUFI component spans a wall and a roof. Found by #432.
+  Fixed in #462 (PHX 2.1.58).
+- #461: the PHPP export stops, and PPP repeats windows, if one WUFI component spans several walls or roofs. Found by #459.
+- #463: WUFI import drops or misplaces a window that no wall lists as its child. Found by #462.
 - #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
 ## Owed at the end
@@ -88,6 +91,7 @@ New issues found by this run are filed and left:
   | #422 | 2.1.43 | Projects read from WUFI XML: a custom electrical device with no comment shows "User defined...", and custom devices can change order |
   | #433 | 2.1.44 | Context shading stored as a `ShadeMesh` is now exported. Before, it was left out with no warning |
   | #430 | 2.1.45 | METr: heat loss to an attached Zone goes down when its temperature reduction factor is below 1.0 |
+  | #462 | 2.1.58 | Projects read from WUFI XML: METr net wall and roof areas, where one window component is in several walls or roofs |
 
 ## What each worker is told
 
