@@ -209,6 +209,37 @@ def _split_by_outline(_faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygo
     return list(parts.values())
 
 
+def _split_off_lost_faces(
+    _faces: Sequence[TFaceOrShade], _outlines: Sequence[Polygon2D], _tolerance: float
+) -> tuple[list[TFaceOrShade], list[TFaceOrShade]]:
+    """Separate the faces which the merged outlines cover from those which the union dropped.
+
+    The union can drop a face narrower than the tolerance, without an error.
+
+    Arguments:
+    ----------
+        * _faces (Sequence[Face | Shade]): The co-planar faces which were merged into the outlines.
+        * _outlines (Sequence[Polygon2D]): The merged outlines, holes included, in the plane of the first face.
+        * _tolerance (float): The distance tolerance of the merge.
+
+    Returns:
+    --------
+        * (tuple[list[Face | Shade], list[Face | Shade]]): The covered and the dropped faces, in the order given.
+    """
+    plane = _faces[0].geometry.plane
+    covered, lost = [], []
+    for f in _faces:
+        # -- Area / perimeter is less than half the width, so only faces up to some 2 x the tolerance wide are checked
+        if f.area < _tolerance * f.perimeter:
+            point = _point_inside([plane.xyz_to_xy(v) for v in f.geometry.vertices])
+            # -- A point in a hole is inside of two outlines
+            if sum(_is_inside(point, outline) for outline in _outlines) % 2 == 0:
+                lost.append(f)
+                continue
+        covered.append(f)
+    return covered, lost
+
+
 def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degrees: float) -> list[Face]:
     """Merge a group of co-planar HB Faces into the fewest number of faces possible.
 
@@ -217,6 +248,7 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     If any aperture does not fit the merged face, the input faces are returned unmerged.
     Parts of the group which only touch at a corner are merged separately. An aperture which
     does not fit then leaves only the faces of its own part unmerged.
+    A face narrower than the tolerance which the merge would drop is returned as it is.
 
     Arguments:
     ----------
@@ -249,6 +281,10 @@ def merge_hb_faces(_faces: list[Face], _tolerance: float, _angle_tolerance_degre
     if not merged_polygon2ds:
         # -- The union can come back empty when a face is narrower than the tolerance.
         return list(_faces)
+
+    covered, lost = _split_off_lost_faces(_faces, merged_polygon2ds, _tolerance)
+    if lost:
+        return [*merge_hb_faces(covered, _tolerance, _angle_tolerance_degrees), *lost]
 
     # -------------------------------------------------------------------------
     # -- Create new LBT-Face3D, and HB-Faces from the Polygon2Ds
@@ -304,6 +340,7 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
     """Merge a group of co-planar HB Shades into the fewest number of shades possible.
 
     Parts of the group which only touch at a corner are merged separately.
+    A shade narrower than the tolerance which the merge would drop is returned as it is.
 
     Arguments:
     ----------
@@ -327,6 +364,10 @@ def merge_hb_shades(_faces: list[Shade], _tolerance: float, _angle_tolerance_deg
     if not merged_polygon2ds:
         # -- The union can come back empty when a shade is narrower than the tolerance.
         return list(_faces)
+
+    covered, lost = _split_off_lost_faces(_faces, merged_polygon2ds, _tolerance)
+    if lost:
+        return [*merge_hb_shades(covered, _tolerance, _angle_tolerance_degrees), *lost]
 
     # -------------------------------------------------------------------------
     # -- Create new LBT-Face3D, and HB-Faces from the Polygon2Ds
