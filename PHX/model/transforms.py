@@ -10,14 +10,20 @@ deterministic, content-keyed variants and re-points the aperture components.
 
 PHPP is NOT routed through this transform: it supports per-window-row psi-install
 natively, so the PHPP writer reads the elements' resolved values directly.
+
+Both targets also draw a wall only from its polygons. A window which fills a gap in the
+outline of its wall leaves a hole when it is scaled, so the gap is filled first.
 """
 
 import hashlib
+import logging
 from copy import deepcopy
 
 from PHX.model.components import PhxApertureElementPsiInstall, PhxComponentAperture
 from PHX.model.constructions import PhxConstructionWindow
 from PHX.model.project import PhxProject
+
+logger = logging.getLogger(__name__)
 
 # -- ISO 10077-2:2006 Annex F standard window size, used for the stored
 # -- standard-window U-w (matches honeybee_ph_utils.iso_10077_1.build_standard_window).
@@ -133,3 +139,34 @@ def synthesize_window_type_psi_variants(_phx_project: PhxProject) -> None:
 
     if variants_by_key:
         _phx_project._window_type_psi_variants_synthesized = True
+
+
+def fill_gaps_around_scaled_windows(_phx_project: PhxProject) -> None:
+    """Give a wall its full outline if a window which fills a gap in it was scaled, and list the window as a child.
+
+    The outline of a surface from a WUFI file can go around its windows. When such a window is scaled, the gap keeps
+    its size, and the exported wall has a hole. All windows which fill gaps of the surface are joined with it, since
+    they can touch each other.
+
+    Mutates the project in place. The areas of the Components stay the same. Idempotent, and a surface with no
+    scaled window is untouched.
+    """
+    for phx_variant in _phx_project.variants:
+        polygons = {polygon.id_num: polygon for polygon in phx_variant.graphics3D.polygons}
+        for component in phx_variant.building.opaque_components:
+            for surface in component.polygons:
+                scaled_ids = {
+                    id_num
+                    for id_num, opening in surface.gap_openings.items()
+                    if id_num in polygons and polygons[id_num] != opening
+                }
+                if not scaled_ids:
+                    continue
+                filled_ids = surface.fill_gaps()
+                surface.add_child_poly_id([id_num for id_num in filled_ids if id_num in polygons])
+                if left := sorted(scaled_ids.difference(filled_ids)):
+                    logger.warning(
+                        f"Window polygon(s) {', '.join(map(str, left))} in '{component.display_name}' were scaled, but "
+                        f"the outline of surface {surface.id_num} cannot be joined with the gap they were in. The "
+                        "exported surface has a hole around them."
+                    )

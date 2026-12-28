@@ -948,7 +948,7 @@ def _find_component_that_window_fits(
 
     rank, host, surface = min(fits, key=lambda fit: fit[0])
     if rank[1] != OpeningFit.INSIDE:
-        surface.gap_opening_areas[_window.id_num] = _window.area
+        surface.add_gap_opening(_window)
 
     # -- Two Components can fit alike, and then only the shared edge or the distance decides
     others = {c.id_num: c.display_name for other, c, _ in fits if other[:2] == rank[:2] and c is not host}

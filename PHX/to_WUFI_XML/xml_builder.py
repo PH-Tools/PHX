@@ -9,7 +9,7 @@ from xml.dom.minidom import Document, Element
 
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_export_readiness
 from PHX.model.project import PhxProject
-from PHX.model.transforms import synthesize_window_type_psi_variants
+from PHX.model.transforms import fill_gaps_around_scaled_windows, synthesize_window_type_psi_variants
 from PHX.to_WUFI_XML import xml_converter, xml_writables
 
 logger = logging.getLogger(__name__)
@@ -149,6 +149,7 @@ def generate_WUFI_XML_from_object(
     # -- WUFI XML has no per-aperture psi-install: apertures whose elements resolve
     # -- to non-default values get a content-keyed window-type variant instead.
     if isinstance(_phx_object, PhxProject):
+        fill_gaps_around_scaled_windows(_phx_object)
         validate_project_export_readiness(_phx_object, IdentityValidationTarget.WUFI)
         synthesize_window_type_psi_variants(_phx_object)
 

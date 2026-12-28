@@ -143,7 +143,7 @@ def _find_host_surface(
     window from its surface, so the window then gets the surface in its own plane that it fits best, or the nearest.
     """
     for surface in _component.polygons:
-        if _window.id_num in surface.child_polygon_ids or _window.id_num in surface.gap_opening_areas:
+        if _window.id_num in surface.child_polygon_ids or _window.id_num in surface.gap_openings:
             return surface
     fits = [(surface.fit_of_opening(_window), surface) for surface in _component.polygons]
     in_plane = [(fit, surface) for fit, surface in fits if fit is not None]
