@@ -6,6 +6,8 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
+from ladybug_geometry.geometry2d import Point2D, Polygon2D
+
 from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
 from PHX.PHPP import phpp_localization, sheet_io
@@ -119,12 +121,50 @@ def _worksheet_order(_display_name: str) -> str:
 
 
 class _HostedWindow(NamedTuple):
-    """One window of the model, with the surface that hosts it."""
+    """One window of the model, with the surface that hosts it, or None if it is in no surface."""
 
     aperture: components.PhxComponentAperture
     element: components.PhxApertureElement
     polygon: geometry.PhxPolygonRectangular
-    host_surface: geometry.PhxPolygon
+    host_surface: geometry.PhxPolygon | None
+
+
+# -- How far a window may be out of the plane of a surface, in m, and turned from it, as a cosine (about 1 degree)
+_SAME_PLANE_DISTANCE = 0.01
+_SAME_DIRECTION_COSINE = 0.9998
+
+
+def _is_in_plane_of(_window: geometry.PhxPolygon, _surface: geometry.PhxPolygon) -> bool:
+    """Return True if a window is in the plane of a surface and faces the same way."""
+    normal, origin = _surface.normal_vector, _surface.plane.origin
+    if normal.dot(_window.normal_vector) < _SAME_DIRECTION_COSINE:
+        return False
+    return all(
+        abs(normal.dot(geometry.PhxVector(v.x - origin.x, v.y - origin.y, v.z - origin.z))) <= _SAME_PLANE_DISTANCE
+        for v in _window.vertices
+    )
+
+
+def _distance_in_plane(_window: geometry.PhxPolygon, _surface: geometry.PhxPolygon) -> float:
+    """Return the distance from the center of a window to the outline of a surface, or 0 if it is inside."""
+    corners = [_surface.plane.xyz_to_xy(vertex) for vertex in _surface.vertices]
+    center = _surface.plane.xyz_to_xy(_window.center)
+    return Polygon2D([Point2D(v.x, v.y) for v in corners]).distance_to_point(Point2D(center.x, center.y))
+
+
+def _find_host_surface(
+    _component: components.PhxComponentOpaque, _window: geometry.PhxPolygon
+) -> geometry.PhxPolygon | None:
+    """Return the surface of a Component that a window is in, or None.
+
+    A WUFI file can leave a window out of the child polygons of every surface. PHPP takes the orientation of a
+    window from its surface, so the window then gets the surface in its own plane that it lies in, or the nearest.
+    """
+    for surface in _component.polygons:
+        if _window.id_num in surface.child_polygon_ids:
+            return surface
+    in_plane = [surface for surface in _component.polygons if _is_in_plane_of(_window, surface)]
+    return min(in_plane, key=lambda surface: _distance_in_plane(_window, surface), default=None)
 
 
 class PHPPConnection:
@@ -854,20 +894,19 @@ class PHPPConnection:
         """Return the project's windows in the order of their rows on the PHPP 'Windows' worksheet.
 
         'Windows' and 'Shading' both follow this list, so a window and its shading stay on matching rows.
-        The second list holds the windows whose host surface did not fit on the 'Areas' worksheet.
+        The second list holds the windows with no host surface, or with one that did not fit on 'Areas'.
         """
         windows = [
             _HostedWindow(
-                phx_aperture,
+                ap_element.host,
                 ap_element,
                 ap_element.polygon,
-                phx_component.get_host_polygon_by_child_id_num(ap_element.polygon.id_num),
+                _find_host_surface(phx_component, ap_element.polygon),
             )
             for phx_variant in phx_project.variants
             for phx_component in phx_variant.building.opaque_components
             if not phx_component.is_inner_partition
-            for phx_aperture in phx_component.apertures
-            for ap_element in phx_aperture.elements
+            for ap_element in phx_component.hosted_aperture_elements
             if ap_element.polygon is not None
         ]
         if not windows:
@@ -875,10 +914,11 @@ class PHPPConnection:
 
         windows.sort(key=lambda window: _worksheet_order(window.polygon.display_name))
         left_out = self._surfaces_left_out(phx_project)
-        return (
-            [window for window in windows if id(window.host_surface) not in left_out],
-            [window for window in windows if id(window.host_surface) in left_out],
-        )
+        with_host, without_host = [], []
+        for window in windows:
+            has_host = window.host_surface is not None and id(window.host_surface) not in left_out
+            (with_host if has_host else without_host).append(window)
+        return with_host, without_host
 
     def _windows_that_fit(self, _windows: list[_HostedWindow]) -> list[_HostedWindow]:
         """Return the windows that get a row on the PHPP 'Windows' worksheet."""
@@ -926,7 +966,7 @@ class PHPPConnection:
     def write_project_window_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
 
-        A window is left out, with a warning, when its host surface did not fit on the 'Areas' worksheet.
+        A window is left out, with a warning, when it has no host surface or that one did not fit on 'Areas'.
         Call 'write_project_window_components' first, with the same project: frames and glazings are found by row.
         """
 
@@ -938,9 +978,16 @@ class PHPPConnection:
         )
 
         # -- Write in the window-data
-        if windows_without_host:
+        in_no_surface = [window for window in windows_without_host if window.host_surface is None]
+        if in_no_surface:
+            names = ", ".join(f"'{window.polygon.display_name}'" for window in in_no_surface)
             self.xl.warn(
-                f"\nPHPPWindowsCapacityWarning: {len(windows_without_host)} windows are not written, because their "
+                f"\nPHPPWindowsHostWarning: {len(in_no_surface)} windows are not written, because no surface of "
+                f"their Component lists them or is in their plane: {names}. Add them to PHPP by hand, or correct the model.\n"
+            )
+        if not_fitting := len(windows_without_host) - len(in_no_surface):
+            self.xl.warn(
+                f"\nPHPPWindowsCapacityWarning: {not_fitting} windows are not written, because their "
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
 
