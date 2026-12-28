@@ -1,26 +1,35 @@
 """The PHPP and PPP exports of a WUFI window component with windows in several walls or roofs (#461)."""
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
+from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.from_WUFI_XML.phx_converter import convert_WUFI_XML_to_PHX_project
 from PHX.from_WUFI_XML.phx_schemas import _give_each_window_one_host
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
+from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model.components import PhxComponentOpaque
 from PHX.model.enums.building import ComponentExposureExterior
 from PHX.model.project import PhxProject
-from PHX.PHPP.phpp_app import _find_host_surface
+from PHX.PHPP.phpp_app import PHPPConnection, _find_host_surface
 from PHX.to_PPP.ppp_builder import build_ppp_file
 from PHX.to_PPP.ppp_schemas import exported_window_elements
+from PHX.xl.xl_app import XLConnection
 from tests.test_model.test_building.test_component_with_wall_and_roof_windows import (
     SEVERAL_WALLS_XML,
     SOURCE_XML,
     _write_shared,
 )
+from tests.test_PHPP.private_templates import load_fake_workbook, template_path
 from tests.test_PHPP.test_phpp_app_window_types import _connection
+from tests.test_PHPP.test_sheet_io.conftest import load_shape
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+
+SOURCE_HBJSON = SOURCE_XML.parents[1] / "hbjson" / "Multi_Room_Complete.hbjson"
 
 
 def _read_project(_path: Path) -> PhxProject:
@@ -39,6 +48,23 @@ def _phpp_hosts(_project: PhxProject) -> list[tuple[int, int]]:
     windows, without_host = _connection()._windows_in_worksheet_order(_project)
     assert without_host == []
     return sorted((window.polygon.id_num, window.host_surface.id_num) for window in windows)
+
+
+def _window_rows_written(_project: PhxProject) -> list[tuple[str, str, float, float]]:
+    """The name, host surface, width and height that the PHPP export writes for each window."""
+    connection = _connection()
+    connection.areas.surfaces.get_surface_phpp_id_by_name = lambda name, **_: name
+    connection.write_project_window_surfaces(_project)
+
+    inputs = connection.shape.WINDOWS.window_rows.inputs
+    columns = [getattr(inputs, name).column for name in ("description", "host", "width", "height")]
+    rows = []
+    for window_row in connection.windows.write_windows.call_args.args[0]:
+        sheet = FakeXLFramework(["Windows"]).books.active.sheets["Windows"]
+        for item in window_row.create_xl_items("Windows", 20):
+            sheet.range(item.xl_range).value = item.write_value
+        rows.append(tuple(sheet.range(f"{column}20").value for column in columns))
+    return sorted(rows)
 
 
 @pytest.fixture
@@ -155,3 +181,39 @@ def test_a_file_with_windows_that_no_wall_lists_is_exported_with_each_window_onc
     windows, without_host = _connection(_surface_rows=10_000)._windows_in_worksheet_order(project)
     assert without_host == []
     assert len(windows) == sum(len(variant.building.aperture_elements) for variant in project.variants)
+
+
+def _source_sizes() -> list[tuple[float, float]]:
+    """The window sizes of the HBJSON file from which the WUFI file was exported."""
+    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(read_HBJSON_file.read_hb_json_from_file(SOURCE_HBJSON))
+    source = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=True)
+    return sorted((e.width, e.height) for e in source.variants[0].building.aperture_elements)
+
+
+def test_phpp_window_rows_have_the_size_and_host_surface_of_each_window(separate, tmp_path):
+    shared = _read_project(_write_shared(tmp_path / "shared.xml"))
+
+    rows = _window_rows_written(separate)
+
+    assert sorted((int(name.strip("'")), int(host)) for name, host, *_ in rows) == _phpp_hosts(separate)
+    sizes = sorted((width, height) for *_, width, height in rows)
+    assert sizes == [pytest.approx(size, abs=1e-6) for size in _source_sizes()]
+    assert _window_rows_written(shared) == rows
+
+
+def test_a_wufi_model_is_exported_to_the_blank_phpp(tmp_path):
+    shape_filename = "EN_10_6.json"
+    template = template_path(shape_filename)
+    if not template.exists():
+        pytest.skip(f"licensed workbook absent: {template}")
+    workbook = load_fake_workbook(template, {"Data"} | {worksheet.name for _, worksheet in load_shape(shape_filename)})
+    phpp = PHPPConnection(XLConnection(xl_framework=workbook))
+
+    project = _read_project(_write_shared(tmp_path / "shared.xml"))
+
+    write_phx_project_to_phpp(phpp, project)
+
+    host_column = phpp.shape.WINDOWS.window_rows.inputs.host.column
+    cells = workbook.written_state()[phpp.shape.WINDOWS.name]
+    hosts = [value for address, value in cells.items() if re.fullmatch(rf"{host_column}\d+", address)]
+    assert sorted(int(host.split("-")[1]) for host in hosts) == sorted(host for _, host in _phpp_hosts(project))

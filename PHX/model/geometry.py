@@ -305,6 +305,21 @@ class PhxLineSegment:
         return bool(self.vertix_1 == other.vertix_2 and self.vertix_2 == other.vertix_1)
 
 
+def _outline_corners(_points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Return the points at which an outline turns, without the ones along a straight edge."""
+    TOLERANCE = 0.001  # -- m
+    corners = list(_points)
+    i = 0
+    while len(corners) > 3 and i < len(corners):
+        (x0, y0), (x, y), (x1, y1) = corners[i - 1], corners[i], corners[(i + 1) % len(corners)]
+        twice_area = abs((x1 - x0) * (y - y0) - (x - x0) * (y1 - y0))
+        if twice_area <= TOLERANCE * math.dist((x0, y0), (x1, y1)):
+            del corners[i]
+        else:
+            i += 1
+    return corners
+
+
 @dataclass
 class PhxPolygon:
     """A 3D polygon surface defined by 3 or more coplanar vertices.
@@ -574,6 +589,37 @@ class PhxPolygon:
                     ),
                     index,
                 )
+
+    def calculate_width_and_height(self) -> tuple[float, float]:
+        """Return the width and height of the polygon, as seen from straight in front of it.
+
+        The height is measured up the slope, or along the Y-axis if the polygon is flat. A rectangle gives the
+        lengths of its edges, also if it is turned in its plane. Any other shape gives its full width, and the
+        height of a rectangle with that width and the same area.
+        """
+        TOLERANCE = 0.001  # -- m
+        normal = PhxVector(self.normal_vector.x, self.normal_vector.y, self.normal_vector.z)
+        normal.unitize()
+        up = PhxVector(-normal.z * normal.x, -normal.z * normal.y, 1 - normal.z**2)
+        if up.dot(up) < TOLERANCE**2:
+            up = PhxVector(0.0, 1.0, 0.0)
+        up.unitize()
+        across = up.rotate_around(normal, 90)
+        positions_3d = [PhxVector(v.x, v.y, v.z) for v in self.vertices]
+        points = [(across.dot(position), up.dot(position)) for position in positions_3d]
+
+        corners = _outline_corners(points)
+        if len(corners) == 4:
+            c0, c1, c2, c3 = corners
+            same_middle = math.dist((c0[0] + c2[0], c0[1] + c2[1]), (c1[0] + c3[0], c1[1] + c3[1])) < 2 * TOLERANCE
+            if same_middle and abs(math.dist(c0, c2) - math.dist(c1, c3)) < TOLERANCE:
+                first, second = math.dist(c0, c1), math.dist(c1, c2)
+                first_is_steeper = abs(c1[1] - c0[1]) * second > abs(c2[1] - c1[1]) * first
+                return (second, first) if first_is_steeper else (first, second)
+
+        positions = [position for position, _ in points]
+        width = max(positions, default=0.0) - min(positions, default=0.0)
+        return (width, self.area / width) if width > TOLERANCE else (0.0, 0.0)
 
     def perimeter_length(self) -> float:
         """Calculate the total perimeter length of the polygon."""
