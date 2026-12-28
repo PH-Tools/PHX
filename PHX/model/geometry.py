@@ -554,8 +554,9 @@ class PhxPolygon:
 
         The polygon gets new corner vertices, and the old ones stay where they
         are: a corner may be shared with a neighbouring polygon or with the host
-        wall. The new corners are numbered from the active identity scope, so
-        scale the polygons of a converted project inside
+        wall. The new corners are numbered from the active identity scope. The
+        ``PhxBuilding.scale_all_..._aperture_components()`` methods open it; to scale
+        one polygon or Component of a converted project, call this inside
         ``PhxProject.identity_scope(owner=variant.id_num)``.
 
         Arguments:
