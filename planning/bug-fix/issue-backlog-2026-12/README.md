@@ -75,6 +75,9 @@ New issues found by this run are filed and left:
 - #473: a PHPP export with fewer hot water pipes keeps the earlier ones. Found by #472. Fixed in #475 (PHX 2.1.63).
 - #474: the same for hot water tanks. Found by #475. Open: check first in Excel what PHPP counts for a tank with no type.
 - #463: WUFI import drops or misplaces a window that no wall lists as its child. Found by #462.
+  Fixed in #479 (PHX 2.1.65).
+- #481: the WUFI and METr exports leave a hole around a scaled window that fills a gap in its wall. Found by #463.
+  Fixed in #483 (PHX 2.1.66).
 - #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
 
 ## Owed at the end
@@ -102,6 +105,8 @@ New issues found by this run are filed and left:
   | #462 | 2.1.58 | Projects read from WUFI XML: METr net wall and roof areas, where one window component is in several walls or roofs |
   | #464, #469 | 2.1.59, 2.1.60 | Projects read from WUFI XML: PPP window count and sizes. The PHPP export no longer stops at the windows |
   | #471 | 2.1.61 | PHPP: windows of surfaces that share a name are on their own surface, with its orientation |
+  | #479 | 2.1.65 | Projects read from WUFI XML: a window that no wall lists is in its own wall, which changes wall areas and window counts |
+  | #483 | 2.1.66 | Projects read from WUFI XML: a wall keeps its full area in WUFI and METr when a window in a gap of its outline is scaled |
 
 ## What each worker is told
 
