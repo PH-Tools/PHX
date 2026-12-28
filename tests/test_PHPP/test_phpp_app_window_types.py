@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from PHX.model.components import PhxApertureElement
+from PHX.model.components import PhxApertureElement, PhxComponentOpaque
 from PHX.model.constructions import PhxConstructionWindow
 from PHX.model.geometry import PhxVertix, PolygonEdgeError
 from PHX.PHPP.phpp_app import PHPPConnection
@@ -97,6 +97,20 @@ def test_windows_in_two_surfaces_with_one_name_each_refer_to_their_own_row() -> 
         ("W1", "1-Wall"),
         ("W2", "2-Wall"),
     ]
+
+
+def test_a_window_in_a_surface_of_two_components_refers_to_the_first_row() -> None:
+    phx_project = _project_with(_aperture_element(_polygon_name="W1"))
+    opaque_components = phx_project.variants[0].building.opaque_components
+    second = PhxComponentOpaque()
+    second.add_polygons(opaque_components[0].polygons)
+    opaque_components.append(second)
+    connection = _connection()
+
+    connection.write_project_window_surfaces(phx_project)
+
+    [row] = connection.windows.write_windows.call_args.args[0]
+    assert row.phpp_host_surface_id_name == "1-Wall 0"
 
 
 def test_a_window_is_left_out_when_its_host_shares_a_name_with_a_surface_that_fits() -> None:

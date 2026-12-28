@@ -883,8 +883,11 @@ class PHPPConnection:
         """Return the PHPP ID of each surface polygon on the 'Areas' worksheet, by polygon 'id()'."""
         polygons = self._surfaces_in_worksheet_order(phx_project)
         phpp_ids = self.areas.surfaces.get_phpp_ids_in_row_order([polygon.display_name for polygon in polygons])
+        ids_by_surface: dict[int, str] = {}
         # -- 'phpp_ids' is shorter if some did not fit
-        return {id(polygon): phpp_id for polygon, phpp_id in zip(polygons, phpp_ids, strict=False)}
+        for polygon, phpp_id in zip(polygons, phpp_ids, strict=False):
+            ids_by_surface.setdefault(id(polygon), phpp_id)  # -- The first row, if two Components share a polygon
+        return ids_by_surface
 
     @staticmethod
     def _surfaces_in_worksheet_order(phx_project: project.PhxProject) -> list[geometry.PhxPolygon]:
