@@ -20,6 +20,19 @@ jobs:
       - run: pip install '.[dev]'
       - run: python -m pytest tests/
 
+  # -- The 'Tests' job installs the newest versions. This one installs those in uv.lock, as 'uv run' does.
+  test-locked:
+    name: Tests (locked versions)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - run: pip install uv
+      # -- '--locked' fails if uv.lock does not match pyproject.toml: run 'uv lock' and commit the result.
+      - run: uv run --locked --extra dev python -m pytest tests/
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -143,7 +156,7 @@ jobs:
 
   bump-and-release:
     name: Bump version and publish
-    needs: [test, lint, bare-install, no-honeybee-ph]
+    needs: [test, test-locked, lint, bare-install, no-honeybee-ph]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pypi
