@@ -117,23 +117,31 @@ class PhxScheduleVentilation:
         self.id_num = allocate_identity(IdentityNamespaces.VENTILATION_PATTERNS, self.__class__)
 
     def force_max_utilization_hours(self, _max_hours: float = 24.0, _tol: int = 2) -> None:
-        """Clamp total daily operating hours to a maximum by adjusting the high-speed period.
+        """Round the periods and give high speed the rest, so that together they are the maximum hours.
 
-        Sums the standard, basic, and minimum period hours and sets the high-speed
-        period to the remaining hours up to the target maximum.
+        The exporters write each period with this precision, so the rounded hours are stored. If the
+        rounding alone takes the lower periods over the maximum, the longest of them gives up the
+        excess and high speed gets 0.
+
+        Lower periods that are over the maximum before rounding still give high speed a negative
+        number of hours (https://github.com/PH-Tools/PHX/issues/503).
 
         Arguments:
         ----------
-            * _max_hours (float): Maximum allowed total daily hours. Default: 24.0.
+            * _max_hours (float): Total daily hours of the four periods. Default: 24.0.
             * _tol (int): Rounding precision (decimal places). Default: 2.
         """
+        periods = self.operating_periods
+        lower_periods = (periods.standard, periods.basic, periods.minimum)
+        for period in lower_periods:
+            period.period_operating_hours = round(period.period_operating_hours, _tol)
 
-        b = round(self.operating_periods.standard.period_operating_hours, _tol)
-        c = round(self.operating_periods.basic.period_operating_hours, _tol)
-        a = round(self.operating_periods.minimum.period_operating_hours, _tol)
-        total = a + b + c
-        remainder = round(_max_hours - total, _tol)
-        self.operating_periods.high.period_operating_hours = remainder
+        remainder = round(_max_hours - sum(p.period_operating_hours for p in lower_periods), _tol)
+        if -(10**-_tol) <= remainder <= 0:  # -- Three roundings add 0.015 at most, which is one step of 0.01
+            longest = max(lower_periods, key=lambda p: p.period_operating_hours)
+            longest.period_operating_hours = round(longest.period_operating_hours + remainder, _tol)
+            remainder = 0.0
+        periods.high.period_operating_hours = remainder
 
     def __hash__(self):
         return hash(self.identifier)

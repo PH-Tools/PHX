@@ -17,8 +17,10 @@ from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.project import PhxProject
 from PHX.model.schedules.ventilation import PhxScheduleVentilation
-from PHX.to_METr_JSON import metr_builder
-from PHX.to_WUFI_XML import xml_builder
+from PHX.model.spaces import PhxSpace
+from PHX.PHPP.phpp_model.vent_space import VentSpaceRow
+from PHX.to_METr_JSON import metr_builder, metr_schemas
+from PHX.to_WUFI_XML import xml_builder, xml_schemas
 from tests.test_from_HBJSON.test_create_rooms._occupancy_fixtures import (
     NON_RES_FIXTURE,
     OCCUPANCY_SCENARIO_DIR,
@@ -208,3 +210,19 @@ def test_a_room_without_people_or_without_airflow(flow):
     ruleset = create_schedules.build_ventilation_schedule_from_hb_room(room)
 
     assert _periods(fixed_interval) == pytest.approx(_periods(ruleset))
+
+
+def test_a_few_hours_a_year_do_not_export_negative_hours():
+    """1 hour a year at full speed, 2 at 2/3, 2 at 1/3 and otherwise off: 0.003, 0.005, 0.005 and 23.986 h/day."""
+    room = Room.from_box("Room", 5, 5, 3)
+    schedule = ScheduleFixedInterval("Few_Hours", [1, 2 / 3, 2 / 3, 1 / 3, 1 / 3] + [0] * 8755)
+    room.properties.energy.ventilation = Ventilation("Ventilation", flow_per_zone=0.1, schedule=schedule)
+
+    ventilation = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    assert ventilation is not None
+    metr_hours = [hours for hours, _ in metr_schemas._UtilizationPatternVent(ventilation)["MSBMdf"]]
+    wufi_hours = [n.node_value for n in xml_schemas._UtilizationPatternVent(ventilation) if n.node_name[-4:] == "_DOS"]
+    phpp_shares = VentSpaceRow(None, PhxSpace(), 1, ventilation)._get_time_periods()  # type: ignore[arg-type]
+    assert metr_hours == wufi_hours == [0, 0.01, 0.01, 23.98]
+    assert phpp_shares == pytest.approx((0, 0.01 / 24, 23.99 / 24))
