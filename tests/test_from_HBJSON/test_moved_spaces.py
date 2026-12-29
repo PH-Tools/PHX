@@ -16,6 +16,7 @@ from honeybee_energy.lib.programtypes import program_type_by_identifier
 from honeybee_ph.space import Space
 from ladybug_geometry.geometry3d import Vector3D
 
+from PHX.conversion import from_honeybee
 from PHX.from_HBJSON import cleanup, create_variant
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.project import PhxProject
@@ -180,9 +181,10 @@ def test_one_warning_names_the_space_its_old_host_and_both_segments(caplog):
     ]
 
 
-def test_the_warning_names_the_old_hosts_current_segment(caplog):
+@pytest.mark.parametrize("a_is_certified", [True, False], ids=["certified", "uncertified"])
+def test_the_warning_names_the_old_hosts_current_segment(caplog, a_is_certified):
     """A host copied while HB Room A was still in 'South'."""
-    model = _moved_space_model()
+    model = _moved_space_model(a_is_certified)
     a, b = model.rooms
     outdated = a.duplicate()
     outdated.properties.ph.ph_bldg_segment = b.properties.ph.ph_bldg_segment
@@ -192,6 +194,44 @@ def test_the_warning_names_the_old_hosts_current_segment(caplog):
 
     (warning,) = _warnings(caplog)
     assert "(host HB Room 'A' of segment 'North', now in HB Room 'B' of segment 'South')" in warning
+
+
+def _use_units(model: Model, units: str) -> Model:
+    """Convert the live Model in place, which keeps the hosts of its Spaces."""
+    hosts = [space.host for room in model.rooms for space in room.properties.ph.spaces]
+    model.convert_to_units(units)
+    assert [space.host for room in model.rooms for space in room.properties.ph.spaces] == hosts
+    return model
+
+
+@pytest.mark.parametrize("a_in_model", [True, False], ids=["host in the model", "host not in the model"])
+def test_the_warning_is_the_same_in_feet(caplog, a_in_model):
+    """Conversion to metres works on a duplicate, whose Spaces no longer have their old hosts."""
+    warnings = []
+    for units in ("Meters", "Feet"):
+        model = _moved_space_model()
+        a, b = model.rooms
+        caplog.clear()
+        from_honeybee(_use_units(model if a_in_model else Model("m", [b]), units))
+        warnings.append(_warnings(caplog))
+        assert [space.host for space in b.properties.ph.spaces] == [b, a]  # -- The user's own Spaces
+
+    in_metres, in_feet = warnings
+    assert in_feet == in_metres
+    assert len(in_feet) == 1 and "'-A' (host HB Room 'A' of segment 'North'" in in_feet[0]
+
+
+@pytest.mark.parametrize("n_segments", [1, 2])
+def test_a_moved_space_exports_the_same_in_feet(n_segments):
+    results = []
+    for units in ("Meters", "Feet"):
+        model = _use_units(_one_segment_model() if n_segments == 1 else _moved_space_model(), units)
+        space = _spaces(from_honeybee(model), n_segments - 1)["A"]
+        results.append((space.vent_unit_display_name, space.ventilation.load.flow_supply, space.peak_occupancy))
+
+    in_metres, in_feet = results
+    assert in_metres[0] == in_feet[0] == "ERV-B"
+    assert in_feet[1:] == pytest.approx(in_metres[1:])
 
 
 def test_the_warning_stays_short_and_a_file_gives_none(caplog):

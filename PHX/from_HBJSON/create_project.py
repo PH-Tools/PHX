@@ -190,7 +190,7 @@ def _convert_hb_model_to_PhxProject(
         create_hvac.check_mechanical_device_keys(room_group)
         create_hvac.check_conditioning_coverage(room_group)
         create_shw_devices.check_hot_water_children(room_group)
-    warn_of_items_in_several_variants(certified_groups)
+    warn_of_items_in_several_variants(certified_groups, _hb_model.rooms)
     warn_of_repeated_spaces(certified_groups)
 
     phx_project = PhxProject()
