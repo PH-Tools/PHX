@@ -64,7 +64,13 @@ def test_an_electric_heater_without_ph_parameters_keeps_its_name_and_the_default
 @pytest.mark.parametrize("schema_name", ["_PhxDevice_Ventilation", "_PhxDevice_UserDefined"])
 @pytest.mark.parametrize("in_conditioned_space, expected", [(None, True), (False, False)])
 def test_a_blank_in_conditioned_space_keeps_the_default(schema_name, in_conditioned_space, expected):
-    device = {"Name": "Device A", "IdentNr": 1, "SystemType": 2, "TypeDevice": 2, "PH_Parameters": {"InConditionedSpace": in_conditioned_space}}
+    device = {
+        "Name": "Device A",
+        "IdentNr": 1,
+        "SystemType": 2,
+        "TypeDevice": 2,
+        "PH_Parameters": {"InConditionedSpace": in_conditioned_space},
+    }
     used_for = ("Heating", "DHW", "Cooling", "Ventilation", "Humidification", "Dehumidification")
     device.update({f"UsedFor_{use}": False for use in used_for})
     read = getattr(phx_schemas, schema_name)(WufiDevice.model_validate(device))
@@ -75,4 +81,3 @@ def test_a_blank_in_conditioned_space_keeps_the_default(schema_name, in_conditio
 def test_a_supportive_device_with_a_blank_in_conditioned_space_keeps_the_default(in_conditioned_space, expected):
     data = WufiSupportiveDevice(Name="Pump", Type=10, Quantity=1, InConditionedSpace=in_conditioned_space)
     assert phx_schemas._PhxSupportiveDevice(data).params.in_conditioned_space is expected
-
