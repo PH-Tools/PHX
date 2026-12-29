@@ -1125,7 +1125,8 @@ def _PhxComponentAperture(
 
     if _data.IdentNrWindowType:
         phx_obj.window_type = _window_types[str(_data.IdentNrWindowType)]
-        phx_obj.window_type.id_num_shade = _data.IdentNrSolarProtection
+    # -- On the Component and not on its window type, which other Components can share
+    phx_obj.shade_type_id_num = _data.IdentNrSolarProtection
 
     phx_obj.install_depth = _data.DepthWindowReveal
     phx_obj.default_monthly_shading_correction_factor = _data.DefaultCorrectionShadingMonth

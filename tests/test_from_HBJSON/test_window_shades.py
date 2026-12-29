@@ -1,6 +1,9 @@
 # -*- Python Version: 3.10 -*-
 
-"""Each window keeps its own shade in the WUFI XML and METr JSON, also when windows share a base construction."""
+"""Each window keeps its own shade in the WUFI XML and METr JSON, also when windows share a base construction.
+
+The same after a WUFI import, when windows share a window type.
+"""
 
 import json
 import xml.etree.ElementTree as ET
@@ -20,6 +23,7 @@ from PHX.model.project import PhxProject
 from PHX.model.shades import PhxWindowShade
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_text
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
+from tests.test_from_WUFI._round_trip import round_trip
 
 
 def _project(_shades: list[str | None], _group_components: bool) -> PhxProject:
@@ -111,3 +115,15 @@ def test_a_shade_set_on_the_window_type_after_conversion_reaches_the_bare_window
 
     assert _shades_in_wufi(project) == ["Awning", "Blind"]
     assert _shades_in_metr(project) == ["Awning", "Blind"]
+
+
+@pytest.mark.parametrize(
+    "shades",
+    [[None, "Blind"], ["Blind", None], ["Blind", "Screen"], ["Blind", "Blind"]],
+)
+def test_windows_with_one_window_type_keep_their_own_shade_after_a_wufi_import(shades: list[str | None]) -> None:
+    project = round_trip(_project(shades, True))
+
+    assert _shades_in_wufi(project) == shades
+    assert _shades_in_metr(project) == shades
+    assert len(project.window_types) == 1
