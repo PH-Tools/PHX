@@ -101,12 +101,12 @@ def test_the_ppp_and_phpp_totals_count_every_room_a_space_stands_for():
 
 
 def test_a_quantity_over_1_warns_that_the_values_of_the_honeybee_rooms_do_not_count_it(caplog):
-    _project((3, 3.0), (1, 3.0), (2, 3.0))
+    _project((3, 3.0), (1, 3.0), (2, 3.0), (2, 3.0), (4, 3.0))
 
     (message,) = [r.getMessage() for r in caplog.records if "quantity over 1" in r.getMessage()]
-    assert "'-Room_0' (3), '-Room_2' (2)" in message
+    assert "'-Room_0' (3), '-Room_2' (2), '-Room_3' (2), '-Room_4' (4)." in message
     assert "Room_1" not in message
-    assert all(value in message for value in ("gross volume", "occupants", "equipment", "envelope"))
+    assert all(value in message for value in ("gross volume", "Zone occupants", "equipment", "envelope"))
 
 
 @pytest.mark.parametrize(("quantities", "is_certified"), [((0, 1), True), ((1, 1), True), ((3, 1), False)])

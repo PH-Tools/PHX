@@ -96,7 +96,7 @@ def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequ
 
 
 def warn_of_repeated_spaces(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
-    """Log one warning naming the PH-Spaces with a quantity over 1.
+    """Log one warning naming every PH-Space with a quantity over 1, since each needs a check by hand.
 
     Such a Space stands for more rooms than are drawn. The values made from the Spaces count them all, but those of
     the HB Rooms do not. PHX cannot multiply these: an HB Room can hold Spaces with different quantities, and
@@ -117,9 +117,9 @@ def warn_of_repeated_spaces(_certified_room_groups: Sequence[Sequence[room.Room]
     if repeated:
         logger.warning(
             "Some PH-Spaces have a quantity over 1, which means more rooms than the model has drawn: "
-            f"{_first_few(repeated)}. The floor area (iCFA / TFA), net volume and ventilation count all of these rooms. "
-            "The gross volume, occupants, equipment and envelope are those of the HB Rooms as drawn. Check that they "
-            "are right for all of the rooms, or draw each room and set the quantity to 1."
+            f"{', '.join(repeated)}. The calculated floor area (iCFA / TFA), net volume and ventilation count all of "
+            "these rooms. The gross volume, Zone occupants, equipment and envelope are those of the HB Rooms as drawn. "
+            "Check that they are right for all of the rooms, or draw each room and set the quantity to 1."
         )
 
 

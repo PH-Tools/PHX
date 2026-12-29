@@ -97,8 +97,8 @@ class PhxSpace:
             airflows and occupants below are those of one of them, as in a WUFI-Passive or METr room
             row. A quantity over 1 means more rooms than the Honeybee model has drawn: its conversion
             counts each space as often as its quantity in the floor area (iCFA/TFA) and net volume
-            of the Zone, and warns that the values of the Honeybee Rooms (gross volume, occupants,
-            equipment, envelope) do not. A WUFI-Passive file has its own Zone totals, which the
+            of the Zone, and warns that the values of the Honeybee Rooms (gross volume, Zone
+            occupants, equipment, envelope) do not. A WUFI-Passive file has its own Zone totals, which the
             import keeps. Default: 1.
         floor_area (float): Gross floor area of the space (m2). Default: 0.0.
         weighted_floor_area (float): iCFA/TFA-weighted floor area (m2). Default: 0.0.
