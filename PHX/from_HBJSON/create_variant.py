@@ -570,9 +570,9 @@ def _host_spaces_in_containing_rooms(_hb_room: room.Room, _source_hb_rooms: Sequ
     """Give each PH-Space of the merged Room the source Room that contains it as host.
 
     A Space moved with `Space.move()` and `add_new_space()` keeps its old host until an HBJSON round trip, but
-    PHX reads HVAC and the program from the host. A host with the containing Room's identifier is that Room, or a
-    duplicate of it, and stays. Only the merged Room's copies of the Spaces change: if the Room is itself one of
-    the source Rooms, its Spaces are the user's own and stay as they are.
+    PHX reads HVAC and the program from the host. A host can also be an outdated duplicate of the containing Room.
+    Only the merged Room's copies of the Spaces change: if the Room is itself one of the source Rooms, its Spaces
+    are the user's own and stay as they are.
 
     Arguments:
     ----------
@@ -594,9 +594,7 @@ def _host_spaces_in_containing_rooms(_hb_room: room.Room, _source_hb_rooms: Sequ
     for space in get_ph_prop_from_room(_hb_room).spaces:
         if not (rooms := containing_rooms[space.identifier]):
             continue  # -- Not a Space of these Rooms, so a direct caller's own
-        containing_room = rooms.pop(0)
-        if getattr(space.host, "identifier", None) != containing_room.identifier:
-            space.host = containing_room
+        space.host = rooms.pop(0)
 
 
 def _ph_hvac_sources(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()) -> list[RoomPhHvacProperties]:
