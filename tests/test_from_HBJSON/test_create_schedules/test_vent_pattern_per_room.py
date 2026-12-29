@@ -5,6 +5,7 @@
 https://github.com/PH-Tools/PHX/issues/500
 """
 
+import uuid
 import xml.etree.ElementTree as ET
 from collections import Counter
 from itertools import permutations
@@ -14,7 +15,9 @@ from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.load.people import People
 from honeybee_energy.load.ventilation import Ventilation
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from honeybee_energy_ph.properties.ruleset import DailyOperationPeriod
 from honeybee_ph_utils.histogram import generate_histogram
 
 from PHX.from_HBJSON import create_schedules
@@ -72,7 +75,7 @@ def _metr_speeds(_project: PhxProject) -> dict[str, float]:
     return {room["n"].strip("-"): speeds[room["idUPatV"]] for room in found}
 
 
-def _registered(_rooms: list[Room]) -> tuple[PhxProject, dict[str, str]]:
+def _registered(_rooms: list[Room]) -> tuple[PhxProject, dict[str, str | uuid.UUID]]:
     project = PhxProject()
     ids = create_schedules.add_all_HB_Model_ventilation_schedules_to_PHX_Project(project, Model("model", _rooms))
     return project, ids
@@ -92,9 +95,11 @@ def test_each_space_gets_the_pattern_of_its_own_room_in_any_order(order, from_fi
     expected = {"Occupied": 1.0, "Occupied_2": 1.0, "Empty": 0.5}
     assert _wufi_speeds(project) == expected
     assert _metr_speeds(project) == expected
-    patterns = list(project.utilization_patterns_ventilation)
-    assert [p.id_num for p in patterns] == [1, 2]
-    assert {p.name for p in patterns} == {"Fan"}
+    patterns = [
+        (p.id_num, p.name, p.operating_periods.high.period_operation_speed)
+        for p in project.utilization_patterns_ventilation
+    ]
+    assert patterns == [(1, "Fan", 0.5), (2, "Fan", 1.0)]
 
 
 def test_equal_rooms_of_different_sizes_share_one_pattern():
@@ -162,3 +167,33 @@ def test_the_periods_are_those_of_the_honeybee_ph_histogram():
     for i, period in enumerate((periods.high, periods.standard, periods.basic, periods.minimum)):
         assert period.period_speed == pytest.approx(expected[i]["average_value"])
         assert period.period_operating_hours == pytest.approx(expected[i]["frequency"] * 24)
+
+
+def test_a_schedule_named_like_the_key_of_another_pattern_keeps_its_own_pattern():
+    rooms = [_add_loads(Room.from_box(s.identifier, 4, 4, 3), s) for s in (ALWAYS, NEVER)]
+    _, ids = _registered(rooms)
+    ph_style = ScheduleRuleset.from_constant_value(str(ids["Always"]), 1.0)
+    period = DailyOperationPeriod.from_operating_hours(24, 0.75, "standard")
+    ph_style.properties.ph.daily_operating_periods.add_period_to_collection(period)
+    rooms.append(_add_loads(Room.from_box("PH_Style", 4, 4, 3), ALWAYS, _fan=ph_style))
+
+    project, ids = _registered(rooms)
+
+    pattern = project.utilization_patterns_ventilation[ids["PH_Style"]]
+    assert pattern.operating_periods.standard.period_operation_speed == 0.75
+
+
+def test_rooms_with_the_same_exported_hours_share_one_pattern_in_any_order():
+    """1 hour a year at full speed is rounded away. For one of the Rooms the longest period then gives up 0.01 h."""
+    for counts in permutations(((1, 2, 2, 8755), (1, 2, 3, 8754))):
+        rooms = []
+        for i, hours in enumerate(counts):
+            values = [v for v, n in zip((1, 2 / 3, 1 / 3, 0), hours, strict=True) for _ in range(n)]
+            room = Room.from_box(f"Room_{i}", 4, 4, 3)
+            schedule = ScheduleFixedInterval("Few_Hours", values)
+            room.properties.energy.ventilation = Ventilation(f"Vent_{i}", flow_per_zone=0.1, schedule=schedule)
+            rooms.append(room)
+
+        project, _ = _registered(rooms)
+
+        assert len(project.utilization_patterns_ventilation) == 1

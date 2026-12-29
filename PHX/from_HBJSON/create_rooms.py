@@ -3,6 +3,7 @@
 """Functions to build PHX 'RoomVentilation' entities from Honeybee-PH Spaces"""
 
 import logging
+import uuid
 from collections.abc import Mapping
 
 from honeybee import room
@@ -90,7 +91,7 @@ def create_room_from_space(
     _lighting_sched_collection: UtilizationPatternCollection_Lighting,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _vent_unit_id_nums: Mapping[str, int] | None = None,
-    _vent_pattern_ids: Mapping[str, str] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> spaces.PhxSpace:
     """Create a new RoomVentilation object with attributes based on a Honeybee-PH Space
 
@@ -109,7 +110,7 @@ def create_room_from_space(
         * _vent_unit_id_nums (Mapping[str, int] | None): The ID-Number of each ventilation
             device in the Variant, by its source system's identifier. Required when the
             Space's host HB Room has a Ventilation System.
-        * _vent_pattern_ids (Mapping[str, str] | None): The key of each HB Room's ventilation pattern in the
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each HB Room's ventilation pattern in the
             collection, by the Room's identifier. A host that is not in it gets the pattern of its schedule.
 
     Returns:

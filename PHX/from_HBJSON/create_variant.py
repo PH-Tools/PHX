@@ -3,6 +3,7 @@
 """Functions to build PHX-Variant from Honeybee Rooms"""
 
 import logging
+import uuid
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -87,7 +88,7 @@ def add_building_from_hb_room(
     _source_hb_rooms: Sequence[room.Room] = (),
     _room_certification_map: Mapping[str, bool | None] | None = None,
     _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
-    _vent_pattern_ids: Mapping[str, str] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> None:
     """Create the  PHX-Building with all Components and Zones based on a Honeybee-Room.
 
@@ -107,7 +108,7 @@ def add_building_from_hb_room(
             UtilizationPatternLightingCollection with the lighting schedules.
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling.
-        * _vent_pattern_ids (Mapping[str, str] | None): The key of each Honeybee Room's ventilation
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each Honeybee Room's ventilation
             pattern, by the Room's identifier. Without it, a Space gets the pattern of its schedule.
         * group_components (bool): default=False. Set to true to have the converter
             group the components by assembly-type.
@@ -1208,7 +1209,7 @@ def from_hb_room(
     _source_hb_rooms: Sequence[room.Room] = (),
     _room_certification_map: Mapping[str, bool | None] | None = None,
     _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
-    _vent_pattern_ids: Mapping[str, str] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> project.PhxVariant:
     """Create a new PHX-Variant based on a single PH/Honeybee Room.
 
@@ -1221,7 +1222,7 @@ def from_hb_room(
             an Aperture gets the shade of its Window Type.
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling.
-        * _vent_pattern_ids (Mapping[str, str] | None): The key of each Honeybee Room's ventilation
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each Honeybee Room's ventilation
             pattern, by the Room's identifier. Without it, a Space gets the pattern of its schedule.
         * _group_components (bool): default=False. Set to true to have the converter
             group the components by assembly-type.
