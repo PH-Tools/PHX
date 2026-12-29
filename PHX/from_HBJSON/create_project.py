@@ -255,6 +255,7 @@ def _convert_hb_model_to_PhxProject(
                     _angle_tolerance_degrees=_hb_model.angle_tolerance,
                 )
 
+            create_schedules.add_merged_ventilation_patterns(phx_project, new_variant)
             new_variant = cleanup.weld_vertices(new_variant)
 
             create_shades.add_hb_model_shades_to_variant(

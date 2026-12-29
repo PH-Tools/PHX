@@ -29,15 +29,13 @@ from PHX.from_HBJSON._type_utils import (
 from PHX.from_HBJSON.create_process_loads import annual_full_load_hours, fixed_interval_year, schedule_timestep
 from PHX.model import project
 from PHX.model.schedules import lighting, occupancy, ventilation
+from PHX.model.ventilation_rooms import average_ventilation_operation
 
 # -- Utilization Pattern used by Rooms whose Program has no HB Ventilation load.
 DEFAULT_VENT_PATTERN_IDENTIFIER = "__phx_default_constant_ventilation__"
 
 # -- Hours over 24 that are not an error, as in honeybee-ph's 'validate_operating_period_hours'.
 PERIOD_HOURS_TOLERANCE = 0.001
-
-# -- Decimal places of the hours and speeds of a ventilation Utilization Pattern in WUFI XML and METr JSON.
-VENT_PATTERN_DECIMALS = 2
 
 # -- Decimal places that remove float errors, so that Rooms with equal inputs get equal results.
 FLOAT_NOISE_DECIMALS = 10
@@ -538,13 +536,12 @@ def _add_default_vent_schedule_to_Rooms(
 
 def _period_values(_periods: ventilation.Vent_UtilPeriods) -> VentPeriodValues:
     """Return the speeds and then the hours of the four periods."""
-    periods = (_periods.high, _periods.standard, _periods.basic, _periods.minimum)
-    return tuple(p.period_operation_speed for p in periods) + tuple(p.period_operating_hours for p in periods)
+    return _periods.values
 
 
 def _exported_values(_periods: ventilation.Vent_UtilPeriods) -> VentPeriodValues:
     """Return the speeds and the hours as WUFI XML and METr JSON write them."""
-    return tuple(round(float(value), VENT_PATTERN_DECIMALS) for value in _period_values(_periods))
+    return _periods.exported_values
 
 
 def _add_hb_style_vent_pattern(
@@ -649,6 +646,41 @@ def add_all_HB_Model_ventilation_schedules_to_PHX_Project(
                 _project.add_vent_sched_to_collection(pattern)
         pattern_ids.update({hb_room.identifier: schedule_id for hb_room in group})
     return pattern_ids
+
+
+def add_merged_ventilation_patterns(_project: project.PhxProject, _variant: project.PhxVariant) -> None:
+    """Add a pattern for each ventilator whose Spaces are merged for WUFI and METr and have different patterns.
+
+    The exporters write the project's patterns and do not change the model, so these patterns are added here.
+    Ventilators with the same source schedules and average values share one.
+
+    Arguments:
+    ----------
+        * _project (project.PhxProject): The PHX-Project to add the patterns to.
+        * _variant (project.PhxVariant): The Variant with the Zones to read. Each Zone keeps its own patterns.
+    """
+    patterns = _project.utilization_patterns_ventilation
+    for zone in _variant.zones:
+        if not zone.merge_spaces_by_erv:
+            continue
+        for spaces in zone.ventilated_spaces_grouped_by_erv:
+            average = average_ventilation_operation(spaces)
+            if average is None:
+                continue
+            names = sorted({space.ventilation.schedule.name for space in spaces})
+            name = f"Average of {', '.join(names[:3])}{f' and {len(names) - 3} more' if len(names) > 3 else ''}"
+            pattern_id = uuid.uuid5(uuid.NAMESPACE_OID, f"{names} {average.exported_values}")
+            if not patterns.key_is_in_collection(pattern_id):
+                _project.add_vent_sched_to_collection(
+                    ventilation.PhxScheduleVentilation(
+                        name=name,
+                        identifier=pattern_id,
+                        operating_days=average.operating_days,
+                        operating_weeks=average.operating_weeks,
+                        operating_periods=average.operating_periods,
+                    )
+                )
+            zone.merged_ventilation_patterns.append(patterns[pattern_id])
 
 
 def add_all_HB_Model_occupancy_schedules_to_PHX_Project(

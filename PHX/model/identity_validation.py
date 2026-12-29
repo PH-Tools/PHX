@@ -250,6 +250,12 @@ class _GraphValidator:
             zone_namespace = (owner, IdentityNamespaces.ZONES)
             zone_ids = self.members.get(zone_namespace, {})
             for zone_index, zone in enumerate(variant.zones):
+                for pattern_index, pattern in enumerate(zone.merged_ventilation_patterns):
+                    self.reference(
+                        IdentityNamespaces.VENTILATION_PATTERNS,
+                        pattern.id_num,
+                        f"{owner}.zones[{zone_index}].merged_ventilation_patterns[{pattern_index}].id_num",
+                    )
                 for space_index, space in enumerate(zone.spaces):
                     space_path = f"{owner}.zones[{zone_index}].spaces[{space_index}]"
                     if space.has_ventilation_airflow:

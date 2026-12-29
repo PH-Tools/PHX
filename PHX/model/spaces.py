@@ -165,7 +165,9 @@ class PhxSpace:
         back into a source Space's program. The WUFI and METr exporters no
         longer call this; they write read-only rows from
         PHX.model.ventilation_rooms.ventilation_rooms(), which reproduces this
-        arithmetic without constructing a PhxSpace.
+        arithmetic without constructing a PhxSpace. Those rows also average
+        different ventilation schedules. The sum here has the schedule of the
+        first Space, whatever the second one has.
 
         The *schedule* is deliberately shared rather than copied. Schedules are
         project-registered utilization patterns referenced from the output by

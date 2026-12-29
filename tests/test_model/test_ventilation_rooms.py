@@ -128,3 +128,12 @@ def test_projection_does_not_allocate_a_space_id_number(monkeypatch, reset_class
     monkeypatch.setattr("PHX.model.spaces.allocate_identity", fail_if_called)
 
     ventilation_rooms(zone)
+
+
+def test_merge_on_with_a_transfer_air_space_that_has_no_ventilator(reset_class_counters) -> None:
+    office = _space("Office", 1, "Ventilator A", 10.0, 8.0, 2.5, 20.0, 10.0)
+    hall = _space("Hall", None, "", 12.0, 9.0, 2.7, 0.0, 0.0)
+    hall.ventilation.load.flow_transfer = 10.0
+    zone = PhxZone(spaces=[office, hall], merge_spaces_by_erv=True)
+
+    assert [room.ventilator_id_num for room in ventilation_rooms(zone)] == [None, 1]
