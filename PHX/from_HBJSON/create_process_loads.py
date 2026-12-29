@@ -38,6 +38,8 @@ def is_phius_non_residential(_hb_room: room.Room) -> bool:
 def schedule_timestep(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> int:
     """Return the values per hour that a schedule needs to show each of its changes."""
     if isinstance(_schedule, ScheduleFixedInterval):
+        if _schedule.interpolate:
+            return 60  # -- The value changes all the time
         return _schedule.timestep
     if any(day.interpolate for day in _schedule.day_schedules):
         return 60  # -- The value changes all the time
