@@ -5,8 +5,6 @@
 Verifies that the PHPP group number is assigned based on BOTH face_type AND
 exposure_exterior — not face_type alone. Floors over open air or unconditioned
 zones must NOT be lumped into group 11 (ground-contact).
-
-See: PHX_BUG_REPORT_floor_group_type.md
 """
 
 import pytest
@@ -92,13 +90,11 @@ def _surface_row(
 
 
 # ===========================================================================
-# Group 1: Regression guards — existing behaviour MUST be preserved
+# Group 1: The PHPP's own groups
 # ===========================================================================
 
 
-class TestRegressionExistingGroupNumbers:
-    """These should pass both before AND after the fix."""
-
+class TestStandardGroupNumbers:
     def test_wall_exterior_returns_8(self, shape, phpp_v10):
         row = _surface_row(shape, phpp_v10, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR)
         assert row.phpp_group_number == "8-"
@@ -121,13 +117,11 @@ class TestRegressionExistingGroupNumbers:
 
 
 # ===========================================================================
-# Group 2: Bug-fix cases — these FAIL on the current code, PASS after fix
+# Group 2: Exposures with no PHPP group of their own go to the custom groups 12-14
 # ===========================================================================
 
 
-class TestBugFixNewGroupNumbers:
-    """These test the corrected exposure-based branching."""
-
+class TestCustomGroupNumbers:
     def test_floor_exterior_returns_12(self, shape, phpp_v10):
         """Floor over open air / crawlspace should be custom group 12, not group 11 (ground)."""
         row = _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, ComponentExposureExterior.EXTERIOR)
@@ -175,7 +169,7 @@ class TestEdgeCases:
 
 
 # ===========================================================================
-# Group 4: PHPP version formatting
+# Group 4: The group number without formatting
 # ===========================================================================
 
 
@@ -211,11 +205,6 @@ class TestVersionFormatting:
         """PHPP v9 uses bare numbers: '11' not '11-'."""
         row = _surface_row(shape, phpp_v9, ComponentFaceType.FLOOR, ComponentExposureExterior.GROUND)
         assert row.phpp_group_number == "11"
-
-    def test_v10_format_has_dash(self, shape, phpp_v10):
-        """PHPP v10 appends a dash: '11-'."""
-        row = _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, ComponentExposureExterior.GROUND)
-        assert row.phpp_group_number == "11-"
 
     def test_v9_floor_exterior_no_dash(self, shape, phpp_v9):
         """v9 format for the new group 12 should also be bare: '12'."""

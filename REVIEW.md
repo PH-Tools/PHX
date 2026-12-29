@@ -22,8 +22,8 @@ Repository-wide calibration for pull-request reviews (`codex_pr_review.py`, `/co
 ## Do not report
 
 - What CI already enforces: black, isort, ruff, `.github/scripts/check_public_files.py` (home paths, Dropbox paths,
-  unlisted email addresses), and the repository rules in `tests/test_repo_rules/`. CI does not measure coverage
-  ([#416](https://github.com/PH-Tools/PHX/issues/416)): do report new code without a test.
+  unlisted email addresses), and the repository rules in `tests/test_repo_rules/`. CI checks only the total
+  coverage, so it does not see one untested change: do report new code without a test.
 - Generated files: `uv.lock`, regenerated reference files under `tests/reference_files/` (review the
   contract change, not the bytes).
 

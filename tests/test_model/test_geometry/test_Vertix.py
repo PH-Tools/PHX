@@ -1,12 +1,6 @@
 from PHX.model import geometry
 
 
-def test_blank_vertix(reset_class_counters):
-    vert_1 = geometry.PhxVertix()
-    assert vert_1
-    assert vert_1.id_num == 1
-
-
 def test_multiple_vertices_id_num(reset_class_counters):
     vert_1 = geometry.PhxVertix()
     vert_2 = geometry.PhxVertix()

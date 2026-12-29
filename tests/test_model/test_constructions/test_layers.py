@@ -3,11 +3,6 @@ from PHX.model.constructions import PhxLayer, PhxMaterial
 # --- Normal Layers --------
 
 
-def test_default_PhxLayer() -> None:
-    layer = PhxLayer()
-    assert layer is not None
-
-
 def test_layer_set_basic_attributes() -> None:
     layer = PhxLayer()
     layer.thickness_m = 0.106

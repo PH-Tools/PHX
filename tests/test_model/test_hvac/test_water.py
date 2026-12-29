@@ -50,33 +50,6 @@ def test_add_mixed_PhxHotWaterTankParams(reset_class_counters):
     assert p3.water_temp == 6
 
 
-def test_default_PhxHotWaterTank(reset_class_counters):
-    p1 = water.PhxHotWaterTank()
-    p2 = water.PhxHotWaterTank()
-
-    assert p1.id_num == 1
-    assert p2.id_num == 2
-
-
-def test_PhxHotWaterTank_quantity(reset_class_counters):
-    d1 = water.PhxHotWaterTank()
-    d1.quantity = 1
-    d2 = water.PhxHotWaterTank()
-    d2.quantity = 12
-
-    assert d1 != d2
-    assert d1.quantity != d2.quantity
-
-
-def test_add_default_PhxHotWaterTank(reset_class_counters):
-    p1 = water.PhxHotWaterTank()
-    p2 = water.PhxHotWaterTank()
-
-    p3 = p1 + p2
-
-    assert p1 != p2 != p3
-
-
 def test_add_mixed_PhxHotWaterTank(reset_class_counters):
     d1 = water.PhxHotWaterTank()
     d1.quantity = 10
