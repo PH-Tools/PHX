@@ -36,3 +36,4 @@ def test_create_phx_shade_from_hb_shade():
     assert phx_shade.display_name == "Test Display Name"
     assert phx_shade.identifier == "Test Identifier"
     assert phx_shade.reduction_factor == 0.34
+    assert hb_const.properties.ph.id_num == 0  # -- The source keeps its own number
