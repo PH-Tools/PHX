@@ -118,8 +118,13 @@ def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterva
     if not isinstance(_schedule, ScheduleFixedInterval):
         return _schedule.values(timestep=_timestep)
 
-    repeats = _timestep // _schedule.timestep
-    values = [value for value in fixed_interval_year(_schedule) for _ in range(repeats)]
+    year = fixed_interval_year(_schedule)
+    steps = _timestep // _schedule.timestep
+    if _schedule.interpolate:
+        next_values = year[1:] + year[:1]
+        values = [a + (b - a) * i / steps for a, b in zip(year, next_values, strict=True) for i in range(steps)]
+    else:
+        values = [value for value in year for _ in range(steps)]
     if _schedule.is_leap_year:
         del values[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
     return values
@@ -156,7 +161,7 @@ def _calc_four_part_vent_sched(_hb_room: room.Room) -> FourPartSched:
         ]
 
     periods = generate_histogram(fractions, 4)
-    empty = {"average_value": 0.0, "frequency": 0.0}
+    empty = {"average_value": 0, "frequency": 0}
     return FourPartSched(
         *(SchedItem(p["average_value"], p["frequency"] * 24) for p in (periods.get(i, empty) for i in range(4)))
     )

@@ -28,9 +28,21 @@ from tests.test_from_HBJSON.test_create_rooms._occupancy_fixtures import (
 LOADS = {"people": "occupancy_schedule", "lighting": "schedule", "ventilation": "schedule"}
 
 
+def _office_model() -> Model:
+    """Return the office Model with a ventilation schedule: the file has none, and some Honeybee versions add it."""
+    model = load_hb_model(NON_RES_FIXTURE)
+    schedule = ScheduleRuleset.from_daily_values("Office_Ventilation", [0.2] * 8 + [1] * 10 + [0.5] * 6)
+    for room in model.rooms:
+        ventilation = room.properties.energy.ventilation
+        ventilation.unlock()
+        ventilation.schedule = schedule
+        ventilation.lock()
+    return model
+
+
 def _model_with_fixed_interval(_load_names: tuple[str, ...]) -> Model:
     """Return the office Model, read from HBJSON, with each named load on a fixed-interval copy of its schedule."""
-    model = load_hb_model(NON_RES_FIXTURE)
+    model = _office_model()
     for room in model.rooms:
         for name in _load_names:
             load = getattr(room.properties.energy, name)
@@ -70,7 +82,7 @@ def _periods(_schedule: PhxScheduleVentilation | None) -> list[float]:
 
 @pytest.mark.parametrize("load_names", [("people",), ("lighting",), ("ventilation",), tuple(LOADS)], ids="+".join)
 def test_a_fixed_interval_schedule_converts_like_the_same_ruleset(load_names):
-    expected = convert_hb_model_to_PhxProject(load_hb_model(NON_RES_FIXTURE))
+    expected = convert_hb_model_to_PhxProject(_office_model())
     model = _model_with_fixed_interval(load_names)
     before = json.dumps(model.to_dict(), sort_keys=True)
 
@@ -140,6 +152,47 @@ def test_ventilation_and_people_schedules_of_different_timesteps_are_aligned():
 
     # -- 10 people x 0.01 = 0.1 m3/s, and 0.2 m3/s for the Zone.
     assert _periods(ventilation) == pytest.approx([6, 1, 6, 2 / 3, 6, 1 / 3, 6, 0])
+
+
+@pytest.mark.parametrize(
+    ("people_schedule", "days_on"),
+    [
+        # -- The first of the 74 days is 29 February, which is left out.
+        (ScheduleFixedInterval("Leap", [1] * 74 * 24, start_date=Date(2, 29, leap_year=True)), range(59, 132)),
+        (ScheduleFixedInterval("New_Year", [1] * 73 * 24, start_date=Date(12, 17)), [*range(350, 365), *range(58)]),
+    ],
+    ids=["from 29 February", "over the new year"],
+)
+def test_the_values_start_on_the_start_date(people_schedule, days_on):
+    """The people are present on the same days as the fan of the Zone runs, so there is no partial airflow."""
+    year = [float(day in days_on) for day in range(365) for _ in range(24)]
+    room = Room.from_box("Room", 10, 10, 3)
+    energy = room.properties.energy
+    energy.people = People("People", 0.1, people_schedule)
+    energy.ventilation = Ventilation(
+        "Ventilation", flow_per_person=0.01, flow_per_zone=0.2, schedule=ScheduleFixedInterval("Year", year)
+    )
+
+    ventilation = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    assert _periods(ventilation) == pytest.approx([4.8, 1, 0, 0, 0, 0, 19.2, 0])
+
+
+def test_an_interpolated_schedule_is_interpolated_at_a_finer_timestep():
+    room = Room.from_box("Room", 10, 10, 3)
+    energy = room.properties.energy
+    energy.people = People("People", 0.1, ScheduleFixedInterval("Half_Hourly", [1] * 17520, timestep=2))
+
+    results = []
+    for schedule in (
+        ScheduleFixedInterval("Interpolated", [0, 0.6, 1, 0.6] * 2190, interpolate=True),
+        ScheduleFixedInterval("Explicit", [0, 0.3, 0.6, 0.8, 1, 0.8, 0.6, 0.3] * 2190, timestep=2),
+    ):
+        energy.ventilation = Ventilation("Ventilation", flow_per_person=0.01, flow_per_zone=0.2, schedule=schedule)
+        results.append(_periods(create_schedules.build_ventilation_schedule_from_hb_room(room)))
+
+    assert results[0] == pytest.approx(results[1])
+    assert results[0] == pytest.approx([3, 1, 12, 0.8, 6, 1.6 / 3, 3, 1 / 3])
 
 
 @pytest.mark.parametrize("flow", [0.0, 0.1])
