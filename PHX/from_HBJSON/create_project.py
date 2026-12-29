@@ -13,6 +13,7 @@ from honeybee_ph.team import ProjectTeamMember
 from PHX.from_HBJSON import (
     cleanup,
     create_assemblies,
+    create_building,
     create_hvac,
     create_schedules,
     create_shades,
@@ -171,9 +172,9 @@ def _convert_hb_model_to_PhxProject(
     certified_groups = [group for _, group in scope.certified_room_groups]
 
     # -- Before anything is built: every run, Foundation, Ventilation, Hot Water, Heating and Heat
-    # -- Pump System, PV array, Supportive Device and Exhaust Ventilator on every HB Room, certified
-    # -- or not, must be one consistent definition, as in HBJSON. Each certified Variant counts each
-    # -- of them once.
+    # -- Pump System, PV array, Supportive Device, Exhaust Ventilator and attached Zone on every HB Room,
+    # -- certified or not, must be one consistent definition, as in HBJSON. Each certified Variant
+    # -- counts each of them once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
@@ -183,6 +184,7 @@ def _convert_hb_model_to_PhxProject(
     _hb_model.properties.ph_hvac.exhaust_vent_devices
     _hb_model.properties.ph_hvac.heating_systems
     _hb_model.properties.ph_hvac.heat_pump_systems
+    create_building.check_attached_zone_identifiers(_hb_model.rooms)
     for room_group in certified_groups:
         create_hvac.check_mechanical_device_keys(room_group)
         create_hvac.check_conditioning_coverage(room_group)
