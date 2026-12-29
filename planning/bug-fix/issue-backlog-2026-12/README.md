@@ -55,7 +55,9 @@ New issues found by this run are filed and left:
   a blank `InConditionedSpace` read as outside the envelope for three device types. Fixed in #482 (PHX 2.1.83).
 - #406: WUFI import accepts a blank required number that has a unit. Fixed in #426 (PHX 2.1.46). The types that only
   cast a value: #438, fixed in #439 (PHX 2.1.47).
-- #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
+- #407: a live model in feet got no warning for a moved Space. The other half of the issue is settled by #291.
+  Fixed in #520 (PHX 2.1.84). Found with it: #519, a live model in metres used the HVAC of an outdated copy of a
+  Space's own Room. Fixed in #521 (PHX 2.1.85).
 - #411: a non-residential Room with no Spaces lost its process loads. Fixed in #435 (PHX 2.1.42): it counts, with no warning.
 - #437: WUFI import reads a reduction factor of 0 as 1.0, for attached Zones and solar protection. Found by #430.
   Fixed in #441 (PHX 2.1.48).
