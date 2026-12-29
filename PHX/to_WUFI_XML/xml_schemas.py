@@ -976,7 +976,7 @@ def _PhxSpace(_r: spaces.PhxSpace) -> list[xml_writable]:
         XML_Node("IdentNrUtilizationPatternVent", _r.ventilation.schedule.id_num),
         XML_Node("IdentNrVentilationUnit", _r.vent_unit_id_num or 0),
         XML_Node("Quantity", _r.quantity),
-        XML_Node("AreaRoom", _r.weighted_floor_area, "unit", "m²"),
+        XML_Node("AreaRoom", _r.weighted_floor_area or 0.0, "unit", "m²"),
         XML_Node("ClearRoomHeight", _r.clear_height, "unit", "m"),
         XML_Node(
             "DesignVolumeFlowRateSupply",
@@ -1945,7 +1945,7 @@ def _LoadPerson(_sp: spaces.PhxSpace) -> list[xml_writable]:
         XML_Node("IdentNrUtilizationPattern", _sp.occupancy.schedule.id_num),  # <---- changed
         XML_Node("ChoiceActivityPersons", 3),
         XML_Node("NumberOccupants", _sp.peak_occupancy),
-        XML_Node("FloorAreaUtilizationZone", _sp.weighted_floor_area, "unit", "m²"),
+        XML_Node("FloorAreaUtilizationZone", _sp.weighted_floor_area or 0.0, "unit", "m²"),
     ]
 
 
