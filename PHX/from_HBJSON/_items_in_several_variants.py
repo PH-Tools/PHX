@@ -1,6 +1,6 @@
 # -*- Python Version: 3.10 -*-
 
-"""Warnings, one each per conversion, for items on several certified Variants and Spaces moved between segments."""
+"""Warnings, one each per conversion, for items on several certified Variants, moved Spaces and repeated Spaces."""
 
 from __future__ import annotations
 
@@ -92,6 +92,34 @@ def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequ
             "Room that now contains them, and no longer follow their old host's ventilation system: "
             f"{_first_few(moved, '; ')}. If a Space should keep its old host's system, check that the HB Room that "
             "contains the Space has it too."
+        )
+
+
+def warn_of_repeated_spaces(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
+    """Log one warning naming every PH-Space with a quantity over 1, since each needs a check by hand.
+
+    Such a Space stands for more rooms than are drawn. The values made from the Spaces count them all, but those of
+    the HB Rooms do not. PHX cannot multiply these: an HB Room can hold Spaces with different quantities, and
+    nothing says which exterior surfaces the other rooms would have.
+
+    Arguments:
+    ----------
+        * _certified_room_groups (Sequence[Sequence[room.Room]]): The HB Rooms of each
+            certified Building Segment.
+    """
+    repeated = [
+        f"'{space.full_name}' ({space.quantity})"
+        for room_group in _certified_room_groups
+        for hb_room in room_group
+        for space in get_ph_prop_from_room(hb_room).spaces
+        if space.quantity > 1
+    ]
+    if repeated:
+        logger.warning(
+            "Some PH-Spaces have a quantity over 1, which means more rooms than the model has drawn: "
+            f"{', '.join(repeated)}. The calculated floor area (iCFA / TFA), net volume and ventilation count all of "
+            "these rooms. The gross volume, Zone occupants, equipment and envelope are those of the HB Rooms as drawn. "
+            "Check that they are right for all of the rooms, or draw each room and set the quantity to 1."
         )
 
 

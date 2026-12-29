@@ -98,3 +98,24 @@ def test_the_ppp_and_phpp_totals_count_every_room_a_space_stands_for():
     assert ppp["Lueftung_Infiltrationsluftwechsel_Netto_Volumenstrom"] == ["224.000000"]
     assert ppp["Lueftung_Raumhoehe"] == ["3.500000"]
     assert fake_xl.written_state()["Ventilation"]["M23"] == pytest.approx(224.0)
+
+
+def test_a_quantity_over_1_warns_that_the_values_of_the_honeybee_rooms_do_not_count_it(caplog):
+    _project((3, 3.0), (1, 3.0), (2, 3.0), (2, 3.0), (4, 3.0))
+
+    (message,) = [r.getMessage() for r in caplog.records if "quantity over 1" in r.getMessage()]
+    assert "'-Room_0' (3), '-Room_2' (2), '-Room_3' (2), '-Room_4' (4)." in message
+    assert "Room_1" not in message
+    assert all(value in message for value in ("gross volume", "Zone occupants", "equipment", "envelope"))
+
+
+@pytest.mark.parametrize(("quantities", "is_certified"), [((0, 1), True), ((1, 1), True), ((3, 1), False)])
+def test_no_warning_without_an_exported_space_of_a_quantity_over_1(quantities, is_certified, caplog):
+    segments = _segment("Certified"), _segment("Other", is_certified)
+    rooms = [_room(f"Room_{i}", 4 * i, segment) for i, segment in enumerate(segments[::-1])]
+    for room, quantity in zip(rooms, quantities, strict=True):
+        room.properties.ph.spaces[0].quantity = quantity
+
+    convert_hb_model_to_PhxProject(Model("model", rooms))
+
+    assert "quantity over 1" not in caplog.text
