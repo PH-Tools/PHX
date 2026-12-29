@@ -441,7 +441,7 @@ def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[Spec
     if value is None:
         value = building.PhxZone.specific_heat_capacity_wh_m2k
         logger.warning(
-            "Room '%s': the specific heat capacity is user-defined, but it has no value. %s Wh/m2K is used.",
+            "Zone '%s': the specific heat capacity is user-defined, but it has no value. %s Wh/m2K is used.",
             getattr(getattr(_room_prop_ph, "host", None), "display_name", None),
             value,
         )
