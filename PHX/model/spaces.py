@@ -93,8 +93,11 @@ class PhxSpace:
         id_num (int): Auto-incrementing identifier assigned on creation.
         display_name (str): Human-readable space name. Default: 'Unnamed_Space'.
         wufi_type (int): WUFI-Passive space-type code (e.g. 1=Living, 2=Kitchen). Default: 99 (User Determined).
-        quantity (int): Number of identical spaces this entry represents. The areas, volume and
-            airflows below are those of one of them, as in a WUFI-Passive or METr room row. Default: 1.
+        quantity (int): Number of identical spaces this entry represents. The areas, volume,
+            airflows and occupants below are those of one of them, as in a WUFI-Passive or METr room
+            row. A quantity over 1 means more rooms than the Honeybee model has drawn: its conversion
+            counts each space as often as its quantity in the floor area (iCFA/TFA) and net volume
+            of the Zone. A WUFI-Passive file has its own Zone totals, which the import keeps. Default: 1.
         floor_area (float): Gross floor area of the space (m2). Default: 0.0.
         weighted_floor_area (float): iCFA/TFA-weighted floor area (m2). Default: 0.0.
         net_volume (float): Net interior volume of the space (m3). Default: 0.0.
@@ -136,6 +139,15 @@ class PhxSpace:
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.SPACES, self.__class__)
+
+    @property
+    def load_row_quantity(self) -> int:
+        """The number of rooms in the person and lighting rows of WUFI-Passive and METr, which have no quantity field.
+
+        A quantity of 0 turns off the Ventilation Room only. The person and lighting rows are separate lists
+        there and keep the values of one room, so a WUFI-Passive file does not lose them when it is exported again.
+        """
+        return self.quantity or 1
 
     @property
     def peak_occupancy(self) -> float:

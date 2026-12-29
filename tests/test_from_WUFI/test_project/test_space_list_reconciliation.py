@@ -11,6 +11,7 @@ field blank, so each case below patches in real areas to keep the effects visibl
 
 import logging
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.model.project import PhxProject
 from PHX.model.spaces import PhxSpace
+from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 SOURCE_XML_FILE = Path("tests", "reference_files", "from_grasshopper_tests", "wufi_xml", "School.xml")
 SOURCE_TOTAL_OCCUPANTS = 19.0  # 'Office' (2) + 'Workshop' (17)
@@ -85,6 +87,47 @@ def test_blank_room_area_falls_back_to_the_utilization_zone_area(reset_class_cou
     assert len(spaces) == 2
     assert all(s.floor_area == pytest.approx(50.0) for s in spaces)
     assert sum(s.peak_occupancy for s in spaces) == pytest.approx(SOURCE_TOTAL_OCCUPANTS)
+
+
+@pytest.mark.parametrize("room_area", ['<AreaRoom unit="m²" />', '<AreaRoom unit="m²">30.0</AreaRoom>'])
+def test_a_person_load_is_shared_by_the_rooms_of_a_quantity(reset_class_counters, tmp_path: Path, room_area) -> None:
+    """A person-load has no quantity, so its occupants are those of all the rooms, and an export writes them again.
+
+    The area of the room, if it has one, takes precedence over that of the person-load.
+    """
+    xml_file = _school_xml_variant(tmp_path, room_names=("Office", "Workshop"), room_area=room_area)
+    rooms_with_quantity_4 = xml_file.read_text(encoding="utf-8").replace(
+        "<Quantity>1</Quantity>", "<Quantity>4</Quantity>"
+    )
+    xml_file.write_text(rooms_with_quantity_4, encoding="utf-8")
+
+    phx_project = _convert(xml_file)
+    exported = ET.fromstring(generate_WUFI_XML_from_object(phx_project))
+
+    spaces = _spaces(phx_project)
+    assert [s.quantity for s in spaces] == [4, 4]
+    one_room = 12.5 if room_area.endswith("/>") else 30.0
+    assert [s.floor_area for s in spaces] == [one_room, one_room]
+    assert [float(e.text or 0) for e in exported.iter("NumberOccupants")] == pytest.approx([2.0, 17.0])
+    assert [float(e.text or 0) for e in exported.iter("FloorAreaUtilizationZone")] == [4 * one_room, 4 * one_room]
+
+
+@pytest.mark.parametrize("zone_area", ["", '<FloorAreaUtilizationZone unit="m²" />'])
+def test_a_room_with_quantity_0_keeps_its_person_and_lighting_loads(
+    reset_class_counters, tmp_path: Path, zone_area: str
+) -> None:
+    """A second round trip must not lose the occupants or add rows."""
+    areas = {"zone_area": zone_area} if zone_area else {}
+    xml_file = _school_xml_variant(tmp_path, room_names=("Office", "Workshop"), **areas)
+    text = xml_file.read_text(encoding="utf-8")
+    xml_file.write_text(text.replace("<Quantity>1</Quantity>", "<Quantity>0</Quantity>"), encoding="utf-8")
+
+    for _ in range(2):
+        xml_file.write_text(generate_WUFI_XML_from_object(_convert(xml_file)), encoding="utf-8")
+        exported = ET.fromstring(xml_file.read_text(encoding="utf-8"))
+
+        assert [float(e.text or 0) for e in exported.iter("NumberOccupants")] == pytest.approx([2.0, 17.0])
+        assert [float(e.text or 0) for e in exported.iter("FractionTreatedFloorArea")] == [0.5, 0.5]
 
 
 def test_matched_lists_do_not_warn(reset_class_counters, tmp_path: Path, caplog) -> None:

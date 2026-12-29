@@ -585,8 +585,8 @@ def ventilation_sections(_variant: PhxVariant) -> list[PppSection]:
     total_volume = 0.0
     for zone in _variant.building.zones:
         for space in zone.spaces:
-            total_area += space.floor_area
-            total_volume += space.net_volume
+            total_area += space.quantity * space.floor_area
+            total_volume += space.quantity * space.net_volume
     if total_area > 0:
         room_height = f"{total_volume / total_area:f}"
         net_volume = f"{total_volume:f}"
