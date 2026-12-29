@@ -158,15 +158,29 @@ def test_a_space_without_a_host_uses_the_hb_room_that_contains_it(read):
     assert _spaces(project, 1)["A"].vent_unit_display_name == "ERV-B"
 
 
-def test_a_host_which_is_a_duplicate_of_the_containing_hb_room_stays():
-    """A live host is often a copy of the Model's HB Room. Its Space was never moved."""
-    room = _room("A", 0, _segment("Building"))
-    duplicate = room.properties.ph.spaces[0].host = room.duplicate()
-    merged = cleanup.merge_rooms([room], 0.01, 1.0)
+@pytest.mark.parametrize("read", [*READ, "feet"])
+def test_a_host_which_is_an_outdated_copy_of_the_containing_hb_room_is_not_read(read):
+    """B's Space has a host copied before B got its present systems and program. https://github.com/PH-Tools/PHX/issues/519"""
+    b = _room("B", 0, _segment("South"))
+    b.properties.ph_hvac.set_ventilation_system(_system("ERV-OLD"))
+    b.properties.ph_hvac.add_supportive_device(old_device := _device("Old", quantity=8))
+    b.properties.energy.program_type = program_type_by_identifier("Plenum")
+    (space,) = b.properties.ph.spaces
+    space.properties.ph._v_sup = None  # -- The program sets the airflow
+    outdated = space.host = b.duplicate()
+    b.properties.ph_hvac.set_ventilation_system(_system("ERV-B"))
+    b.properties.ph_hvac.remove_supportive_device(old_device)
+    b.properties.ph_hvac.add_supportive_device(_device("New"))
+    b.properties.energy.program_type = program_type_by_identifier("Generic Office Program")
+    model = Model("m", [b])
 
-    create_variant._host_spaces_in_containing_rooms(merged, [room])
+    project = from_honeybee(_use_units(model, "Feet") if read == "feet" else READ[read](model))
 
-    assert merged.properties.ph.spaces[0].host is duplicate
+    phx_space = _spaces(project, 0)["B"]
+    assert phx_space.vent_unit_display_name == "ERV-B"
+    assert phx_space.ventilation.load.flow_supply != 0 != phx_space.peak_occupancy  # -- Both are 0 in a Plenum
+    assert _kwh(project) == 20.0
+    assert space.host is outdated  # -- The user's own Space
 
 
 def test_one_warning_names_the_space_its_old_host_and_both_segments(caplog):

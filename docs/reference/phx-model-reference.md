@@ -370,10 +370,11 @@ occupancy, and any airflow the Space does not state. On a live model, a Space mo
 another HB Room (`Space.move()`, then `add_new_space()`) still has its old HB Room as
 host, so `create_variant.from_hb_room` gives the merged HB Room's copy of the Space the
 HB Room that contains it, as an HBJSON round trip does. This holds within one segment,
-between segments, and when the old host is outside certification or no longer in the
-Model. When the old host is in another segment, certified or not, a second warning per
-conversion names the first three such Spaces, each with its old host and both segments, and
-counts the rest. `from_honeybee` converts a Model that is not in metres on a copy, and gives
+between segments, when the old host is outside certification or no longer in the Model,
+and when the host is an outdated copy of the HB Room that contains the Space. When the
+old host is in another segment, certified or not, a second warning per conversion names
+the first three such Spaces, each with its old host and both segments, and counts the
+rest. `from_honeybee` converts a Model that is not in metres on a copy, and gives
 the copy's Spaces their old hosts back, so the warning does not depend on the units.
 
 PHX makes no shading between segments on its own. `shade_between_segments` adds the
