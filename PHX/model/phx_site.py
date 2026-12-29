@@ -364,6 +364,26 @@ class PhxClimate:
         )
 
     @property
+    def has_custom_data(self) -> bool:
+        """True if any monthly or peak-load value is non-zero (i.e. real user data)."""
+        monthly = (
+            self.temperature_air
+            + self.temperature_dewpoint
+            + self.temperature_sky
+            + self.radiation_north
+            + self.radiation_east
+            + self.radiation_south
+            + self.radiation_west
+            + self.radiation_global
+        )
+        peak_values = [
+            value
+            for peak in (self.peak_heating_1, self.peak_heating_2, self.peak_cooling_1, self.peak_cooling_2)
+            for value in vars(peak).values()
+        ]
+        return any(monthly) or any(peak_values)
+
+    @property
     def max_temperature_air(self) -> float:
         """The maximum air temperature in the dataset."""
         return max(self.temperature_air)
