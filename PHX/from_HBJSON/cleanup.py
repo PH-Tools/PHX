@@ -4,6 +4,7 @@
 
 import hashlib
 import logging
+import math
 from collections.abc import Collection, Mapping
 from typing import Any
 
@@ -30,7 +31,7 @@ except ImportError as e:
 
 try:
     from honeybee_ph.foundations import foundations_for_rooms
-    from honeybee_ph.properties.room import RoomPhProperties
+    from honeybee_ph.properties.room import PhSpecificHeatCapacity, RoomPhProperties
     from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError(f"\nFailed to import honeybee_ph:\n\t{e}")
@@ -62,7 +63,8 @@ try:
         get_room_people,
     )
     from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces
-    from PHX.model import project
+    from PHX.from_HBJSON.create_building import get_specific_heat_capacity
+    from PHX.model import building, project
 except ImportError as e:
     raise ImportError(f"\nFailed to import PHX:\n\t{e}")
 
@@ -576,6 +578,48 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
     return list(ph_equipment.values())
 
 
+def merge_specific_heat_capacities(_hb_rooms: list[room.Room]) -> tuple[PhSpecificHeatCapacity, float | None]:
+    """Return the specific heat capacity selection and value (Wh/m2K) for the merged Room.
+
+    Rooms that agree keep their selection. Otherwise it is user-defined, with the average of the Rooms weighted by
+    iCFA/TFA, since the value is per m2 of the Zone's iCFA/TFA. A warning names the values.
+
+    Arguments:
+    ----------
+        * _hb_rooms (list[room.Room]): The HB-Rooms of one Building Segment.
+
+    Returns:
+    --------
+        * tuple[PhSpecificHeatCapacity, float | None]: The selection, and the value of a user-defined one.
+    """
+    capacities = [get_specific_heat_capacity(rm.properties.ph) for rm in _hb_rooms]
+    if len(set(capacities)) == 1:
+        prop_ph: RoomPhProperties = _hb_rooms[0].properties.ph
+        return PhSpecificHeatCapacity(prop_ph.specific_heat_capacity.value), prop_ph.specific_heat_capacity_wh_m2k
+
+    default_value = building.PhxZone.specific_heat_capacity_wh_m2k
+    values = [default_value if value is None else value for _, value in capacities]
+
+    # -- 'fsum' does not depend on the order of the Rooms
+    weights = [math.fsum(sp.quantity * sp.weighted_floor_area for sp in rm.properties.ph.spaces) for rm in _hb_rooms]
+    if not any(weights):
+        weights = [rm.floor_area for rm in _hb_rooms]
+    if not any(weights):
+        weights = [1.0] * len(_hb_rooms)
+    average = math.fsum(w * v for w, v in zip(weights, values)) / math.fsum(weights)
+
+    names = {
+        f"{type_.name} without a value ({default_value} is used)" if value is None else f"{type_.name} {value}"
+        for type_, value in capacities
+    }
+    logger.warning(
+        f"Building Segment '{_hb_rooms[0].properties.ph.ph_bldg_segment.display_name}': the Rooms have different "
+        f"specific heat capacities ({', '.join(sorted(names))}). The Zone gets their average by floor area, "
+        f"{average:.1f} Wh/m2K, as a user-defined value."
+    )
+    return PhSpecificHeatCapacity("6-USER_DEFINED"), average
+
+
 def check_room_has_spaces(_hb_room: room.Room) -> None:
     """Verify that an HB Room has at least one PH Space defined (currently a no-op check)."""
     rm_prop_ph: RoomPhProperties = _hb_room.properties.ph
@@ -689,6 +733,9 @@ def merge_rooms(
     dup_ph_prop.ph_foundations = foundations_for_rooms(_hb_rooms)
     # -- Every distinct Thermal Bridge on any of the Rooms, not just the reference Room's.
     dup_ph_prop.thermal_bridges = ThermalBridgeCollection.for_rooms(_hb_rooms)
+    dup_ph_prop.specific_heat_capacity, dup_ph_prop.specific_heat_capacity_wh_m2k = merge_specific_heat_capacities(
+        _hb_rooms
+    )
     new_room._properties._ph = dup_ph_prop
 
     try:

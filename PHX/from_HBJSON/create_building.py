@@ -431,13 +431,18 @@ def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.
     return zone
 
 
-def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float]:
-    """Return the specific heat capacity type and value (Wh/m2K) from PH room properties."""
+def get_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float | None]:
+    """Return the specific heat capacity type and value (Wh/m2K). The value is None if a user-defined one is missing."""
     spec_heat_type = SpecificHeatCapacityType(_room_prop_ph.specific_heat_capacity.number)
     try:
-        value = SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
+        return spec_heat_type, SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
     except KeyError:
-        value = getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", None)
+        return spec_heat_type, getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", None)
+
+
+def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float]:
+    """Return the specific heat capacity type and value (Wh/m2K) of a Zone from its merged Room's PH properties."""
+    spec_heat_type, value = get_specific_heat_capacity(_room_prop_ph)
     if value is None:
         value = building.PhxZone.specific_heat_capacity_wh_m2k
         logger.warning(
