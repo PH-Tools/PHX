@@ -116,6 +116,9 @@ The fallback reads a schedule at the timestep that shows each of its changes, so
 from 08:30. A Honeybee `ScheduleFixedInterval` never has PH periods, so it always takes the fallback.
 Hours that its values do not cover get the schedule's `placeholder_value`.
 
+The hours of the four ventilation periods are rounded to 0.01 h, the precision of the exports, and high speed gets
+the rest of the 24 h. If the rounding leaves nothing for high speed, the longest period gives up the excess.
+
 Lighting full-load hours are then calculated as the lighting schedule's annual operating-window
 hours multiplied by its relative utilization factor. This is EFLH (the sum of hourly load
 fractions), not the raw window. The convention comes from the 2021 Phius non-residential loads
