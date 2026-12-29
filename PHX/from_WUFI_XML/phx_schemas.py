@@ -1819,7 +1819,7 @@ def _set_auxiliary_energy_and_location(_params: PhxMechanicalDeviceParams, _data
     _params.aux_energy = _data.AuxiliaryEnergy
     _params.aux_energy_dhw = _data.AuxiliaryEnergyDHW
     if _data.InConditionedSpace is not None:  # -- Blank: keep the default
-            _params.in_conditioned_space = _data.InConditionedSpace
+        _params.in_conditioned_space = _data.InConditionedSpace
 
 
 def _PhxDevice_Electric(_data: wufi_xml.WufiDevice) -> PhxHeaterElectric:
