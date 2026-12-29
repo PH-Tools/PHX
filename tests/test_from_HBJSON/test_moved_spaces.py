@@ -173,12 +173,15 @@ def test_a_host_which_is_an_outdated_copy_of_the_containing_hb_room_is_not_read(
     b.properties.ph_hvac.add_supportive_device(_device("New"))
     b.properties.energy.program_type = program_type_by_identifier("Generic Office Program")
     model = Model("m", [b])
+    saved = _spaces(from_honeybee(_from_file(model)), 0)["B"]
 
     project = from_honeybee(_use_units(model, "Feet") if read == "feet" else READ[read](model))
 
     phx_space = _spaces(project, 0)["B"]
     assert phx_space.vent_unit_display_name == "ERV-B"
-    assert phx_space.ventilation.load.flow_supply != 0 != phx_space.peak_occupancy  # -- Both are 0 in a Plenum
+    # -- Both are 0 in a Plenum
+    assert phx_space.ventilation.load.flow_supply == pytest.approx(saved.ventilation.load.flow_supply) != 0
+    assert phx_space.peak_occupancy == pytest.approx(saved.peak_occupancy) != 0
     assert _kwh(project) == 20.0
     assert space.host is outdated  # -- The user's own Space
 
