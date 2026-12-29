@@ -1452,8 +1452,8 @@ def _LoadsOccupancy(_sp: spaces.PhxSpace) -> dict:
         "n": _sp.display_name,
         "idUPat": _sp.occupancy.schedule.id_num,
         "actPers": 3,
-        "nOcc": _sp.quantity * _sp.peak_occupancy,
-        "flAUZone": round(_sp.quantity * _sp.weighted_floor_area, 6),
+        "nOcc": _sp.load_row_quantity * _sp.peak_occupancy,
+        "flAUZone": round(_sp.load_row_quantity * _sp.weighted_floor_area, 6),
     }
 
 

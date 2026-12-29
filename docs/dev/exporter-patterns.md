@@ -614,15 +614,15 @@ mechanical ventilation assignment).
 The importer therefore builds `PhxSpace` objects in person-load order from the union of person
 loads and ventilation rooms. Matching records are joined by name, duplicate-named ventilation
 rooms remain distinct, and load-only Spaces take their floor area from
-`FloorAreaUtilizationZone`. A ventilation room with quantity 0 is not joined to a person load, which keeps its
-occupants in a Space of its own. On export, `LoadsPersonsPH` and `LoadsLightingsPH` include every
+`FloorAreaUtilizationZone`. On export, `LoadsPersonsPH` and `LoadsLightingsPH` include every
 Space, while `RoomsVentilation` includes only Spaces with nonzero ventilation airflow. This
 preserves WUFI's asymmetric list membership through a WUFI XML → PHX → WUFI XML round-trip.
 
 WUFI XML and METr JSON write the same areas on these rows. A person row's area
 (`FloorAreaUtilizationZone` / `flAUZone`) is `PhxSpace.weighted_floor_area` × `quantity`, and its occupants are
 `peak_occupancy` × `quantity`, because the row has no quantity of its own. The WUFI importer divides both by the
-quantity of the ventilation room. A lighting row's
+quantity of the ventilation room. A quantity of 0 turns off the ventilation room only: these rows then keep the
+values of one room (`PhxSpace.load_row_quantity`). A lighting row's
 `FractionTreatedFloorArea` / `frFloorA` is `PhxZone.space_floor_area_fraction(space)`, the Space's
 share of the weighted floor area of all the Zone's Spaces, each counted as often as its `quantity`. The
 target applies the row's installed power to that fraction of the Zone's floor area. The importer does not read the

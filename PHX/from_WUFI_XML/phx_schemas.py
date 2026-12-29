@@ -1542,10 +1542,7 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
     ]
     ventilation_spaces_by_name: defaultdict[str, deque[PhxSpace]] = defaultdict(deque)
     for space in ventilation_spaces:
-        # -- A room with quantity 0 stands for no room, so it cannot hold the occupants of a person-load.
-        # -- The person-load gets a Space of its own below.
-        if space.quantity:
-            ventilation_spaces_by_name[_space_list_join_key(space.display_name)].append(space)
+        ventilation_spaces_by_name[_space_list_join_key(space.display_name)].append(space)
 
     lighting_load_data: defaultdict[str, deque[wufi_xml.WufiLoadsLighting]] = defaultdict(deque)
     for lighting_data in _data.LoadsLightingsPH or []:
@@ -1700,7 +1697,7 @@ def _add_occupancy_data_to_space(
     # -- wins is the open 'FloorAreaUtilizationZone' contract question, left alone here.
     # -- A person-load has no quantity: its area and occupants are those of all the rooms of the
     # -- Space together, and a Space has the values of one room.
-    n_rooms = _space.quantity
+    n_rooms = _space.load_row_quantity
     if not _space.floor_area and (utilization_zone_area := _occupancy_data.FloorAreaUtilizationZone):
         _space.floor_area = utilization_zone_area / n_rooms
         _space.weighted_floor_area = utilization_zone_area / n_rooms

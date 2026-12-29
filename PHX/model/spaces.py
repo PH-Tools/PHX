@@ -141,6 +141,15 @@ class PhxSpace:
         self.id_num = allocate_identity(IdentityNamespaces.SPACES, self.__class__)
 
     @property
+    def load_row_quantity(self) -> int:
+        """The number of rooms in the person and lighting rows of WUFI-Passive and METr, which have no quantity field.
+
+        A quantity of 0 turns off the Ventilation Room only. The person and lighting rows are separate lists
+        there and keep the values of one room, so a WUFI-Passive file does not lose them when it is exported again.
+        """
+        return self.quantity or 1
+
+    @property
     def peak_occupancy(self) -> float:
         """Returns the peak occupancy for the space (Num. of people)."""
         return self.occupancy.load.people_per_m2 * self.floor_area

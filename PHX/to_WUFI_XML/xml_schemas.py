@@ -1945,8 +1945,8 @@ def _LoadPerson(_sp: spaces.PhxSpace) -> list[xml_writable]:
         # XML_Node("IdentNrUtilizationPattern", 1), #<---- changed
         XML_Node("IdentNrUtilizationPattern", _sp.occupancy.schedule.id_num),  # <---- changed
         XML_Node("ChoiceActivityPersons", 3),
-        XML_Node("NumberOccupants", _sp.quantity * _sp.peak_occupancy),
-        XML_Node("FloorAreaUtilizationZone", _sp.quantity * _sp.weighted_floor_area, "unit", "m²"),
+        XML_Node("NumberOccupants", _sp.load_row_quantity * _sp.peak_occupancy),
+        XML_Node("FloorAreaUtilizationZone", _sp.load_row_quantity * _sp.weighted_floor_area, "unit", "m²"),
     ]
 
 

@@ -112,17 +112,22 @@ def test_a_person_load_is_shared_by_the_rooms_of_a_quantity(reset_class_counters
     assert [float(e.text or 0) for e in exported.iter("FloorAreaUtilizationZone")] == [4 * one_room, 4 * one_room]
 
 
-def test_a_room_with_quantity_0_does_not_take_the_occupants(reset_class_counters, tmp_path: Path) -> None:
-    xml_file = _school_xml_variant(tmp_path, room_names=("Office", "Workshop"))
+@pytest.mark.parametrize("zone_area", ["", '<FloorAreaUtilizationZone unit="m²" />'])
+def test_a_room_with_quantity_0_keeps_its_person_and_lighting_loads(
+    reset_class_counters, tmp_path: Path, zone_area: str
+) -> None:
+    """A second round trip must not lose the occupants or add rows."""
+    areas = {"zone_area": zone_area} if zone_area else {}
+    xml_file = _school_xml_variant(tmp_path, room_names=("Office", "Workshop"), **areas)
     text = xml_file.read_text(encoding="utf-8")
     xml_file.write_text(text.replace("<Quantity>1</Quantity>", "<Quantity>0</Quantity>"), encoding="utf-8")
 
-    exported = ET.fromstring(generate_WUFI_XML_from_object(_convert(xml_file)))
+    for _ in range(2):
+        xml_file.write_text(generate_WUFI_XML_from_object(_convert(xml_file)), encoding="utf-8")
+        exported = ET.fromstring(xml_file.read_text(encoding="utf-8"))
 
-    rows = [(row.findtext("Name"), float(row.findtext("NumberOccupants") or 0)) for row in exported.iter("LoadPerson")]
-    assert [row for row in rows if row[1]] == [("Office", 2.0), ("Workshop", 17.0)]
-    fractions = [float(e.text or 0) for e in exported.iter("FractionTreatedFloorArea")]
-    assert fractions == [0.5, 0.5, 0.0, 0.0]
+        assert [float(e.text or 0) for e in exported.iter("NumberOccupants")] == pytest.approx([2.0, 17.0])
+        assert [float(e.text or 0) for e in exported.iter("FractionTreatedFloorArea")] == [0.5, 0.5]
 
 
 def test_matched_lists_do_not_warn(reset_class_counters, tmp_path: Path, caplog) -> None:
