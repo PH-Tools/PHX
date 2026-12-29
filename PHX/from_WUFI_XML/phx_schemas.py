@@ -1695,9 +1695,12 @@ def _add_occupancy_data_to_space(
     # -- WUFI, so fall back to the person-load's own utilization-zone area in that case.
     # -- NOTE: when the room DOES carry an area the two may still disagree; which one
     # -- wins is the open 'FloorAreaUtilizationZone' contract question, left alone here.
+    # -- A person-load has no quantity: its area and occupants are those of all the rooms of the
+    # -- Space together, and a Space has the values of one room.
+    n_rooms = _space.quantity or 1
     if not _space.floor_area and (utilization_zone_area := _occupancy_data.FloorAreaUtilizationZone):
-        _space.floor_area = utilization_zone_area
-        _space.weighted_floor_area = utilization_zone_area
+        _space.floor_area = utilization_zone_area / n_rooms
+        _space.weighted_floor_area = utilization_zone_area / n_rooms
 
     # -- Get the Project's Occupancy Utilization Pattern
     project_util_patterns_occ = _phx_project_host.utilization_patterns_occupancy
@@ -1721,7 +1724,7 @@ def _add_occupancy_data_to_space(
     _space.occupancy.schedule = project_util_patterns_occ[str(occ_pattern_id)]
 
     # -- Set the occupancy load for the space.
-    _space.peak_occupancy = _occupancy_data.NumberOccupants
+    _space.peak_occupancy = _occupancy_data.NumberOccupants / n_rooms
 
     return _space
 

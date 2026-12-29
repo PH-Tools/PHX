@@ -9,6 +9,9 @@ import xml.etree.ElementTree as ET
 
 import pytest
 from honeybee.model import Model
+from honeybee_energy.load.infiltration import Infiltration
+from honeybee_energy.load.people import People
+from honeybee_energy.schedule.ruleset import ScheduleRuleset
 
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.project import PhxProject
@@ -20,12 +23,15 @@ from tests.test_PHPP.test_sheet_io.test_io_ventilation_wind import _phpp_connect
 
 
 def _project(*_spaces: tuple[int, float], _merge: bool = False) -> PhxProject:
-    """Return a project with one 4 x 4 m Space per (quantity, ceiling height)."""
+    """Return a project with one 4 x 4 m Space for 1.6 people per (quantity, ceiling height)."""
+    always = ScheduleRuleset.from_constant_value("Always", 1.0)
     segment, rooms = _segment("Building"), []
     for i, (quantity, height) in enumerate(_spaces):
         room = _room(f"Room_{i}", 4 * i, segment)
         (space,) = room.properties.ph.spaces
         space.quantity, space.volumes[0].avg_ceiling_height = quantity, height
+        room.properties.energy.people = People(f"People_{i}", 0.1, always)
+        room.properties.energy.infiltration = Infiltration(f"Infiltration_{i}", 0.0003, always)
         rooms.append(room)
     return convert_hb_model_to_PhxProject(Model("model", rooms), _merge_spaces_by_erv=_merge)
 
@@ -57,6 +63,26 @@ def test_the_lighting_rows_count_every_room_a_space_stands_for():
 
     assert [float(e.text or 0) for e in wufi.iter("FractionTreatedFloorArea")] == [0.75, 0.25]
     assert [row["frFloorA"] for row in metr_zone(zone)["loadsZ"]["lLight"]] == [0.75, 0.25]
+
+
+def test_the_person_rows_have_the_occupants_and_area_of_every_room_a_space_stands_for():
+    """The row has no quantity of its own."""
+    (zone,) = _project((3, 3.0), (1, 3.0)).variants[0].building.zones
+
+    wufi = ET.fromstring(generate_WUFI_XML_from_object(zone, _header="Zone"))
+    metr_rows = metr_zone(zone)["loadsZ"]["lPersZ"]
+
+    assert [float(e.text or 0) for e in wufi.iter("NumberOccupants")] == pytest.approx([4.8, 1.6])
+    assert [float(e.text or 0) for e in wufi.iter("FloorAreaUtilizationZone")] == pytest.approx([48, 16])
+    assert [(row["nOcc"], row["flAUZone"]) for row in metr_rows] == [pytest.approx((4.8, 48)), pytest.approx((1.6, 16))]
+
+
+def test_the_n50_from_the_infiltration_follows_the_net_volume():
+    single, triple = (_project((quantity, 3.0)).variants[0] for quantity in (1, 3))
+
+    n50 = [variant.phius_cert.ph_building_data.airtightness_n50 for variant in (single, triple)]
+    assert n50[0] > 0
+    assert n50[1] == pytest.approx(n50[0] / 3)
 
 
 def test_the_ppp_and_phpp_totals_count_every_room_a_space_stands_for():

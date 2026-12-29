@@ -1444,13 +1444,16 @@ def _ProcessLoad(_p: PhxProcessLoad) -> dict:
 
 
 def _LoadsOccupancy(_sp: spaces.PhxSpace) -> dict:
-    """Convert a PhxSpace's occupancy data to a METR JSON persons load dict."""
+    """Convert a PhxSpace's occupancy data to a METR JSON persons load dict.
+
+    The row has no quantity, so it has the occupants and the area of all the identical rooms together.
+    """
     return {
         "n": _sp.display_name,
         "idUPat": _sp.occupancy.schedule.id_num,
         "actPers": 3,
-        "nOcc": _sp.peak_occupancy,
-        "flAUZone": round(_sp.weighted_floor_area, 6),
+        "nOcc": _sp.quantity * _sp.peak_occupancy,
+        "flAUZone": round(_sp.quantity * _sp.weighted_floor_area, 6),
     }
 
 
