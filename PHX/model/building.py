@@ -58,7 +58,7 @@ class PhxZone:
         res_number_dwellings (int): Number of dwelling units (residential). Default: 0.
         specific_heat_capacity (SpecificHeatCapacityType): Thermal mass classification.
             Default: LIGHTWEIGHT.
-        specific_heat_capacity_wh_m2k (int): Specific heat capacity in Wh/m2K. Default: 60.
+        specific_heat_capacity_wh_m2k (float): Specific heat capacity in Wh/m2K. Default: 60.
         zone_type (ZoneType): Whether the zone is simulated or non-simulated. Default: SIMULATED.
         attached_zone_reduction_factor (float): Temperature reduction factor for attached zones. Default: 1.0.
         spaces (list[PhxSpace]): The collection of spaces within the zone.
@@ -87,7 +87,7 @@ class PhxZone:
     res_number_bedrooms: int = 0
     res_number_dwellings: int = 0
     specific_heat_capacity: SpecificHeatCapacityType = SpecificHeatCapacityType.LIGHTWEIGHT
-    specific_heat_capacity_wh_m2k: int = 60
+    specific_heat_capacity_wh_m2k: float = 60
 
     # -- Neeed for WUFI's Attached Zones
     zone_type: ZoneType = ZoneType.SIMULATED
