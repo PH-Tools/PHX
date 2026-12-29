@@ -88,7 +88,11 @@ class VentSpaceRow:
             # -- Sources that never set a weighted area (a WUFI import) keep writing the gross area.
             XLItemAddnlVent(
                 create_range("weighted_floor_area"),
-                self.phx_room_vent.weighted_floor_area or self.phx_room_vent.floor_area,
+                (
+                    self.phx_room_vent.floor_area
+                    if self.phx_room_vent.weighted_floor_area is None
+                    else self.phx_room_vent.weighted_floor_area
+                ),
                 "M2",
                 self._get_target_unit("weighted_floor_area"),
             ),
