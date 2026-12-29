@@ -211,4 +211,3 @@ def test_blank_climate_without_library_codes_writes_no_user_defined_block() -> N
     written = fake_xl.written_state()["Climate"]
     assert "D67" not in written
     assert written.get("D9") != "ud-User-defined data"
-    
