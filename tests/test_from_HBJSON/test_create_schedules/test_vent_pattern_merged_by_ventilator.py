@@ -119,10 +119,13 @@ def test_the_average_pattern_counts_every_room_a_space_stands_for(caplog):
 
 
 def test_a_space_with_quantity_0_has_no_part_in_the_average_pattern():
-    project = _project(("A", _fan("Day", CONTINUOUS), 90, 90), ("B", _fan("Night", HALF), 90, 90), _quantities=(0, 1))
+    spaces = [(name, _fan(name, periods), 90, 90) for name, periods in (("Day", CONTINUOUS), ("Night", HALF))]
+    unused = ("Unused", _fan("Unused", {"high": (24, 0.1)}), 90, 90)
 
-    assert _daily_airflow(project) == _metr_daily_airflow(project) == pytest.approx((45, 45))
-    assert [pattern.name for pattern in project.utilization_patterns_ventilation] == ["Day", "Night"]
+    project = _project(*spaces, unused, _quantities=(1, 1, 0))
+
+    assert _daily_airflow(project) == _metr_daily_airflow(project) == pytest.approx((135, 135))
+    assert "Average of Day, Night" in [pattern.name for pattern in project.utilization_patterns_ventilation]
 
 
 def test_the_warning_counts_every_room_a_space_stands_for(caplog):
