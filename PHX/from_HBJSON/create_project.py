@@ -198,7 +198,9 @@ def _convert_hb_model_to_PhxProject(
     create_assemblies.build_transparent_assembly_types_from_HB_Model(
         phx_project, get_hb_apertures_from_rooms(scope.certified_rooms)
     )
-    create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model, _hb_rooms=scope.certified_rooms)
+    vent_pattern_ids = create_schedules.add_all_HB_schedules_to_PHX_Project(
+        phx_project, _hb_model, _hb_rooms=scope.certified_rooms
+    )
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 
@@ -238,6 +240,7 @@ def _convert_hb_model_to_PhxProject(
                 _source_hb_rooms=room_group,
                 _room_certification_map=scope.room_certification_map,
                 _shade_type_dict=phx_project.shade_types,
+                _vent_pattern_ids=vent_pattern_ids,
             )
 
             if _shade_between_segments:
