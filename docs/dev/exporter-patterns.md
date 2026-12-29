@@ -118,6 +118,11 @@ Hours that its values do not cover get the schedule's `placeholder_value`.
 
 The hours of the four ventilation periods are rounded to 0.01 h, the precision of the exports, and high speed gets
 the rest of the 24 h. If the rounding leaves nothing for high speed, the longest period gives up the excess.
+A ventilation pattern without PH periods is calculated for each HB Room, from its own airflows and occupancy schedule,
+so one ventilation schedule can give several patterns, all with its name. Rooms on one schedule share a pattern if
+WUFI XML and METr JSON write the same values for them (0.01 h and 0.01 speed); it has the lowest unrounded speeds of
+these Rooms, so the Room order does not change an export. The conversion passes the pattern of each Room to its Spaces
+by Room identifier (`_vent_pattern_ids`).
 A PH-style schedule on a certified Room whose standard, basic and minimum periods are more than 24 h (plus a tolerance
 of 0.001 h) is refused before conversion (`create_schedules.check_ph_style_ventilation_hours`).
 

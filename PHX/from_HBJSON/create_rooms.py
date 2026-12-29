@@ -90,6 +90,7 @@ def create_room_from_space(
     _lighting_sched_collection: UtilizationPatternCollection_Lighting,
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _vent_unit_id_nums: Mapping[str, int] | None = None,
+    _vent_pattern_ids: Mapping[str, str] | None = None,
 ) -> spaces.PhxSpace:
     """Create a new RoomVentilation object with attributes based on a Honeybee-PH Space
 
@@ -108,6 +109,8 @@ def create_room_from_space(
         * _vent_unit_id_nums (Mapping[str, int] | None): The ID-Number of each ventilation
             device in the Variant, by its source system's identifier. Required when the
             Space's host HB Room has a Ventilation System.
+        * _vent_pattern_ids (Mapping[str, str] | None): The key of each HB Room's ventilation pattern in the
+            collection, by the Room's identifier. A host that is not in it gets the pattern of its schedule.
 
     Returns:
     --------
@@ -141,7 +144,9 @@ def create_room_from_space(
         )
         new_room.ventilation.schedule = _vent_sched_collection[DEFAULT_VENT_PATTERN_IDENTIFIER]
     else:
-        new_room.ventilation.schedule = _vent_sched_collection[hbe_vent.schedule.identifier]
+        host_id = _space.host.identifier if _space.host else ""
+        vent_pattern_id = (_vent_pattern_ids or {}).get(host_id, hbe_vent.schedule.identifier)
+        new_room.ventilation.schedule = _vent_sched_collection[vent_pattern_id]
     space_peak_flow_rate = calc_space_ventilation_flow_rate(_space)
     new_room.ventilation.load.flow_supply = space_peak_flow_rate
     new_room.ventilation.load.flow_extract = space_peak_flow_rate

@@ -3,14 +3,15 @@
 """Functions used to create Project elements from the Honeybee-Model"""
 
 import math
-from collections.abc import Iterable
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping
+from typing import TypeAlias
 
 from honeybee import model, room
 from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier
 from honeybee_energy.schedule import ruleset as hbe_ruleset
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy_ph.properties import ruleset as phx_ruleset
-from honeybee_ph_utils.histogram import generate_histogram
 from honeybee_ph_utils.schedules import FourPartSched, SchedItem
 from honeybee_ph_utils.ventilation import (
     hb_room_peak_ventilation_airflow_by_occupancy,
@@ -33,6 +34,16 @@ DEFAULT_VENT_PATTERN_IDENTIFIER = "__phx_default_constant_ventilation__"
 
 # -- Hours over 24 that are not an error, as in honeybee-ph's 'validate_operating_period_hours'.
 PERIOD_HOURS_TOLERANCE = 0.001
+
+# -- Decimal places of the hours and speeds of a ventilation Utilization Pattern in WUFI XML and METr JSON.
+VENT_PATTERN_DECIMALS = 2
+
+# -- Decimal places that remove float errors, so that Rooms with equal inputs get equal results.
+FLOAT_NOISE_DECIMALS = 10
+
+VentPeriodValues: TypeAlias = tuple[float, ...]
+ValuePairCounts: TypeAlias = Counter[tuple[float, float]]
+ValuePairCache: TypeAlias = dict[tuple[int, int], ValuePairCounts]
 
 
 def _build_default_vent_pattern() -> ventilation.PhxScheduleVentilation:
@@ -151,42 +162,81 @@ def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterva
     return values
 
 
-def _calc_four_part_vent_sched(_hb_room: room.Room) -> FourPartSched:
+def _count_value_pairs(
+    _vent_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval,
+    _occ_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval | None,
+) -> ValuePairCounts:
+    """Return how often each pair of a ventilation value and an occupancy value occurs in a year."""
+    if _occ_schedule is None:
+        return Counter((v, 0.0) for v in _annual_values(_vent_schedule, schedule_timestep(_vent_schedule)))
+    timestep = math.lcm(schedule_timestep(_vent_schedule), schedule_timestep(_occ_schedule))
+    return Counter(zip(_annual_values(_vent_schedule, timestep), _annual_values(_occ_schedule, timestep), strict=True))
+
+
+def _calc_four_part_vent_sched(_hb_room: room.Room, _cache: ValuePairCache | None = None) -> FourPartSched:
     """Return the Room's airflow over the year, as a part of its peak airflow, in four operating periods.
 
     honeybee_ph_utils has the same calculation, but it reads a schedule only on each full hour, and it stops
     on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
-    """
-    vent_schedule = get_ventilation_schedule(_hb_room)
-    try:
-        occ_schedule = get_people_schedule(_hb_room)
-    except MissingEnergyPropertiesError:
-        occ_schedule = None
 
+    Arguments:
+    ----------
+        * _hb_room (room.Room): The Honeybee Room.
+        * _cache (ValuePairCache | None): The values of the schedules that are read already. Rooms often share them.
+
+    Returns:
+    --------
+        * (FourPartSched): The four operating periods.
+    """
     vent_airflow = hb_room_peak_ventilation_airflow_by_zone(_hb_room)
     occ_airflow = hb_room_peak_ventilation_airflow_by_occupancy(_hb_room)
     peak_airflow = vent_airflow + occ_airflow
     if peak_airflow == 0:
-        fractions = [1.0]
-    elif occ_schedule is None:  # -- The airflow for people is then 0
-        fractions = _annual_values(vent_schedule, schedule_timestep(vent_schedule))
-    else:
-        timestep = math.lcm(schedule_timestep(vent_schedule), schedule_timestep(occ_schedule))
-        vent_values, occ_values = _annual_values(vent_schedule, timestep), _annual_values(occ_schedule, timestep)
-        fractions = [
-            (vent_airflow * vent + occ_airflow * occ) / peak_airflow
-            for vent, occ in zip(vent_values, occ_values, strict=True)
-        ]
+        return _four_part_sched({1.0: 1})
 
-    periods = generate_histogram(fractions, 4)
-    empty = {"average_value": 0, "frequency": 0}
-    return FourPartSched(
-        *(SchedItem(p["average_value"], p["frequency"] * 24) for p in (periods.get(i, empty) for i in range(4)))
-    )
+    vent_schedule = get_ventilation_schedule(_hb_room)
+    try:
+        occ_schedule = get_people_schedule(_hb_room)
+    except MissingEnergyPropertiesError:
+        occ_schedule = None  # -- The airflow for people is then 0
+
+    cache = {} if _cache is None else _cache
+    cache_key = (id(vent_schedule), id(occ_schedule))
+    if cache_key not in cache:
+        cache[cache_key] = _count_value_pairs(vent_schedule, occ_schedule)
+
+    fractions: Counter[float] = Counter()
+    for (vent, occ), count in cache[cache_key].items():
+        fractions[round((vent_airflow * vent + occ_airflow * occ) / peak_airflow, FLOAT_NOISE_DECIMALS)] += count
+    return _four_part_sched(fractions)
+
+
+def _four_part_sched(_fractions: Mapping[float, int]) -> FourPartSched:
+    """Return the airflow fractions of a year, and how often each occurs, in four operating periods.
+
+    The fractions are sorted into the periods as in honeybee_ph_utils.histogram.generate_histogram.
+    """
+    highest, lowest = max(_fractions), min(_fractions)
+    periods: list[list[tuple[float, int]]] = [[], [], [], []]
+    for fraction, count in _fractions.items():
+        index = round((highest - fraction) / (highest - lowest) * 3) if highest > lowest else 0
+        periods[index].append((fraction, count))
+
+    total = sum(_fractions.values())
+    items = []
+    for period in periods:
+        if not period:
+            items.append(SchedItem(0, 0))
+            continue
+        period_count = sum(count for _, count in period)
+        speed = math.fsum(fraction * count for fraction, count in period) / period_count
+        items.append(SchedItem(speed, period_count / total * 24))
+    return FourPartSched(*items)
 
 
 def _create_vent_schedule_from_hb_style(
     _hb_room: room.Room,
+    _cache: ValuePairCache | None = None,
 ) -> ventilation.PhxScheduleVentilation:
     """Returns a new PHX Ventilation Schedule based on the HB-Room's E+
     HB-Style info found on the energy.ventilation
@@ -197,6 +247,7 @@ def _create_vent_schedule_from_hb_style(
     Arguments:
     ----------
         * _hb_room (room.Room): The Honeybee Room to build the new PHX UtilizationPatternVent from.
+        * _cache (ValuePairCache | None): The values of the schedules that are read already.
 
     Returns:
     --------
@@ -208,7 +259,7 @@ def _create_vent_schedule_from_hb_style(
 
     new_phx_vent_schedule = ventilation.PhxScheduleVentilation()
 
-    wufi_sched = _calc_four_part_vent_sched(_hb_room)
+    wufi_sched = _calc_four_part_vent_sched(_hb_room, _cache)
     op_periods = new_phx_vent_schedule.operating_periods
     op_periods.high.period_operating_hours = wufi_sched.high.period_operating_hours
     op_periods.high.period_operation_speed = wufi_sched.high.period_speed
@@ -267,12 +318,14 @@ def _create_vent_schedule_from_ph_style(
 
 def build_ventilation_schedule_from_hb_room(
     _hb_room: room.Room,
+    _cache: ValuePairCache | None = None,
 ) -> ventilation.PhxScheduleVentilation | None:
     """Build a new Ventilation Schedule based on a Honeybee-Room's energy.ventilation values.
 
     Arguments:
     ----------
         *_hb_room (room.Room): The Honeybee-Room to get the ventilation pattern data from.
+        * _cache (ValuePairCache | None): The values of the schedules that are read already.
 
     Returns:
     --------
@@ -297,7 +350,7 @@ def build_ventilation_schedule_from_hb_room(
         # -- Passive House style user-input operation periods set on it. This
         # -- is the case when a normal HB-Ventilation ScheduleRuleset is
         # -- converted over to a PH_ScheduleRuleset
-        new_vent_schedule = _create_vent_schedule_from_hb_style(_hb_room)
+        new_vent_schedule = _create_vent_schedule_from_hb_style(_hb_room, _cache)
 
     # -- Ensure that the operating hours add up to exactly 24
     new_vent_schedule.force_max_utilization_hours()
@@ -486,13 +539,51 @@ def _add_default_vent_schedule_to_Rooms(
     return _hb_model
 
 
+def _period_values(_periods: FourPartSched | ventilation.Vent_UtilPeriods) -> VentPeriodValues:
+    """Return the speeds of the four periods, and the hours of all but high speed, which gets the rest of the day."""
+    high, *lower = (_periods.high, _periods.standard, _periods.basic, _periods.minimum)
+    speeds = tuple(p.period_speed if isinstance(p, SchedItem) else p.period_operation_speed for p in (high, *lower))
+    return speeds + tuple(p.period_operating_hours for p in lower)
+
+
+def _exported(_values: VentPeriodValues) -> VentPeriodValues:
+    """Return the values as WUFI XML and METr JSON write them."""
+    return tuple(round(value, VENT_PATTERN_DECIMALS) for value in _values)
+
+
+def _add_hb_style_vent_pattern(
+    _project: project.PhxProject, _hb_room: room.Room, _cache: ValuePairCache, _exported_values: VentPeriodValues
+) -> str:
+    """Add the Room's pattern, unless the project has one of its schedule with the same values. Return the key.
+
+    The first pattern of a schedule has the identifier of the schedule, and each other one also has a number.
+    """
+    schedule_id = get_ventilation_schedule(_hb_room).identifier
+    patterns = _project.utilization_patterns_ventilation
+    pattern_id, number = schedule_id, 1
+    while patterns.key_is_in_collection(pattern_id):
+        if _exported(_period_values(patterns[pattern_id].operating_periods)) == _exported_values:
+            return pattern_id
+        number += 1
+        pattern_id = f"{schedule_id}::phx_pattern_{number}"
+
+    pattern = build_ventilation_schedule_from_hb_room(_hb_room, _cache)
+    assert pattern is not None  # -- The Room has a ventilation schedule
+    pattern.identifier = pattern_id
+    _project.add_vent_sched_to_collection(pattern)
+    return pattern_id
+
+
 def add_all_HB_Model_ventilation_schedules_to_PHX_Project(
     _project: project.PhxProject,
     _hb_model: model.Model,
     *,
     _hb_rooms: Iterable[room.Room] | None = None,
-) -> None:
-    """Add all the Room's Ventilation Schedules to the project's Collection.
+) -> dict[str, str]:
+    """Add the ventilation Utilization Pattern of each Room to the project's Collection.
+
+    A pattern without PH operating periods is calculated from the Room's airflows and occupancy schedule, so
+    Rooms on one ventilation schedule can have different patterns. Those with the same exported values share one.
 
     Arguments:
     ----------
@@ -505,33 +596,47 @@ def add_all_HB_Model_ventilation_schedules_to_PHX_Project(
 
     Returns:
     --------
-        * None
+        * (dict[str, str]): The key of each Room's pattern in the Collection, by the Room's identifier.
     """
     rooms = _resolve_rooms(_hb_model, _hb_rooms)
 
     # -- FIRST: Have to clean up the HB-ventilation schedules where they are missing.
     _add_default_vent_schedule_to_Rooms(_hb_model, rooms)
 
-    # -- NEXT: Build up the new Ventilation Schedules from the Room's data
+    # -- NEXT: Group the Rooms that share a pattern
+    cache: ValuePairCache = {}
+    values: dict[str, VentPeriodValues] = {}
+    groups: defaultdict[tuple[str, VentPeriodValues | None], list[room.Room]] = defaultdict(list)
     for hb_room in rooms:
         try:
-            vent_schedule = get_ventilation_schedule(hb_room)
-            vent_schedule_id = vent_schedule.identifier
+            vent_schedule_id = get_ventilation_schedule(hb_room).identifier
         except MissingEnergyPropertiesError:
             # -- No HB Ventilation load on the Room (some Programs have none). Its Spaces
             # -- reference the default constant pattern instead.
-            if not _project.vent_sched_in_project_collection(DEFAULT_VENT_PATTERN_IDENTIFIER):
-                _project.add_vent_sched_to_collection(_build_default_vent_pattern())
+            groups[DEFAULT_VENT_PATTERN_IDENTIFIER, None].append(hb_room)
             continue
 
-        if _project.vent_sched_in_project_collection(vent_schedule_id):
-            # -- This is just to help speed things up.
-            # -- Don't re-make the util-pattern if it is already in collection.
+        if _room_has_ph_style_ventilation(hb_room):
+            groups[vent_schedule_id, None].append(hb_room)
             continue
 
-        new_phx_vent_schedule = build_ventilation_schedule_from_hb_room(hb_room)
-        if new_phx_vent_schedule:
-            _project.add_vent_sched_to_collection(new_phx_vent_schedule)
+        values[hb_room.identifier] = _period_values(_calc_four_part_vent_sched(hb_room, cache))
+        groups[vent_schedule_id, _exported(values[hb_room.identifier])].append(hb_room)
+
+    # -- LAST: Build one pattern for each group
+    pattern_ids: dict[str, str] = {}
+    for (pattern_id, exported_values), group in groups.items():
+        if exported_values is not None:
+            # -- PHPP writes the speeds unrounded: use the lowest ones, so that the Room order does not matter.
+            lowest = min(group, key=lambda rm: values[rm.identifier])
+            pattern_id = _add_hb_style_vent_pattern(_project, lowest, cache, exported_values)
+        elif not _project.vent_sched_in_project_collection(pattern_id):
+            is_default = pattern_id == DEFAULT_VENT_PATTERN_IDENTIFIER
+            pattern = _build_default_vent_pattern() if is_default else build_ventilation_schedule_from_hb_room(group[0])
+            if pattern is not None:
+                _project.add_vent_sched_to_collection(pattern)
+        pattern_ids.update({hb_room.identifier: pattern_id for hb_room in group})
+    return pattern_ids
 
 
 def add_all_HB_Model_occupancy_schedules_to_PHX_Project(
@@ -615,7 +720,7 @@ def add_all_HB_schedules_to_PHX_Project(
     _hb_model: model.Model,
     *,
     _hb_rooms: Iterable[room.Room] | None = None,
-) -> None:
+) -> dict[str, str]:
     """Add all the schedules (Ventilation, Occupancy, Lighting) to the PHX Project's Collections.
 
     Arguments:
@@ -629,9 +734,10 @@ def add_all_HB_schedules_to_PHX_Project(
 
     Returns:
     --------
-        * (None)
+        * (dict[str, str]): The key of each Room's ventilation pattern, by the Room's identifier.
     """
     rooms = _resolve_rooms(_hb_model, _hb_rooms)
-    add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)
+    vent_pattern_ids = add_all_HB_Model_ventilation_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)
     add_all_HB_Model_occupancy_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)
     add_all_HB_Model_lighting_schedules_to_PHX_Project(_project, _hb_model, _hb_rooms=rooms)
+    return vent_pattern_ids

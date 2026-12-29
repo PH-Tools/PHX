@@ -554,6 +554,7 @@ def create_zone_from_hb_room(
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
     _vent_unit_id_nums: Mapping[str, int] | None = None,
+    _vent_pattern_ids: Mapping[str, str] | None = None,
 ) -> building.PhxZone:
     """Create a new PHX-Zone based on a honeybee-Room.
 
@@ -565,6 +566,8 @@ def create_zone_from_hb_room(
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling. If omitted, the index is derived
             from the Rooms hosting this zone's Spaces for backwards compatibility.
+        * _vent_pattern_ids (Mapping[str, str] | None): The key of each HB Room's ventilation pattern in the
+            collection, by the Room's identifier. A host that is not in it gets the pattern of its schedule.
 
     Returns:
     --------
@@ -592,6 +595,7 @@ def create_zone_from_hb_room(
         _lighting_sched_collection=_lighting_sched_collection,
         _dwelling_occupancy=_dwelling_occupancy,
         _vent_unit_id_nums=_vent_unit_id_nums,
+        _vent_pattern_ids=_vent_pattern_ids,
     )
     new_zone.spaces = [_create_space(sp) for sp in sorted_spaces]
 
