@@ -41,9 +41,17 @@ def test_the_first_conversion_of_a_model_leaves_it_unchanged(name):
     assert _changed_lines(before, model) == []
 
 
-@pytest.mark.parametrize("merge_faces", [False, True])
-def test_attached_zones_leave_the_source_boundary_conditions_unchanged(merge_faces):
-    model = _two_touching_walls_to_attached_zones("g2", 0.9)
+@pytest.mark.parametrize(
+    ("second_zone", "merge_faces", "walls"),
+    [
+        (("g2", 0.9), False, [("g1", 0.5, 12.0), ("g2", 0.9, 18.0)]),
+        (("g2", 0.9), True, [("g1", 0.5, 12.0), ("g2", 0.9, 18.0)]),
+        (("g1", 0.5), False, [("g1", 0.5, 12.0), ("g1", 0.5, 18.0)]),
+        (("g1", 0.5), True, [("g1", 0.5, 30.0)]),  # -- The two walls become one
+    ],
+)
+def test_attached_zones_leave_the_source_boundary_conditions_unchanged(second_zone, merge_faces, walls):
+    model = _two_touching_walls_to_attached_zones(*second_zone)
     for room in model.rooms:
         next(f for f in room.faces if f.identifier.endswith("_South")).boundary_condition.zone_id_num = 501
     before = _lines(model)
@@ -51,4 +59,4 @@ def test_attached_zones_leave_the_source_boundary_conditions_unchanged(merge_fac
     project = convert_hb_model_to_PhxProject(model, _group_components=False, _merge_faces=merge_faces)
 
     assert _changed_lines(before, model) == []
-    assert _attached_walls(project) == [("g1", 0.5, pytest.approx(12.0)), ("g2", 0.9, pytest.approx(18.0))]
+    assert _attached_walls(project) == [(name, factor, pytest.approx(area)) for name, factor, area in walls]
