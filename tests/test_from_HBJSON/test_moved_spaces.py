@@ -123,10 +123,10 @@ def test_copies_of_one_space_in_two_hb_rooms_each_get_their_own_hb_rooms_ventila
     }
 
 
-def _one_segment_model() -> Model:
-    """A's Space is in B, in the same segment. Each HB Room has its own ERV, program and 20 or 40 kWh/yr device."""
-    segment = _segment("Building")
-    rooms = [_room("A", 0, segment), _room("B", 10, segment)]
+def _own_program_model(n_segments: int = 1) -> Model:
+    """A's Space is in B, in the same or another segment. Each HB Room has its own ERV, program and device."""
+    a_segment = _segment("Building")
+    rooms = [_room("A", 0, a_segment), _room("B", 10, a_segment if n_segments == 1 else _segment("South"))]
     for i, (room, program) in enumerate(zip(rooms, ("Plenum", "Generic Office Program"))):
         room.properties.ph_hvac.set_ventilation_system(_system(f"ERV-{room.display_name}"))
         room.properties.ph_hvac.add_supportive_device(_device(quantity=2 + 2 * i))
@@ -138,7 +138,7 @@ def _one_segment_model() -> Model:
 
 @pytest.mark.parametrize("read", READ)
 def test_a_space_moved_within_one_segment_uses_the_hb_room_that_contains_it(caplog, read):
-    project = convert_hb_model_to_PhxProject(READ[read](_one_segment_model()))
+    project = convert_hb_model_to_PhxProject(READ[read](_own_program_model()))
 
     a, b = (_spaces(project, 0)[name] for name in "AB")
     assert a.vent_unit_display_name == b.vent_unit_display_name == "ERV-B"
@@ -225,13 +225,14 @@ def test_the_warning_is_the_same_in_feet(caplog, a_in_model):
 def test_a_moved_space_exports_the_same_in_feet(n_segments):
     results = []
     for units in ("Meters", "Feet"):
-        model = _use_units(_one_segment_model() if n_segments == 1 else _moved_space_model(), units)
+        model = _use_units(_own_program_model(n_segments), units)
         space = _spaces(from_honeybee(model), n_segments - 1)["A"]
         results.append((space.vent_unit_display_name, space.ventilation.load.flow_supply, space.peak_occupancy))
 
     in_metres, in_feet = results
     assert in_metres[0] == in_feet[0] == "ERV-B"
     assert in_feet[1:] == pytest.approx(in_metres[1:])
+    assert 0 not in in_feet  # -- HB Room A's program gives 0 for both
 
 
 def test_the_warning_stays_short_and_a_file_gives_none(caplog):
