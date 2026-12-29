@@ -10,6 +10,9 @@ from typing import ClassVar
 
 from PHX.model.identity import IdentityNamespaces, allocate_identity
 
+# -- Decimal places of the hours and speeds of a ventilation Utilization Pattern in WUFI XML and METr JSON.
+VENT_PATTERN_DECIMALS = 2
+
 
 @dataclass
 class Vent_OperatingPeriod:
@@ -72,6 +75,17 @@ class Vent_UtilPeriods:
         if self.basic != other.basic:
             return False
         return self.minimum == other.minimum
+
+    @property
+    def values(self) -> tuple[float, ...]:
+        """The speeds and then the hours of the four periods, from high to minimum."""
+        periods = (self.high, self.standard, self.basic, self.minimum)
+        return tuple(p.period_operation_speed for p in periods) + tuple(p.period_operating_hours for p in periods)
+
+    @property
+    def exported_values(self) -> tuple[float, ...]:
+        """The speeds and the hours as WUFI XML and METr JSON write them."""
+        return tuple(round(float(value), VENT_PATTERN_DECIMALS) for value in self.values)
 
     def __add__(self, other: Vent_UtilPeriods) -> Vent_UtilPeriods:
         new_periods = Vent_UtilPeriods()
@@ -141,6 +155,11 @@ class PhxScheduleVentilation:
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.VENTILATION_PATTERNS, self.__class__)
+
+    @property
+    def exported_values(self) -> tuple[float, ...]:
+        """The operating days, weeks, speeds and hours as WUFI XML and METr JSON write them."""
+        return (float(self.operating_days), float(self.operating_weeks), *self.operating_periods.exported_values)
 
     def force_max_utilization_hours(self, _max_hours: float = 24.0, _tol: int = 2) -> None:
         """Round the periods and give high speed the rest. See 'Vent_UtilPeriods.force_max_hours'."""

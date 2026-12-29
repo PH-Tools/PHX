@@ -25,6 +25,7 @@ from PHX.model.hvac import collection
 from PHX.model.identity import IdentityNamespaces, allocate_identity
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.programs import occupancy
+from PHX.model.schedules import ventilation
 
 
 @dataclass
@@ -69,6 +70,8 @@ class PhxZone:
         tfa_override (Optional[float]): User override for TFA (Treated Floor Area) in m2.
         icfa_override (Optional[float]): User override for iCFA (interior Conditioned Floor Area) in m2.
         merge_spaces_by_erv (bool): If True, spaces are merged by ERV assignment during XML export. Default: False.
+        merged_ventilation_patterns (list[PhxScheduleVentilation]): The average patterns of ventilators whose
+            merged Spaces have different patterns. Registered on the Project. Default: none.
     """
 
     _count: ClassVar[int] = 0
@@ -120,6 +123,7 @@ class PhxZone:
 
     # -- Last, so the positional constructor arguments before it keep their order
     non_res_occupant_quantity: Optional[float] = None
+    merged_ventilation_patterns: list[ventilation.PhxScheduleVentilation] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.ZONES, self.__class__)
@@ -191,7 +195,7 @@ class PhxZone:
 
         # -- Return the spaces as a list of lists, sorted by the ERV-id-number
         spaces_ = []
-        for k in sorted(grouped_spaces.keys()):
+        for k in sorted(grouped_spaces.keys(), key=lambda id_num: (id_num is not None, id_num or 0)):
             spaces_.append(grouped_spaces[k])
         return spaces_
 

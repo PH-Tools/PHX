@@ -591,7 +591,14 @@ WUFI `RoomsVentilation` and the METr room lists are written from
 It returns frozen `VentilationRoom` records: one per ventilated Space, or, when the Zone's
 `merge_spaces_by_erv` is set, one per Ventilation Assignment, with floor areas and flows summed and
 clear height area-weighted exactly as `PhxSpace.__add__` would (a left fold, so the floats are
-bit-identical). Exporters never construct, copy, rename or merge a `PhxSpace`, so an export allocates
+bit-identical). Merged Spaces with one exported ventilation pattern keep it, with the lowest ID Number if
+several patterns have the same values. Merged Spaces with different patterns get their airflow-weighted
+average: each of the four periods has the average hours and the speed that keeps its airflow, which is the
+averaging that Phius 2024 1.4.4.10 describes. An export may not add a pattern to the Project, so the HBJSON
+conversion registers the averages (`create_schedules.add_merged_ventilation_patterns`) and the Zone keeps them
+in `merged_ventilation_patterns`. The export warns and names the ventilator in two cases: supply and extract
+need different averages (one pattern serves both, so only the total is kept), or the Zone has no average that
+fits its Spaces, as in a model changed after the conversion. Exporters never construct, copy, rename or merge a `PhxSpace`, so an export allocates
 no Space ID Numbers and leaves the model unchanged. PHPP `Addl vent` and PPP keep reading the
 unmerged `zone.spaces`. `tests/test_export/test_erv_room_merge_golden.py` pins the room output.
 
