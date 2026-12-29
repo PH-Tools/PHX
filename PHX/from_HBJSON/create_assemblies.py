@@ -623,17 +623,16 @@ def build_transparent_assembly_types_from_HB_Model(_project: project.PhxProject,
         hb_win_const, hb_shade_const = _get_hbph_window_constructions(ap_ep_const)
 
         # ---------------------------------------------------------------------
-        # --- Build all the PHX Shades first since the window needs to know their ID num
+        # --- Build the PHX Shades
         if hb_shade_const and _new_shade_type(_project, hb_shade_const):
             phx_shade_type = build_phx_shade_type_from_HB_WindowConstructionShade(hb_shade_const)
             _project.add_new_shade_type(phx_shade_type)
 
         # ---------------------------------------------------------------------
-        # --- Build the PHX Windows
+        # --- Build the PHX Windows. A shaded and a bare Aperture can share one window type, so the shade
+        # --- goes on the Aperture (see 'create_building.create_component_from_hb_aperture').
         if hb_win_const.identifier not in _project.window_types:
-            phx_aperture_constr = build_phx_window_type_from_HB_WindowConstruction(
-                _project, hb_win_const, hb_shade_const
-            )
+            phx_aperture_constr = build_phx_window_type_from_HB_WindowConstruction(_project, hb_win_const, None)
             _project.add_new_window_type(phx_aperture_constr)
 
     return None

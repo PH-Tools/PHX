@@ -234,6 +234,7 @@ def _convert_hb_model_to_PhxProject(
                 _tolerance=_hb_model.tolerance,
                 _source_hb_rooms=room_group,
                 _room_certification_map=scope.room_certification_map,
+                _shade_type_dict=phx_project.shade_types,
             )
 
             if _shade_between_segments:

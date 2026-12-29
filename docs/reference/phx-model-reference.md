@@ -85,7 +85,7 @@ PhxProject
 │           └── cells: list[PhxLayerDivisionCell]
 ├── window_types: dict[str, PhxConstructionWindow]
 │   ├── frame_top/right/bottom/left: PhxWindowFrameElement
-│   └── _id_num_shade → PhxWindowShade
+│   └── id_num_shade → PhxWindowShade (only for an aperture that sets no shade_type_id_num)
 ├── shade_types: dict[str, PhxWindowShade]
 ├── utilization_patterns_ventilation: UtilizationPatternCollection_Ventilation
 ├── utilization_patterns_occupancy: UtilizationPatternCollection_Occupancy
@@ -105,6 +105,7 @@ PhxProject
     │   │   │   └── vertices: list[PhxVertix]
     │   │   └── apertures: list[PhxComponentAperture]
     │   │       ├── window_type → PhxConstructionWindow (ref by identifier)
+    │   │       ├── shade_type_id_num → PhxWindowShade (ref by ID number, -1 = no shade)
     │   │       └── elements: list[PhxApertureElement]
     │   │           ├── polygon: PhxPolygonRectangular | PhxPolygon | None
     │   │           ├── shading_dimensions: PhxApertureShadingDimensions
@@ -465,6 +466,7 @@ Some enums use `_missing_()` to handle unknown values at runtime rather than rai
 | `Door` (opaque) | `PhxComponentOpaque` | A Component of its own, beside its host's. `is_exterior_door` comes from honeybee-ph. The host polygon lists the door's polygon as a child and `opaque_children_area` takes its area out of the host. A glass `Door` is not converted, and PHX logs a warning. |
 | `OpaqueConstruction` | `PhxConstructionOpaque` | Reusable assembly in `PhxProject.assembly_types`. |
 | `WindowConstruction` | `PhxConstructionWindow` | Reusable window type in `PhxProject.window_types`. |
+| `WindowConstructionShade` | `PhxWindowShade` + the base construction's `PhxConstructionWindow` | One shade type per shade material in `PhxProject.shade_types`. The shade goes on the aperture (`shade_type_id_num`), because shaded and bare windows can share a window type. WUFI and METr get it; PHPP and PPP do not ([#492](https://github.com/PH-Tools/PHX/issues/492)). |
 | `EnergyMaterial` | `PhxMaterial` | Part of construction layers. |
 | `EnergyMaterialNoMass` | `PhxLayer` + `PhxMaterial` | Has no thickness of its own, so PHX assigns a 0.1 m default and back-solves conductivity from the R-value. A marked Declared-U Assembly overrides that (see below). |
 | `IdealAirSystem` / HVAC | `PhxMechanicalSystemCollection` | HB HVAC → PHX device collections. |
