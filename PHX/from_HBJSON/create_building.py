@@ -4,6 +4,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
+from copy import copy
 from functools import partial
 
 from honeybee import aperture, door, face, room
@@ -461,11 +462,13 @@ def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.Phx
         new_zone.attached_zone_reduction_factor = attached_zone_bc.temperature_reduction_factor
         attached_zones.append(new_zone)
 
-        # -- Set the face BC's Id-Num. to match the new Zone-Id
-        # -- Note: this might be considered a side-effect and may be a bad way to do this...
+        # -- Set the face BC's Id-Num. to match the new Zone-Id. On a copy: a duplicated Honeybee Face
+        # -- keeps the boundary condition object of its source, so the source Model would change too.
         hb_faces: list[face.Face] = faces_by_additional_zone_bc[k]["faces"]
         for f in hb_faces:
-            f.boundary_condition.zone_id_num = new_zone.id_num
+            zone_bc = copy(f.boundary_condition)
+            zone_bc.zone_id_num = new_zone.id_num
+            f.boundary_condition = zone_bc
 
     return attached_zones
 

@@ -11,10 +11,19 @@ from honeybee.model import Model
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model, read_hb_json_from_file
 from tests.reference_exports import HBJSON
+from tests.test_from_HBJSON.test_cleanup.test_merge_faces import (
+    _attached_walls,
+    _two_touching_walls_to_attached_zones,
+)
 
 
 def _lines(_model: Model) -> list[str]:
     return json.dumps(_model.to_dict(), sort_keys=True, indent=1).splitlines()
+
+
+def _changed_lines(_before: list[str], _model: Model) -> list[tuple[str | None, str | None]]:
+    """Return only the changed lines: pytest needs about 40 seconds to show the difference of two whole Models."""
+    return [(old, new) for old, new in zip_longest(_before, _lines(_model)) if old != new]
 
 
 # -- Read from a file, a Model has its own constructions and schedules, not the defaults that Honeybee shares
@@ -29,5 +38,17 @@ def test_the_first_conversion_of_a_model_leaves_it_unchanged(name):
 
     convert_hb_model_to_PhxProject(model)
 
-    # -- Only the changed lines: pytest needs about 40 seconds to show the difference of two whole Models
-    assert [(old, new) for old, new in zip_longest(before, _lines(model)) if old != new] == []
+    assert _changed_lines(before, model) == []
+
+
+@pytest.mark.parametrize("merge_faces", [False, True])
+def test_attached_zones_leave_the_source_boundary_conditions_unchanged(merge_faces):
+    model = _two_touching_walls_to_attached_zones("g2", 0.9)
+    for room in model.rooms:
+        next(f for f in room.faces if f.identifier.endswith("_South")).boundary_condition.zone_id_num = 501
+    before = _lines(model)
+
+    project = convert_hb_model_to_PhxProject(model, _group_components=False, _merge_faces=merge_faces)
+
+    assert _changed_lines(before, model) == []
+    assert _attached_walls(project) == [("g1", 0.5, pytest.approx(12.0)), ("g2", 0.9, pytest.approx(18.0))]

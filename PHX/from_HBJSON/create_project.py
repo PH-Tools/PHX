@@ -170,10 +170,10 @@ def _convert_hb_model_to_PhxProject(
     scope = CertificationScope.from_hb_rooms(_hb_model.rooms)
     certified_groups = [group for _, group in scope.certified_room_groups]
 
-    # -- Before anything is built (building assigns ID Numbers to the source): every run,
-    # -- Foundation, Ventilation, Hot Water, Heating and Heat Pump System, PV array, Supportive
-    # -- Device and Exhaust Ventilator on every HB Room, certified or not, must be one consistent
-    # -- definition, as in HBJSON. Each certified Variant counts each of them once.
+    # -- Before anything is built: every run, Foundation, Ventilation, Hot Water, Heating and Heat
+    # -- Pump System, PV array, Supportive Device and Exhaust Ventilator on every HB Room, certified
+    # -- or not, must be one consistent definition, as in HBJSON. Each certified Variant counts each
+    # -- of them once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
