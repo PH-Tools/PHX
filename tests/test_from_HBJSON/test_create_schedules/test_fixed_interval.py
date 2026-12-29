@@ -1,0 +1,157 @@
+"""A ScheduleFixedInterval has no PH properties, and its 'values' is a property, not a method."""
+
+import json
+
+import pytest
+from honeybee.model import Model
+from honeybee.room import Room
+from honeybee_energy.load.lighting import Lighting
+from honeybee_energy.load.people import People
+from honeybee_energy.load.ventilation import Ventilation
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
+from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from ladybug.dt import Date
+
+from PHX.from_HBJSON import create_schedules
+from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
+from PHX.model.project import PhxProject
+from PHX.model.schedules.ventilation import PhxScheduleVentilation
+from PHX.to_METr_JSON import metr_builder
+from PHX.to_WUFI_XML import xml_builder
+from tests.test_from_HBJSON.test_create_rooms._occupancy_fixtures import (
+    NON_RES_FIXTURE,
+    OCCUPANCY_SCENARIO_DIR,
+    load_hb_model,
+)
+
+LOADS = {"people": "occupancy_schedule", "lighting": "schedule", "ventilation": "schedule"}
+
+
+def _model_with_fixed_interval(_load_names: tuple[str, ...]) -> Model:
+    """Return the office Model, read from HBJSON, with each named load on a fixed-interval copy of its schedule."""
+    model = load_hb_model(NON_RES_FIXTURE)
+    for room in model.rooms:
+        for name in _load_names:
+            load = getattr(room.properties.energy, name)
+            source = getattr(load, LOADS[name])
+            if isinstance(source, ScheduleFixedInterval):
+                continue  # -- The Rooms share their loads
+            load.unlock()
+            setattr(load, LOADS[name], ScheduleFixedInterval(source.identifier, source.values()))
+            load.lock()
+    model = convert_hbjson_dict_to_hb_model(json.loads(json.dumps(model.to_dict())))
+    for name in _load_names:
+        load = getattr(model.rooms[0].properties.energy, name)
+        assert isinstance(getattr(load, LOADS[name]), ScheduleFixedInterval)
+    return model
+
+
+def _patterns(_project: PhxProject) -> list[list[float]]:
+    """Return the values of all the Utilization Patterns."""
+    result = [
+        [p.start_hour, p.end_hour, p.annual_utilization_days, p.relative_utilization_factor]
+        for collection in (_project.utilization_patterns_occupancy, _project.utilization_patterns_lighting)
+        for p in collection.patterns.values()
+    ]
+    return result + [_periods(p) for p in _project.utilization_patterns_ventilation.patterns.values()]
+
+
+def _periods(_schedule: PhxScheduleVentilation | None) -> list[float]:
+    """Return the hours per day and the speed of each period, from high to minimum."""
+    assert _schedule is not None
+    periods = _schedule.operating_periods
+    return [
+        value
+        for period in (periods.high, periods.standard, periods.basic, periods.minimum)
+        for value in (period.period_operating_hours, period.period_operation_speed)
+    ]
+
+
+@pytest.mark.parametrize("load_names", [("people",), ("lighting",), ("ventilation",), tuple(LOADS)], ids="+".join)
+def test_a_fixed_interval_schedule_converts_like_the_same_ruleset(load_names):
+    expected = convert_hb_model_to_PhxProject(load_hb_model(NON_RES_FIXTURE))
+    model = _model_with_fixed_interval(load_names)
+    before = json.dumps(model.to_dict(), sort_keys=True)
+
+    project = convert_hb_model_to_PhxProject(model)
+
+    assert _patterns(expected)
+    for pattern, expected_pattern in zip(_patterns(project), _patterns(expected), strict=True):
+        assert pattern == pytest.approx(expected_pattern)
+    assert json.dumps(model.to_dict(), sort_keys=True) == before
+    assert xml_builder.generate_WUFI_XML_from_object(project)
+    assert metr_builder.generate_metr_json_dict(project)
+
+
+def test_people_on_a_fixed_interval_schedule_with_ph_style_ventilation():
+    """The ventilation pattern then does not read the occupancy, so the occupancy pattern reads it first."""
+    model = load_hb_model(OCCUPANCY_SCENARIO_DIR / "06_res_with_hallway.hbjson")
+    room = next(room for room in model.rooms if room.display_name == "hallway")
+    people = room.properties.energy.people
+    people.unlock()
+    people.occupancy_schedule = ScheduleFixedInterval("Fixed", [0, 0, 0, 1] * 2190)
+
+    phx_schedule = create_schedules.build_occupancy_schedule_from_hb_room(room)
+
+    assert phx_schedule is not None
+    assert phx_schedule.annual_utilization_factor == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize(
+    ("schedule", "hours_on"),
+    [
+        (ScheduleFixedInterval("Quarter_Hourly", [0, 1, 1, 1] * 8760, timestep=4), 18.0),
+        (ScheduleFixedInterval("Leap_Year", [0, 1] * 4392, start_date=Date(1, 1, leap_year=True)), 12.0),
+        (ScheduleFixedInterval("Leap_July", [0, 1] * 4392, start_date=Date(7, 1, leap_year=True)), 12.0),
+        # -- 73 of the 365 days. The placeholder value applies to the other days.
+        (ScheduleFixedInterval("Part_Year", [1] * 73 * 24, start_date=Date(3, 1)), 4.8),
+        (ScheduleFixedInterval("Part_Year_On", [0] * 73 * 24, placeholder_value=1), 19.2),
+    ],
+    ids=["quarter-hourly", "leap year", "leap year from July", "part of the year off", "part of the year on"],
+)
+def test_every_value_of_a_fixed_interval_schedule_counts(schedule, hours_on):
+    room = Room.from_box("Room", 5, 5, 3)
+    energy = room.properties.energy
+    energy.people = People("People", 0.1, schedule)
+    energy.lighting = Lighting("Lighting", 5, schedule)
+    energy.ventilation = Ventilation("Ventilation", flow_per_zone=0.1, schedule=schedule)
+
+    occupancy = create_schedules.build_occupancy_schedule_from_hb_room(room)
+    lighting = create_schedules.build_lighting_schedule_from_hb_room(room)
+    ventilation = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    assert occupancy is not None and lighting is not None
+    assert occupancy.annual_utilization_factor * 24 == pytest.approx(hours_on)
+    assert lighting.annual_utilization_factor * 24 == pytest.approx(hours_on)
+    assert _periods(ventilation) == pytest.approx([hours_on, 1, 0, 0, 0, 0, 24 - hours_on, 0])
+
+
+def test_ventilation_and_people_schedules_of_different_timesteps_are_aligned():
+    """The people are present in the second half of each hour, and the fan of the Zone runs every second hour."""
+    room = Room.from_box("Room", 10, 10, 3)
+    energy = room.properties.energy
+    energy.people = People("People", 0.1, ScheduleFixedInterval("Half_Hourly", [0, 1] * 8760, timestep=2))
+    energy.ventilation = Ventilation(
+        "Ventilation", flow_per_person=0.01, flow_per_zone=0.2, schedule=ScheduleFixedInterval("Hourly", [0, 1] * 4380)
+    )
+
+    ventilation = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    # -- 10 people x 0.01 = 0.1 m3/s, and 0.2 m3/s for the Zone.
+    assert _periods(ventilation) == pytest.approx([6, 1, 6, 2 / 3, 6, 1 / 3, 6, 0])
+
+
+@pytest.mark.parametrize("flow", [0.0, 0.1])
+def test_a_room_without_people_or_without_airflow(flow):
+    room = Room.from_box("Room", 5, 5, 3)
+    schedule = ScheduleFixedInterval("Fixed", [0, 1] * 4380)
+    room.properties.energy.ventilation = Ventilation("Ventilation", flow_per_zone=flow, schedule=schedule)
+
+    fixed_interval = create_schedules.build_ventilation_schedule_from_hb_room(room)
+    room.properties.energy.ventilation = Ventilation(
+        "Ventilation", flow_per_zone=flow, schedule=ScheduleRuleset.from_daily_values("Ruleset", [0, 1] * 12)
+    )
+    ruleset = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    assert _periods(fixed_interval) == pytest.approx(_periods(ruleset))

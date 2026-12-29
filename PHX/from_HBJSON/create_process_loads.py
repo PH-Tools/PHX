@@ -35,6 +35,26 @@ def is_phius_non_residential(_hb_room: room.Room) -> bool:
     return category.number == PhiusCertificationBuildingCategoryType.NONRESIDENTIAL_BUILDING.value
 
 
+def schedule_timestep(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> int:
+    """Return the values per hour that a schedule needs to show each of its changes."""
+    if isinstance(_schedule, ScheduleFixedInterval):
+        return _schedule.timestep
+    return 60 // math.gcd(60, *(t.minute for day in _schedule.day_schedules for t in day.times))
+
+
+def fixed_interval_year(_schedule: ScheduleFixedInterval) -> list[float]:
+    """Return a year of values at the schedule's own timestep, with 'placeholder_value' where it has none.
+
+    Honeybee's 'values_at_timestep' returns a wrong number of values for a leap year that starts after 1 January.
+    """
+    values_per_day = 24 * _schedule.timestep
+    year = [_schedule.placeholder_value] * (366 if _schedule.is_leap_year else 365) * values_per_day
+    start = (_schedule.start_date.doy - 1) * values_per_day
+    for i, value in enumerate(_schedule.values, start):
+        year[i % len(year)] = value
+    return year
+
+
 def annual_full_load_hours(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> float:
     """Return a schedule's annual full-load hours: its mean fractional value x 8760 [h].
 
@@ -44,10 +64,9 @@ def annual_full_load_hours(_schedule: ScheduleRuleset | ScheduleFixedInterval) -
     ``math.fsum`` to avoid float drift across 8,760+ terms.
     """
     if isinstance(_schedule, ScheduleFixedInterval):
-        values = _schedule.values_at_timestep(_schedule.timestep)
+        values = fixed_interval_year(_schedule)
         return math.fsum(values) / len(values) * 8760
-    minutes = [t.minute for day in _schedule.day_schedules for t in day.times]
-    timestep = 60 // math.gcd(60, *minutes)
+    timestep = schedule_timestep(_schedule)
     return math.fsum(_schedule.values(timestep=timestep)) / timestep
 
 

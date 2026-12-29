@@ -206,7 +206,6 @@ def test_omitted_segment_fixed_interval_schedule_does_not_fail_export() -> None:
     rm_cert.properties.energy.people = People("CertPpl", 0.05, occupancy_schedule=cert_occ_sched)
     rm_cert.properties.energy.lighting = Lighting("CertLtg", 5.0, schedule=cert_ltg_sched)
 
-    # Fixed-interval schedules lack .properties.ph and would raise AttributeError if processed.
     fixed_sched = ScheduleFixedInterval("OmittedFixedSched", values=[1.0] * 8760)
     rm_omit.properties.energy.ventilation = Ventilation("OmitVent", 0.001, schedule=fixed_sched)
     rm_omit.properties.energy.people = People("OmitPpl", 0.05, occupancy_schedule=fixed_sched)

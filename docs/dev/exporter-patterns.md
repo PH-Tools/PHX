@@ -112,6 +112,9 @@ Thus a PH-style `7-18`, 250-day pattern at factor `1.0` and a `0-24`, 365-day pa
 branching pattern but uses its existing four-part Honeybee fallback because ventilation needs
 daily operating periods rather than a single annual mean.
 
+A Honeybee `ScheduleFixedInterval` never has PH periods, so it always takes the fallback. PHX reads it
+at its own timestep. Hours that its values do not cover get the schedule's `placeholder_value`.
+
 Lighting full-load hours are then calculated as the lighting schedule's annual operating-window
 hours multiplied by its relative utilization factor. This is EFLH (the sum of hourly load
 fractions), not the raw window. The convention comes from the 2021 Phius non-residential loads

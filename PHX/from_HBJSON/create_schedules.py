@@ -2,14 +2,21 @@
 
 """Functions used to create Project elements from the Honeybee-Model"""
 
+import math
 from collections.abc import Iterable
 from statistics import mean
 
 from honeybee import model, room
 from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier
 from honeybee_energy.schedule import ruleset as hbe_ruleset
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy_ph.properties import ruleset as phx_ruleset
-from honeybee_ph_utils.schedules import calc_four_part_vent_sched_values_from_hb_room
+from honeybee_ph_utils.histogram import generate_histogram
+from honeybee_ph_utils.schedules import FourPartSched, SchedItem, calc_four_part_vent_sched_values_from_hb_room
+from honeybee_ph_utils.ventilation import (
+    hb_room_peak_ventilation_airflow_by_occupancy,
+    hb_room_peak_ventilation_airflow_by_zone,
+)
 
 from PHX.from_HBJSON._type_utils import (
     MissingEnergyPropertiesError,
@@ -18,6 +25,7 @@ from PHX.from_HBJSON._type_utils import (
     get_room_energy_properties,
     get_ventilation_schedule,
 )
+from PHX.from_HBJSON.create_process_loads import annual_full_load_hours, fixed_interval_year, schedule_timestep
 from PHX.model import project
 from PHX.model.schedules import lighting, occupancy, ventilation
 
@@ -48,6 +56,19 @@ def _build_default_occupancy_pattern() -> occupancy.PhxScheduleOccupancy:
     return new_phx_occ_schedule
 
 
+def _has_ph_operating_periods(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval) -> bool:
+    """Return True when the schedule has PH operating periods. A ScheduleFixedInterval has no PH properties."""
+    schedule_prop_ph: phx_ruleset.ScheduleRulesetPhProperties | None = getattr(_schedule.properties, "ph", None)
+    return schedule_prop_ph is not None and bool(schedule_prop_ph.daily_operating_periods)
+
+
+def _annual_mean(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval) -> float:
+    """Return the mean of the schedule's values over the year."""
+    if isinstance(_schedule, ScheduleFixedInterval):
+        return annual_full_load_hours(_schedule) / 8760
+    return mean(_schedule.values())
+
+
 def _room_has_ph_style_ventilation(_hb_room: room.Room) -> bool:
     """Returns True if the HB Room has detailed PH-Style ventilation schedule
         information, False if not.
@@ -69,12 +90,7 @@ def _room_has_ph_style_ventilation(_hb_room: room.Room) -> bool:
         # No Honeybee-Energy Room Properties or Ventilation Schedule
         return False
 
-    # -------------------------------------------------------------------------
-    # -- Check Honeybee-Energy-PH detailed data
-    hbe_vent_sched_prop = hbe_vent_sched.properties
-    hbph_sched_prop: phx_ruleset.ScheduleRulesetPhProperties = hbe_vent_sched_prop.ph  # type: ignore
-    # No Honeybee-Energy-PH Schedule detailed Operating Periods - return whether they exist
-    return bool(hbph_sched_prop.daily_operating_periods)
+    return _has_ph_operating_periods(hbe_vent_sched)
 
 
 def _room_has_ph_style_occupancy(_hb_room: room.Room) -> bool:
@@ -84,8 +100,7 @@ def _room_has_ph_style_occupancy(_hb_room: room.Room) -> bool:
     except MissingEnergyPropertiesError:
         return False
 
-    hbe_schedule_prop_ph: phx_ruleset.ScheduleRulesetPhProperties = hbe_schedule.properties.ph  # type: ignore
-    return bool(hbe_schedule_prop_ph.daily_operating_periods)
+    return _has_ph_operating_periods(hbe_schedule)
 
 
 def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
@@ -95,8 +110,56 @@ def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
     except MissingEnergyPropertiesError:
         return False
 
-    hbe_schedule_prop_ph: phx_ruleset.ScheduleRulesetPhProperties = hbe_schedule.properties.ph  # type: ignore
-    return bool(hbe_schedule_prop_ph.daily_operating_periods)
+    return _has_ph_operating_periods(hbe_schedule)
+
+
+def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval, _timestep: int) -> list[float]:
+    """Return the values of a 365-day year at a timestep that is a multiple of the schedule's own."""
+    if not isinstance(_schedule, ScheduleFixedInterval):
+        return _schedule.values(timestep=_timestep)
+
+    repeats = _timestep // _schedule.timestep
+    values = [value for value in fixed_interval_year(_schedule) for _ in range(repeats)]
+    if _schedule.is_leap_year:
+        del values[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
+    return values
+
+
+def _calc_four_part_vent_sched(_hb_room: room.Room) -> FourPartSched:
+    """Return the Room's airflow over the year, as a part of its peak airflow, in four operating periods.
+
+    honeybee_ph_utils stops on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279),
+    so the same calculation is made here for a Room that has one.
+    """
+    vent_schedule = get_ventilation_schedule(_hb_room)
+    try:
+        occ_schedule = get_people_schedule(_hb_room)
+    except MissingEnergyPropertiesError:
+        occ_schedule = None
+
+    if not any(isinstance(schedule, ScheduleFixedInterval) for schedule in (vent_schedule, occ_schedule)):
+        return calc_four_part_vent_sched_values_from_hb_room(_hb_room)
+
+    vent_airflow = hb_room_peak_ventilation_airflow_by_zone(_hb_room)
+    occ_airflow = hb_room_peak_ventilation_airflow_by_occupancy(_hb_room)
+    peak_airflow = vent_airflow + occ_airflow
+    if peak_airflow == 0:
+        fractions = [1.0]
+    elif occ_schedule is None:  # -- The airflow for people is then 0
+        fractions = _annual_values(vent_schedule, schedule_timestep(vent_schedule))
+    else:
+        timestep = math.lcm(schedule_timestep(vent_schedule), schedule_timestep(occ_schedule))
+        vent_values, occ_values = _annual_values(vent_schedule, timestep), _annual_values(occ_schedule, timestep)
+        fractions = [
+            (vent_airflow * vent + occ_airflow * occ) / peak_airflow
+            for vent, occ in zip(vent_values, occ_values, strict=True)
+        ]
+
+    periods = generate_histogram(fractions, 4)
+    empty = {"average_value": 0.0, "frequency": 0.0}
+    return FourPartSched(
+        *(SchedItem(p["average_value"], p["frequency"] * 24) for p in (periods.get(i, empty) for i in range(4)))
+    )
 
 
 def _create_vent_schedule_from_hb_style(
@@ -122,7 +185,7 @@ def _create_vent_schedule_from_hb_style(
 
     new_phx_vent_schedule = ventilation.PhxScheduleVentilation()
 
-    wufi_sched = calc_four_part_vent_sched_values_from_hb_room(_hb_room)
+    wufi_sched = _calc_four_part_vent_sched(_hb_room)
     op_periods = new_phx_vent_schedule.operating_periods
     op_periods.high.period_operating_hours = wufi_sched.high.period_operating_hours
     op_periods.high.period_operation_speed = wufi_sched.high.period_speed
@@ -232,7 +295,7 @@ def _create_occupancy_schedule_from_hb_style(
     new_phx_occ_schedule = occupancy.PhxScheduleOccupancy()
     new_phx_occ_schedule.identifier = hbe_schedule.identifier
     new_phx_occ_schedule.display_name = hbe_schedule.display_name
-    new_phx_occ_schedule.annual_utilization_factor = mean(hbe_schedule.values())
+    new_phx_occ_schedule.annual_utilization_factor = _annual_mean(hbe_schedule)
     return new_phx_occ_schedule
 
 
@@ -299,7 +362,7 @@ def _create_lighting_schedule_from_hb_style(
     new_phx_lighting_schedule = lighting.PhxScheduleLighting()
     new_phx_lighting_schedule.identifier = hbe_schedule.identifier
     new_phx_lighting_schedule.display_name = hbe_schedule.display_name
-    new_phx_lighting_schedule.annual_utilization_factor = mean(hbe_schedule.values())
+    new_phx_lighting_schedule.annual_utilization_factor = _annual_mean(hbe_schedule)
     return new_phx_lighting_schedule
 
 
