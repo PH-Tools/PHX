@@ -91,7 +91,10 @@ def test_blank_room_area_falls_back_to_the_utilization_zone_area(reset_class_cou
 
 @pytest.mark.parametrize("room_area", ['<AreaRoom unit="m²" />', '<AreaRoom unit="m²">30.0</AreaRoom>'])
 def test_a_person_load_is_shared_by_the_rooms_of_a_quantity(reset_class_counters, tmp_path: Path, room_area) -> None:
-    """A person-load has no quantity, so it is that of all the rooms. An export writes the same total again."""
+    """A person-load has no quantity, so its occupants are those of all the rooms, and an export writes them again.
+
+    The area of the room, if it has one, takes precedence over that of the person-load.
+    """
     xml_file = _school_xml_variant(tmp_path, room_names=("Office", "Workshop"), room_area=room_area)
     rooms_with_quantity_4 = xml_file.read_text(encoding="utf-8").replace(
         "<Quantity>1</Quantity>", "<Quantity>4</Quantity>"
@@ -107,6 +110,19 @@ def test_a_person_load_is_shared_by_the_rooms_of_a_quantity(reset_class_counters
     assert [s.floor_area for s in spaces] == [one_room, one_room]
     assert [float(e.text or 0) for e in exported.iter("NumberOccupants")] == pytest.approx([2.0, 17.0])
     assert [float(e.text or 0) for e in exported.iter("FloorAreaUtilizationZone")] == [4 * one_room, 4 * one_room]
+
+
+def test_a_room_with_quantity_0_does_not_take_the_occupants(reset_class_counters, tmp_path: Path) -> None:
+    xml_file = _school_xml_variant(tmp_path, room_names=("Office", "Workshop"))
+    text = xml_file.read_text(encoding="utf-8")
+    xml_file.write_text(text.replace("<Quantity>1</Quantity>", "<Quantity>0</Quantity>"), encoding="utf-8")
+
+    exported = ET.fromstring(generate_WUFI_XML_from_object(_convert(xml_file)))
+
+    rows = [(row.findtext("Name"), float(row.findtext("NumberOccupants") or 0)) for row in exported.iter("LoadPerson")]
+    assert [row for row in rows if row[1]] == [("Office", 2.0), ("Workshop", 17.0)]
+    fractions = [float(e.text or 0) for e in exported.iter("FractionTreatedFloorArea")]
+    assert fractions == [0.5, 0.5, 0.0, 0.0]
 
 
 def test_matched_lists_do_not_warn(reset_class_counters, tmp_path: Path, caplog) -> None:

@@ -614,7 +614,8 @@ mechanical ventilation assignment).
 The importer therefore builds `PhxSpace` objects in person-load order from the union of person
 loads and ventilation rooms. Matching records are joined by name, duplicate-named ventilation
 rooms remain distinct, and load-only Spaces take their floor area from
-`FloorAreaUtilizationZone`. On export, `LoadsPersonsPH` and `LoadsLightingsPH` include every
+`FloorAreaUtilizationZone`. A ventilation room with quantity 0 is not joined to a person load, which keeps its
+occupants in a Space of its own. On export, `LoadsPersonsPH` and `LoadsLightingsPH` include every
 Space, while `RoomsVentilation` includes only Spaces with nonzero ventilation airflow. This
 preserves WUFI's asymmetric list membership through a WUFI XML → PHX → WUFI XML round-trip.
 
