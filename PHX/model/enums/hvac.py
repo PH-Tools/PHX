@@ -273,6 +273,14 @@ class PhxHowWaterPipingInsulationQuality(Enum):
     GOOD = 3
 
 
+MM_PER_INCH = 25.4
+
+# -- A diameter is halfway between two listed pipe sizes when its distances to them differ by less than
+# -- this, because the length-weighted average of a pipe run is not exact. (0.001 mm, as in the size
+# -- warning of honeybee_grasshopper_ph)
+PIPE_SIZE_TIE_TOLERANCE_INCH = 0.001 / MM_PER_INCH
+
+
 class PhxHotWaterPipingInchDiameterType(Enum):
     """Nominal pipe diameter in inches for hot water piping.
 
@@ -320,8 +328,24 @@ class PhxHotWaterPipingInchDiameterType(Enum):
 
     @classmethod
     def nearest_key(cls, value: float) -> "PhxHotWaterPipingInchDiameterType":
-        """Return a new Enum object which most closely matches the supplied value."""
-        return min(PhxHotWaterPipingInchDiameterType, key=lambda d: abs(d.name_as_float - value))
+        """Return the listed size nearest to a diameter in inches.
+
+        Halfway between two sizes, return the smaller one. It is the nominal size of 3/4, 1 and 1-1/4 inch
+        copper tube, whose outside diameters (7/8, 1-1/8 and 1-3/8 inch) are halfway.
+        """
+        nearest, *larger_sizes = cls  # -- In order, smallest first
+        for size in larger_sizes:
+            if abs(size.name_as_float - value) < abs(nearest.name_as_float - value) - PIPE_SIZE_TIE_TOLERANCE_INCH:
+                nearest = size
+        return nearest
+
+    @classmethod
+    def nearest_key_from_mm(cls, value_mm: float | None) -> "PhxHotWaterPipingInchDiameterType":
+        """Return the listed size nearest to a diameter in millimeters. No diameter gives the smallest size.
+
+        The WUFI and METr exporters both use this, so that they write the same size.
+        """
+        return cls.nearest_key((value_mm or 0.0) / MM_PER_INCH)
 
 
 class PhxHotWaterInputOptions(Enum):

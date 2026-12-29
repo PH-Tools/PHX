@@ -2140,8 +2140,7 @@ def _PhxSupportiveDevice(_d) -> dict:
 
 def _diameter_enum_value(_diameter_mm: float) -> int:
     """Convert a pipe diameter in mm to the METR/WUFI inch-diameter enum value."""
-    diameter_inches = (_diameter_mm / 25.4) if _diameter_mm else 0.0
-    return PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches).value
+    return PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_diameter_mm).value
 
 
 def _DistributionDHWTwig(_twg) -> dict:
