@@ -23,7 +23,7 @@ def _load_addnl_vent_shape(filename: str):
     return PhppShape.model_validate_json((SHAPE_DIR / filename).read_bytes()).ADDNL_VENT
 
 
-def _space(floor_area: float, weighted_floor_area: float, clear_height: float) -> spaces.PhxSpace:
+def _space(floor_area: float, weighted_floor_area: float | None, clear_height: float) -> spaces.PhxSpace:
     space = spaces.PhxSpace()
     space.display_name = "Living"
     space.floor_area = floor_area
@@ -54,9 +54,16 @@ def test_clear_height_column_takes_the_ventilation_reference_height(reset_class_
 def test_a_space_with_no_weighted_area_writes_its_gross_area(reset_class_counters):
     # -- A WUFI import sets both areas from one cell; a source that never set the
     # -- weighted area must keep writing what it wrote before this column was corrected.
-    items = _items_by_range(_space(floor_area=20.0, weighted_floor_area=0.0, clear_height=3.2))
+    items = _items_by_range(_space(floor_area=20.0, weighted_floor_area=None, clear_height=3.2))
 
     assert items["G56"].write_value == pytest.approx(20.0)
+
+
+def test_a_space_with_zero_weighted_area_writes_zero(reset_class_counters):
+    # -- A weighting factor of 0 is an explicit value, not an unset weighted area.
+    items = _items_by_range(_space(floor_area=20.0, weighted_floor_area=0.0, clear_height=3.2))
+
+    assert items["G56"].write_value == pytest.approx(0.0)
 
 
 def test_a_custom_reference_height_is_written(reset_class_counters):
