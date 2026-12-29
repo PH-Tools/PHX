@@ -57,6 +57,7 @@ from PHX.model.enums.building import (
     ComponentFaceOpacity,
     ComponentFaceType,
     SpecificHeatCapacityType,
+    SpecificHeatCapacityValueWhM2K,
     ThermalBridgeType,
     WindExposureType,
     ZoneType,
@@ -1503,15 +1504,46 @@ def _PhxSiteEnergyFactors(_data: wufi_xml.WufiPH_ClimateLocation) -> PhxSiteEner
 # -- Zones
 
 
-def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone:
-    def _spec_cap_WH_m2k(_input):
-        if _input <= 60.0:
-            return 1
-        elif _input <= 132.0:
-            return 2
-        else:
-            return 3
+def _specific_heat_capacity(_data: wufi_xml.WufiZone) -> tuple[SpecificHeatCapacityType, float]:
+    """Return the specific heat capacity selection of a Zone and its value (Wh/m2K).
 
+    The file's own selection and value are kept, also where the value is not the standard one for the selection.
+    If only one of them is there, the other is the one that fits it.
+    """
+    selection, value = _data.SpecificHeatCapacity_Selection, _data.SpecificHeatCapacity
+    standard_values = {SpecificHeatCapacityType[v.name]: v.value for v in SpecificHeatCapacityValueWhM2K}
+
+    if selection in {t.value for t in SpecificHeatCapacityType}:
+        capacity_type = SpecificHeatCapacityType(selection)
+    else:
+        if selection is not None:
+            logger.warning(
+                "Zone '%s': SpecificHeatCapacity_Selection %s is not known to PHX. The selection is taken from the "
+                "value instead.",
+                _data.Name,
+                selection,
+            )
+        if value is None:
+            capacity_type = SpecificHeatCapacityType.LIGHTWEIGHT
+        else:
+            types_by_value = {v: t for t, v in standard_values.items()}
+            capacity_type = types_by_value.get(value, SpecificHeatCapacityType.USER_DEFINED)
+
+    if value is not None:
+        return capacity_type, value
+    if capacity_type in standard_values:
+        return capacity_type, standard_values[capacity_type]
+
+    default_value = PhxZone.specific_heat_capacity_wh_m2k
+    logger.warning(
+        "Zone '%s': SpecificHeatCapacity is user-defined, but it has no value. %s Wh/m2K is used.",
+        _data.Name,
+        default_value,
+    )
+    return capacity_type, default_value
+
+
+def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone:
     phx_obj = PhxZone()
 
     phx_obj.zone_type = ZoneType(_data.KindZone)
@@ -1526,7 +1558,7 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
     phx_obj.clearance_height = _data.ClearanceHeight or 0.0
     phx_obj.res_occupant_quantity = _data.OccupantQuantityUserDef
     phx_obj.res_number_bedrooms = _data.NumberBedrooms or 0
-    phx_obj.specific_heat_capacity = SpecificHeatCapacityType(_spec_cap_WH_m2k(_data.SpecificHeatCapacity))
+    phx_obj.specific_heat_capacity, phx_obj.specific_heat_capacity_wh_m2k = _specific_heat_capacity(_data)
 
     # ----------------------------------------------------------------------
     # -- Build Spaces from the union of the Zone's three Space-shaped lists: the
