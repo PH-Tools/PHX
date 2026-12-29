@@ -96,11 +96,11 @@ Keep PPP independent unless it gains a concrete numeric-reference contract.
 `from_HBJSON/create_schedules.py` supports both schedule representations that occur in source
 models. When a schedule has explicit Passive House `daily_operating_periods`, PHX preserves the
 PH-style start/end windows, operating days, and relative utilization factor. When those periods
-are absent, PHX derives an HB-style fallback from the Honeybee hourly schedule instead of
+are absent, PHX derives an HB-style fallback from the Honeybee schedule instead of
 exporting an all-zero utilization factor.
 
 For occupancy and lighting, the fallback is a `0 / 24 / 365` pattern whose relative utilization
-factor is the annual mean of the hourly Honeybee values. The two representations are equivalent
+factor is the annual mean of the Honeybee values. The two representations are equivalent
 at the annual level:
 
 ```
@@ -112,8 +112,9 @@ Thus a PH-style `7-18`, 250-day pattern at factor `1.0` and a `0-24`, 365-day pa
 branching pattern but uses its existing four-part Honeybee fallback because ventilation needs
 daily operating periods rather than a single annual mean.
 
-A Honeybee `ScheduleFixedInterval` never has PH periods, so it always takes the fallback. PHX reads it
-at its own timestep. Hours that its values do not cover get the schedule's `placeholder_value`.
+The fallback reads a schedule at the timestep that shows each of its changes, so a change at 08:30 counts
+from 08:30. A Honeybee `ScheduleFixedInterval` never has PH periods, so it always takes the fallback.
+Hours that its values do not cover get the schedule's `placeholder_value`.
 
 Lighting full-load hours are then calculated as the lighting schedule's annual operating-window
 hours multiplied by its relative utilization factor. This is EFLH (the sum of hourly load

@@ -4,7 +4,6 @@
 
 import math
 from collections.abc import Iterable
-from statistics import mean
 
 from honeybee import model, room
 from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier
@@ -12,7 +11,7 @@ from honeybee_energy.schedule import ruleset as hbe_ruleset
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy_ph.properties import ruleset as phx_ruleset
 from honeybee_ph_utils.histogram import generate_histogram
-from honeybee_ph_utils.schedules import FourPartSched, SchedItem, calc_four_part_vent_sched_values_from_hb_room
+from honeybee_ph_utils.schedules import FourPartSched, SchedItem
 from honeybee_ph_utils.ventilation import (
     hb_room_peak_ventilation_airflow_by_occupancy,
     hb_room_peak_ventilation_airflow_by_zone,
@@ -60,13 +59,6 @@ def _has_ph_operating_periods(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleF
     """Return True when the schedule has PH operating periods. A ScheduleFixedInterval has no PH properties."""
     schedule_prop_ph: phx_ruleset.ScheduleRulesetPhProperties | None = getattr(_schedule.properties, "ph", None)
     return schedule_prop_ph is not None and bool(schedule_prop_ph.daily_operating_periods)
-
-
-def _annual_mean(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval) -> float:
-    """Return the mean of the schedule's values over the year."""
-    if isinstance(_schedule, ScheduleFixedInterval):
-        return annual_full_load_hours(_schedule) / 8760
-    return mean(_schedule.values())
 
 
 def _room_has_ph_style_ventilation(_hb_room: room.Room) -> bool:
@@ -133,17 +125,14 @@ def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterva
 def _calc_four_part_vent_sched(_hb_room: room.Room) -> FourPartSched:
     """Return the Room's airflow over the year, as a part of its peak airflow, in four operating periods.
 
-    honeybee_ph_utils stops on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279),
-    so the same calculation is made here for a Room that has one.
+    honeybee_ph_utils has the same calculation, but it reads a schedule only on each full hour, and it stops
+    on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
     """
     vent_schedule = get_ventilation_schedule(_hb_room)
     try:
         occ_schedule = get_people_schedule(_hb_room)
     except MissingEnergyPropertiesError:
         occ_schedule = None
-
-    if not any(isinstance(schedule, ScheduleFixedInterval) for schedule in (vent_schedule, occ_schedule)):
-        return calc_four_part_vent_sched_values_from_hb_room(_hb_room)
 
     vent_airflow = hb_room_peak_ventilation_airflow_by_zone(_hb_room)
     occ_airflow = hb_room_peak_ventilation_airflow_by_occupancy(_hb_room)
@@ -293,14 +282,14 @@ def _create_occupancy_schedule_from_hb_style(
     """Derive a PH-style occupancy pattern from a raw HB/E+ hourly schedule.
 
     Per the Phius utilization-pattern protocol, represent the schedule as 0-24 hours,
-    365 days, with the annual mean of the hourly values as the utilization factor.
+    365 days, with the annual mean of its values as the utilization factor.
     """
     hbe_schedule = get_people_schedule(_hb_room)
 
     new_phx_occ_schedule = occupancy.PhxScheduleOccupancy()
     new_phx_occ_schedule.identifier = hbe_schedule.identifier
     new_phx_occ_schedule.display_name = hbe_schedule.display_name
-    new_phx_occ_schedule.annual_utilization_factor = _annual_mean(hbe_schedule)
+    new_phx_occ_schedule.annual_utilization_factor = annual_full_load_hours(hbe_schedule) / 8760
     return new_phx_occ_schedule
 
 
@@ -360,14 +349,14 @@ def _create_lighting_schedule_from_hb_style(
     """Derive a PH-style lighting pattern from a raw HB/E+ hourly schedule.
 
     Per the Phius utilization-pattern protocol, represent the schedule as 0-24 hours,
-    365 days, with the annual mean of the hourly values as the utilization factor.
+    365 days, with the annual mean of its values as the utilization factor.
     """
     hbe_schedule = get_lighting_schedule(_hb_room)
 
     new_phx_lighting_schedule = lighting.PhxScheduleLighting()
     new_phx_lighting_schedule.identifier = hbe_schedule.identifier
     new_phx_lighting_schedule.display_name = hbe_schedule.display_name
-    new_phx_lighting_schedule.annual_utilization_factor = _annual_mean(hbe_schedule)
+    new_phx_lighting_schedule.annual_utilization_factor = annual_full_load_hours(hbe_schedule) / 8760
     return new_phx_lighting_schedule
 
 
