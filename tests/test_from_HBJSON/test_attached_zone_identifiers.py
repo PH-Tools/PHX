@@ -11,6 +11,7 @@ from honeybee.model import Model
 from honeybee_energy_ph.boundarycondition import PhAdditionalZone
 from honeybee_ph.bldg_segment import BldgSegment
 
+from PHX.from_HBJSON import create_project
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from tests.test_from_HBJSON.test_cleanup.test_merge_faces import (
     _attached_walls,
@@ -23,15 +24,28 @@ def _attached_zones(_model: Model) -> list[PhAdditionalZone]:
     return [bc for bc in conditions if isinstance(bc, PhAdditionalZone)]
 
 
+@pytest.fixture
+def nothing_built(monkeypatch):
+    """Fail the test if the conversion gets as far as building a PHX Project."""
+
+    def refuse_to_build(*args, **kwargs):
+        raise AssertionError("A PHX Project was built before the model was refused.")
+
+    monkeypatch.setattr(create_project, "PhxProject", refuse_to_build)
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("merge_faces", [False, True])
-def test_different_attached_zones_under_one_identifier_are_refused(merge_faces, reverse):
+@pytest.mark.parametrize("identifier", ["g1", ""])
+def test_different_attached_zones_under_one_identifier_are_refused(nothing_built, identifier, merge_faces, reverse):
     model = _two_touching_walls_to_attached_zones("g1", 0.9)
+    for bc in _attached_zones(model):
+        bc.identifier = identifier
     if reverse:
         model = Model("Test", rooms=list(reversed(model.rooms)))
     before = model.to_dict()
 
-    with pytest.raises(ValueError, match="Two different attached Zones share the identifier 'g1'") as error:
+    with pytest.raises(ValueError, match=f"Two different attached Zones share the identifier '{identifier}'") as error:
         convert_hb_model_to_PhxProject(model, _merge_faces=merge_faces)
 
     for text in ("(West_South) of HB Room 'West'", "(East_South) of HB Room 'East'", "temperature_reduction_factor"):
@@ -74,10 +88,12 @@ def test_a_conflict_with_another_building_segment_is_refused(second_is_certified
         convert_hb_model_to_PhxProject(model)
 
 
+@pytest.mark.parametrize("identifier", ["g1", ""])
 @pytest.mark.parametrize("id_nums", [(0, 0), (0, 501)])
-def test_equal_attached_zones_read_from_hbjson_are_one_zone_whatever_their_id_numbers(id_nums):
+def test_equal_attached_zones_read_from_hbjson_are_one_zone_whatever_their_id_numbers(id_nums, identifier):
     model = _two_touching_walls_to_attached_zones("g1", 0.5)
     for bc, id_num in zip(_attached_zones(model), id_nums, strict=True):
+        bc.identifier = identifier
         bc.zone_id_num = id_num
     model = Model.from_dict(json.loads(json.dumps(model.to_dict())))
     assert [bc.zone_id_num for bc in _attached_zones(model)] == list(id_nums)
