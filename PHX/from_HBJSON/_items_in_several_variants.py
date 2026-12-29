@@ -61,7 +61,9 @@ def _first_few(_names: Sequence[str], _separator: str = ", ") -> str:
     return _separator.join(_names[:_NAMES_SHOWN]) + more
 
 
-def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
+def _warn_of_spaces_moved_between_segments(
+    _certified_room_groups: Sequence[Sequence[room.Room]], _hb_rooms: Sequence[room.Room]
+) -> None:
     """Log one warning naming the PH-Spaces whose host HB Room is in another Building Segment.
 
     `Space.move()` and `add_new_space()` leave a moved Space's host as it was, until an HBJSON round trip. PHX
@@ -69,7 +71,7 @@ def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequ
     stay behind.
     """
     # -- A host may be an outdated duplicate, so its segment is read from the Model's HB Room where there is one
-    certified_rooms = {hb_room.identifier: hb_room for room_group in _certified_room_groups for hb_room in room_group}
+    model_rooms = {hb_room.identifier: hb_room for hb_room in _hb_rooms}
 
     def segment(_hb_room: room.Room) -> BldgSegment:
         return get_ph_prop_from_room(_hb_room).ph_bldg_segment
@@ -78,12 +80,12 @@ def _warn_of_spaces_moved_between_segments(_certified_room_groups: Sequence[Sequ
         return f"HB Room '{_hb_room.display_name}' of segment '{segment(_hb_room).display_name}'"
 
     moved: list[str] = []
-    for hb_room in certified_rooms.values():
+    for hb_room in (hb_room for room_group in _certified_room_groups for hb_room in room_group):
         for space in get_ph_prop_from_room(hb_room).spaces:
             host: room.Room | None = space.host
             if host is None:
                 continue
-            host = certified_rooms.get(host.identifier) or host
+            host = model_rooms.get(host.identifier) or host
             if segment(host).identifier != segment(hb_room).identifier:
                 moved.append(f"'{space.full_name}' (host {place(host)}, now in {place(hb_room)})")
     if moved:
@@ -123,7 +125,9 @@ def warn_of_repeated_spaces(_certified_room_groups: Sequence[Sequence[room.Room]
         )
 
 
-def warn_of_items_in_several_variants(_certified_room_groups: Sequence[Sequence[room.Room]]) -> None:
+def warn_of_items_in_several_variants(
+    _certified_room_groups: Sequence[Sequence[room.Room]], _hb_rooms: Sequence[room.Room]
+) -> None:
     """Log one warning naming the items which more than one certified Variant counts in full.
 
     A second warning names the PH-Spaces moved here from another Building Segment.
@@ -135,8 +139,9 @@ def warn_of_items_in_several_variants(_certified_room_groups: Sequence[Sequence[
     ----------
         * _certified_room_groups (Sequence[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
+        * _hb_rooms (Sequence[room.Room]): All HB Rooms of the Model, certified or not.
     """
-    _warn_of_spaces_moved_between_segments(_certified_room_groups)
+    _warn_of_spaces_moved_between_segments(_certified_room_groups, _hb_rooms)
 
     first_use: dict[tuple[str, str], tuple[int, Any]] = {}
     shared: dict[str, dict[str, str]] = defaultdict(dict)

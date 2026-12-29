@@ -85,6 +85,21 @@ def _in_metres(hb_model: Model) -> Model:
     return metric_model
 
 
+def _restore_hosts_of_moved_spaces(hb_model: Model, metric_model: Model) -> None:
+    """Give each moved PH-Space of the copy in metres its old host again, so the converter can warn about the move.
+
+    `Model.duplicate()` makes the HB Room that contains a Space its host. A Space moved with `Space.move()` and
+    `add_new_space()` had its old HB Room. An old host that is not in the Model is used as it is, not in metres:
+    the converter only names it.
+    """
+    metric_rooms = {room.identifier: room for room in metric_model.rooms}
+    for room, metric_room in zip(hb_model.rooms, metric_model.rooms, strict=True):
+        spaces, metric_spaces = room.properties.ph.spaces, metric_room.properties.ph.spaces
+        for space, metric_space in zip(spaces, metric_spaces, strict=True):
+            if space.host is not None and space.host.identifier != room.identifier:
+                metric_space.host = metric_rooms.get(space.host.identifier, space.host)
+
+
 def _from_honeybee_bare(
     hb_model: Model, group_components: bool, merge_faces: bool | float, missing_package: str
 ) -> PhxProject:
@@ -168,7 +183,8 @@ def from_honeybee(
             "hb_model must be honeybee.model.Model; " f"got {input_type.__module__}.{input_type.__qualname__}"
         )
 
-    hb_model = _in_metres(hb_model)
+    source_model = hb_model
+    hb_model = _in_metres(source_model)
 
     if missing_package := _missing_honeybee_ph_package():
         return _from_honeybee_bare(hb_model, group_components, merge_faces, missing_package)
@@ -178,6 +194,8 @@ def from_honeybee(
     for room in hb_model.rooms:
         room_path = f"Room '{room.identifier}' at rooms['{room.identifier}'].properties.ph"
         _require_honeybee_ph_properties(room, room_path)
+    if hb_model is not source_model:
+        _restore_hosts_of_moved_spaces(source_model, hb_model)
 
     from PHX.from_HBJSON import create_project
 
