@@ -31,6 +31,9 @@ from PHX.model.schedules import lighting, occupancy, ventilation
 # -- Utilization Pattern used by Rooms whose Program has no HB Ventilation load.
 DEFAULT_VENT_PATTERN_IDENTIFIER = "__phx_default_constant_ventilation__"
 
+# -- Hours over 24 that are not an error, as in honeybee-ph's 'validate_operating_period_hours'.
+PERIOD_HOURS_TOLERANCE = 0.001
+
 
 def _build_default_vent_pattern() -> ventilation.PhxScheduleVentilation:
     """Return a constant full-speed (24 h at 100%) ventilation Utilization Pattern."""
@@ -83,6 +86,32 @@ def _room_has_ph_style_ventilation(_hb_room: room.Room) -> bool:
         return False
 
     return _has_ph_operating_periods(hbe_vent_sched)
+
+
+def check_ph_style_ventilation_hours(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse a PH-style ventilation schedule whose standard, basic and minimum periods are more than 24 h/day.
+
+    High speed gets the rest of the 24 h, which would be a negative number of hours.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms to check.
+    """
+    for hb_room in _hb_rooms:
+        if not _room_has_ph_style_ventilation(hb_room):
+            continue
+        schedule = get_ventilation_schedule(hb_room)
+        periods = schedule.properties.ph.daily_operating_periods  # type: ignore
+        hours = {period.name: period.operation_hours for period in periods}
+        lower_periods = {name: hours[name] for name in ("standard", "basic", "minimum") if name in hours}
+        total = sum(lower_periods.values())
+        if total > 24.0 + PERIOD_HOURS_TOLERANCE:
+            parts = ", ".join(f"{name} {value:g} h" for name, value in lower_periods.items())
+            raise ValueError(
+                f"The periods of the ventilation schedule '{schedule.display_name}' ({schedule.identifier}) on "
+                f"HB Room '{hb_room.display_name}' add up to {total:g} h/day, without high speed: {parts}. "
+                "A day has 24 h, and high speed gets the hours that are left: reduce the hours of these periods."
+            )
 
 
 def _room_has_ph_style_occupancy(_hb_room: room.Room) -> bool:

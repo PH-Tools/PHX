@@ -185,6 +185,7 @@ def _convert_hb_model_to_PhxProject(
     _hb_model.properties.ph_hvac.heating_systems
     _hb_model.properties.ph_hvac.heat_pump_systems
     create_building.check_attached_zone_identifiers(_hb_model.rooms)
+    create_schedules.check_ph_style_ventilation_hours(scope.certified_rooms)
     for room_group in certified_groups:
         create_hvac.check_mechanical_device_keys(room_group)
         create_hvac.check_conditioning_coverage(room_group)

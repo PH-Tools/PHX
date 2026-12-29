@@ -118,6 +118,8 @@ Hours that its values do not cover get the schedule's `placeholder_value`.
 
 The hours of the four ventilation periods are rounded to 0.01 h, the precision of the exports, and high speed gets
 the rest of the 24 h. If the rounding leaves nothing for high speed, the longest period gives up the excess.
+A PH-style schedule on a certified Room whose standard, basic and minimum periods are more than 24 h (plus a tolerance
+of 0.001 h) is refused before conversion (`create_schedules.check_ph_style_ventilation_hours`).
 
 Lighting full-load hours are then calculated as the lighting schedule's annual operating-window
 hours multiplied by its relative utilization factor. This is EFLH (the sum of hourly load
