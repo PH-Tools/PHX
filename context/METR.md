@@ -134,7 +134,9 @@ METr multiplies the airflow of a row (`dVFrSup`, `dVFrEx`) by its `quantity`: on
 1 × 90 and one row of 1 × 270 gave the same results, and 1 × 90 gave others. The `area` of the row changed no result
 (30 or 90 m²). Checked 2026-12-29 on a synthetic one-Case model. A row describes one room, so PHX writes the area of one
 room too, and a row merged by ventilator has the sum of quantity × area
-([#511](https://github.com/PH-Tools/PHX/issues/511)).
+([#511](https://github.com/PH-Tools/PHX/issues/511)). The Zone's floor area and net volume (`flAreaZ`, `netVolZ`) and
+the shares of the lighting rows (`lLight[].frFloorA`) also count quantity × area
+([#512](https://github.com/PH-Tools/PHX/issues/512)).
 
 ### Certification program (`certCri`)
 

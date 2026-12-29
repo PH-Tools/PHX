@@ -94,7 +94,9 @@ class PhxSpace:
         display_name (str): Human-readable space name. Default: 'Unnamed_Space'.
         wufi_type (int): WUFI-Passive space-type code (e.g. 1=Living, 2=Kitchen). Default: 99 (User Determined).
         quantity (int): Number of identical spaces this entry represents. The areas, volume and
-            airflows below are those of one of them, as in a WUFI-Passive or METr room row. Default: 1.
+            airflows below are those of one of them, as in a WUFI-Passive or METr room row. The floor
+            area (iCFA/TFA) and net volume of the Zone count each space as often as its quantity,
+            so a quantity over 1 means more rooms than the source model has drawn. Default: 1.
         floor_area (float): Gross floor area of the space (m2). Default: 0.0.
         weighted_floor_area (float): iCFA/TFA-weighted floor area (m2). Default: 0.0.
         net_volume (float): Net interior volume of the space (m3). Default: 0.0.

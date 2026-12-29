@@ -602,8 +602,8 @@ def create_zone_from_hb_room(
 
     # -- Set Zone properties
     new_zone.volume_gross = _hb_room.volume
-    new_zone.weighted_net_floor_area = sum(rm.weighted_floor_area for rm in new_zone.spaces)
-    new_zone.volume_net = sum(rm.net_volume for rm in new_zone.spaces)
+    new_zone.weighted_net_floor_area = sum(rm.quantity * rm.weighted_floor_area for rm in new_zone.spaces)
+    new_zone.volume_net = sum(rm.quantity * rm.net_volume for rm in new_zone.spaces)
     new_zone.merge_spaces_by_erv = _merge_spaces_by_erv
 
     # -- Set the Zone's Specific Heat Capacity
