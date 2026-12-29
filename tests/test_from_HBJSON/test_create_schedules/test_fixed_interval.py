@@ -216,7 +216,9 @@ def test_an_interpolated_fixed_interval_schedule_matches_the_same_ruleset():
     room = Room.from_box("Room", 5, 5, 3)
     daily = [0.2] * 8 + [1] * 10 + [0.5] * 6
     room.properties.energy.ventilation = Ventilation(
-        "Ventilation", flow_per_zone=0.1, schedule=ScheduleFixedInterval("Fixed", daily * 365, interpolate=True)
+        "Ventilation",
+        flow_per_zone=0.1,
+        schedule=ScheduleFixedInterval("Fixed", daily * 365, interpolate=True),
     )
     fixed_interval = create_schedules.build_ventilation_schedule_from_hb_room(room)
 
@@ -224,7 +226,9 @@ def test_an_interpolated_fixed_interval_schedule_matches_the_same_ruleset():
     for day_schedule in ruleset_schedule.day_schedules:
         day_schedule.interpolate = True
     room.properties.energy.ventilation = Ventilation(
-        "Ventilation", flow_per_zone=0.1, schedule=ruleset_schedule
+        "Ventilation",
+        flow_per_zone=0.1,
+        schedule=ruleset_schedule,
     )
     ruleset = create_schedules.build_ventilation_schedule_from_hb_room(room)
 
