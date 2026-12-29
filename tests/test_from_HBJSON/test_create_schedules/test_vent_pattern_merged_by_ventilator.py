@@ -3,6 +3,7 @@
 """Spaces merged by ventilator get the airflow-weighted average of their ventilation Utilization Patterns.
 
 https://github.com/PH-Tools/PHX/issues/508
+https://github.com/PH-Tools/PHX/issues/511
 """
 
 import json
@@ -37,7 +38,9 @@ def _fan(_name: str, _periods: dict[str, tuple[float, float]], _days: float = 7)
     return fan
 
 
-def _project(*_spaces: tuple[str, ScheduleRuleset, float, float], _merge: bool = True) -> PhxProject:
+def _project(
+    *_spaces: tuple[str, ScheduleRuleset, float, float], _merge: bool = True, _quantities: tuple[int, ...] = ()
+) -> PhxProject:
     """Return a project with Spaces of (name, fan schedule, supply, extract in m3/h) on one ventilator."""
     segment, system = _segment("Building"), _system("ERV-1")
     rooms = []
@@ -46,6 +49,7 @@ def _project(*_spaces: tuple[str, ScheduleRuleset, float, float], _merge: bool =
         room.properties.ph_hvac.set_ventilation_system(system)
         space_flows = room.properties.ph.spaces[0].properties.ph
         space_flows._v_sup, space_flows._v_eta = supply / 3600, extract / 3600
+        room.properties.ph.spaces[0].quantity = _quantities[i] if _quantities else 1
         rooms.append(room)
     return convert_hb_model_to_PhxProject(Model("model", rooms), _merge_spaces_by_erv=_merge)
 
@@ -89,6 +93,39 @@ def test_the_merged_row_keeps_the_airflow_whatever_the_names_of_the_spaces(names
     assert _daily_airflow(project) == pytest.approx((135, 135))
     assert _metr_daily_airflow(project) == pytest.approx((135, 135))
     assert "pattern" not in caplog.text
+
+
+@pytest.mark.parametrize("quantities", [(3, 1), (1, 3)])
+def test_the_merged_row_has_the_airflow_of_every_room_a_space_stands_for(quantities):
+    fan = _fan("Day", CONTINUOUS)
+    project = _project(("A", fan, 90, 90), ("B", fan, 90, 90), _quantities=quantities)
+
+    ((supply, extract, _),) = _wufi_rows(project)
+    ((metr_row,),) = _metr_room_lists(json.dumps(generate_metr_json_dict(project)))
+
+    assert (supply, extract) == (360, 360)
+    assert (metr_row["quantity"], metr_row["dVFrSup"], metr_row["dVFrEx"]) == (1, 360, 360)
+
+
+def test_the_average_pattern_counts_every_room_a_space_stands_for(caplog):
+    spaces = ("A", _fan("Day", CONTINUOUS), 90, 90), ("B", _fan("Night", HALF), 90, 90)
+
+    project = _project(*spaces, _quantities=(3, 1))
+
+    # -- 3 * 90 at full speed and 90 at half speed
+    assert _daily_airflow(project) == pytest.approx((315, 315), abs=2)
+    assert _metr_daily_airflow(project) == pytest.approx(_daily_airflow(project))
+    assert "pattern" not in caplog.text
+
+
+def test_the_warning_counts_every_room_a_space_stands_for(caplog):
+    project = _project(("A", _fan("Day", CONTINUOUS), 90, 30), ("B", _fan("Night", HALF), 90, 90), _quantities=(3, 1))
+
+    generate_WUFI_XML_from_object(project)
+
+    # -- Supply: (3 * 90 + 90 * 0.5) / 360. Extract: (3 * 30 + 90 * 0.5) / 180
+    assert "supply airflow of 88%" in caplog.text
+    assert "extract airflow of 75%" in caplog.text
 
 
 def test_the_four_periods_are_averaged_by_airflow_and_hours():

@@ -128,6 +128,14 @@ comment "default". Both writers treat exactly that string as blank, so those row
 example "Kitchen dishwasher"). The rule is `PhxElectricalDevice.comment_or_display_name`; the model keeps the
 comment as it was read.
 
+### Ventilation Room quantity (`lRoom[].quantity`)
+
+METr multiplies the airflow of a row (`dVFrSup`, `dVFrEx`) by its `quantity`: one row of 3 × 90 m³/h, three rows of
+1 × 90 and one row of 1 × 270 gave the same results, and 1 × 90 gave others. The `area` of the row changed no result
+(30 or 90 m²). Checked 2026-12-29 on a synthetic one-Case model. A row describes one room, so PHX writes the area of one
+room too, and a row merged by ventilator has the sum of quantity × area
+([#511](https://github.com/PH-Tools/PHX/issues/511)).
+
 ### Certification program (`certCri`)
 
 `def.certCri` (METr v1.98/2.75, read 2026-12-16,

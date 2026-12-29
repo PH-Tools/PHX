@@ -19,6 +19,7 @@ def _space(
     _flow_supply: float,
     _flow_extract: float,
     _wufi_type: int = 1,
+    _quantity: int = 1,
 ) -> PhxSpace:
     space = PhxSpace(
         display_name=_name,
@@ -28,6 +29,7 @@ def _space(
         weighted_floor_area=_weighted_floor_area,
         clear_height=_clear_height,
         wufi_type=_wufi_type,
+        quantity=_quantity,
     )
     space.ventilation.load.flow_supply = _flow_supply
     space.ventilation.load.flow_extract = _flow_extract
@@ -82,6 +84,30 @@ def test_merge_on_matches_phx_space_left_fold_for_groups_of_one_two_and_three(re
     rooms = ventilation_rooms(zone)
 
     assert [_record_fields(room) for room in rooms] == [_expected_fields(space) for space in expected]
+
+
+@pytest.mark.parametrize("quantities", [(3, 1, 2), (1, 2, 3), (0, 1, 1)])
+def test_a_merged_row_counts_each_space_as_often_as_its_quantity(quantities, reset_class_counters) -> None:
+    group = [
+        _space("Bath", 1, "Ventilator A", 5.0, 4.0, 2.1, 10.0, 20.0, _quantity=quantities[0]),
+        _space("Office", 1, "Ventilator A", 8.0, 7.0, 2.7, 20.0, 40.0, _quantity=quantities[1]),
+        _space("Hall", 1, "Ventilator A", 17.0, 15.0, 3.2, 30.0, 80.0, _quantity=quantities[2]),
+    ]
+    for space in group:
+        space.ventilation.schedule = group[0].ventilation.schedule
+    one_row_per_room = [space for space in group for _ in range(space.quantity)]
+    floor_area = sum(space.floor_area for space in one_row_per_room)
+
+    (room,) = ventilation_rooms(PhxZone(spaces=group, merge_spaces_by_erv=True))
+
+    assert room.quantity == 1
+    assert room.flow_supply == sum(space.ventilation.load.flow_supply for space in one_row_per_room)
+    assert room.flow_extract == sum(space.ventilation.load.flow_extract for space in one_row_per_room)
+    assert room.weighted_floor_area == sum(space.weighted_floor_area for space in one_row_per_room)
+    assert room.clear_height == pytest.approx(
+        sum(space.clear_height * space.floor_area for space in one_row_per_room) / floor_area
+    )
+    assert _record_fields(room) == _expected_fields(reduce(operator.add, group))
 
 
 def test_merge_on_rejects_mixed_wufi_types_in_one_group(reset_class_counters) -> None:
