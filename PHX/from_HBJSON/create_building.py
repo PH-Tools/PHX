@@ -187,13 +187,6 @@ def _get_hb_aperture_construction(_hb_aperture) -> window.WindowConstruction:
         return _hb_aperture.construction
 
 
-def _get_shade_type_id_num(_hb_aperture_const, _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None) -> int:
-    """Return the ID-Number of the Shade-Type of an Aperture's Construction, or -1 if it has no shade."""
-    if not hasattr(_hb_aperture_const, "window_construction"):
-        return -1
-    return (_shade_type_dict or {})[_hb_aperture_const.shade_material.identifier].id_num
-
-
 def create_component_from_hb_aperture(
     _host_compo: components.PhxComponentOpaque,
     _hb_aperture: aperture.Aperture,
@@ -210,8 +203,8 @@ def create_component_from_hb_aperture(
         * _hb_aperture (aperture.Aperture): The Honeybee-Aperture to use as the source.
         * _hb_room (room.Room): The Honeybee-Room to use as the source.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
-        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Needed if an
-            Aperture has a WindowConstructionShade.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -230,7 +223,9 @@ def create_component_from_hb_aperture(
     phx_ap.exposure_interior = hb_room_prop_ph.id_num
     phx_ap.exposure_exterior = _host_compo.exposure_exterior
     phx_ap.window_type = _window_type_dict[hb_ap_const.identifier]
-    phx_ap.shade_type_id_num = _get_shade_type_id_num(hb_ap_prop_energy.construction, _shade_type_dict)
+    if _shade_type_dict is not None and hasattr(hb_ap_prop_energy.construction, "window_construction"):
+        # -- its a WindowConstructionShade. Other Apertures can share the window type, so set the shade here.
+        phx_ap.shade_type_id_num = _shade_type_dict[hb_ap_prop_energy.construction.shade_material.identifier].id_num
     phx_ap.variant_type_name = hb_ap_prop_ph.variant_type
     phx_ap._install_depth = hb_ap_prop_ph.install_depth
     monthly_fac = getattr(hb_ap_prop_ph, "default_monthly_shading_correction_factor", 1.0)
@@ -293,8 +288,8 @@ def create_components_from_hb_face(
         * _hb_room (room.Room)L The Honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
-        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Needed if an
-            Aperture has a WindowConstructionShade.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -390,8 +385,8 @@ def create_components_from_hb_room(
         * _hb_room (room.Room): The honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
-        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Needed if an
-            Aperture has a WindowConstructionShade.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------

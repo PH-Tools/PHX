@@ -17,6 +17,7 @@ from ladybug_geometry.geometry3d import Face3D, Point3D
 
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.project import PhxProject
+from PHX.model.shades import PhxWindowShade
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_text
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
@@ -99,3 +100,14 @@ def test_windows_with_the_same_shade_stay_one_component() -> None:
     assert _shades_in_wufi(project) == ["Blind", "Blind"]
     assert _shades_in_metr(project) == ["Blind", "Blind"]
     assert len(project.variants[0].building.aperture_components) == 1
+
+
+def test_a_shade_set_on_the_window_type_after_conversion_reaches_the_bare_windows() -> None:
+    project = _project([None, "Blind"], True)
+    awning = PhxWindowShade(display_name="Awning")
+    project.add_new_shade_type(awning)
+
+    project.window_types["Base"].id_num_shade = awning.id_num
+
+    assert _shades_in_wufi(project) == ["Awning", "Blind"]
+    assert _shades_in_metr(project) == ["Awning", "Blind"]

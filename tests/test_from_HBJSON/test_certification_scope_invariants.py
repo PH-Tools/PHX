@@ -190,6 +190,7 @@ def test_omitted_segment_shaded_window_does_not_poison_certified_window_type() -
     assert len(phx_proj.shade_types) == 0
     (cert_phx_ap,) = phx_proj.variants[0].building.aperture_components
     assert cert_phx_ap.window_type is phx_proj.window_types[base_win.identifier]
+    assert cert_phx_ap.window_type.id_num_shade == -1
     assert cert_phx_ap.shade_type_id_num == -1
 
 

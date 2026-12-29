@@ -96,8 +96,8 @@ def add_building_from_hb_room(
         * _hb_room (room.Room): The honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
-        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Needed if an
-            Aperture has a WindowConstructionShade.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
         * _vent_sched_collection (UtilizationPatternVentCollection): The PhxProject's
             UtilizationPatternVentCollection with the ventilation schedules.
         * _occ_sched_collection (UtilizationPatternOccCollection): The PhxProject's
@@ -1212,8 +1212,8 @@ def from_hb_room(
         * _hb_room (honeybee.room.Room): The honeybee room to base the Variant on.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
-        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Needed if an
-            Aperture has a WindowConstructionShade.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling.
         * _group_components (bool): default=False. Set to true to have the converter

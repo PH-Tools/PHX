@@ -1,7 +1,9 @@
 import pytest
 from honeybee.room import Room
 from honeybee_energy.construction.window import WindowConstruction
+from honeybee_energy.construction.windowshade import WindowConstructionShade
 from honeybee_energy.material.glazing import EnergyWindowMaterialSimpleGlazSys
+from honeybee_energy.material.shade import EnergyWindowMaterialShade
 from honeybee_energy_ph.construction.window import PhApertureInstallType, PhWindowFrame, PhWindowGlazing
 from honeybee_ph.properties.aperture import ShadingDimensions
 
@@ -157,3 +159,15 @@ def test_elements_with_and_without_a_shading_factor_are_not_equivalent() -> None
 
     assert not first.is_equivalent(second)
     assert not second.is_equivalent(first)
+
+
+def test_shaded_aperture_without_a_shade_type_dict_uses_the_shade_of_its_window_type(reset_class_counters) -> None:
+    hb_room, hb_aperture, window_type_dict = _build_hb_room_with_aperture()
+    base = hb_aperture.properties.energy.construction
+    shade = EnergyWindowMaterialShade("test_shade")
+    hb_aperture.properties.energy.construction = WindowConstructionShade("test_shaded", base, shade)
+    window_type_dict[base.identifier].id_num_shade = 7
+
+    phx_ap = create_component_from_hb_aperture(components.PhxComponentOpaque(), hb_aperture, hb_room, window_type_dict)
+
+    assert phx_ap.shade_type_id_num == 7
