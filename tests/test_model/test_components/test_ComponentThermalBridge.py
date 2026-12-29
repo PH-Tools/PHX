@@ -1,6 +1,8 @@
 import operator
 from functools import reduce
 
+import pytest
+
 from PHX.model.components import PhxComponentThermalBridge
 from PHX.model.enums.building import ThermalBridgeType
 
@@ -62,72 +64,23 @@ def test_PhxComponentThermalBridge_not_equal_different_f_rsi() -> None:
     assert thermal_bridge_a.unique_key != thermal_bridge_b.unique_key
 
 
-def test_add_two_PhxComponentThermalBridge() -> None:
-    thermal_bridge_a = PhxComponentThermalBridge()
-    thermal_bridge_b = PhxComponentThermalBridge()
-
-    thermal_bridge_a.quantity = 1
-    thermal_bridge_a.psi_value = 0.01
-    thermal_bridge_a.length = 1
-
-    thermal_bridge_b.quantity = 1
-    thermal_bridge_b.psi_value = 0.02
-    thermal_bridge_b.length = 1
-
-    thermal_bridge_c = thermal_bridge_a + thermal_bridge_b
-
-    assert thermal_bridge_c.psi_value == 0.015
+def _thermal_bridge(quantity: float, psi_value: float, length: float) -> PhxComponentThermalBridge:
+    thermal_bridge = PhxComponentThermalBridge()
+    thermal_bridge.quantity = quantity
+    thermal_bridge.psi_value = psi_value
+    thermal_bridge.length = length
+    return thermal_bridge
 
 
-def test_add_two_PhxComponentThermalBridge_different_psi_values() -> None:
-    thermal_bridge_a = PhxComponentThermalBridge()
-    thermal_bridge_b = PhxComponentThermalBridge()
+def test_adding_thermal_bridges_weights_the_psi_value_by_total_length() -> None:
+    thermal_bridge_a = _thermal_bridge(quantity=2, psi_value=0.01, length=3)
+    thermal_bridge_b = _thermal_bridge(quantity=1, psi_value=0.04, length=2)
+    thermal_bridge_c = _thermal_bridge(quantity=1, psi_value=0.02, length=4)
 
-    thermal_bridge_a.quantity = 1
-    thermal_bridge_a.psi_value = 0.01
-    thermal_bridge_a.length = 2
+    total = reduce(operator.add, [thermal_bridge_a, thermal_bridge_b, thermal_bridge_c])
 
-    thermal_bridge_b.quantity = 1
-    thermal_bridge_b.psi_value = 0.02
-    thermal_bridge_b.length = 2
-
-    thermal_bridge_c = thermal_bridge_a + thermal_bridge_b
-
-    assert thermal_bridge_c.psi_value == 0.015
-
-
-def test_add_two_PhxComponentThermalBridge_different_lengths() -> None:
-    thermal_bridge_a = PhxComponentThermalBridge()
-    thermal_bridge_b = PhxComponentThermalBridge()
-
-    thermal_bridge_a.quantity = 1
-    thermal_bridge_a.psi_value = 0.01
-    thermal_bridge_a.length = 2
-
-    thermal_bridge_b.quantity = 1
-    thermal_bridge_b.psi_value = 0.01
-    thermal_bridge_b.length = 4
-
-    thermal_bridge_c = thermal_bridge_a + thermal_bridge_b
-
-    assert thermal_bridge_c.psi_value == 0.01
-
-
-def test_add_two_PhxComponentThermalBridge_different_quantities() -> None:
-    thermal_bridge_a = PhxComponentThermalBridge()
-    thermal_bridge_b = PhxComponentThermalBridge()
-
-    thermal_bridge_a.quantity = 2
-    thermal_bridge_a.psi_value = 0.01
-    thermal_bridge_a.length = 2
-
-    thermal_bridge_b.quantity = 1
-    thermal_bridge_b.psi_value = 0.01
-    thermal_bridge_b.length = 2
-
-    thermal_bridge_c = thermal_bridge_a + thermal_bridge_b
-
-    assert thermal_bridge_c.psi_value == 0.01
+    assert total.total_length == 12
+    assert total.psi_value == pytest.approx((6 * 0.01 + 2 * 0.04 + 4 * 0.02) / 12)
 
 
 def test_PhxComponentThermalBridge_default_is_interior_pipe() -> None:
@@ -158,30 +111,6 @@ def test_add_two_PhxComponentThermalBridge_carries_is_interior_pipe() -> None:
 
     thermal_bridge_c = thermal_bridge_a + thermal_bridge_b
     assert thermal_bridge_c.is_interior_pipe is True
-
-
-def test_merge_multiple_thermal_bridges() -> None:
-    thermal_bridge_a = PhxComponentThermalBridge()
-    thermal_bridge_b = PhxComponentThermalBridge()
-    thermal_bridge_c = PhxComponentThermalBridge()
-
-    thermal_bridge_a.quantity = 2
-    thermal_bridge_a.psi_value = 0.01
-    thermal_bridge_a.length = 2
-
-    thermal_bridge_b.quantity = 1
-    thermal_bridge_b.psi_value = 0.01
-    thermal_bridge_b.length = 2
-
-    thermal_bridge_c.quantity = 1
-    thermal_bridge_c.psi_value = 0.01
-    thermal_bridge_c.length = 2
-
-    thermal_bridge_d: PhxComponentThermalBridge = reduce(
-        operator.add, [thermal_bridge_a, thermal_bridge_b, thermal_bridge_c]
-    )
-
-    assert thermal_bridge_d.psi_value == 0.01
 
 
 def test_total_length_counts_every_identical_bridge() -> None:

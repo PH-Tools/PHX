@@ -3,8 +3,6 @@ from PHX.model.project import PhxProject
 
 
 def test_PE_Factors_School(phx_project_from_wufi_xml_SCHOOL: PhxProject) -> None:
-    assert True
-
     # -- Check the PE Factors match the expected values - this model uses Standard-USA
     factors = phx_project_from_wufi_xml_SCHOOL.variants[0].site.energy_factors
     assert factors.selection_pe_co2_factor == SiteEnergyFactorSelection.STANDARD_USA
@@ -13,8 +11,6 @@ def test_PE_Factors_School(phx_project_from_wufi_xml_SCHOOL: PhxProject) -> None
 
 
 def test_PE_Factors_UserDefined(phx_project_from_wufi_xml_MF_MIDRISE: PhxProject) -> None:
-    assert True
-
     # -- Check the PE Factors match the expected values - this model uses Standard-USA
     factors = phx_project_from_wufi_xml_MF_MIDRISE.variants[0].site.energy_factors
     assert factors.selection_pe_co2_factor == SiteEnergyFactorSelection.USER_DEFINED

@@ -80,7 +80,7 @@ New issues found by this run are filed and left:
   Fixed in #479 (PHX 2.1.65).
 - #481: the WUFI and METr exports leave a hole around a scaled window that fills a gap in its wall. Found by #463.
   Fixed in #483 (PHX 2.1.66).
-- #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
+- #416: **done** (#522). The coverage floor is a backstop in `pyproject.toml`, and CI enforces it.
 
 ## Owed at the end
 
@@ -120,7 +120,7 @@ New issues found by this run are filed and left:
   `PHX.__file__` is inside the worktree.
 - Keep every scratch file, and `COVERAGE_FILE`, in its own subfolder. Two workers overwrote each other's logs in a
   shared one.
-- Failing test first. Cover every line you add or change (the total is below 100%, see #416). Run every test, split into parts that run at the same time.
+- Failing test first. Test each behavior you add or change; do not write a test only to raise the coverage total. Run every test, split into parts that run at the same time.
 - A pull request whose exports change says so in its first line. Use "Part of" instead of "Closes" while a METr or Excel
   check is still owed.
 - Review, answer every thread, then merge. Auto-merge is off, so a merge may need a second try once CI ends.

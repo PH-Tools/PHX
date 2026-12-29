@@ -93,7 +93,9 @@ The check cannot recognise a project name; reviewers flag those (`REVIEW.md`).
 
 ### Tests
 
-`python -m pytest tests/` before opening a PR. New code needs tests with it.
+`python -m pytest tests/` before opening a PR. New code needs tests with it: a test that fails when the
+behavior is wrong. CI also stops a large drop in coverage (`fail_under` in `pyproject.toml`), but that
+number is a backstop, not a target. Do not write a test only to raise it.
 The repository's own rules are tests too, in `tests/test_repo_rules/`; a failure says how to fix it.
 
 One thing to know: any change to *how* cells are written must still reproduce the golden
