@@ -5,7 +5,9 @@ from statistics import mean
 import pytest
 from honeybee.room import Room
 from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier
+from honeybee_energy.load.ventilation import Ventilation
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from honeybee_energy_ph.properties.ruleset import DailyOperationPeriod
 
 from PHX.from_HBJSON import create_schedules
 from PHX.from_HBJSON._type_utils import get_lighting_schedule, get_people_schedule
@@ -117,20 +119,38 @@ def test_annual_utilization_factor_is_preserved_across_shapes():
         (create_schedules.build_lighting_schedule_from_hb_room, get_lighting_schedule),
     ),
 )
-def test_schedule_id_alignment_is_identical_across_branches(builder, schedule_getter):
-    """HB- and PH-style schedules preserve names and align source/PHX id numbers."""
+def test_schedules_keep_the_source_names_and_leave_the_source_id_numbers(builder, schedule_getter):
+    """HB- and PH-style schedules take the names of the source, and get id numbers of their own."""
     results = []
     for hb_room in (_non_res_room(), _ph_style_hallway_room()):
         hb_schedule = schedule_getter(hb_room)
+        hb_schedule.properties.ph.id_num = 501
         phx_schedule = builder(hb_room)
 
         assert phx_schedule is not None
         assert phx_schedule.identifier == hb_schedule.identifier
         assert phx_schedule.display_name == hb_schedule.display_name
-        assert phx_schedule.id_num == hb_schedule.properties.ph.id_num
+        assert hb_schedule.properties.ph.id_num == 501
         results.append(phx_schedule)
 
     assert results[0].id_num != results[1].id_num
+
+
+@pytest.mark.parametrize("periods", ([], ["standard"]), ids=["HB-style", "PH-style"])
+def test_a_ventilation_schedule_leaves_the_source_id_number(periods):
+    hb_schedule = ScheduleRuleset.from_constant_value("Vent", 0.5)
+    hb_schedule.properties.ph.id_num = 501
+    for name in periods:
+        period = DailyOperationPeriod.from_operating_hours(24, 0.5, name)
+        hb_schedule.properties.ph.daily_operating_periods.add_period_to_collection(period)
+    hb_room = Room.from_box("Ventilated", 1, 1, 1)
+    hb_room.properties.energy.ventilation = Ventilation("Vent", flow_per_zone=0.1, schedule=hb_schedule)
+
+    phx_schedule = create_schedules.build_ventilation_schedule_from_hb_room(hb_room)
+
+    assert create_schedules._room_has_ph_style_ventilation(hb_room) is bool(periods)
+    assert phx_schedule is not None and phx_schedule.identifier == "Vent"
+    assert hb_schedule.properties.ph.id_num == 501
 
 
 def test_ph_style_predicates_return_false_when_loads_are_missing():

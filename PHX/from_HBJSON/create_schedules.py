@@ -133,10 +133,7 @@ def _create_vent_schedule_from_hb_style(
     op_periods.minimum.period_operating_hours = wufi_sched.minimum.period_operating_hours
     op_periods.minimum.period_operation_speed = wufi_sched.minimum.period_speed
 
-    # -- Keep all the IDs in alignment....
     new_phx_vent_schedule.identifier = hbe_vent_sched.identifier
-    ph_sched_props: phx_ruleset.ScheduleRulesetPhProperties = hbe_vent_sched.properties.ph  # type: ignore
-    ph_sched_props.id_num = new_phx_vent_schedule.id_num  # <--- Important!
     new_phx_vent_schedule.name = hbe_vent_sched.display_name
 
     return new_phx_vent_schedule
@@ -177,9 +174,7 @@ def _create_vent_schedule_from_ph_style(
         phx_vent_util_period.period_operation_speed = op_period.operation_fraction
         setattr(new_phx_vent_schedule.operating_periods, op_period.name, phx_vent_util_period)
 
-    # -- Keep all the IDs in alignment....
     new_phx_vent_schedule.identifier = hbe_vent_sched.identifier
-    hbe_vent_sched_prop_ph.id_num = new_phx_vent_schedule.id_num  # Important!
 
     return new_phx_vent_schedule
 
@@ -233,11 +228,9 @@ def _create_occupancy_schedule_from_hb_style(
     365 days, with the annual mean of the hourly values as the utilization factor.
     """
     hbe_schedule = get_people_schedule(_hb_room)
-    hbe_schedule_prop_ph: phx_ruleset.ScheduleRulesetPhProperties = hbe_schedule.properties.ph  # type: ignore
 
     new_phx_occ_schedule = occupancy.PhxScheduleOccupancy()
     new_phx_occ_schedule.identifier = hbe_schedule.identifier
-    hbe_schedule_prop_ph.id_num = new_phx_occ_schedule.id_num
     new_phx_occ_schedule.display_name = hbe_schedule.display_name
     new_phx_occ_schedule.annual_utilization_factor = mean(hbe_schedule.values())
     return new_phx_occ_schedule
@@ -253,7 +246,6 @@ def _create_occupancy_schedule_from_ph_style(
 
     new_phx_occ_schedule = occupancy.PhxScheduleOccupancy()
     new_phx_occ_schedule.identifier = hbe_schedule.identifier
-    hbe_schedule_prop_ph.id_num = new_phx_occ_schedule.id_num
     new_phx_occ_schedule.display_name = hbe_schedule.display_name
     new_phx_occ_schedule.annual_utilization_days = hbe_schedule_prop_ph.operating_days_year
     new_phx_occ_schedule.relative_utilization_factor = hbe_schedule_prop_ph.annual_average_operating_fraction
@@ -303,11 +295,9 @@ def _create_lighting_schedule_from_hb_style(
     365 days, with the annual mean of the hourly values as the utilization factor.
     """
     hbe_schedule = get_lighting_schedule(_hb_room)
-    hbe_schedule_prop_ph: phx_ruleset.ScheduleRulesetPhProperties = hbe_schedule.properties.ph  # type: ignore
 
     new_phx_lighting_schedule = lighting.PhxScheduleLighting()
     new_phx_lighting_schedule.identifier = hbe_schedule.identifier
-    hbe_schedule_prop_ph.id_num = new_phx_lighting_schedule.id_num
     new_phx_lighting_schedule.display_name = hbe_schedule.display_name
     new_phx_lighting_schedule.annual_utilization_factor = mean(hbe_schedule.values())
     return new_phx_lighting_schedule
@@ -323,7 +313,6 @@ def _create_lighting_schedule_from_ph_style(
 
     new_phx_lighting_schedule = lighting.PhxScheduleLighting()
     new_phx_lighting_schedule.identifier = hbe_schedule.identifier
-    hbe_schedule_prop_ph.id_num = new_phx_lighting_schedule.id_num
     new_phx_lighting_schedule.display_name = hbe_schedule.display_name
     new_phx_lighting_schedule.annual_utilization_days = hbe_schedule_prop_ph.operating_days_year
     new_phx_lighting_schedule.relative_utilization_factor = hbe_schedule_prop_ph.annual_average_operating_fraction

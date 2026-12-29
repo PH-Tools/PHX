@@ -372,7 +372,7 @@ def _get_opaque_surfaces(_hb_room: Room) -> list[Face | Door]:
 def build_opaque_assemblies_from_HB_rooms(_project: project.PhxProject, _hb_rooms: Iterable[Room]) -> None:
     """Build Opaque Assemblies from Honeybee Rooms' Faces and add them to the PHX-Project.
 
-    Includes the opaque Doors in each Face. Will also align the id_nums of each Face's Construction with the Assembly in the Project dict.
+    Includes the opaque Doors in each Face.
 
     Arguments:
     ----------
@@ -412,17 +412,11 @@ def build_opaque_assemblies_from_HB_rooms(_project: project.PhxProject, _hb_room
                 # -- Add the assembly to the Project
                 _project.add_assembly_type(new_assembly, hb_const.identifier)
 
-            # -- Keep the ID numbers in sync
-            _phx_assembly = _project.assembly_types[hb_const.identifier]
-            hb_const.properties.ph.id_num = _phx_assembly.id_num  # type: ignore
-
     return None
 
 
 def build_opaque_assemblies_from_HB_model(_project: project.PhxProject, _hb_model: model.Model) -> None:
     """Build Opaque Constructions from Honeybee Faces and add to the PHX-Project.
-
-    Will also align the id_nums of the face's Construction with the Assembly in the Project dict.
 
     Arguments:
     ----------
@@ -581,9 +575,6 @@ def build_phx_shade_type_from_HB_WindowConstructionShade(
     # TODO: Phius Shade Method?
     phx_shade.reduction_factor = _hb_shade_material.solar_transmittance
 
-    # -- Keep the IDs aligned
-    _hb_const.properties.ph.id_num = phx_shade.id_num  # type: ignore
-
     return phx_shade
 
 
@@ -610,8 +601,6 @@ def _new_shade_type(_project: project.PhxProject, hb_shade_const: WindowConstruc
 
 def build_transparent_assembly_types_from_HB_Model(_project: project.PhxProject, _hb_apertures: list[Aperture]) -> None:
     """Create PHX-WindowTypes (constructions) from an HB Model and add to the PHX-Project
-
-    Will also align the id_nums of the Aperture Construction's with the WindowType in the Project dict.
 
     Arguments:
     ----------
@@ -646,10 +635,5 @@ def build_transparent_assembly_types_from_HB_Model(_project: project.PhxProject,
                 _project, hb_win_const, hb_shade_const
             )
             _project.add_new_window_type(phx_aperture_constr)
-
-        # ---------------------------------------------------------------------
-        # -- Keep all the IDs aligned
-        phx_win_type = _project.window_types[hb_win_const.identifier]
-        hb_win_const.properties.ph.id_num = phx_win_type.id_num  # type: ignore
 
     return None
