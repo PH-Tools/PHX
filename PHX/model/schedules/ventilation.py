@@ -120,11 +120,11 @@ class PhxScheduleVentilation:
         """Round the periods and give high speed the rest, so that together they are the maximum hours.
 
         The exporters write each period with this precision, so the rounded hours are stored. If the
-        rounding alone takes the lower periods over the maximum, the longest of them gives up the
-        excess and high speed gets 0.
+        rounded lower periods are one step (0.01 h) over the maximum, which rounding alone can cause,
+        the longest of them gives up that step and high speed gets 0.
 
-        Lower periods that are over the maximum before rounding still give high speed a negative
-        number of hours (https://github.com/PH-Tools/PHX/issues/503).
+        Lower periods that are further over the maximum still give high speed a negative number of
+        hours (https://github.com/PH-Tools/PHX/issues/503).
 
         Arguments:
         ----------
