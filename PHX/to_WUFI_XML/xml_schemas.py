@@ -6,8 +6,6 @@ import logging
 import sys
 from dataclasses import dataclass
 
-from ph_units.converter import convert
-
 from PHX.model import (
     building,
     certification,
@@ -1472,8 +1470,7 @@ def _DeviceWaterStoragePhParams(_t: hvac.PhxHotWaterTank) -> list[xml_writable]:
 
 
 def _DistributionDHWTwig(_twg: hvac.PhxPipeElement) -> list[xml_writable]:
-    diameter_inches = convert(_twg.weighted_diameter_mm, "MM", "IN") or 0.0
-    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches)
+    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_twg.weighted_diameter_mm)
     return [
         XML_Node("Name", _twg.display_name),
         XML_Node("IdentNr", _twg.id_num),
@@ -1484,8 +1481,7 @@ def _DistributionDHWTwig(_twg: hvac.PhxPipeElement) -> list[xml_writable]:
 
 
 def _DistributionDHWBranch(_br: hvac.PhxPipeBranch) -> list[xml_writable]:
-    diameter_inches = convert(_br.pipe_element.weighted_diameter_mm, "MM", "IN") or 0.0
-    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches)
+    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_br.pipe_element.weighted_diameter_mm)
     return [
         XML_Node("Name", _br.display_name),
         XML_Node("IdentNr", _br.id_num),
@@ -1503,8 +1499,7 @@ def _DistributionDHWBranch(_br: hvac.PhxPipeBranch) -> list[xml_writable]:
 
 
 def _DistributionDHWTrunc(_t: hvac.PhxPipeTrunk) -> list[xml_writable]:
-    diameter_inches = convert(_t.pipe_element.weighted_diameter_mm, "MM", "IN") or 0.0
-    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches)
+    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_t.pipe_element.weighted_diameter_mm)
     return [
         XML_Node("Name", _t.display_name),
         XML_Node("IdentNr", _t.id_num),
@@ -1527,8 +1522,7 @@ def _DistributionDHW(_c: hvac.PhxMechanicalSystemCollection):
     # -- alias
     p = _c._distribution_hw_recirculation_params
     # -- WUFI stores the simplified-method pipe diameter as its pipe size index, not mm.
-    pipe_diameter_inches = convert(p.pipe_diameter, "MM", "IN") or 0.0
-    pipe_diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(pipe_diameter_inches)
+    pipe_diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(p.pipe_diameter)
     return [
         # -- Settings
         XML_Node("CalculationMethodIndividualPipes", p.calc_method.value),
