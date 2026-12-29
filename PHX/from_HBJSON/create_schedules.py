@@ -147,7 +147,14 @@ def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
 def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval, _timestep: int) -> list[float]:
     """Return the values of a 365-day year at a timestep that is a multiple of the schedule's own."""
     if not isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.values(timestep=_timestep)
+        values = list(_schedule.values(timestep=_timestep))
+        if all(_day.interpolate for _day in _schedule.typical_day_schedules):
+            # -- Honeybee reads an interpolated ScheduleDay one value early. Line up
+            # -- each day with a ScheduleFixedInterval.
+            _per_day = 24 * _timestep
+            _days = [values[_i : _i + _per_day] for _i in range(0, len(values), _per_day)]
+            values = [_value for _day in _days for _value in _day[-1:] + _day[:-1]]
+        return values
 
     year = fixed_interval_year(_schedule)
     steps = _timestep // _schedule.timestep
