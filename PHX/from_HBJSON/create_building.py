@@ -2,6 +2,7 @@
 
 """Functions to create a new PhxBuilding from Honeybee-Rooms"""
 
+import logging
 import math
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
@@ -46,6 +47,8 @@ from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Occupancy,
     UtilizationPatternCollection_Ventilation,
 )
+
+logger = logging.getLogger(__name__)
 
 # -- The factor honeybee-ph gives an Aperture for both seasons when none is authored.
 HBPH_DEFAULT_SHADING_FACTOR = 0.75
@@ -428,13 +431,20 @@ def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.
     return zone
 
 
-def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, int]:
+def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float]:
     """Return the specific heat capacity type and value (Wh/m2K) from PH room properties."""
     spec_heat_type = SpecificHeatCapacityType(_room_prop_ph.specific_heat_capacity.number)
     try:
         value = SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
     except KeyError:
-        value = getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", 60)
+        value = getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", None)
+    if value is None:
+        value = building.PhxZone.specific_heat_capacity_wh_m2k
+        logger.warning(
+            "Room '%s': the specific heat capacity is user-defined, but it has no value. %s Wh/m2K is used.",
+            getattr(getattr(_room_prop_ph, "host", None), "display_name", None),
+            value,
+        )
     return spec_heat_type, value
 
 

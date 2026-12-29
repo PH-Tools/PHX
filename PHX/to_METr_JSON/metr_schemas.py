@@ -24,7 +24,14 @@ from PHX.model import (
     shades,
     spaces,
 )
-from PHX.model.enums.building import AttachedZoneType, ComponentExposureExterior, ComponentFaceType, ZoneType
+from PHX.model.enums.building import (
+    AttachedZoneType,
+    ComponentExposureExterior,
+    ComponentFaceType,
+    SpecificHeatCapacityType,
+    SpecificHeatCapacityValueWhM2K,
+    ZoneType,
+)
 from PHX.model.enums.foundations import PerimeterInsulationPosition
 from PHX.model.enums.hvac import (
     DeviceType,
@@ -971,6 +978,23 @@ def _zone_design_conditions(_reduction_factor: float) -> dict:
     }
 
 
+def _zone_specific_heat_capacity(_z: building.PhxZone) -> dict:
+    """Build a zone's 'shCapZ' dict. METr calculates with 'val[iV]' only, and 'sel' is just the option it shows.
+
+    The active slot holds the zone's own value, which is not always the standard value of its selection.
+    """
+    # -- 'iV' is the position of the selection in METr's option list, so the order matters.
+    values: dict[SpecificHeatCapacityType, float | None] = {
+        SpecificHeatCapacityType.LIGHTWEIGHT: float(SpecificHeatCapacityValueWhM2K.LIGHTWEIGHT.value),
+        SpecificHeatCapacityType.MIXED: float(SpecificHeatCapacityValueWhM2K.MIXED.value),
+        SpecificHeatCapacityType.MASSIVE: float(SpecificHeatCapacityValueWhM2K.MASSIVE.value),
+        SpecificHeatCapacityType.USER_DEFINED: None,
+    }
+    selection = _z.specific_heat_capacity
+    values[selection] = float(_z.specific_heat_capacity_wh_m2k)
+    return {"sel": selection.value, "val": list(values.values()), "iV": list(values).index(selection)}
+
+
 def _zone_loads(_z: building.PhxZone) -> dict:
     """Zone loads including appliances and lighting."""
     return {
@@ -1211,7 +1235,7 @@ def _PhxZone(
         },
         "idPHcase": 1,
         "tRoomH": {"sel": 1, "val": [_z.clearance_height, None], "iV": 0},
-        "shCapZ": {"sel": _z.specific_heat_capacity.value, "val": [60.0, 132.0, 204.0, None], "iV": 0},
+        "shCapZ": _zone_specific_heat_capacity(_z),
         "humCapZ": 700.0,
         "nHeavyStr": NaN,
         "lTbZ": [_PhxComponentThermalBridge(tb) for tb in _z.thermal_bridges],
