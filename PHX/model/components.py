@@ -612,6 +612,8 @@ class PhxComponentAperture(PhxComponentBase):
             Default: -1.
         window_type (PhxConstructionWindow): Window construction (frame and glazing
             properties). Default: new PhxConstructionWindow().
+        shade_type_id_num (int): ID of the Aperture's own shade type, or -1 for no shade.
+            If it is not set, the window type's 'id_num_shade' applies. Default: not set.
         variant_type_name (str): Name key used to group apertures by window-type variant.
             Default: "_unnamed_type_".
         elements (list[PhxApertureElement]): Child sash/pane elements. Default: [].
@@ -632,6 +634,7 @@ class PhxComponentAperture(PhxComponentBase):
         self.interior_attachment_id: int = -1
 
         self.window_type: constructions.PhxConstructionWindow = constructions.PhxConstructionWindow()
+        self._shade_type_id_num: int | None = None
 
         self.variant_type_name: str = "_unnamed_type_"
         self._install_depth: float = 0.1016  # m
@@ -675,8 +678,16 @@ class PhxComponentAperture(PhxComponentBase):
 
     @property
     def shade_type_id_num(self) -> int:
-        """Return the ID-Number of the Component Construction's Shade-Type, or -1 if None."""
-        return self.window_type._id_num_shade
+        """Return the ID-Number of the Aperture's Shade-Type (its own, or else its Window-Type's), or -1 if None."""
+        if self._shade_type_id_num is None:
+            return self.window_type.id_num_shade
+        return self._shade_type_id_num
+
+    @shade_type_id_num.setter
+    def shade_type_id_num(self, _id_num: int | None) -> None:
+        """Set the ID-Number of the Aperture's own Shade-Type. Use -1 for no shade."""
+        if _id_num is not None:
+            self._shade_type_id_num = _id_num
 
     @property
     def window_type_id_num(self) -> int:
@@ -762,6 +773,7 @@ class PhxComponentAperture(PhxComponentBase):
 
         # -- Get the Properties as well
         new_compo.install_depth = self.install_depth
+        new_compo._shade_type_id_num = self._shade_type_id_num
         new_compo.default_monthly_shading_correction_factor = self.default_monthly_shading_correction_factor
 
         if self.window_type.display_name == other.window_type.display_name:
@@ -786,6 +798,7 @@ class PhxComponentAperture(PhxComponentBase):
             or self.exposure_interior != other.exposure_interior
             or self.interior_attachment_id != other.interior_attachment_id
             or self.window_type_id_num != other.window_type_id_num
+            or self.shade_type_id_num != other.shade_type_id_num
             or self.variant_type_name != other.variant_type_name
             or abs(self.install_depth - other.install_depth) > 0.001
             or abs(self.default_monthly_shading_correction_factor - other.default_monthly_shading_correction_factor)

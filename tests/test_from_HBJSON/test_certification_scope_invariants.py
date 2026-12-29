@@ -188,7 +188,10 @@ def test_omitted_segment_shaded_window_does_not_poison_certified_window_type() -
     phx_proj = create_project.convert_hb_model_to_PhxProject(hb_model, _group_components=False)
 
     assert len(phx_proj.shade_types) == 0
-    assert phx_proj.window_types[base_win.identifier]._id_num_shade == -1
+    (cert_phx_ap,) = phx_proj.variants[0].building.aperture_components
+    assert cert_phx_ap.window_type is phx_proj.window_types[base_win.identifier]
+    assert cert_phx_ap.window_type.id_num_shade == -1
+    assert cert_phx_ap.shade_type_id_num == -1
 
 
 def test_omitted_segment_fixed_interval_schedule_does_not_fail_export() -> None:

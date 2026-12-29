@@ -639,6 +639,8 @@ class PhxConstructionWindow:
         frame_factor (float): Glazing fraction (glass area / total window area). Default: 0.75.
         glass_mean_emissivity (float): Mean emissivity of the glazing unit. Default: 0.1.
         glass_g_value (float): Solar heat gain coefficient (SHGC / g-value) of the glazing. Default: 0.4.
+        id_num_shade (int): ID of the shade type for the Apertures that have no 'shade_type_id_num' of their
+            own, or -1 for none. Default: -1.
     """
 
     _count: ClassVar[int] = 0

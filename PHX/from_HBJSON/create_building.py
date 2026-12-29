@@ -27,7 +27,7 @@ from PHX.from_HBJSON.create_process_loads import (
     is_phius_non_residential,
 )
 from PHX.from_HBJSON.create_rooms import create_room_from_space
-from PHX.model import building, components, constructions
+from PHX.model import building, components, constructions, shades
 from PHX.model.enums.building import (
     AttachedZoneType,
     ComponentColor,
@@ -193,6 +193,7 @@ def create_component_from_hb_aperture(
     _hb_room: room.Room,
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
 ) -> building.PhxComponentAperture:
     """Create a new Transparent (window) Component based on a Honeybee Aperture.
 
@@ -202,6 +203,8 @@ def create_component_from_hb_aperture(
         * _hb_aperture (aperture.Aperture): The Honeybee-Aperture to use as the source.
         * _hb_room (room.Room): The Honeybee-Room to use as the source.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -220,6 +223,9 @@ def create_component_from_hb_aperture(
     phx_ap.exposure_interior = hb_room_prop_ph.id_num
     phx_ap.exposure_exterior = _host_compo.exposure_exterior
     phx_ap.window_type = _window_type_dict[hb_ap_const.identifier]
+    if _shade_type_dict is not None and hasattr(hb_ap_prop_energy.construction, "window_construction"):
+        # -- its a WindowConstructionShade. Other Apertures can share the window type, so set the shade here.
+        phx_ap.shade_type_id_num = _shade_type_dict[hb_ap_prop_energy.construction.shade_material.identifier].id_num
     phx_ap.variant_type_name = hb_ap_prop_ph.variant_type
     phx_ap._install_depth = hb_ap_prop_ph.install_depth
     monthly_fac = getattr(hb_ap_prop_ph, "default_monthly_shading_correction_factor", 1.0)
@@ -272,6 +278,7 @@ def create_components_from_hb_face(
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
     _room_certification_map: Mapping[str, bool | None] | None = None,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
 ) -> components.PhxComponentOpaque:
     """Returns a new Opaque Component (and any child components) based on a Honeybee Face,
 
@@ -281,6 +288,8 @@ def create_components_from_hb_face(
         * _hb_room (room.Room)L The Honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -318,7 +327,7 @@ def create_components_from_hb_face(
     # -- Create Child Apertures, register the Aperture with the Parent Compo
     for hb_aperture in _hb_face.apertures:
         phx_compo_aperture = create_component_from_hb_aperture(
-            opaque_compo, hb_aperture, _hb_room, _window_type_dict, _tolerance
+            opaque_compo, hb_aperture, _hb_room, _window_type_dict, _tolerance, _shade_type_dict
         )
         phx_polygon.add_child_poly_id(phx_compo_aperture.polygon_ids)
         opaque_compo.add_aperture(phx_compo_aperture)
@@ -367,6 +376,7 @@ def create_components_from_hb_room(
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
     _room_certification_map: Mapping[str, bool | None] | None = None,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
 ) -> list[components.PhxComponentOpaque]:
     """Create new Opaque and Transparent PHX-Components based on Honeybee-Room Faces.
 
@@ -374,7 +384,9 @@ def create_components_from_hb_room(
     ----------
         * _hb_room (room.Room): The honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
-        * _assembly_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -389,6 +401,7 @@ def create_components_from_hb_room(
             _window_type_dict,
             _tolerance,
             _room_certification_map=_room_certification_map,
+            _shade_type_dict=_shade_type_dict,
         )
         room_components.append(host)
         for hb_door in get_opaque_doors(hb_face):
