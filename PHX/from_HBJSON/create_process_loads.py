@@ -39,6 +39,8 @@ def schedule_timestep(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> int
     """Return the values per hour that a schedule needs to show each of its changes."""
     if isinstance(_schedule, ScheduleFixedInterval):
         return _schedule.timestep
+    if any(day.interpolate for day in _schedule.day_schedules):
+        return 60  # -- The value changes all the time
     return 60 // math.gcd(60, *(t.minute for day in _schedule.day_schedules for t in day.times))
 
 
@@ -60,7 +62,7 @@ def annual_full_load_hours(_schedule: ScheduleRuleset | ScheduleFixedInterval) -
 
     Fixed-interval schedules are read at their own timestep (sub-hourly values are not
     sampled), rulesets are sampled at the coarsest divisor of 60 minutes covering every
-    ScheduleDay transition, and leap-year schedules scale to an 8760-hour year. Uses
+    ScheduleDay transition (each minute if a ScheduleDay interpolates), and leap-year schedules scale to an 8760-hour year. Uses
     ``math.fsum`` to avoid float drift across 8,760+ terms.
     """
     if isinstance(_schedule, ScheduleFixedInterval):

@@ -178,6 +178,25 @@ def test_a_change_between_full_hours_counts_from_its_own_minute():
     assert ventilation.operating_periods.minimum.period_operating_hours == pytest.approx(16.5)
 
 
+def test_an_interpolated_schedule_does_not_depend_on_a_day_that_the_year_does_not_use():
+    """The value rises from 0 at 08:00 to 1 at the end of the day: a mean of 8 hours. The design day is not used."""
+    design_day = ScheduleDay("Design_Day", [0, 1], [Time(0, 0), Time(8, 30)])
+    results = []
+    for summer_design_day in (None, design_day):
+        ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
+        schedule = ScheduleRuleset("Ramp", ramp, summer_designday_schedule=summer_design_day)
+        hb_room = Room.from_box("Room", 5, 5, 3)
+        hb_room.properties.energy.people = People("People", 0.1, schedule)
+        hb_room.properties.energy.ventilation = Ventilation("Ventilation", flow_per_zone=0.1, schedule=schedule)
+        occupancy = create_schedules.build_occupancy_schedule_from_hb_room(hb_room)
+        ventilation = create_schedules.build_ventilation_schedule_from_hb_room(hb_room)
+        assert occupancy is not None and ventilation is not None
+        results.append((occupancy.annual_utilization_factor * 24, ventilation.operating_periods))
+
+    assert results[0] == results[1]
+    assert results[0][0] == pytest.approx(8, abs=0.01)
+
+
 def test_ph_style_predicates_return_false_when_loads_are_missing():
     """Missing People and Lighting loads are not classified as PH-style schedules."""
     hb_room = Room.from_box("No_Loads", 1, 1, 1)
