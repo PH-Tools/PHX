@@ -54,6 +54,13 @@ def area_weighted_ventilation_reference_height(space_a: PhxSpace, space_b: PhxSp
     return _area_weighted_height(space_a, space_b, "ventilation_reference_height")
 
 
+def sum_weighted_floor_area(space_a: PhxSpace, space_b: PhxSpace) -> Optional[float]:
+    """Return the combined weighted floor area, or None when neither space sets one."""
+    if space_a.weighted_floor_area is None and space_b.weighted_floor_area is None:
+        return None
+    return (space_a.weighted_floor_area or 0.0) + (space_b.weighted_floor_area or 0.0)
+
+
 def spaces_are_not_addable(space_a: PhxSpace, space_v: PhxSpace) -> bool:
     """Return True if the two spaces cannot be merged.
 
@@ -93,7 +100,7 @@ class PhxSpace:
         wufi_type (int): WUFI-Passive space-type code (e.g. 1=Living, 2=Kitchen). Default: 99 (User Determined).
         quantity (int): Number of identical spaces this entry represents. Default: 1.
         floor_area (float): Gross floor area of the space (m2). Default: 0.0.
-        weighted_floor_area (float): iCFA/TFA-weighted floor area (m2). Default: 0.0.
+        weighted_floor_area (Optional[float]): iCFA/TFA-weighted floor area (m2), or None when not set. Default: None.
         net_volume (float): Net interior volume of the space (m3). Default: 0.0.
         clear_height (float): Average floor-to-ceiling clear height (m). Default: 2.5.
         ventilation_reference_height (float): The height PHPP multiplies the weighted floor
@@ -115,7 +122,7 @@ class PhxSpace:
     wufi_type: int = 99  # User Determined
     quantity: int = 1
     floor_area: float = 0.0
-    weighted_floor_area: float = 0.0
+    weighted_floor_area: Optional[float] = None  # None = not set, distinct from explicit 0.0
     net_volume: float = 0.0
     clear_height: float = 2.5
     ventilation_reference_height: float = 2.5
@@ -180,7 +187,7 @@ class PhxSpace:
             wufi_type=self.wufi_type,
             quantity=1,
             floor_area=self.floor_area + other.floor_area,
-            weighted_floor_area=self.weighted_floor_area + other.weighted_floor_area,
+            weighted_floor_area=sum_weighted_floor_area(self, other),
             net_volume=self.net_volume + other.net_volume,
             clear_height=area_weighted_clear_height(self, other),
             ventilation_reference_height=area_weighted_ventilation_reference_height(self, other),
