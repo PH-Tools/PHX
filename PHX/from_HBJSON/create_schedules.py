@@ -147,7 +147,13 @@ def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
 def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval, _timestep: int) -> list[float]:
     """Return the values of a 365-day year at a timestep that is a multiple of the schedule's own."""
     if not isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.values(timestep=_timestep)
+        values = list(_schedule.values(timestep=_timestep))
+        if _timestep > 1 and all(_day.interpolate for _day in _schedule.day_schedules):
+            # -- An interpolated ruleset's values are the value at the end of each
+            # -- minute. Move them by one, so that they are the value at its start,
+            # -- as a fixed-interval schedule's are.
+            values = values[1:] + values[:1]
+        return values
 
     year = fixed_interval_year(_schedule)
     steps = _timestep // _schedule.timestep
