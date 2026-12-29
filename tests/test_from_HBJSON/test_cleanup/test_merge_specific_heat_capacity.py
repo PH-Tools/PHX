@@ -5,6 +5,7 @@
 import logging
 
 import pytest
+from honeybee.facetype import face_types
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_ph.bldg_segment import BldgSegment
@@ -60,6 +61,18 @@ def test_different_values_give_their_average_by_floor_area_in_any_order(order, c
     assert "LIGHTWEIGHT 60, MASSIVE 204" in message and "96.0 Wh/m2K" in message
 
 
+@pytest.mark.parametrize("order", [1, -1], ids=["150 first", "90 first"])
+def test_different_user_defined_values_give_their_average_too(order, caplog):
+    rooms = [_room("A", 0, 30, USER_DEFINED, 150), _room("B", 30, 10, USER_DEFINED, 90)]
+
+    with caplog.at_level(logging.WARNING):
+        capacity = _zone_capacity(*rooms[::order])
+
+    assert capacity == (SpecificHeatCapacityType.USER_DEFINED, 135.0)
+    (message,) = _warnings(caplog)
+    assert "USER_DEFINED 150, USER_DEFINED 90" in message
+
+
 @pytest.mark.parametrize(
     "capacity, value, expected",
     [
@@ -78,11 +91,11 @@ def test_rooms_that_agree_keep_their_selection(capacity, value, expected, caplog
 
 
 def test_the_floor_area_is_the_icfa_or_tfa_with_the_quantity_of_each_space():
-    light, heavy = _room("Light", 0, 30, LIGHTWEIGHT), _room("Heavy", 30, 10, MASSIVE, weighting=0.5)
+    light, heavy = _room("Light", 0, 30, LIGHTWEIGHT), _room("Heavy", 30, 10, MASSIVE, weighting=0.75)
     heavy.properties.ph.spaces[0].quantity = 2
 
-    # -- 300 m2, and 2 x 0.5 x 100 m2
-    assert _zone_capacity(light, heavy) == (SpecificHeatCapacityType.USER_DEFINED, 96.0)
+    # -- 300 m2, and 2 x 0.75 x 100 m2
+    assert _zone_capacity(light, heavy) == (SpecificHeatCapacityType.USER_DEFINED, 108.0)
 
 
 @pytest.mark.parametrize("weighting", [None, 0.0], ids=["no Spaces", "Spaces with a weighting factor of 0"])
@@ -93,6 +106,15 @@ def test_without_any_icfa_or_tfa_the_honeybee_floor_area_is_the_weight(weighting
     ]
 
     assert _zone_capacity(*rooms) == (SpecificHeatCapacityType.USER_DEFINED, 96.0)
+
+
+def test_without_any_floor_area_each_room_has_an_equal_share():
+    rooms = [_room("Light", 0, 30, LIGHTWEIGHT, weighting=None), _room("Heavy", 30, 10, MASSIVE, weighting=None)]
+    for hb_room in rooms:
+        for hb_face in hb_room.floors:
+            hb_face.type = face_types.wall
+
+    assert _zone_capacity(*rooms) == (SpecificHeatCapacityType.USER_DEFINED, 132.0)
 
 
 def test_a_user_defined_room_without_a_value_counts_as_60_and_the_warning_says_so(caplog):
