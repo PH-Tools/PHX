@@ -212,6 +212,25 @@ def test_a_room_without_people_or_without_airflow(flow):
     assert _periods(fixed_interval) == pytest.approx(_periods(ruleset))
 
 
+def test_an_interpolated_fixed_interval_schedule_matches_the_same_ruleset():
+    room = Room.from_box("Room", 5, 5, 3)
+    daily = [0.2] * 8 + [1] * 10 + [0.5] * 6
+    room.properties.energy.ventilation = Ventilation(
+        "Ventilation", flow_per_zone=0.1, schedule=ScheduleFixedInterval("Fixed", daily * 365, interpolate=True)
+    )
+    fixed_interval = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    ruleset_schedule = ScheduleRuleset.from_daily_values("Ruleset", daily)
+    for day_schedule in ruleset_schedule.day_schedules:
+        day_schedule.interpolate = True
+    room.properties.energy.ventilation = Ventilation(
+        "Ventilation", flow_per_zone=0.1, schedule=ruleset_schedule
+    )
+    ruleset = create_schedules.build_ventilation_schedule_from_hb_room(room)
+
+    assert _periods(fixed_interval) == pytest.approx(_periods(ruleset))
+
+
 def test_a_few_hours_a_year_do_not_export_negative_hours():
     """1 hour a year at full speed, 2 at 2/3, 2 at 1/3 and otherwise off: 0.003, 0.005, 0.005 and 23.986 h/day."""
     room = Room.from_box("Room", 5, 5, 3)
