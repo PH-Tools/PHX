@@ -126,7 +126,13 @@ def test_a_room_with_quantity_0_keeps_its_person_and_lighting_loads(
         xml_file.write_text(generate_WUFI_XML_from_object(_convert(xml_file)), encoding="utf-8")
         exported = ET.fromstring(xml_file.read_text(encoding="utf-8"))
 
-        assert [float(e.text or 0) for e in exported.iter("NumberOccupants")] == pytest.approx([2.0, 17.0])
+        rooms = [row for row in exported.iter("Room") if row.find("DesignVolumeFlowRateSupply") is not None]
+        assert [(row.findtext("Name"), row.findtext("Quantity")) for row in rooms] == [
+            ("Office", "0"),
+            ("Workshop", "0"),
+        ]
+        persons = [(row.findtext("Name"), row.findtext("NumberOccupants")) for row in exported.iter("LoadPerson")]
+        assert persons == [("Office", "2.0"), ("Workshop", "17.0")]
         assert [float(e.text or 0) for e in exported.iter("FractionTreatedFloorArea")] == [0.5, 0.5]
 
 

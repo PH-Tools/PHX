@@ -591,7 +591,8 @@ WUFI `RoomsVentilation` and the METr room lists are written from
 It returns frozen `VentilationRoom` records: one per ventilated Space, or, when the Zone's
 `merge_spaces_by_erv` is set, one per Ventilation Assignment, with floor areas and flows summed and
 clear height area-weighted. A row holds the area and airflow of one room, so each merged Space counts as
-often as its `quantity`, in these sums and in the averages below, and the merged row has quantity 1. The
+often as its `quantity`, in these sums and in the averages below, and the merged row has quantity 1. Spaces with
+quantity 0 are left out, so a ventilator that serves no others gets no row. The
 arithmetic is that of `PhxSpace.__add__` (a left fold, so the floats are
 bit-identical). Merged Spaces with one exported ventilation pattern keep it, with the lowest ID Number if
 several patterns have the same values. Merged Spaces with different patterns get their airflow-weighted
