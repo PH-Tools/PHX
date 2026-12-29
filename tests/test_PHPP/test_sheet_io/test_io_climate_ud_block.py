@@ -176,3 +176,39 @@ def test_invalid_country_falls_back_cleanly() -> None:
 def test_phpp_dataset_name_is_a_dataclass_field() -> None:
     assert "dataset_name" in {field.name for field in fields(phx_site.PhxPHPPCodes)}
     assert phx_site.PhxPHPPCodes(dataset_name="Synthetic data").dataset_name == "Synthetic data"
+
+
+def _blank_site() -> phx_site.PhxSite:
+    site = phx_site.PhxSite()
+    for field_name in (
+        "temperature_air",
+        "temperature_dewpoint",
+        "temperature_sky",
+        "radiation_north",
+        "radiation_east",
+        "radiation_south",
+        "radiation_west",
+        "radiation_global",
+    ):
+        setattr(site.climate, field_name, [0.0] * 12)
+    return site
+
+
+def test_has_custom_data_is_false_for_all_zero_climate() -> None:
+    assert _blank_site().climate.has_custom_data is False
+    assert _site().climate.has_custom_data is True
+
+
+def test_has_custom_data_detects_peak_load_values() -> None:
+    site = _blank_site()
+    site.climate.peak_heating_1.temperature_air = -10.0
+    assert site.climate.has_custom_data is True
+
+
+def test_blank_climate_without_library_codes_writes_no_user_defined_block() -> None:
+    fake_xl, phpp = _connection(_epoch_deltas=[{"Climate": {"AE69": "A different country"}}])
+    phpp.write_climate_data(project.PhxProject(variants=[project.PhxVariant(site=_blank_site())]))
+    written = fake_xl.written_state()["Climate"]
+    assert "D67" not in written
+    assert written.get("D9") != "ud-User-defined data"
+
