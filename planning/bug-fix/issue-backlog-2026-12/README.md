@@ -51,8 +51,8 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 New issues found by this run are filed and left:
 
 - #400: custom electrical devices and elevators lost their built-in name. Fixed in #422 (PHX 2.1.43).
-- #402: WUFI import dropped a hot water tank's auxiliary energy. Fixed in #428 (PHX 2.1.64). Found with it and left
-  open: #478, a blank `InConditionedSpace` read as outside the envelope for three device types.
+- #402: WUFI import dropped a hot water tank's auxiliary energy. Fixed in #428 (PHX 2.1.64). Found with it: #478,
+  a blank `InConditionedSpace` read as outside the envelope for three device types. Fixed in #482 (PHX 2.1.83).
 - #406: WUFI import accepts a blank required number that has a unit. Fixed in #426 (PHX 2.1.46). The types that only
   cast a value: #438, fixed in #439 (PHX 2.1.47).
 - #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
