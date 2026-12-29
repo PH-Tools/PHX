@@ -31,9 +31,11 @@ def test_create_phx_shade_from_hb_shade():
         shade_material=shade_material,
     )
 
+    hb_const.properties.ph.id_num = 501
+
     # Call the method and check the result
     phx_shade = build_phx_shade_type_from_HB_WindowConstructionShade(hb_const)
     assert phx_shade.display_name == "Test Display Name"
     assert phx_shade.identifier == "Test Identifier"
     assert phx_shade.reduction_factor == 0.34
-    assert hb_const.properties.ph.id_num == 0  # -- The source keeps its own number
+    assert hb_const.properties.ph.id_num == 501  # -- The source keeps its own number

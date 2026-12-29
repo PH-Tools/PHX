@@ -124,13 +124,13 @@ def test_schedules_keep_the_source_names_and_leave_the_source_id_numbers(builder
     results = []
     for hb_room in (_non_res_room(), _ph_style_hallway_room()):
         hb_schedule = schedule_getter(hb_room)
-        source_id_num = hb_schedule.properties.ph.id_num
+        hb_schedule.properties.ph.id_num = 501
         phx_schedule = builder(hb_room)
 
         assert phx_schedule is not None
         assert phx_schedule.identifier == hb_schedule.identifier
         assert phx_schedule.display_name == hb_schedule.display_name
-        assert hb_schedule.properties.ph.id_num == source_id_num
+        assert hb_schedule.properties.ph.id_num == 501
         results.append(phx_schedule)
 
     assert results[0].id_num != results[1].id_num
@@ -139,6 +139,7 @@ def test_schedules_keep_the_source_names_and_leave_the_source_id_numbers(builder
 @pytest.mark.parametrize("periods", ([], ["standard"]), ids=["HB-style", "PH-style"])
 def test_a_ventilation_schedule_leaves_the_source_id_number(periods):
     hb_schedule = ScheduleRuleset.from_constant_value("Vent", 0.5)
+    hb_schedule.properties.ph.id_num = 501
     for name in periods:
         period = DailyOperationPeriod.from_operating_hours(24, 0.5, name)
         hb_schedule.properties.ph.daily_operating_periods.add_period_to_collection(period)
@@ -149,7 +150,7 @@ def test_a_ventilation_schedule_leaves_the_source_id_number(periods):
 
     assert create_schedules._room_has_ph_style_ventilation(hb_room) is bool(periods)
     assert phx_schedule is not None and phx_schedule.identifier == "Vent"
-    assert hb_schedule.properties.ph.id_num == 0
+    assert hb_schedule.properties.ph.id_num == 501
 
 
 def test_ph_style_predicates_return_false_when_loads_are_missing():
