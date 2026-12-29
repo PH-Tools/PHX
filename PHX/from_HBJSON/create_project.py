@@ -27,7 +27,7 @@ from PHX.from_HBJSON._certification_scope import (
     sort_hb_rooms_by_bldg_segment,
 )
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
-from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants
+from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants, warn_of_repeated_spaces
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.project import PhxProject, PhxProjectData, ProjectData_Agent
 
@@ -191,6 +191,7 @@ def _convert_hb_model_to_PhxProject(
         create_hvac.check_conditioning_coverage(room_group)
         create_shw_devices.check_hot_water_children(room_group)
     warn_of_items_in_several_variants(certified_groups)
+    warn_of_repeated_spaces(certified_groups)
 
     phx_project = PhxProject()
     phx_project.project_data = get_project_data_from_hb_model(_hb_model)
