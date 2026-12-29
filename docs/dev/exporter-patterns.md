@@ -590,7 +590,9 @@ WUFI `RoomsVentilation` and the METr room lists are written from
 `PHX/model/ventilation_rooms.ventilation_rooms(zone)`, one read-only projection both exporters share.
 It returns frozen `VentilationRoom` records: one per ventilated Space, or, when the Zone's
 `merge_spaces_by_erv` is set, one per Ventilation Assignment, with floor areas and flows summed and
-clear height area-weighted exactly as `PhxSpace.__add__` would (a left fold, so the floats are
+clear height area-weighted. A row holds the area and airflow of one room, so each merged Space counts as
+often as its `quantity`, in these sums and in the averages below, and the merged row has quantity 1. The
+arithmetic is that of `PhxSpace.__add__` (a left fold, so the floats are
 bit-identical). Merged Spaces with one exported ventilation pattern keep it, with the lowest ID Number if
 several patterns have the same values. Merged Spaces with different patterns get their airflow-weighted
 average: each of the four periods has the average hours and the speed that keeps its airflow, which is the

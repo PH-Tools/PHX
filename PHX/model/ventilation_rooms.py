@@ -32,11 +32,11 @@ class VentilationRoom:
     Attributes:
         display_name (str): Name written for the Ventilation Room.
         wufi_type (int): WUFI-Passive room-type code.
-        quantity (int): Number of identical Ventilation Rooms represented by the row.
-        weighted_floor_area (float): iCFA/TFA-weighted floor area in m2.
+        quantity (int): Number of identical Ventilation Rooms represented by the row. A merged row is always 1.
+        weighted_floor_area (float): iCFA/TFA-weighted floor area of one Ventilation Room in m2.
         clear_height (float): Area-weighted clear height in m.
-        flow_supply (float): Supply airflow rate in m3/h.
-        flow_extract (float): Extract airflow rate in m3/h.
+        flow_supply (float): Supply airflow rate of one Ventilation Room in m3/h.
+        flow_extract (float): Extract airflow rate of one Ventilation Room in m3/h.
         ventilation_pattern_id_num (int): ID Number of the Ventilation Utilization Pattern.
         ventilator_id_num (int | None): ID Number of the assigned Ventilator, or None when unassigned.
     """
@@ -89,16 +89,19 @@ def _merge_space_into_state(_state: _VentilationRoomMergeState, _space: PhxSpace
     if spaces_are_not_addable(state_as_space, _space):
         raise ValueError(f"Space {_state.display_name} cannot be added to space {_space.display_name}.")
 
+    # -- Areas and flows are those of one room. After the first merge the state is one room with the totals.
+    n, m = _state.quantity, _space.quantity
+    load = _space.ventilation.load
     return _VentilationRoomMergeState(
         display_name=_state.vent_unit_display_name,
         vent_unit_display_name=_state.vent_unit_display_name,
         wufi_type=_state.wufi_type,
         quantity=1,
-        floor_area=_state.floor_area + _space.floor_area,
-        weighted_floor_area=_state.weighted_floor_area + _space.weighted_floor_area,
+        floor_area=n * _state.floor_area + m * _space.floor_area,
+        weighted_floor_area=n * _state.weighted_floor_area + m * _space.weighted_floor_area,
         clear_height=area_weighted_clear_height(state_as_space, _space),
-        flow_supply=_state.flow_supply + _space.ventilation.load.flow_supply,
-        flow_extract=_state.flow_extract + _space.ventilation.load.flow_extract,
+        flow_supply=n * _state.flow_supply + m * load.flow_supply,
+        flow_extract=n * _state.flow_extract + m * load.flow_extract,
         vent_unit_id_num=_state.vent_unit_id_num,
     )
 
@@ -145,8 +148,8 @@ class VentilationOperation:
 
 
 def _row_airflow(_space: PhxSpace) -> float:
-    """Return the airflow a Ventilation Room has from the Space. Transfer air is not exported."""
-    return _space.ventilation.load.flow_supply + _space.ventilation.load.flow_extract
+    """Return the airflow of all the rooms the Space stands for. Transfer air is not exported."""
+    return _space.quantity * (_space.ventilation.load.flow_supply + _space.ventilation.load.flow_extract)
 
 
 def _weighted_mean(_values: Sequence[float], _weights: Sequence[float]) -> float:
@@ -230,8 +233,8 @@ def _merged_pattern_id_num(_zone: PhxZone, _spaces: Sequence[PhxSpace]) -> int:
         return lowest.id_num
 
     speeds = [_average_speed(space.ventilation.schedule) for space in spaces]
-    loads = [space.ventilation.load for space in spaces]
-    supplies, extracts = [load.flow_supply for load in loads], [load.flow_extract for load in loads]
+    supplies = [space.quantity * space.ventilation.load.flow_supply for space in spaces]
+    extracts = [space.quantity * space.ventilation.load.flow_extract for space in spaces]
     supply, extract = _weighted_mean(speeds, supplies), _weighted_mean(speeds, extracts)
     if any(supplies) and any(extracts) and abs(supply - extract) > SPEED_TOLERANCE:
         logger.warning(
@@ -254,7 +257,8 @@ def ventilation_rooms(_zone: PhxZone) -> list[VentilationRoom]:
     Returns:
     --------
         * list[VentilationRoom]: One record per ventilated Space, or one per
-            Ventilation Assignment when merging. A merged record has the common ventilation
+            Ventilation Assignment when merging. A merged record has a quantity of 1 and the area and
+            airflow of every room its Spaces stand for (their quantity). It has the common ventilation
             pattern of its Spaces, or their average from ``merged_ventilation_patterns``.
     """
     if not _zone.merge_spaces_by_erv:

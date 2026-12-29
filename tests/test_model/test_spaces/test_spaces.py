@@ -47,6 +47,20 @@ def test_adding_spaces_sums_the_ventilation_load(reset_class_counters) -> None:
     assert merged.ventilation.load.flow_extract == pytest.approx(106.48)
 
 
+def test_adding_spaces_counts_each_as_often_as_its_quantity(reset_class_counters) -> None:
+    space_a, space_b = _space_with_flow(90.0), _space_with_flow(60.0)
+    space_a.quantity, space_a.ventilation_reference_height = 3, 2.0
+    space_a.ventilation.load.flow_transfer = 5.0
+
+    merged = space_a + space_b
+
+    assert merged.quantity == 1
+    assert (merged.floor_area, merged.net_volume) == (40.0, 110.0)
+    assert merged.ventilation.load.flow_supply == 330.0
+    assert merged.ventilation.load.flow_transfer == 15.0
+    assert merged.ventilation_reference_height == pytest.approx((3 * 2.0 + 2.5) / 4)
+
+
 def test_adding_spaces_does_not_mutate_either_source(reset_class_counters) -> None:
     """'__add__' must not write the summed load back through a shared reference.
 
