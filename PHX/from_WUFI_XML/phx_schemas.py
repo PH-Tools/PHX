@@ -631,7 +631,8 @@ def _PhxSupportiveDevice(_data: wufi_xml.WufiSupportiveDevice) -> PhxSupportiveD
     # -- WUFI's types are 4, 6, 7 and 10, so a 0 is not a real choice. Read it as 10 (Other).
     new_supportive_device.device_type = PhxSupportiveDeviceType(_data.Type or 10)
     new_supportive_device.quantity = _data.Quantity or 0
-    new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace or False
+    if _data.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+        new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace
     new_supportive_device.params.norm_energy_demand_W = _data.NormEnergyDemand or 0.0
     new_supportive_device.params.annual_period_operation_khrs = _data.PeriodOperation or 0.0
 
@@ -1851,7 +1852,8 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
     phx_obj.params.latent_heat_recovery = _data.MoistureRecovery
 
     if _data.PH_Parameters:
-        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
+        if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+            phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
         phx_obj.params.quantity = _data.PH_Parameters.Quantity or 0
         phx_obj.params.electric_efficiency = _data.PH_Parameters.ElectricEfficiency or 0.0
         phx_obj.params.frost_protection_reqd = _data.PH_Parameters.FrostProtection
@@ -1980,7 +1982,8 @@ def _PhxDevice_UserDefined(_data: wufi_xml.WufiDevice) -> PhxHeaterUserDefined:
     phx_obj.params.co2e_factor = _data.PH_Parameters.CO2EmissionFactor
     phx_obj.params.aux_energy = _data.PH_Parameters.AuxiliaryEnergy
     phx_obj.params.aux_energy_dhw = _data.PH_Parameters.AuxiliaryEnergyDHW
-    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
+    if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
     return phx_obj
 
 
