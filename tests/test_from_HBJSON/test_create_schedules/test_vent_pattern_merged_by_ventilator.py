@@ -5,6 +5,7 @@
 https://github.com/PH-Tools/PHX/issues/508
 """
 
+import json
 import logging
 import xml.etree.ElementTree as ET
 
@@ -18,6 +19,7 @@ from PHX.model.identity_validation import IdentityValidationError
 from PHX.model.project import PhxProject
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
+from tests.test_export.test_erv_room_merge_golden import _metr_room_lists
 from tests.test_from_HBJSON.test_create_schedules.test_vent_pattern_per_room import _add_loads, _metr_speeds
 from tests.test_from_HBJSON.test_ventilation_sharing import _room, _segment, _system
 
@@ -71,12 +73,21 @@ def _daily_airflow(_project: PhxProject) -> tuple[float, float]:
     return supply * fraction, extract * fraction
 
 
+def _metr_daily_airflow(_project: PhxProject) -> tuple[float, float]:
+    """Return the same as '_daily_airflow', from the METr JSON."""
+    metr = generate_metr_json_dict(_project)
+    ((room,),) = _metr_room_lists(json.dumps(metr))
+    (p,) = [p for p in metr["lUtilVentPH"] if p["id"] == room["idUPatV"]]
+    fraction = sum(hours * speed for hours, speed in p["MSBMdf"]) / 24 * p["OperDw"] * p["OperWy"] / 365
+    return room["dVFrSup"] * fraction, room["dVFrEx"] * fraction
+
+
 @pytest.mark.parametrize("names", [("A", "B"), ("B", "A")])
 def test_the_merged_row_keeps_the_airflow_whatever_the_names_of_the_spaces(names, caplog):
     project = _project((names[0], _fan("Day", CONTINUOUS), 90, 90), (names[1], _fan("Night", HALF), 90, 90))
 
     assert _daily_airflow(project) == pytest.approx((135, 135))
-    assert _metr_speeds(project) == {"ERV-1": 0.75}
+    assert _metr_daily_airflow(project) == pytest.approx((135, 135))
     assert "pattern" not in caplog.text
 
 
@@ -84,12 +95,14 @@ def test_the_four_periods_are_averaged_by_airflow_and_hours():
     day = {"high": (10, 1.0), "minimum": (14, 0.5)}
     long_day = {"high": (16, 1.0), "minimum": (8, 0.2)}
 
-    ((_, _, p),) = _wufi_rows(_project(("A", _fan("Day", day), 50, 50), ("B", _fan("Long", long_day), 100, 100)))
+    project = _project(("A", _fan("Day", day), 50, 50), ("B", _fan("Long", long_day), 100, 100))
+    ((_, _, p),) = _wufi_rows(project)
 
     # -- Hours: (10 + 2 * 16) / 3 and (14 + 2 * 8) / 3. Low speed: (14 * 0.5 + 2 * 8 * 0.2) / 30
     assert (p["Maximum_DOS"], p["Maximum_PDF"]) == ("14.0", "1.0")
     assert (p["Minimum_DOS"], p["Minimum_PDF"]) == ("10.0", "0.34")
     assert p["Name"] == "Average of Day, Long"
+    assert _metr_daily_airflow(project) == pytest.approx(_daily_airflow(project))
 
 
 def test_different_operating_days_become_a_pattern_with_the_most_days():
@@ -99,6 +112,7 @@ def test_different_operating_days_become_a_pattern_with_the_most_days():
 
     assert (float(p["OperatingDays"]), float(p["Maximum_PDF"])) == (7, 0.75)
     assert _daily_airflow(project) == pytest.approx((135, 135))
+    assert _metr_daily_airflow(project) == pytest.approx((135, 135))
 
 
 @pytest.mark.parametrize("export", [generate_WUFI_XML_from_object, generate_metr_json_dict])
