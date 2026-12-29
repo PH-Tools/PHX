@@ -6,6 +6,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from copy import copy
 from functools import partial
+from typing import Any
 
 from honeybee import aperture, door, face, room
 from honeybee_energy.construction import window
@@ -434,6 +435,35 @@ def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[Spec
     except KeyError:
         value = getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", 60)
     return spec_heat_type, value
+
+
+def check_attached_zone_identifiers(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse two different attached Zones (PhAdditionalZone boundary conditions) under one identifier.
+
+    PHX builds one Zone per identifier, so all but the first definition would be silently lost.
+    `zone_id_num` may differ: PHX sets its own, and older HBJSON files can hold any number there.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms to check, before they are merged.
+    """
+    first_use: dict[str, tuple[dict[str, Any], str]] = {}
+    for hb_room in _hb_rooms:
+        for hb_face in hb_room.faces:
+            zone_bc = hb_face.boundary_condition
+            if not isinstance(zone_bc, PhAdditionalZone):
+                continue
+            fields = {k: v for k, v in zone_bc.to_dict().items() if k != "zone_id_num"}
+            source = f"Face '{hb_face.display_name}' ({hb_face.identifier}) of HB Room '{hb_room.display_name}'"
+            first_fields, first_source = first_use.setdefault(zone_bc.identifier, (fields, source))
+            if first_fields != fields:
+                differences = ", ".join(sorted(k for k in fields if first_fields[k] != fields[k]))
+                raise ValueError(
+                    f"Two different attached Zones share the identifier '{zone_bc.identifier}': "
+                    f"'{first_fields['zone_name']}' on {first_source} and '{zone_bc.zone_name}' on {source} "
+                    f"(they differ in: {differences}). PHX builds one Zone per identifier: give each attached "
+                    "Zone its own identifier, or use the same values on every Face of one Zone."
+                )
 
 
 def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.PhxZone]:

@@ -547,6 +547,10 @@ WUFI XML and METr JSON write each to its own field, and the WUFI import reads bo
 the ceiling area: Honeybee-PH has no slab area for an unheated basement. A blank slab area in a WUFI file stays blank;
 one with no element equals the ceiling area.
 
+**Attached zones:** each Variant gets one attached `PhxZone` per distinct `PhAdditionalZone` identifier on the Faces of its
+HB Rooms. Two different definitions under one identifier, on any HB Room of the model, are refused before conversion
+(`create_building.check_attached_zone_identifiers`). `zone_id_num` may differ.
+
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
 
 **HVAC disaggregation:** HB uses high-level `IdealAirSystem`. PHX disaggregates into specific device types (ventilators, heaters, heat pumps, hot water tanks, piping) with usage profiles specifying coverage percentages.
