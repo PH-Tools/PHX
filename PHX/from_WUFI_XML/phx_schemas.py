@@ -1801,7 +1801,7 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
 
     if _data.PH_Parameters:
         if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
-        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
+            phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
         phx_obj.params.quantity = _data.PH_Parameters.Quantity or 0
         phx_obj.params.electric_efficiency = _data.PH_Parameters.ElectricEfficiency or 0.0
         phx_obj.params.frost_protection_reqd = _data.PH_Parameters.FrostProtection
@@ -1819,7 +1819,7 @@ def _set_auxiliary_energy_and_location(_params: PhxMechanicalDeviceParams, _data
     _params.aux_energy = _data.AuxiliaryEnergy
     _params.aux_energy_dhw = _data.AuxiliaryEnergyDHW
     if _data.InConditionedSpace is not None:  # -- Blank: keep the default
-        _params.in_conditioned_space = _data.InConditionedSpace
+            _params.in_conditioned_space = _data.InConditionedSpace
 
 
 def _PhxDevice_Electric(_data: wufi_xml.WufiDevice) -> PhxHeaterElectric:
