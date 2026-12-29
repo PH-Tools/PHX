@@ -123,8 +123,8 @@ class PhxScheduleVentilation:
         rounded lower periods are one step (0.01 h) over the maximum, which rounding alone can cause,
         the longest of them gives up that step and high speed gets 0.
 
-        Lower periods that are further over the maximum still give high speed a negative number of
-        hours (https://github.com/PH-Tools/PHX/issues/503).
+        Lower periods that are further over the maximum are wrong input, and give high speed a negative
+        number of hours. The HBJSON conversion refuses them first ('check_ph_style_ventilation_hours').
 
         Arguments:
         ----------
