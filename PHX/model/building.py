@@ -188,11 +188,12 @@ class PhxZone:
 
     @property
     def ventilated_spaces_grouped_by_erv(self) -> list[list[spaces.PhxSpace]]:
-        """Return a dictionary of spaces grouped by their ERV ID."""
+        """Return the ventilated spaces as one list per ERV ID, without those of quantity 0 (they stand for no room)."""
         # -- Get all the spaces, sorted by ERV-id-number
         grouped_spaces = defaultdict(list)
         for s in self.ventilated_spaces:
-            grouped_spaces[s.vent_unit_id_num].append(s)
+            if s.quantity:
+                grouped_spaces[s.vent_unit_id_num].append(s)
 
         # -- Return the spaces as a list of lists, sorted by the ERV-id-number
         spaces_ = []

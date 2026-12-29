@@ -110,6 +110,19 @@ def test_a_merged_row_counts_each_space_as_often_as_its_quantity(quantities, res
     assert _record_fields(room) == _expected_fields(reduce(operator.add, group))
 
 
+def test_merge_on_leaves_out_spaces_with_quantity_0(reset_class_counters) -> None:
+    group = [
+        _space("Bath", 1, "Ventilator A", 5.0, 4.0, 2.1, 10.0, 20.0),
+        _space("Kitchen", 1, "Ventilator A", 8.0, 7.0, 2.7, 20.0, 40.0, _wufi_type=2, _quantity=0),
+        _space("Hall", 2, "Ventilator B", 17.0, 15.0, 3.2, 30.0, 80.0, _quantity=0),
+    ]
+
+    (room,) = ventilation_rooms(PhxZone(spaces=group, merge_spaces_by_erv=True))
+
+    assert (room.display_name, room.wufi_type, room.quantity) == ("Ventilator A", 1, 1)
+    assert (room.weighted_floor_area, room.flow_supply, room.flow_extract) == (4.0, 10.0, 20.0)
+
+
 def test_merge_on_rejects_mixed_wufi_types_in_one_group(reset_class_counters) -> None:
     first = _space("Office", 1, "Ventilator A", 10.0, 8.0, 2.5, 20.0, 10.0, _wufi_type=1)
     second = _space("Kitchen", 1, "Ventilator A", 12.0, 9.0, 2.7, 15.0, 25.0, _wufi_type=2)
