@@ -275,8 +275,9 @@ class PhxHowWaterPipingInsulationQuality(Enum):
 
 MM_PER_INCH = 25.4
 
-# -- A diameter this close to halfway between two listed pipe sizes is halfway: the length-weighted
-# -- average of a pipe run is not exact. (0.001 mm, as in honeybee_grasshopper_ph's size warning)
+# -- A diameter is halfway between two listed pipe sizes when its distances to them differ by less than
+# -- this, because the length-weighted average of a pipe run is not exact. (0.001 mm, as in the size
+# -- warning of honeybee_grasshopper_ph)
 PIPE_SIZE_TIE_TOLERANCE_INCH = 0.001 / MM_PER_INCH
 
 
