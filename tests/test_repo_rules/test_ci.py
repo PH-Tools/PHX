@@ -10,7 +10,7 @@ def test_ci_enforces_the_coverage_floor():
     workflow = (REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 
     assert re.search(r"^fail_under = [1-9]", settings, re.M)
-    assert re.search(r"^ +- run: python -m pytest tests/ .*--cov=PHX\b", workflow, re.M), (
+    assert re.search(r"^ +- run: python -m pytest tests/ [^#\n]*--cov=PHX\b", workflow, re.M), (
         "pytest applies 'fail_under' in pyproject.toml only when it measures coverage: run the 'Tests' job in "
         "ci.yml with --cov=PHX."
     )

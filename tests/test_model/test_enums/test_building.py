@@ -12,20 +12,18 @@ from PHX.model.enums.building import (
 )
 
 
-class TestComponentFaceType:
-    def test_all_values_unique(self):
-        values = [m.value for m in ComponentFaceType]
-        assert len(values) == len(set(values))
-
-    def test_values(self):
-        assert ComponentFaceType.NONE.value == 0
-        assert ComponentFaceType.WALL.value == 1
-        assert ComponentFaceType.FLOOR.value == 2
-        assert ComponentFaceType.ROOF_CEILING.value == 3
-        assert ComponentFaceType.WINDOW.value == 4
-        assert ComponentFaceType.ADIABATIC.value == 5
-        assert ComponentFaceType.CUSTOM.value == 6
-        assert ComponentFaceType.AIR_BOUNDARY.value == 7
+def test_component_face_types():
+    """The names count too: the export builds component names from them."""
+    assert {m.name: m.value for m in ComponentFaceType} == {
+        "NONE": 0,
+        "WALL": 1,
+        "FLOOR": 2,
+        "ROOF_CEILING": 3,
+        "WINDOW": 4,
+        "ADIABATIC": 5,
+        "CUSTOM": 6,
+        "AIR_BOUNDARY": 7,
+    }
 
 
 class TestComponentExposureExterior:
