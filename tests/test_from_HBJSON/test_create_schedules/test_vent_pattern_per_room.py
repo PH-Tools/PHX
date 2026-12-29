@@ -23,6 +23,7 @@ from honeybee_ph_utils.histogram import generate_histogram
 from PHX.from_HBJSON import create_schedules
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.project import PhxProject
+from PHX.model.schedules.ventilation import Vent_OperatingPeriod, Vent_UtilPeriods
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_from_HBJSON.test_ventilation_sharing import _from_file, _room, _segment
@@ -197,3 +198,10 @@ def test_rooms_with_the_same_exported_hours_share_one_pattern_in_any_order():
         project, _ = _registered(rooms)
 
         assert len(project.utilization_patterns_ventilation) == 1
+
+
+def test_an_empty_period_and_one_rounded_to_zero_hours_have_the_same_key():
+    """The UUID of a pattern is made from the text of its values, and an empty period has the integer 0."""
+    empty, rounded = (Vent_UtilPeriods(minimum=Vent_OperatingPeriod(zero, zero)) for zero in (0, 0.0))
+
+    assert str(create_schedules._exported_values(empty)) == str(create_schedules._exported_values(rounded))

@@ -544,7 +544,7 @@ def _period_values(_periods: ventilation.Vent_UtilPeriods) -> VentPeriodValues:
 
 def _exported_values(_periods: ventilation.Vent_UtilPeriods) -> VentPeriodValues:
     """Return the speeds and the hours as WUFI XML and METr JSON write them."""
-    return tuple(round(value, VENT_PATTERN_DECIMALS) for value in _period_values(_periods))
+    return tuple(round(float(value), VENT_PATTERN_DECIMALS) for value in _period_values(_periods))
 
 
 def _add_hb_style_vent_pattern(
