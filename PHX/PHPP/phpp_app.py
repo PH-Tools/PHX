@@ -446,6 +446,13 @@ class PHPPConnection:
             if library_codes_valid:
                 continue
 
+            if library_codes_valid is False and not phx_variant.site.climate.has_custom_data:
+                self.xl.warn(
+                    "No climate library codes and no custom climate data: "
+                    "leaving the PHPP climate selection unchanged."
+                )
+                continue
+
             # -- Write model weather data when the library selection is invalid,
             # -- or unconditionally for an older shape that has no validation gate.
             weather_station_data = climate_entry.ClimateDataBlock(shape=self.shape.CLIMATE, phx_site=phx_variant.site)
