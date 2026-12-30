@@ -136,8 +136,9 @@ def test_an_error_in_one_restore_step_does_not_skip_the_others(monkeypatch, fail
 
     monkeypatch.setattr(_RecordingApp, "__setattr__", _setattr)
     error = pytest.raises(xl_app.ExcelSettingsError, match="Excel is busy.*Calculation Options")
-    with error, connection.in_silent_mode():
+    with error as raised, connection.in_silent_mode():
         pass
+    assert type(raised.value.__cause__) is OSError  # -- What Excel said stays in the chain
 
     assert {name for name, value in found.items() if getattr(app, name) != value} == {failing}
     assert warnings == []

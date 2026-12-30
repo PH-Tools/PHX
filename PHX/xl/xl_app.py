@@ -676,7 +676,7 @@ class XLConnection:
                     self.warn(str(ExcelSettingsError(errors)))
             raise
         if errors := self._leave_silent_mode(calculation_after):
-            raise ExcelSettingsError(errors)
+            raise ExcelSettingsError(errors) from next(iter(errors.values()))
 
     def _leave_silent_mode(self, _calculation: str) -> dict[str, Exception]:
         """Put back Excel's settings, each on its own. Returns the error of each step that failed."""
