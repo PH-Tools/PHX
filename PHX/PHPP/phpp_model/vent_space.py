@@ -11,6 +11,10 @@ from PHX.PHPP.phpp_localization import shape_model
 from PHX.xl import xl_data
 from PHX.xl.xl_data import xl_writable
 
+# -- PHPP divides a room's airflow by its area, so an area of 0 with an airflow puts '#DIV/0!' in the row, and an
+# -- empty area '#VALUE!'. A row like that gets this area (m2), too small to count in the sums of the worksheet.
+AREA_IN_PLACE_OF_ZERO = 0.001
+
 
 @dataclass
 class VentSpaceRow:
@@ -21,6 +25,19 @@ class VentSpaceRow:
     phx_room_vent: spaces.PhxSpace
     phpp_row_ventilator: xl_writable
     phx_vent_pattern: phx_vent_sched.PhxScheduleVentilation
+
+    @property
+    def _modeled_area(self) -> float:
+        """Return the weighted floor area (m2), or the gross area of a Space that never set one."""
+        if self.phx_room_vent.weighted_floor_area is None:
+            return self.phx_room_vent.floor_area
+        return self.phx_room_vent.weighted_floor_area
+
+    @property
+    def has_area_in_place_of_zero(self) -> bool:
+        """Return True if the Space has an airflow but no area, so its row gets AREA_IN_PLACE_OF_ZERO."""
+        # -- PHPP leaves a row with a quantity of 0 out of its calculation.
+        return not self._modeled_area and self.phx_room_vent.quantity > 0 and self.phx_room_vent.has_ventilation_airflow
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the XL Range ("P12",...) for the specific field name."""
@@ -85,14 +102,9 @@ class VentSpaceRow:
             XLItemAddnlVent(create_range("display_name"), f"'{self.phx_room_vent.display_name}"),
             XLItemAddnlVent(create_range("vent_unit_assigned"), self.phpp_row_ventilator),
             # -- The 'Area' column is the room's TFA / iCFA share, not its gross floor area.
-            # -- Sources that never set a weighted area (a WUFI import) keep writing the gross area.
             XLItemAddnlVent(
                 create_range("weighted_floor_area"),
-                (
-                    self.phx_room_vent.floor_area
-                    if self.phx_room_vent.weighted_floor_area is None
-                    else self.phx_room_vent.weighted_floor_area
-                ),
+                AREA_IN_PLACE_OF_ZERO if self.has_area_in_place_of_zero else self._modeled_area,
                 "M2",
                 self._get_target_unit("weighted_floor_area"),
             ),
