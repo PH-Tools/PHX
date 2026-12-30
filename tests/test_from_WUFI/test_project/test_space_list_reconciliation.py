@@ -89,6 +89,19 @@ def test_blank_room_area_falls_back_to_the_utilization_zone_area(reset_class_cou
     assert sum(s.peak_occupancy for s in spaces) == pytest.approx(SOURCE_TOTAL_OCCUPANTS)
 
 
+@pytest.mark.parametrize("room_names", [("Office", "Workshop"), ("Hall", "Lobby")])
+def test_the_weighted_floor_area_is_unset_if_the_file_has_no_area(reset_class_counters, tmp_path: Path, room_names):
+    """The rooms 'Hall' and 'Lobby' have no person-load, so they and the person-loads become Spaces of their own."""
+    xml_file = _school_xml_variant(
+        tmp_path,
+        room_names=room_names,
+        room_area='<AreaRoom unit="m²" />',
+        zone_area='<FloorAreaUtilizationZone unit="m²" />',
+    )
+
+    assert {(s.floor_area, s.weighted_floor_area) for s in _spaces(_convert(xml_file))} == {(0.0, None)}
+
+
 @pytest.mark.parametrize("room_area", ['<AreaRoom unit="m²" />', '<AreaRoom unit="m²">30.0</AreaRoom>'])
 def test_a_person_load_is_shared_by_the_rooms_of_a_quantity(reset_class_counters, tmp_path: Path, room_area) -> None:
     """A person-load has no quantity, so its occupants are those of all the rooms, and an export writes them again.

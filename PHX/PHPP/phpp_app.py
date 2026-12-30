@@ -1273,14 +1273,6 @@ class PHPPConnection:
                     phpp_vent_rooms.append(phpp_rm)
 
         self.addnl_vent.write_spaces(phpp_vent_rooms, clear_stale=clear_stale)
-
-        if names := [row.phx_room_vent.display_name for row in phpp_vent_rooms if row.has_area_in_place_of_zero]:
-            self.xl.warn(
-                f"\nPHPPAddlVentAreaWarning: these Spaces have an airflow but no floor area (TFA): {', '.join(names)}. "
-                f"PHPP cannot calculate the air change rate of a room with an area of 0, so their area on worksheet "
-                f"'{self.shape.ADDNL_VENT.name}' is {vent_space.AREA_IN_PLACE_OF_ZERO} m2. Their airflow is not changed. "
-                "Ignore the air change rates in these rows.\n"
-            )
         return None
 
     def write_project_ventilation_type(self, phx_project: project.PhxProject) -> None:

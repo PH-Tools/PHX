@@ -1600,7 +1600,7 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
             space = PhxSpace(
                 display_name=occupancy_data.Name,
                 floor_area=floor_area,
-                weighted_floor_area=floor_area,
+                weighted_floor_area=occupancy_data.FloorAreaUtilizationZone,
             )
 
         space = _add_occupancy_data_to_space(space, _phx_project_host, occupancy_data)
@@ -1806,7 +1806,7 @@ def _PhxSpace(_data: wufi_xml.WufiRoom, _phx_project_host: PhxProject) -> PhxSpa
     phx_obj.wufi_type = _data.Type
     phx_obj.quantity = _data.Quantity
     phx_obj.floor_area = _data.AreaRoom or 0.0
-    phx_obj.weighted_floor_area = _data.AreaRoom or 0.0
+    phx_obj.weighted_floor_area = _data.AreaRoom
     phx_obj.clear_height = _data.ClearRoomHeight or 0.0
 
     # -- Ventilation Unit (ERV) number
