@@ -13,6 +13,7 @@ from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identi
 from honeybee_energy.schedule import ruleset as hbe_ruleset
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy_ph.properties import ruleset as phx_ruleset
+from honeybee_ph_utils.schedule_values import annual_schedule_values, common_timestep
 from honeybee_ph_utils.schedules import FourPartSched, SchedItem
 from honeybee_ph_utils.ventilation import (
     hb_room_peak_ventilation_airflow_by_occupancy,
@@ -26,7 +27,7 @@ from PHX.from_HBJSON._type_utils import (
     get_room_energy_properties,
     get_ventilation_schedule,
 )
-from PHX.from_HBJSON.create_process_loads import annual_full_load_hours, fixed_interval_year, schedule_timestep
+from PHX.from_HBJSON.create_process_loads import annual_full_load_hours
 from PHX.model import project
 from PHX.model.schedules import lighting, occupancy, ventilation
 from PHX.model.ventilation_rooms import average_ventilation_operation
@@ -144,44 +145,22 @@ def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
     return _has_ph_operating_periods(hbe_schedule)
 
 
-def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval, _timestep: int) -> list[float]:
-    """Return the values of a 365-day year at a timestep that is a multiple of the schedule's own."""
-    if isinstance(_schedule, ScheduleFixedInterval):
-        year = fixed_interval_year(_schedule, _timestep)
-        if _schedule.is_leap_year:
-            del year[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
-        return year
-
-    # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each of those days with a
-    # -- ScheduleFixedInterval, and keep the day's own first value. Honeybee's year starts on a Sunday (1).
-    values = _schedule.values(timestep=_timestep)
-    per_day = 24 * _timestep
-    for i in range(365):
-        rules = (rule for rule in _schedule.schedule_rules if rule.does_rule_apply(i + 1, i % 7 + 1))
-        rule = next(rules, None)
-        day = _schedule.default_day_schedule if rule is None else rule.schedule_day
-        if day.interpolate:
-            start, end = i * per_day, (i + 1) * per_day
-            values[start + 1 : end] = values[start : end - 1]
-    return values
-
-
 def _count_value_pairs(
     _vent_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval,
     _occ_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval | None,
 ) -> ValuePairCounts:
     """Return how often each pair of a ventilation value and an occupancy value occurs in a year."""
     if _occ_schedule is None:
-        return Counter((v, 0.0) for v in _annual_values(_vent_schedule, schedule_timestep(_vent_schedule)))
-    timestep = math.lcm(schedule_timestep(_vent_schedule), schedule_timestep(_occ_schedule))
-    return Counter(zip(_annual_values(_vent_schedule, timestep), _annual_values(_occ_schedule, timestep), strict=True))
+        return Counter((v, 0.0) for v in annual_schedule_values(_vent_schedule))
+    timestep = common_timestep((_vent_schedule, _occ_schedule))
+    vent_values = annual_schedule_values(_vent_schedule, timestep)
+    return Counter(zip(vent_values, annual_schedule_values(_occ_schedule, timestep), strict=True))
 
 
 def _calc_four_part_vent_sched(_hb_room: room.Room, _cache: ValuePairCache | None = None) -> FourPartSched:
     """Return the Room's airflow over the year, as a part of its peak airflow, in four operating periods.
 
-    honeybee_ph_utils has the same calculation from honeybee-ph 2.0.16. Before, it reads a schedule only on each
-    full hour, and it stops on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
+    honeybee_ph_utils has the same calculation for one Room. This one can keep the values of shared schedules.
 
     Arguments:
     ----------
