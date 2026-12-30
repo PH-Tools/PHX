@@ -1427,7 +1427,7 @@ class PHPPConnection:
                         i,
                     )
                 )
-            self.hot_water.write_tanks(tank_inputs)
+            self.hot_water.write_tanks(tank_inputs, clear_stale=clear_stale)
 
             # -- Branch Piping
             branch_piping_inputs = []
