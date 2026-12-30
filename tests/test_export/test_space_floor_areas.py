@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from PHX.model import building, spaces
-from PHX.to_METr_JSON.metr_schemas import _zone_loads
+from PHX.to_METr_JSON.metr_schemas import _PhxZone, _zone_loads
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
 
@@ -43,6 +43,24 @@ def test_person_rows_carry_the_weighted_floor_area(reset_class_counters) -> None
     assert metr_row["flAUZone"] == 4.0
     assert _wufi_values(zone, "NumberOccupants") == [2.0]
     assert metr_row["nOcc"] == 2.0
+
+
+@pytest.mark.parametrize("merge_spaces", [False, True])
+def test_an_unset_weighted_floor_area_is_exported_like_an_area_of_zero(reset_class_counters, merge_spaces) -> None:
+    zone = building.PhxZone(merge_spaces_by_erv=merge_spaces)
+    for area in (30.0, 0.0, 0.0):
+        space = spaces.PhxSpace(floor_area=30.0, weighted_floor_area=area)
+        space.ventilation.load.flow_supply = 10.0
+        zone.spaces.append(space)
+
+    def export() -> tuple:
+        return generate_WUFI_XML_from_object(zone, _header="Zone"), _PhxZone(zone)
+
+    with_zero = export()
+    for space in zone.spaces[1:]:
+        space.weighted_floor_area = None
+
+    assert export() == with_zero
 
 
 def test_a_space_exported_on_its_own_covers_the_whole_floor_area(reset_class_counters) -> None:

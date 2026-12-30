@@ -1272,7 +1272,7 @@ def _PhxSpace(_sp: spaces.PhxSpace) -> dict:
         "n": _sp.display_name,
         "tRoom": _sp.wufi_type,
         "quantity": _sp.quantity,
-        "area": round(_sp.weighted_floor_area, 6),
+        "area": round(_sp.weighted_floor_area or 0.0, 6),
         "clearH": round(_sp.clear_height, 6),
         "dVFrSup": round(_sp.ventilation.load.flow_supply, TOL_LEV1),
         "dVFrEx": round(_sp.ventilation.load.flow_extract, TOL_LEV1),
@@ -1477,7 +1477,7 @@ def _LoadsOccupancy(_sp: spaces.PhxSpace) -> dict:
         "idUPat": _sp.occupancy.schedule.id_num,
         "actPers": 3,
         "nOcc": _sp.load_row_quantity * _sp.peak_occupancy,
-        "flAUZone": round(_sp.load_row_quantity * _sp.weighted_floor_area, 6),
+        "flAUZone": round(_sp.load_row_quantity * (_sp.weighted_floor_area or 0.0), 6),
     }
 
 

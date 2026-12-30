@@ -176,10 +176,10 @@ class PhxZone:
         the Zone's floor area. Each Space counts as often as its quantity (see
         'PhxSpace.load_row_quantity'). Returns 1.0 when none of the Spaces has a weighted floor area.
         """
-        zone_area = sum(sp.load_row_quantity * sp.weighted_floor_area for sp in self.spaces)
+        zone_area = sum(sp.load_row_quantity * (sp.weighted_floor_area or 0.0) for sp in self.spaces)
         if not zone_area:
             return 1.0
-        return _space.load_row_quantity * _space.weighted_floor_area / zone_area
+        return _space.load_row_quantity * (_space.weighted_floor_area or 0.0) / zone_area
 
     @property
     def ventilated_spaces(self) -> list[spaces.PhxSpace]:

@@ -459,7 +459,9 @@ Worksheet key: `ADDNL_VENT`
 | `period_minimum_time` | V |  |
 
 `VentSpaceRow` writes `PhxSpace.weighted_floor_area` (the TFA / iCFA share, falling back to
-`floor_area` when no weighted area was set) into `weighted_floor_area`, and
+`floor_area` when it is `None`, which means it was never set) into `weighted_floor_area`. PHPP divides
+a room's airflow by its area, so a Space with an airflow and an area of 0 gets 0.001 m2 instead, and
+the export warns about it. It also writes
 `PhxSpace.ventilation_reference_height` (2.5 m by PHI convention) into `clear_height`: PHPP
 multiplies that column by the area for the ventilated volume Vv, so the room's actual
 `clear_height` belongs to the WUFI `ClearRoomHeight` node, not here.

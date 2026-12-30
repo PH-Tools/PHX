@@ -7,6 +7,9 @@ from unittest.mock import Mock
 
 import pytest
 
+from PHX.model.schedules.ventilation import PhxScheduleVentilation
+from PHX.model.spaces import PhxSpace
+from PHX.PHPP.phpp_model.vent_space import VentSpaceRow
 from PHX.PHPP.sheet_io.io_addnl_vent import AddnlVent, Spaces
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import XlItem
@@ -17,6 +20,7 @@ from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 @dataclass
 class SyntheticRow:
     value: int
+    has_area_in_place_of_zero: bool = False
 
     def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[XlItem]:
         return [XlItem(_sheet_name, f"D{_row_num}", self.value)]
@@ -74,6 +78,26 @@ def test_user_extended_spaces_block_writes_all_rows_without_warning():
     assert _capacity_warnings(outputs) == []
     assert addnl_vent.spaces.section_header_row == 28
     assert addnl_vent.spaces.section_last_entry_row == 70
+
+
+def test_the_user_is_told_which_written_spaces_get_an_area_in_place_of_zero(reset_class_counters):
+    _, addnl_vent, outputs = _connect({"C28": "Room", **_numbered_rows(31, 3)})
+    rows = []
+    for name, area, flow in (
+        ("Living", 20.0, 50.0),
+        ("Shaft", 0.0, 50.0),
+        ("Closet", 0.0, 0.0),
+        ("Left out", 0.0, 50.0),
+    ):
+        space = PhxSpace(display_name=name, floor_area=20.0, weighted_floor_area=area)
+        space.ventilation.load.flow_extract = flow
+        rows.append(VentSpaceRow(addnl_vent.shape, space, 1, PhxScheduleVentilation()))
+
+    addnl_vent.write_spaces(rows)
+
+    [warning] = [message for message in outputs if "PHPPAddlVentAreaWarning" in message]
+    assert "no floor area (TFA): Shaft. " in warning
+    assert "worksheet 'Addl vent' is 0.001 m2" in warning
 
 
 def test_ventilation_units_over_capacity_warns_and_truncates():
