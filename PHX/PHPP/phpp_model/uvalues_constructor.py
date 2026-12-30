@@ -26,7 +26,7 @@ MAX_PATHS = 10_000
 def _layer_paths(_layer: PhxLayer) -> list[tuple[float, float]]:
     """Return the (share of the area, conductivity) of each material in a layer, the base material first.
 
-    A material with no conductivity gets the one of the base material, as in honeybee-ph.
+    A material with no conductivity gets the one of the base material.
     """
     base, *others = _layer.materials
     fallback = next((m.conductivity for m in (base, *others) if m.conductivity > 0), 0.0)
@@ -149,15 +149,15 @@ class ConstructorBlock:
         # -- {resistance of a path: its share of the area}
         paths: dict[float, float] = {r_continuous: 1.0}
         for layer, layer_paths, _ in divided:
+            if len(paths) * len(layer_paths) > MAX_PATHS:
+                paths = {r_lower: 1.0}
+                break
             longer_paths: dict[float, float] = defaultdict(float)
             for r_path, path_share in paths.items():
                 for share, conductivity in layer_paths:
                     # -- Rounded far below any effect, so that paths with the same resistance become one.
                     longer_paths[round(r_path + layer.thickness_m / conductivity, 12)] += path_share * share
             paths = longer_paths
-            if len(paths) > MAX_PATHS:
-                paths = {r_lower: 1.0}
-                break
         r_upper = max(r_lower, 1 / sum(share / r_path for r_path, share in paths.items()))
 
         factor = 1 + (r_upper - r_lower) / 2 / r_divided
