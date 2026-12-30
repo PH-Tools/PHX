@@ -138,7 +138,7 @@ def test_full_variant_pipeline_rejects_climate_before_other_builders(monkeypatch
 
 
 def test_climate_name_is_copied_without_changing_the_site_name():
-    """PHPP selects its climate block by the Site name, so the Climate name is kept apart."""
+    """PHPP uses the Climate name first, and the Site name if the Climate has none."""
     hb_site = site.Site()
     hb_site.climate.display_name = "Test Station"
     variant = project.PhxVariant()
@@ -148,3 +148,17 @@ def test_climate_name_is_copied_without_changing_the_site_name():
 
     assert variant.site.climate.display_name == "Test Station"
     assert variant.site.display_name == site_name
+    assert variant.site.climate_name == "Test Station"
+
+
+def test_the_default_honeybee_ph_climate_has_no_monthly_data():
+    """The PHPP export then keeps the climate of the workbook."""
+    hb_site = site.Site()
+    variant = project.PhxVariant()
+
+    add_climate_from_hb_room(variant, _hb_room_with_site(hb_site))
+    assert variant.site.climate.has_monthly_data is False
+
+    hb_site.climate.monthly_radiation.south.january = 40.0
+    add_climate_from_hb_room(variant, _hb_room_with_site(hb_site))
+    assert variant.site.climate.has_monthly_data is True

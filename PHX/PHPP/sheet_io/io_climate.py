@@ -49,6 +49,21 @@ class Climate:
         ):
             self.xl.write_xl_item(item)
 
+    def write_site_elevation(self, _active_climate: climate_entry.ClimateSettings) -> None:
+        """Write the elevation of the building, and leave the selected climate as it is.
+
+        Without an elevation in the model, the cell keeps what it holds.
+        """
+        if _active_climate.phx_site.location.site_elevation:
+            self.xl.write_xl_item(_active_climate.create_elevation_xl_item(self.shape.name))
+
+    def _read_selector(self, _range: str) -> str:
+        """Return a selector cell as typed, so that writing it back keeps a formula."""
+        formula = self.xl.get_formula(self.shape.name, _range)
+        if formula is None:  # -- This Excel framework cannot read formulas.
+            return str(self.xl.get_single_data_item(self.shape.name, _range) or "")
+        return formula
+
     def _write_selector(self, _range: str, _value: str) -> None:
         self.xl.write_xl_item(xl_data.XlItem(self.shape.name, _range, _value))
 
@@ -66,12 +81,35 @@ class Climate:
         return _value in values
 
     def try_library_codes(self, _active_climate: climate_entry.ClimateSettings) -> bool | None:
-        """Select valid cascading PHPP library codes, or report fallback/unsupported."""
+        """Select the model's climate from the PHPP library, if its codes are in the PHPP lists.
+
+        Returns False if a code is not in its list: the workbook then has the selection it had before.
+        Returns None if this PHPP version has no lists to check: nothing is written.
+        """
         validation_ranges = self.shape.library_validation_ranges
         if validation_ranges is None or self.shape.user_defined_selectors is None:
             return None
 
+        # -- Each list depends on the selector above it, so the codes must be written to be checked.
+        selector_ranges = (self.shape.named_ranges.country, self.shape.named_ranges.region)
+        previous_selection = [(selector, self._read_selector(selector)) for selector in selector_ranges]
+        if self._select_library_codes(_active_climate, validation_ranges):
+            return True
+
+        for selector, previous_value in previous_selection:
+            self._write_selector(selector, previous_value)
+        return False
+
+    def _select_library_codes(
+        self,
+        _active_climate: climate_entry.ClimateSettings,
+        validation_ranges: shape_model.ClimateLibraryValidationRanges,
+    ) -> bool:
+        """Write the codes one by one. Stop and return False at the first one that is not in its list."""
         codes = _active_climate.phx_site.phpp_codes
+        if not codes.country_code or not codes.dataset_name:
+            return False  # -- The lists have empty cells, which would match an empty code.
+
         self._write_selector(self.shape.named_ranges.country, codes.country_code)
         self.xl.calculate()
         if not self._validation_range_contains(codes.country_code, validation_ranges.country):
@@ -99,7 +137,7 @@ class Climate:
 
         start_row = self._first_user_defined_block_start_row()
         block_index = (start_row - self.shape.ud_block.start_row) // 10
-        block_name = _active_climate.phx_site.display_name
+        block_name = _active_climate.phx_site.climate_name
         self.write_active_climate(
             _active_climate,
             selectors.country,
