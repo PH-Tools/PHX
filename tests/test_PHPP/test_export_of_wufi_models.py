@@ -100,18 +100,18 @@ def test_tanks_and_pipes_that_do_not_fit_are_named_in_one_warning_per_kind(n_too
 
 
 @pytest.mark.parametrize(
-    "tanks, written",
+    "tanks, written, named_in_warning",
     [
-        ("A- B C", "B C"),
-        ("A- B- C", "A- C"),
-        ("A- B C D", "B C"),
+        ("A- B C", "B C", None),
+        ("A- B- C", "A- C", None),
+        ("A- B C D", "B C", "'D'"),
         # -- These export as before
-        ("A- B C-", "A- B"),
-        ("A- B", "A- B"),
-        ("A B C-", "A B"),
+        ("A- B C-", "A- B", None),
+        ("A- B", "A- B", None),
+        ("A B C-", "A B", None),
     ],
 )
-def test_a_tank_without_storage_takes_no_column_that_a_tank_with_storage_needs(tanks, written):
+def test_a_tank_without_storage_takes_no_column_that_a_tank_with_storage_needs(tanks, written, named_in_warning):
     def tank(_name: str) -> PhxHotWaterTank:
         new_tank = _tank(_name)
         if _name.endswith("-"):
@@ -136,6 +136,10 @@ def test_a_tank_without_storage_takes_no_column_that_a_tank_with_storage_needs(t
     [inputs] = connection.hot_water.write_tanks.call_args.args
     assert " ".join(item.phx_tank.display_name for item in inputs) == written
     assert [item.input_column for item in inputs] == ["J", "M"]
+    warnings = [call.args[0].strip() for call in connection.xl.warn.call_args_list]
+    assert [warning.split("are missing: ")[1] for warning in warnings] == (
+        [f"{named_in_warning}."] if named_in_warning else []
+    )
 
 
 def test_a_circulation_pipe_without_length_has_no_cells():
