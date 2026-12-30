@@ -622,8 +622,8 @@ PHPP 10 only. PHX writes the modeled window air change rate (1/h), and only when
 
 | Field Key | Label (`locator_string`) | Locator Col | Input Col | PHPP's own result (`phpp_result`) |
 |-----------|-------------------------|-------------|-----------|-----------------------------------|
-| `window_ach_day` | Window ventilation air change rate: | J | L | column AI, 13 rows below |
-| `window_ach_night` | Night ventilation rate | N | O | column AI, 19 rows below |
+| `window_ach_day` | Window ventilation air change rate: | J | L | column AI of the row `Result: Air change rate` in col Z |
+| `window_ach_night` | Night ventilation rate | N | O | column AI of the row `Result: Night ventilation rates` in col Z |
 
 An empty SI edition links each input to PHPP's own result. An empty IP edition holds 0, so its shape file has no
 `phpp_result`.

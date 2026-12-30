@@ -66,8 +66,8 @@ class WindowAirChange:
         """Return the XlItem with the modeled air change rate."""
         return xl_data.XlItem(_sheet_name, f"{self.shape.input_column}{_row}", self.ach)
 
-    def create_empty_phpp_xl_item(self, _sheet_name: str, _row: int) -> xl_data.XlItem:
+    def create_empty_phpp_xl_item(self, _sheet_name: str, _row: int, _result_row: int | None) -> xl_data.XlItem:
         """Return the XlItem with what an empty PHPP of this version has: a link to PHPP's own result, or 0."""
         result = self.shape.phpp_result
-        value = f"={result.column}{_row + result.row_offset}" if result else 0
+        value = f"={result.column}{_result_row}" if result else 0
         return xl_data.XlItem(_sheet_name, f"{self.shape.input_column}{_row}", value)

@@ -51,6 +51,13 @@ class SummVent:
         for xl_item in _phpp_model_obj.create_xl_items(self.shape.name, header_row):
             self.xl.write_xl_item(xl_item)
 
+    def _find_label_row(self, _shape: shape_model.SummVentWindowInputItem | shape_model.SummVentPhppResult) -> int:
+        """Return the row of a window ventilation label."""
+        row = self.xl.get_row_num_of_value_in_column(self.shape.name, 1, 150, _shape.locator_col, _shape.locator_string)
+        if row is None:
+            raise FindSectionMarkerException(_shape.locator_string, self.shape.name, _shape.locator_col)
+        return row
+
     def write_window_air_change(
         self, _phpp_model_obj: summ_vent_data.WindowAirChange, *, clear_stale: bool = False
     ) -> None:
@@ -62,29 +69,37 @@ class SummVent:
         PHPP has.
         """
         input_shape = _phpp_model_obj.shape
-        row = self.xl.get_row_num_of_value_in_column(
-            self.shape.name, 1, 150, input_shape.locator_col, input_shape.locator_string
-        )
         if _phpp_model_obj.is_modeled:
-            if row is None:
-                raise FindSectionMarkerException(input_shape.locator_string, self.shape.name, input_shape.locator_col)
+            row = self._find_label_row(input_shape)
             self.xl.write_xl_item(_phpp_model_obj.create_xl_item(self.shape.name, row))
             return
-        if row is None:
-            return
+
+        try:
+            row = self._find_label_row(input_shape)
+        except FindSectionMarkerException:
+            return  # -- No cell that an earlier export could have written.
 
         address = f"{input_shape.input_column}{row}"
         value = self.xl.get_single_data_item(self.shape.name, address)
         if not isinstance(value, (int, float)) or value <= 0:
             return
         formula = self.xl.get_formula(self.shape.name, address)
-        if formula is None or formula.startswith("="):
+        if formula is not None and formula.startswith("="):
+            return
+
+        cell = f"'{self.shape.name}' worksheet cell {address} ('{input_shape.locator_string}')"
+        if formula is None:
+            self.xl.warn(
+                f"Warning: {cell} holds {value:g}, and the model has no window ventilation rate. PHX cannot see here "
+                "whether PHPP calculated it or a previous export left it. It was not changed and should be verified."
+            )
             return
 
         self.xl.warn(
-            f"Warning: '{self.shape.name}' worksheet cell {address} ('{input_shape.locator_string}') holds "
-            f"{value:g} in place of PHPP's own value, and the model has no window ventilation rate. It is left "
-            "from a previous export or was typed by hand, and should be cleared or verified."
+            f"Warning: {cell} holds {value:g} in place of PHPP's own value, and the model has no window ventilation "
+            "rate. It is left from a previous export or was typed by hand, and should be cleared or verified."
         )
         if clear_stale:
-            self.xl.write_xl_item(_phpp_model_obj.create_empty_phpp_xl_item(self.shape.name, row))
+            result = input_shape.phpp_result
+            result_row = self._find_label_row(result) if result else None
+            self.xl.write_xl_item(_phpp_model_obj.create_empty_phpp_xl_item(self.shape.name, row, result_row))

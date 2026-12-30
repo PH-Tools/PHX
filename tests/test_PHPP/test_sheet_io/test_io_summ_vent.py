@@ -113,7 +113,12 @@ def test_write_project_summer_ventilation_skips_easyph():
 
 # -- Window ventilation
 
-WINDOW_LABELS = {"J25": "Window ventilation air change rate:", "N53": "Night ventilation rate"}
+WINDOW_LABELS = {
+    "J25": "Window ventilation air change rate:",
+    "N53": "Night ventilation rate",
+    "Z38": "Result: Air change rate",
+    "Z72": "Result: Night ventilation rates",
+}
 PHPP_10_SHAPE_FILENAMES = [name for name in SHAPE_FILENAMES if name.startswith("EN_10")]
 
 
@@ -137,7 +142,7 @@ def _export_window_ventilation(
     written = fake_xl.written_state()[shape.SUMM_VENT.name]
     heat_recovery = {cell: written.pop(cell) for cell in ("R15", "R16", "R17", "R18")}
     assert heat_recovery == {"R15": None, "R16": None, "R17": None, "R18": "x"}
-    return written, [text for text in outputs if "left from a previous export" in text]
+    return written, [text for text in outputs if "no window ventilation rate" in text]
 
 
 @pytest.mark.parametrize(
@@ -176,6 +181,13 @@ def test_a_window_air_change_from_an_earlier_export_is_reported_and_cleared_on_r
     written, warnings = _export_window_ventilation(0.0, 0.0, _seed=earlier, _shape=shape_filename, _clear_stale=True)
     assert written == empty
     assert len(warnings) == 2
+
+
+def test_a_window_air_change_stays_with_a_warning_if_formulas_cannot_be_read(monkeypatch):
+    monkeypatch.setattr(XLConnection, "get_formula", lambda *_: None)
+    written, warnings = _export_window_ventilation(0.0, 0.0, _seed={"L25": 0.4}, _clear_stale=True)
+    assert written == {}
+    assert ["L25" in text and "not changed" in text for text in warnings] == [True]
 
 
 def test_a_modeled_window_air_change_without_its_label_raises():

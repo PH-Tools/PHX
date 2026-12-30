@@ -286,6 +286,7 @@ class FakeRange:
                 # -- Excel clears the whole range. 'written' logs only the anchor cell, like the recorder.
                 for key in self.iter_cells():
                     self.sheet.cells.pop(key, None)
+                    self.sheet.formulas.pop(key, None)
                     self.sheet.cleared.add(key)
             written = decompose_write(self.span, value, self.transpose)
             self.sheet.write_cells(written)
@@ -406,6 +407,7 @@ class FakeSheet:
 
     def clear_contents(self) -> None:
         self.cells.clear()
+        self.formulas.clear()
 
     def clear_formats(self) -> None:
         self.cell_colors.clear()

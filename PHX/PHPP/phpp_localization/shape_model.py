@@ -812,10 +812,11 @@ class SummVentInputItem(BaseModel):
 
 
 class SummVentPhppResult(BaseModel):
-    """The cell with PHPP's own result, as a column and a number of rows below the input."""
+    """The cell with PHPP's own result, in 'column' of the row that has the label."""
 
+    locator_col: str
+    locator_string: str
     column: str
-    row_offset: int
 
 
 class SummVentWindowInputItem(BaseModel):

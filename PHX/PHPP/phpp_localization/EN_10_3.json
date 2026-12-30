@@ -1377,13 +1377,21 @@
                 "locator_col": "J",
                 "locator_string": "Window ventilation air change rate:",
                 "input_column": "L",
-                "phpp_result": {"column": "AI", "row_offset": 13}
+                "phpp_result": {
+                    "locator_col": "Z",
+                    "locator_string": "Result: Air change rate",
+                    "column": "AI"
+                }
             },
             "window_ach_night": {
                 "locator_col": "N",
                 "locator_string": "Night ventilation rate",
                 "input_column": "O",
-                "phpp_result": {"column": "AI", "row_offset": 19}
+                "phpp_result": {
+                    "locator_col": "Z",
+                    "locator_string": "Result: Night ventilation rates",
+                    "column": "AI"
+                }
             }
         }
     },
