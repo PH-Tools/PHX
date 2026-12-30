@@ -102,7 +102,8 @@ def _export(_section: Section, _shape: PhppShape, _capacity: int, _n_rows: int) 
     outputs: list[str] = []
     xl = XLConnection(xl_framework=fake_xl, output=outputs.append)
     _section.write(xl, _shape, [SyntheticRow(i) for i in range(_n_rows)])
-    written = sorted(parse_cell(address)[1] for address in fake_xl.written_state().get(sheet, {}))
+    cells = fake_xl.written_state().get(sheet, {})
+    written = sorted(parse_cell(address)[1] for address, value in cells.items() if value is not None)
     return written, [message for message in outputs if "Warning" in message]
 
 
