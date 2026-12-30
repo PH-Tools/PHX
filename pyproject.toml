@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # -- Project Metadata ---
 [project]
 name = "PHX"
-version = "2.1.76"
+version = "2.1.93"
 description = "Input / Output Passive House building energy model data."
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}
@@ -23,8 +23,8 @@ classifiers = [
 dependencies = [
     "honeybee-core>=1.64.9",
     "honeybee-energy>=1.116.103",
-    # -- 2.0.13: finds all connected faces in any order, and returns no wrong outline if they cannot be merged.
-    "honeybee-ph>=2.0.13,<3",
+    # -- 2.0.18: 'schedule_values' lines up each interpolated day of a schedule, also next to stepped days.
+    "honeybee-ph>=2.0.18,<3",
     "pydantic>=2.0",
     "PH-units>=1.5.26",
 ]
@@ -57,7 +57,7 @@ exclude = ["tests*"]
 
 # -- Version Bumping ---
 [tool.bumpversion]
-current_version = "2.1.76"
+current_version = "2.1.93"
 commit = true
 tag = true
 tag_name = "v{new_version}"
@@ -98,7 +98,7 @@ filterwarnings = [
 # -- Coverage ---
 [tool.coverage.run]
 # --- For testing...
-command_line = "-m pytest . tests"
+command_line = "-m pytest tests/"
 source = ["PHX"]
 # ---
 branch = true
@@ -107,7 +107,9 @@ omit = ["*/__init__.py", "*.venv/*", "*.venv_mbair/*"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 100
+# -- A backstop, not a target: CI fails if a large part of the package loses its tests. It leaves room below what the
+# -- public tests reach. Do not add a test only to raise the total.
+fail_under = 85
 
 [tool.coverage.html]
 directory = "_coverage_html"

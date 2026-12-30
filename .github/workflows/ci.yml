@@ -18,7 +18,8 @@ jobs:
         with:
           python-version: "3.10"
       - run: pip install '.[dev]'
-      - run: python -m pytest tests/
+      # -- Fails below 'fail_under' in pyproject.toml. The other test jobs do not measure coverage.
+      - run: python -m pytest tests/ --cov=PHX --cov-report=term:skip-covered
 
   # -- The 'Tests' job installs the newest versions. This one installs those in uv.lock, as 'uv run' does.
   test-locked:

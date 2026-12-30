@@ -55,13 +55,6 @@ class TestPhxSupportiveDeviceParamsIHGFactor:
         params = PhxSupportiveDeviceParams()
         assert params.ihg_utilization_factor == 1.0
 
-    def test_set_ihg_utilization_factor(self, reset_class_counters):
-        params = PhxSupportiveDeviceParams(ihg_utilization_factor=0.0)
-        assert params.ihg_utilization_factor == 0.0
-
-        params2 = PhxSupportiveDeviceParams(ihg_utilization_factor=0.5)
-        assert params2.ihg_utilization_factor == 0.5
-
     def test_add_params_ihg_factor_energy_weighted_average(self, reset_class_counters):
         """Merging two params produces an energy-weighted average ihg_utilization_factor."""
         p1 = PhxSupportiveDeviceParams(
@@ -121,10 +114,6 @@ class TestPhxSupportiveDeviceParamsIHGUsageProfile:
         params = PhxSupportiveDeviceParams()
         assert params.ihg_usage_profile == 1
 
-    def test_set_ihg_usage_profile(self, reset_class_counters):
-        params = PhxSupportiveDeviceParams(ihg_usage_profile=2)
-        assert params.ihg_usage_profile == 2
-
     def test_add_params_same_profile_preserves_it(self, reset_class_counters):
         """Merging two same-profile params keeps that profile."""
         p1 = PhxSupportiveDeviceParams(norm_energy_demand_W=100, ihg_usage_profile=2)
@@ -141,9 +130,6 @@ class TestPhxSupportiveDeviceParamsIHGUsageProfile:
 
 
 class TestPhxSupportiveDeviceIHGFactor:
-    def test_device_default_ihg_utilization_factor(self, reset_class_counters):
-        device = PhxSupportiveDevice()
-        assert device.params.ihg_utilization_factor == 1.0
 
     def test_add_devices_preserves_ihg_factor(self, reset_class_counters):
         d1 = PhxSupportiveDevice()

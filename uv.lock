@@ -265,16 +265,16 @@ wheels = [
 
 [[package]]
 name = "honeybee-ph"
-version = "2.0.14"
+version = "2.0.18"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-core" },
     { name = "honeybee-energy" },
     { name = "ph-units" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a1/9c/9995253428d8a5e9c9a9f7800345748c15967efc9ec28bdb2f4a4cce385f/honeybee_ph-2.0.14.tar.gz", hash = "sha256:f23934c82df84dad6563a2a2256eeda70b8c5325a2a6bbc04aac3cf976ee29be", size = 234243, upload-time = "2026-12-28T13:55:23.924Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/2e/02ba4c7b6393a774362d89f8a9fbdab1ce66b3b1f0b4590ba040ee7cb972/honeybee_ph-2.0.18.tar.gz", hash = "sha256:81647a75c9624f6c4bfd16ae95b241ff19e1b426d36cc7602c49fbc41c590211", size = 238021, upload-time = "2026-12-30T14:23:50.604Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/3d/2ab9763213c074c5a7d634dc45b0bc3501f1d8d21e59498a6e66f49bb896/honeybee_ph-2.0.14-py3-none-any.whl", hash = "sha256:0c7986514aa6d1c125dcdfe6f7969f866e279873943ce8b650e2560920369d39", size = 286105, upload-time = "2026-12-28T13:55:22.315Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/92/10a3477c4602e5f9835870f8f309c7d96bd0556c6c7b02ec76f973a353fc/honeybee_ph-2.0.18-py3-none-any.whl", hash = "sha256:0f1f1820a777f768860e411f1beb091078ff05df3fb1016fa7ee47c7166c020c", size = 289640, upload-time = "2026-12-30T14:23:48.905Z" },
 ]
 
 [[package]]
@@ -525,7 +525,7 @@ wheels = [
 
 [[package]]
 name = "phx"
-version = "2.1.76"
+version = "2.1.93"
 source = { editable = "." }
 dependencies = [
     { name = "honeybee-core" },
@@ -565,7 +565,7 @@ requires-dist = [
     { name = "coverage", marker = "extra == 'dev'" },
     { name = "honeybee-core", specifier = ">=1.64.9" },
     { name = "honeybee-energy", specifier = ">=1.116.103" },
-    { name = "honeybee-ph", specifier = ">=2.0.13,<3" },
+    { name = "honeybee-ph", specifier = ">=2.0.18,<3" },
     { name = "isort", marker = "extra == 'dev'", specifier = "==8.0.1" },
     { name = "lxml", marker = "extra == 'all'" },
     { name = "lxml", marker = "extra == 'dev'" },

@@ -51,11 +51,13 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 New issues found by this run are filed and left:
 
 - #400: custom electrical devices and elevators lost their built-in name. Fixed in #422 (PHX 2.1.43).
-- #402: WUFI import dropped a hot water tank's auxiliary energy. Fixed in #428 (PHX 2.1.64). Found with it and left
-  open: #478, a blank `InConditionedSpace` read as outside the envelope for three device types.
+- #402: WUFI import dropped a hot water tank's auxiliary energy. Fixed in #428 (PHX 2.1.64). Found with it: #478,
+  a blank `InConditionedSpace` read as outside the envelope for three device types. Fixed in #482 (PHX 2.1.83).
 - #406: WUFI import accepts a blank required number that has a unit. Fixed in #426 (PHX 2.1.46). The types that only
   cast a value: #438, fixed in #439 (PHX 2.1.47).
-- #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
+- #407: a live model in feet got no warning for a moved Space. The other half of the issue is settled by #291.
+  Fixed in #520 (PHX 2.1.84). Found with it: #519, a live model in metres used the HVAC of an outdated copy of a
+  Space's own Room. Fixed in #521 (PHX 2.1.85).
 - #411: a non-residential Room with no Spaces lost its process loads. Fixed in #435 (PHX 2.1.42): it counts, with no warning.
 - #437: WUFI import reads a reduction factor of 0 as 1.0, for attached Zones and solar protection. Found by #430.
   Fixed in #441 (PHX 2.1.48).
@@ -78,7 +80,7 @@ New issues found by this run are filed and left:
   Fixed in #479 (PHX 2.1.65).
 - #481: the WUFI and METr exports leave a hole around a scaled window that fills a gap in its wall. Found by #463.
   Fixed in #483 (PHX 2.1.66).
-- #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
+- #416: **done** (#522). The coverage floor is a backstop in `pyproject.toml`, and CI enforces it.
 
 ## Owed at the end
 
@@ -118,7 +120,7 @@ New issues found by this run are filed and left:
   `PHX.__file__` is inside the worktree.
 - Keep every scratch file, and `COVERAGE_FILE`, in its own subfolder. Two workers overwrote each other's logs in a
   shared one.
-- Failing test first. Cover every line you add or change (the total is below 100%, see #416). Run every test, split into parts that run at the same time.
+- Failing test first. Test each behavior you add or change; do not write a test only to raise the coverage total. Run every test, split into parts that run at the same time.
 - A pull request whose exports change says so in its first line. Use "Part of" instead of "Closes" while a METr or Excel
   check is still owed.
 - Review, answer every thread, then merge. Auto-merge is off, so a merge may need a second try once CI ends.

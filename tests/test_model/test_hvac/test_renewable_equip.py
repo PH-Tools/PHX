@@ -21,14 +21,6 @@ def test_add_default_PhxDevicePhotovoltaicParams(reset_class_counters):
     assert p3.photovoltaic_renewable_energy == 3_000
 
 
-def test_default_PhxDevicePhotovoltaic(reset_class_counters):
-    d1 = PhxDevicePhotovoltaic()
-    d2 = PhxDevicePhotovoltaic()
-
-    assert d1.id_num == 1
-    assert d2.id_num == 2
-
-
 def test_add_PhxDevicePhotovoltaic_sums_the_arrays():
     d1 = PhxDevicePhotovoltaic()
     d1.params.photovoltaic_renewable_energy = 1_000

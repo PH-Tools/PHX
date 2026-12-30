@@ -5,6 +5,7 @@
 from unittest.mock import Mock
 
 import pytest
+from honeybee_ph.properties.room import PhSpecificHeatCapacity, RoomPhProperties
 
 from PHX.from_HBJSON.create_building import create_specific_heat_capacity
 from PHX.model.enums.building import SpecificHeatCapacityType, SpecificHeatCapacityValueWhM2K
@@ -97,6 +98,14 @@ class TestCreateSpecificHeatCapacity:
         # -- Verify results
         assert result_type == SpecificHeatCapacityType.USER_DEFINED
         assert result_value == 60  # Fallback value
+
+    def test_create_specific_heat_capacity_user_defined_without_a_value(self, caplog):
+        """Honeybee-PH stores None until the user gives a value. The Zone still gets a number, with a warning."""
+        room_prop_ph = RoomPhProperties(Mock(display_name="Room A"))
+        room_prop_ph.specific_heat_capacity = PhSpecificHeatCapacity("6-USER_DEFINED")
+
+        assert create_specific_heat_capacity(room_prop_ph) == (SpecificHeatCapacityType.USER_DEFINED, 60)
+        assert "Room A" in caplog.text
 
     def test_create_specific_heat_capacity_invalid_type_fallback(self):
         """Test create_specific_heat_capacity with an invalid type that triggers KeyError."""

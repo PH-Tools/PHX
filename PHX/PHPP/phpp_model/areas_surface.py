@@ -34,13 +34,17 @@ class SurfaceRow:
 
     @property
     def phpp_group_number_int(self) -> int:
-        """Return the raw PHPP group number as an integer, based on face type and exposure.
+        """Return the raw PHPP group number as an integer, based on face type, exposure and exterior door flag.
 
         PHPP groups 1-11 and 18 are built-in with fixed temperature zones.
         Groups 12-14 are custom groups for non-standard exposure combinations:
           - 12: ambient-exposed custom (wall/floor over uncond. zone, or floor over open air)
           - 13: attached-zone custom (floor over unconditioned garage/cellar)
           - 14: underground custom (buried roof in earth-sheltered design)
+
+        An opaque exterior door to outdoor air is group 7, 'Exterior door'. A door to a zone, the
+        ground or a neighbour keeps the group of its exposure, because PHPP gives group 7 the outdoor
+        temperature.
 
         WHY: Previously all floors mapped to group 11 (ground-contact) regardless
         of their actual boundary condition, misallocating ~5 W/K between PHPP R112
@@ -52,6 +56,9 @@ class SurfaceRow:
 
         if self.phx_component.is_inner_partition or exposure == ComponentExposureExterior.SURFACE:
             return 18
+
+        elif self.phx_component.is_exterior_door and exposure == ComponentExposureExterior.EXTERIOR:
+            return 7
 
         elif face_type == ComponentFaceType.WALL:
             if exposure == ComponentExposureExterior.EXTERIOR:

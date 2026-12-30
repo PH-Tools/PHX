@@ -1186,6 +1186,16 @@
                 "input_column": "R",
                 "option_row_offsets": [1, 2, 3, 4],
                 "options": {"1": 0, "2": 1, "3": 2, "4": 3}
+            },
+            "window_ach_day": {
+                "locator_col": "J",
+                "locator_string": "Window ventilation air change rate:",
+                "input_column": "L"
+            },
+            "window_ach_night": {
+                "locator_col": "N",
+                "locator_string": "Night ventilation rate",
+                "input_column": "O"
             }
         }
     },
@@ -1279,7 +1289,7 @@
             "locator_col_header": "D",
             "locator_string_header": "Storage heat losses",
             "locator_col_entry": "J",
-            "locator_string_entry": "Storage type",
+            "locator_string_entry": "Storage type 1",
             "entry_row_start": 191,
             "input_columns": {
                 "tank_1": "J",

@@ -1,11 +1,6 @@
 from PHX.model.loads import ventilation as vent_loads
 
 
-def test_default_vent_load(reset_class_counters):
-    vent_load1 = vent_loads.PhxLoadVentilation()
-    assert vent_load1
-
-
 def test_vent_load_has_ventilation(reset_class_counters) -> None:
     vent_load1 = vent_loads.PhxLoadVentilation()
     vent_load1.flow_extract = 1

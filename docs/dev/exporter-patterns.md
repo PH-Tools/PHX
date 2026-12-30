@@ -118,6 +118,12 @@ Hours that its values do not cover get the schedule's `placeholder_value`.
 
 The hours of the four ventilation periods are rounded to 0.01 h, the precision of the exports, and high speed gets
 the rest of the 24 h. If the rounding leaves nothing for high speed, the longest period gives up the excess.
+A ventilation pattern without PH periods is calculated for each HB Room, from its own airflows and occupancy schedule,
+so one ventilation schedule can give several patterns, all with its name. Rooms on one schedule share a pattern if
+WUFI XML and METr JSON write the same values for them (0.01 h and 0.01 speed); it has the lowest unrounded speeds of
+these Rooms. The patterns of one schedule are numbered by their values, so the Room order does not change them; the
+schedules themselves are numbered in Room order. The conversion passes the pattern of each Room to its Spaces by Room
+identifier (`_vent_pattern_ids`).
 A PH-style schedule on a certified Room whose standard, basic and minimum periods are more than 24 h (plus a tolerance
 of 0.001 h) is refused before conversion (`create_schedules.check_ph_style_ventilation_hours`).
 
@@ -431,8 +437,16 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
 - **Hot water pipes are in columns, not rows.** `io_hot_water.py` does the same for the columns after the
   pipes it wrote, and always looks, because PHPP goes on counting the heat losses of a pipe left there.
   It clears the length, diameter and insulation. The other inputs hold a formula or a default.
+- **Hot water tanks are in columns too**, and PHPP counts the standby losses of each tank unless its type is
+  "0-No storage tank". An unused column has a default text for the type and the location, so a clear writes
+  those two texts back and empties the other four cells. PHX never writes to or clears the buffer tank column.
 - **A row that is written again can keep old cells** if its row class leaves some out. Only
   `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
+- **A single cell where PHPP calculates its own value** (the two window air change rates of `SummVent`): without
+  a modeled value, a formula in the cell is PHPP's or the user's and stays. A number above zero in its place is
+  from an earlier export or the user, so PHX warns, and `clear_stale=True` puts back what an empty PHPP of that
+  version has. `xl.get_formula` tells the two apart; a value alone cannot. If the Excel framework cannot read
+  formulas, the cell stays as it is, with a warning.
 
 ### Electricity: an authored category replaces the template
 
@@ -584,8 +598,18 @@ WUFI `RoomsVentilation` and the METr room lists are written from
 `PHX/model/ventilation_rooms.ventilation_rooms(zone)`, one read-only projection both exporters share.
 It returns frozen `VentilationRoom` records: one per ventilated Space, or, when the Zone's
 `merge_spaces_by_erv` is set, one per Ventilation Assignment, with floor areas and flows summed and
-clear height area-weighted exactly as `PhxSpace.__add__` would (a left fold, so the floats are
-bit-identical). Exporters never construct, copy, rename or merge a `PhxSpace`, so an export allocates
+clear height area-weighted. A row holds the area and airflow of one room, so each merged Space counts as
+often as its `quantity`, in these sums and in the averages below, and the merged row has quantity 1. Spaces with
+quantity 0 are left out, so a ventilator that serves no others gets no row. The
+arithmetic is that of `PhxSpace.__add__` (a left fold, so the floats are
+bit-identical). Merged Spaces with one exported ventilation pattern keep it, with the lowest ID Number if
+several patterns have the same values. Merged Spaces with different patterns get their airflow-weighted
+average: each of the four periods has the average hours and the speed that keeps its airflow, which is the
+averaging that Phius 2024 1.4.4.10 describes. An export may not add a pattern to the Project, so the HBJSON
+conversion registers the averages (`create_schedules.add_merged_ventilation_patterns`) and the Zone keeps them
+in `merged_ventilation_patterns`. The export warns and names the ventilator in two cases: supply and extract
+need different averages (one pattern serves both, so only the total is kept), or the Zone has no average that
+fits its Spaces, as in a model changed after the conversion. Exporters never construct, copy, rename or merge a `PhxSpace`, so an export allocates
 no Space ID Numbers and leaves the model unchanged. PHPP `Addl vent` and PPP keep reading the
 unmerged `zone.spaces`. `tests/test_export/test_erv_room_merge_golden.py` pins the room output.
 
@@ -604,10 +628,13 @@ Space, while `RoomsVentilation` includes only Spaces with nonzero ventilation ai
 preserves WUFI's asymmetric list membership through a WUFI XML → PHX → WUFI XML round-trip.
 
 WUFI XML and METr JSON write the same areas on these rows. A person row's area
-(`FloorAreaUtilizationZone` / `flAUZone`) is `PhxSpace.weighted_floor_area`. A lighting row's
+(`FloorAreaUtilizationZone` / `flAUZone`) is `PhxSpace.weighted_floor_area` × `quantity`, and its occupants are
+`peak_occupancy` × `quantity`, because the row has no quantity of its own. The WUFI importer divides both by the
+quantity of the ventilation room. A quantity of 0 turns off the ventilation room only: these rows then keep the
+values of one room (`PhxSpace.load_row_quantity`). A lighting row's
 `FractionTreatedFloorArea` / `frFloorA` is `PhxZone.space_floor_area_fraction(space)`, the Space's
-share of the weighted floor area of all the Zone's Spaces, because the target applies the row's
-installed power to that fraction of the Zone's floor area. The importer does not read the
+share of the weighted floor area of all the Zone's Spaces, each counted as often as its `quantity`. The
+target applies the row's installed power to that fraction of the Zone's floor area. The importer does not read the
 `FractionTreatedFloorArea` of a WUFI file, so re-exporting an imported file writes the calculated share.
 
 ### Ventilation assignment boundaries

@@ -57,6 +57,7 @@ from PHX.model.enums.building import (
     ComponentFaceOpacity,
     ComponentFaceType,
     SpecificHeatCapacityType,
+    SpecificHeatCapacityValueWhM2K,
     ThermalBridgeType,
     WindExposureType,
     ZoneType,
@@ -631,7 +632,8 @@ def _PhxSupportiveDevice(_data: wufi_xml.WufiSupportiveDevice) -> PhxSupportiveD
     # -- WUFI's types are 4, 6, 7 and 10, so a 0 is not a real choice. Read it as 10 (Other).
     new_supportive_device.device_type = PhxSupportiveDeviceType(_data.Type or 10)
     new_supportive_device.quantity = _data.Quantity or 0
-    new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace or False
+    if _data.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+        new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace
     new_supportive_device.params.norm_energy_demand_W = _data.NormEnergyDemand or 0.0
     new_supportive_device.params.annual_period_operation_khrs = _data.PeriodOperation or 0.0
 
@@ -1502,15 +1504,46 @@ def _PhxSiteEnergyFactors(_data: wufi_xml.WufiPH_ClimateLocation) -> PhxSiteEner
 # -- Zones
 
 
-def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone:
-    def _spec_cap_WH_m2k(_input):
-        if _input <= 60.0:
-            return 1
-        elif _input <= 132.0:
-            return 2
-        else:
-            return 3
+def _specific_heat_capacity(_data: wufi_xml.WufiZone) -> tuple[SpecificHeatCapacityType, float]:
+    """Return the specific heat capacity selection of a Zone and its value (Wh/m2K).
 
+    The file's own selection and value are kept, also where the value is not the standard one for the selection.
+    If only one of them is there, the other is the one that fits it.
+    """
+    selection, value = _data.SpecificHeatCapacity_Selection, _data.SpecificHeatCapacity
+    standard_values = {SpecificHeatCapacityType[v.name]: v.value for v in SpecificHeatCapacityValueWhM2K}
+
+    if selection in {t.value for t in SpecificHeatCapacityType}:
+        capacity_type = SpecificHeatCapacityType(selection)
+    else:
+        if selection is not None:
+            logger.warning(
+                "Zone '%s': SpecificHeatCapacity_Selection %s is not known to PHX. The selection is taken from the "
+                "value instead.",
+                _data.Name,
+                selection,
+            )
+        if value is None:
+            capacity_type = SpecificHeatCapacityType.LIGHTWEIGHT
+        else:
+            types_by_value = {v: t for t, v in standard_values.items()}
+            capacity_type = types_by_value.get(value, SpecificHeatCapacityType.USER_DEFINED)
+
+    if value is not None:
+        return capacity_type, value
+    if capacity_type in standard_values:
+        return capacity_type, standard_values[capacity_type]
+
+    default_value = PhxZone.specific_heat_capacity_wh_m2k
+    logger.warning(
+        "Zone '%s': SpecificHeatCapacity is user-defined, but it has no value. %s Wh/m2K is used.",
+        _data.Name,
+        default_value,
+    )
+    return capacity_type, default_value
+
+
+def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone:
     phx_obj = PhxZone()
 
     phx_obj.zone_type = ZoneType(_data.KindZone)
@@ -1525,7 +1558,7 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
     phx_obj.clearance_height = _data.ClearanceHeight or 0.0
     phx_obj.res_occupant_quantity = _data.OccupantQuantityUserDef
     phx_obj.res_number_bedrooms = _data.NumberBedrooms or 0
-    phx_obj.specific_heat_capacity = SpecificHeatCapacityType(_spec_cap_WH_m2k(_data.SpecificHeatCapacity))
+    phx_obj.specific_heat_capacity, phx_obj.specific_heat_capacity_wh_m2k = _specific_heat_capacity(_data)
 
     # ----------------------------------------------------------------------
     # -- Build Spaces from the union of the Zone's three Space-shaped lists: the
@@ -1695,9 +1728,12 @@ def _add_occupancy_data_to_space(
     # -- WUFI, so fall back to the person-load's own utilization-zone area in that case.
     # -- NOTE: when the room DOES carry an area the two may still disagree; which one
     # -- wins is the open 'FloorAreaUtilizationZone' contract question, left alone here.
+    # -- A person-load has no quantity: its area and occupants are those of all the rooms of the
+    # -- Space together, and a Space has the values of one room.
+    n_rooms = _space.load_row_quantity
     if not _space.floor_area and (utilization_zone_area := _occupancy_data.FloorAreaUtilizationZone):
-        _space.floor_area = utilization_zone_area
-        _space.weighted_floor_area = utilization_zone_area
+        _space.floor_area = utilization_zone_area / n_rooms
+        _space.weighted_floor_area = utilization_zone_area / n_rooms
 
     # -- Get the Project's Occupancy Utilization Pattern
     project_util_patterns_occ = _phx_project_host.utilization_patterns_occupancy
@@ -1721,7 +1757,7 @@ def _add_occupancy_data_to_space(
     _space.occupancy.schedule = project_util_patterns_occ[str(occ_pattern_id)]
 
     # -- Set the occupancy load for the space.
-    _space.peak_occupancy = _occupancy_data.NumberOccupants
+    _space.peak_occupancy = _occupancy_data.NumberOccupants / n_rooms
 
     return _space
 
@@ -1848,7 +1884,8 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
     phx_obj.params.latent_heat_recovery = _data.MoistureRecovery
 
     if _data.PH_Parameters:
-        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
+        if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+            phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
         phx_obj.params.quantity = _data.PH_Parameters.Quantity or 0
         phx_obj.params.electric_efficiency = _data.PH_Parameters.ElectricEfficiency or 0.0
         phx_obj.params.frost_protection_reqd = _data.PH_Parameters.FrostProtection
@@ -1977,7 +2014,8 @@ def _PhxDevice_UserDefined(_data: wufi_xml.WufiDevice) -> PhxHeaterUserDefined:
     phx_obj.params.co2e_factor = _data.PH_Parameters.CO2EmissionFactor
     phx_obj.params.aux_energy = _data.PH_Parameters.AuxiliaryEnergy
     phx_obj.params.aux_energy_dhw = _data.PH_Parameters.AuxiliaryEnergyDHW
-    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
+    if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
     return phx_obj
 
 

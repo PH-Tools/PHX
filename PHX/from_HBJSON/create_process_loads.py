@@ -18,6 +18,7 @@ from honeybee import room
 from honeybee_energy.load.process import Process
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from honeybee_ph_utils.schedule_values import schedule_timestep
 
 from PHX.from_HBJSON._type_utils import MissingEnergyPropertiesError, get_room_energy_properties
 from PHX.model.enums.phius_certification import PhiusCertificationBuildingCategoryType
@@ -35,39 +36,17 @@ def is_phius_non_residential(_hb_room: room.Room) -> bool:
     return category.number == PhiusCertificationBuildingCategoryType.NONRESIDENTIAL_BUILDING.value
 
 
-def schedule_timestep(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> int:
-    """Return the values per hour that a schedule needs to show each of its changes."""
-    if isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.timestep
-    if any(day.interpolate for day in _schedule.day_schedules):
-        return 60  # -- The value changes all the time
-    return 60 // math.gcd(60, *(t.minute for day in _schedule.day_schedules for t in day.times))
-
-
-def fixed_interval_year(_schedule: ScheduleFixedInterval) -> list[float]:
-    """Return a year of values at the schedule's own timestep, with 'placeholder_value' where it has none.
-
-    Honeybee's 'values_at_timestep' returns a wrong number of values for a leap year that starts after 1 January.
-    """
-    values_per_day = 24 * _schedule.timestep
-    year = [_schedule.placeholder_value] * (366 if _schedule.is_leap_year else 365) * values_per_day
-    start = (_schedule.start_date.doy - 1) * values_per_day
-    for i, value in enumerate(_schedule.values, start):
-        year[i % len(year)] = value
-    return year
-
-
 def annual_full_load_hours(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> float:
     """Return a schedule's annual full-load hours: its mean fractional value x 8760 [h].
 
-    Fixed-interval schedules are read at their own timestep (sub-hourly values are not
-    sampled), rulesets are sampled at the coarsest divisor of 60 minutes covering every
-    ScheduleDay transition (each minute if a ScheduleDay interpolates), and leap-year schedules scale to an 8760-hour year. Uses
-    ``math.fsum`` to avoid float drift across 8,760+ terms.
+    Each value counts, also those between full hours. A leap year scales to 8760 hours. Uses ``math.fsum``
+    to avoid float drift across 8,760+ terms.
     """
     if isinstance(_schedule, ScheduleFixedInterval):
-        values = fixed_interval_year(_schedule)
-        return math.fsum(values) / len(values) * 8760
+        # -- A mean does not need the dates of the values. The rest of the year has the placeholder.
+        year_length = (366 if _schedule.is_leap_year else 365) * 24 * _schedule.timestep
+        rest_of_year = [_schedule.placeholder_value] * (year_length - len(_schedule.values))
+        return math.fsum([*_schedule.values, *rest_of_year]) / year_length * 8760
     timestep = schedule_timestep(_schedule)
     return math.fsum(_schedule.values(timestep=timestep)) / timestep
 

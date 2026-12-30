@@ -501,8 +501,8 @@ class WufiZone(WufiBaseModel):
     FloorArea: wufi_unit.M2 | None = None
     ClearanceHeight_Selection: int
     ClearanceHeight: wufi_unit.M | None = None
-    SpecificHeatCapacity_Selection: int
-    SpecificHeatCapacity: wufi_unit.Wh_per_M2K
+    SpecificHeatCapacity_Selection: int | None = None
+    SpecificHeatCapacity: wufi_unit.Wh_per_M2K | None = None
     IdentNrPH_Building: int
     OccupantQuantityUserDef: wufi_unit._Int
     NumberBedrooms: wufi_unit._Int | None = None

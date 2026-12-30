@@ -6,10 +6,11 @@ from honeybee.room import Room
 from honeybee_energy.load.equipment import ElectricEquipment
 from honeybee_energy.load.people import People
 from honeybee_energy.load.process import Process
+from honeybee_energy.schedule.day import ScheduleDay
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.load.ph_equipment import PhCustomAnnualMEL
-from ladybug.dt import Date
+from ladybug.dt import Date, Time
 
 from PHX.from_HBJSON import create_project, create_schedules
 from PHX.from_HBJSON.create_building import create_zone_from_hb_room
@@ -97,11 +98,21 @@ def test_phius_residential_zone_has_no_process_loads():
     [
         (ScheduleFixedInterval("Quarter_Hourly", [0, 1, 1, 1] * 8760, timestep=4), 6570.0),
         (ScheduleFixedInterval("Leap_Year", [0.5] * 8784, start_date=Date(1, 1, leap_year=True)), 4380.0),
+        # -- 29 February counts: 24 of the 8784 hours.
+        (ScheduleFixedInterval("Leap_Day", [1] * 24, start_date=Date(2, 29, leap_year=True)), 24 / 8784 * 8760),
     ],
 )
 def test_fixed_interval_full_load_hours_use_every_timestep_on_a_8760_hour_year(schedule, expected_hours):
     """Sub-hourly values are all counted, and a leap-year schedule scales to 8760 h like a ruleset."""
     assert annual_full_load_hours(schedule) == pytest.approx(expected_hours)
+
+
+def test_full_load_hours_of_an_interpolated_ruleset_are_the_mean_of_honeybees_own_values():
+    """The values are not moved by one minute, as they are to line up two schedules."""
+    ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
+    schedule = ScheduleRuleset("Ramp", ramp)
+
+    assert annual_full_load_hours(schedule) == pytest.approx(sum(schedule.values(timestep=60)) / 60)
 
 
 def test_merged_rooms_keep_one_row_and_one_schedule_per_source_room():
