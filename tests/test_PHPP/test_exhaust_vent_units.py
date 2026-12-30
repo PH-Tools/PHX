@@ -2,6 +2,7 @@
 
 """Tests for exhaust devices (hoods, dryers, user-defined) as ventilation units on 'Components' and 'Addl vent'."""
 
+import itertools
 import json
 from pathlib import Path
 
@@ -361,6 +362,34 @@ def test_a_duct_in_the_row_of_earlier_marks_belongs_to_its_own_ventilator_only(r
     cells, _ = _export(book, _project(ventilators=3, ducts=20))
 
     assert [_row(cells["Addl vent"], "Q R S", row) for row in (112, 113, 114)] == [[1, None, None]] * 3
+
+
+_CASES = list(itertools.product((1, 3), ((), (_hood,), (_hood, _dryer)), (2, 20)))
+
+
+@pytest.mark.parametrize("earlier", _CASES)
+@pytest.mark.parametrize("ventilators, devices, ducts", _CASES)
+def test_a_second_export_keeps_two_marks_for_each_device_and_shares_no_duct(
+    reset_class_counters, earlier, ventilators, devices, ducts
+):
+    def project_of(_ventilators, _devices, _ducts):
+        # -- With devices, the last two rows are for their marks
+        return _project(*(d() for d in _devices), ventilators=_ventilators, ducts=min(_ducts, 18 if _devices else 20))
+
+    book = _workbook()
+    _export(book, project_of(*earlier))
+    cells = _export(book, project_of(ventilators, devices, ducts))[0]["Addl vent"]
+
+    marks = {
+        number: [r for r in range(95, 115) if cells.get(f"{'QRSTUVWXYZ'[number - 1]}{r}")] for number in range(1, 11)
+    }
+    rooms_of_devices = [r for r in range(31, 61) if cells.get(f"E{r}") in ("Hood", "Dryer")]
+    assert all(len(marks[int(cells[f"F{r}"])]) >= 2 for r in rooms_of_devices)
+    # -- Every duct belongs to the first ventilator
+    written_ducts = set(range(95, 95 + min(ducts, 18 if devices else 20)))
+    assert written_ducts <= set(marks[1])
+    for number in range(2, ventilators + len(devices) + 1):
+        assert not written_ducts & set(marks[number])
 
 
 def test_ducts_that_the_marks_replace_are_named(reset_class_counters):
