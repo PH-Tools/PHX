@@ -281,10 +281,18 @@ def test_a_stepped_day_changes_at_its_own_minute_in_a_ruleset_with_interpolated_
     rule.apply_saturday = True
     ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
 
-    values = annual_schedule_values(ScheduleRuleset("Mixed", ramp, [rule]), 60)
+    schedule = ScheduleRuleset("Mixed", ramp, [rule])
+
+    values = annual_schedule_values(schedule, 60)
 
     # -- Honeybee starts the year on a Sunday, so the seventh day is a Saturday.
     assert values[6 * 1440 : 7 * 1440] == [1] * 750 + [0] * 690
+    # -- PHX pairs these minutes with a schedule that is on until 12:30 on Saturdays only.
+    saturday = [1.0] * 25 + [0.0] * 23
+    half_hours = [value for day in range(365) for value in (saturday if day % 7 == 6 else [0.0] * 48)]
+    pairs = create_schedules._count_value_pairs(schedule, ScheduleFixedInterval("Saturday", half_hours, timestep=2))
+    assert {value for value, is_on in pairs if is_on} == {1}
+    assert pairs[1, 1] == 52 * 750
 
 
 def test_the_placeholder_does_not_change_the_values_at_the_ends_of_an_interpolated_schedule():
@@ -301,6 +309,12 @@ def test_the_placeholder_does_not_change_the_values_at_the_ends_of_an_interpolat
     # -- As in Honeybee, the last hour goes back to the schedule's own first value.
     assert values[end - 60 : end] == pytest.approx([0.5 + 0.5 * minute / 60 for minute in range(60)])
     assert values[end : end + 60] == [0] * 60
+    # -- PHX pairs these minutes with a schedule that is on for this day only.
+    pairs = create_schedules._count_value_pairs(
+        schedule, ScheduleFixedInterval("On", [1] * 24, start_date=Date(3, 1), placeholder_value=0)
+    )
+    assert min(value for value, is_on in pairs if is_on) == 0.5
+    assert pairs[0, 0] == 364 * 24 * 60
 
 
 @pytest.mark.parametrize("flow", [0.0, 0.1])
