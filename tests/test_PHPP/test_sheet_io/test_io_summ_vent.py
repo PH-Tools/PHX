@@ -15,7 +15,7 @@ from PHX.PHPP.sheet_io.io_summ_vent import SummVent
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.private_templates import load_fake_workbook, load_formulas, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
+from tests.test_xl_replay.fake_xl_framework import FakeRange, FakeXLFramework, parse_cell
 
 HEADER = "HRV/ERV in summer (check only one field)"
 
@@ -116,8 +116,9 @@ def test_write_project_summer_ventilation_skips_easyph():
 WINDOW_LABELS = {
     "J25": "Window ventilation air change rate:",
     "N53": "Night ventilation rate",
-    "Z38": "Result: Air change rate",
-    "Z72": "Result: Night ventilation rates",
+    # -- PHPP has these in rows 38 and 72. Moved here, so that only the label can lead to them.
+    "Z39": "Result: Air change rate",
+    "Z74": "Result: Night ventilation rates",
 }
 PHPP_10_SHAPE_FILENAMES = [name for name in SHAPE_FILENAMES if name.startswith("EN_10")]
 
@@ -169,7 +170,7 @@ def test_without_a_modeled_window_air_change_phpps_own_cells_stay(seed, formulas
 
 @pytest.mark.parametrize(
     "shape_filename, empty",
-    [("EN_10_6.json", {"L25": "=AI38", "O53": "=AI72"}), ("EN_10_6IP.json", {"L25": 0, "O53": 0})],
+    [("EN_10_6.json", {"L25": "=AI39", "O53": "=AI74"}), ("EN_10_6IP.json", {"L25": 0, "O53": 0})],
 )
 def test_a_window_air_change_from_an_earlier_export_is_reported_and_cleared_on_request(shape_filename: str, empty):
     earlier = {"L25": 0.4, "O53": 0.2}
@@ -184,7 +185,14 @@ def test_a_window_air_change_from_an_earlier_export_is_reported_and_cleared_on_r
 
 
 def test_a_window_air_change_stays_with_a_warning_if_formulas_cannot_be_read(monkeypatch):
-    monkeypatch.setattr(XLConnection, "get_formula", lambda *_: None)
+    read = FakeRange.__getattr__
+
+    def without_formula(self, name):
+        if name == "formula":
+            raise AttributeError(name)
+        return read(self, name)
+
+    monkeypatch.setattr(FakeRange, "__getattr__", without_formula)
     written, warnings = _export_window_ventilation(0.0, 0.0, _seed={"L25": 0.4}, _clear_stale=True)
     assert written == {}
     assert ["L25" in text and "not changed" in text for text in warnings] == [True]
