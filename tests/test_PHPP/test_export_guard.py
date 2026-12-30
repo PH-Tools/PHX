@@ -73,7 +73,7 @@ def _texts(_messages, _level: str) -> list[str]:
 # -- One export at a time
 
 
-def test_a_second_export_is_refused_until_the_process_of_the_first_has_ended(export, folder) -> None:
+def test_a_second_export_is_refused_until_the_process_of_the_first_has_ended(monkeypatch, export, folder) -> None:
     code = (
         "import pathlib, sys, time; from PHX import _phpp_export_guard as guard\n"
         "guard._folder = lambda: pathlib.Path(sys.argv[1])\n"
@@ -83,7 +83,9 @@ def test_a_second_export_is_refused_until_the_process_of_the_first_has_ended(exp
     try:
         assert first.stdout.readline().strip() == b"locked"
 
-        exit_code, messages, stderr, written = export()
+        with monkeypatch.context() as patch:  # -- Refused at once, and not after the conversion of the model
+            patch.setattr(hbjson_to_phpp.read_HBJSON_file, "read_hb_json_from_file", lambda _: pytest.fail("Read."))
+            exit_code, messages, stderr, written = export()
 
         [text] = _texts(messages, ERROR)
         assert exit_code == 1 and stderr == "" and written == {}
