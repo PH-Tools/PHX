@@ -16,7 +16,7 @@ from PHX.PHPP.phpp_model.areas_surface import phpp_group_number
 from PHX.PHPP.sheet_io.io_areas import Areas
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 
 WALL, FLOOR, ROOF = ComponentFaceType.WALL, ComponentFaceType.FLOOR, ComponentFaceType.ROOF_CEILING
 EXTERIOR, GROUND = ComponentExposureExterior.EXTERIOR, ComponentExposureExterior.GROUND
@@ -154,6 +154,20 @@ def test_a_model_that_needs_four_groups_is_refused_by_name(n_zones, exposed_floo
     assert ("to outdoor air ('Floor 0', 'Floor 1', 'Floor 2', ...)" in str(error.value)) == exposed_floor
 
 
+def test_zones_without_a_name_are_refused_too():
+    zones = [_zone(2 + i) for i in range(4)]
+    with pytest.raises(ModelRefusedError, match="an attached Zone without a name; an attached Zone without a name"):
+        assign_custom_groups([_component(WALL, zone) for zone in zones], zones)
+
+
+@pytest.mark.parametrize("value", ["0.5", [0.5], float("nan")])
+def test_a_factor_that_is_not_a_number_is_refused(value):
+    zone = _zone(2, "Attic")
+    zone.attached_zone_cooling_load_factor = value
+    with pytest.raises(ModelRefusedError, match="The cooling load reduction factor of the attached Zone 'Attic'"):
+        assign_custom_groups([_component(WALL, zone)], [zone])
+
+
 # ===========================================================================
 # What is written
 # ===========================================================================
@@ -214,6 +228,35 @@ def test_a_group_that_is_no_longer_used_is_reported_and_cleared_on_request(group
     [warning] = warnings
     assert "does not use area group 14" in warning
     assert ("They were cleared." in warning) == clear_stale
+
+
+def test_an_old_formula_with_an_empty_result_is_cleared_beside_a_group_that_takes_no_factors():
+    book, areas, warnings = _sheet("EN_10_6.json")
+    formulas = book.books.active.sheets["Areas"].formulas
+    formulas[parse_cell("Z19")] = '=IF(K19="A",0.25,"")'
+    areas.write_custom_group_summaries([OUTDOOR_AIR])
+    assert formulas == {}
+    assert len(warnings) == 1
+
+
+def test_an_error_cell_above_the_groups_does_not_move_their_rows(monkeypatch):
+    """On macOS, a block read can leave out error cells (xlwings #1924)."""
+    book, areas, _ = _sheet("EN_10_6.json", _zone_cells(18, "B", "Attic"))
+    read = areas.xl.get_single_column_data
+
+    def read_without_one_cell(_sheet_name, _col, _row_start=None, _row_end=None):
+        return read(_sheet_name, _col, _row_start, _row_end)[1:]
+
+    monkeypatch.setattr(areas.xl, "get_single_column_data", read_without_one_cell)
+    areas.write_custom_group_summaries([GARAGE], clear_stale=True)
+    assert _filled(book) == _zone_cells(20, "Y", "Garage")
+    assert book.books.active.sheets["Areas"].range("K18").value == "B"
+
+
+def test_plain_tuples_are_accepted():
+    book, areas, _ = _sheet("EN_10_6.json")
+    areas.write_custom_group_summaries({(12, "A", "Exposed")})
+    assert _filled(book) == {"K19": "A", "M19": "Exposed"}
 
 
 def test_phpp_9_keeps_the_factor_of_its_own_zone():

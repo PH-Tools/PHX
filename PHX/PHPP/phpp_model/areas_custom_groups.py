@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
@@ -37,6 +38,10 @@ class CustomAreaGroup(NamedTuple):
     factors: AttachedZoneFactors | None = None
 
 
+def _describe_zone(_zone: PhxZone) -> str:
+    return f"the attached Zone '{_zone.display_name}'" if _zone.display_name else "an attached Zone without a name"
+
+
 def attached_zones_by_component(
     _components: Iterable[PhxComponentOpaque | PhxComponentAperture], _zones: Iterable[PhxZone]
 ) -> dict[int, PhxZone]:
@@ -57,7 +62,7 @@ def assign_custom_groups(
 
     Without a surface towards an attached Zone, these are the 'DEFAULT_GROUPS'. With one, floors over outdoor air
     take group 12, roofs in the ground take group 14, and each attached Zone takes one of the groups that are left.
-    Raises ModelRefusedError if that needs more than three groups.
+    Raises ModelRefusedError if that needs more than three groups, or if a reduction factor is not a number.
 
     Arguments:
     ----------
@@ -85,7 +90,7 @@ def assign_custom_groups(
     taken = {group.number for group in groups.values()}
     free = [number for number in ATTACHED_ZONE_LETTERS if number not in taken]
     if len(zones) > len(free):
-        needs = [f"the attached Zone '{zone.display_name}'" for zone in zones]
+        needs = [_describe_zone(zone) for zone in zones]
         for group, need in (
             (outdoor_air, "floors or similar surfaces to outdoor air"),
             (ground_roof, "roofs in the ground"),
@@ -104,6 +109,14 @@ def assign_custom_groups(
             f"this model needs {len(needs)}: {'; '.join(needs)}. Nothing was written to the workbook. If some attached "
             "Zones have the same conditions, please make them one Zone in the model, then export again."
         )
+
+    for zone in zones:
+        for kind, factor in zone.attached_zone_factors._asdict().items():
+            if not isinstance(factor, (int, float)) or not math.isfinite(factor):
+                raise ModelRefusedError(
+                    f"The {kind.replace('_', ' ')} reduction factor of {_describe_zone(zone)} is not a number: "
+                    f"{factor!r}. Nothing was written to the workbook. Please correct it in the model."
+                )
 
     group_of_zone = {
         id(zone): CustomAreaGroup(

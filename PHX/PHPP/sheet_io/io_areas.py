@@ -449,15 +449,19 @@ class Areas:
         if not _groups and not factor_columns:
             return
 
-        group_numbers = self.xl.get_single_column_data(self.shape.name, self.shape.summary_rows.group_number, 1, 30)
+        groups = [areas_custom_groups.CustomAreaGroup(*group) for group in _groups]
+        group_numbers = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, self.shape.summary_rows.group_number, 1, 30
+        )
         rows: dict[int, int] = {}
         for row, value in enumerate(group_numbers, start=1):
             try:
-                rows.setdefault(int(value), row)
+                rows.setdefault(int(value), row)  # type: ignore[call-overload]
             except (TypeError, ValueError):
                 continue
 
-        for group in _groups:
+        row_items: list[list[xl_data.XlItem]] = []
+        for group in groups:
             if not (row := rows.get(group.number)):
                 continue
             values = {
@@ -466,11 +470,14 @@ class Areas:
             }
             if group.factors and factor_columns:
                 values |= {getattr(factor_columns, name): value for name, value in group.factors._asdict().items()}
-            for column, value in values.items():
-                self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{column}{row}", value))
+            row_items.append(
+                [xl_data.XlItem(self.shape.name, f"{column}{row}", value) for column, value in values.items()]
+            )
+        for item in xl_data.merge_xl_item_rows(row_items):
+            self.xl.write_xl_item(item)
 
         if factor_columns:
-            self._check_custom_group_leftovers(_groups, rows, factor_columns, clear_stale)
+            self._check_custom_group_leftovers(groups, rows, factor_columns, clear_stale)
 
     def _check_custom_group_leftovers(
         self,
@@ -487,13 +494,25 @@ class Areas:
         groups = {group.number: group for group in _groups}
         factors = list(dict(_factor_columns).values())
         summary = self.shape.summary_rows
-        for number in areas_custom_groups.ATTACHED_ZONE_LETTERS:
+        rows = {number: _rows[number] for number in areas_custom_groups.ATTACHED_ZONE_LETTERS if number in _rows}
+        rows = {number: row for number, row in rows.items() if number not in groups or not groups[number].factors}
+        if not rows:
+            return
+        first_row = min(rows.values())
+        cells_by_column = {
+            column: _read_column_with_integrity_guard(self.xl, self.shape.name, column, first_row, max(rows.values()))
+            for column in (summary.temp_zones, summary.area_type, *factors)
+        }
+        for number, row in rows.items():
             group = groups.get(number)
-            if number not in _rows or (group and group.factors):
-                continue
-            row = _rows[number]
-            columns = factors if group else [summary.temp_zones, summary.area_type, *factors]
-            filled = [c for c in columns if _cell_has_value(self.xl.get_data(self.shape.name, f"{c}{row}"))]
+            columns = factors if group else list(cells_by_column)
+            # -- A formula with an empty result reads back like an empty cell, but it can give a factor later.
+            filled = [
+                column
+                for column in columns
+                if _cell_has_value(cells_by_column[column][row - first_row])
+                or (group and self.xl.get_formula(self.shape.name, f"{column}{row}"))
+            ]
             if not filled:
                 continue
 

@@ -12,8 +12,9 @@ from PHX.from_WUFI_XML.phx_schemas import _give_each_window_one_host
 from PHX.from_WUFI_XML.read_WUFI_XML_file import get_WUFI_XML_file_as_dict
 from PHX.from_WUFI_XML.wufi_file_schema import WUFIplusProject
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
+from PHX.model.building import PhxZone
 from PHX.model.components import PhxComponentOpaque
-from PHX.model.enums.building import ComponentExposureExterior
+from PHX.model.enums.building import ComponentExposureExterior, ZoneType
 from PHX.model.geometry import PhxPolygon
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import PHPPConnection, _find_host_surface
@@ -237,3 +238,20 @@ def test_a_wufi_model_is_exported_to_the_blank_phpp(tmp_path):
     cells = workbook.written_state()[phpp.shape.WINDOWS.name]
     hosts = [value for address, value in cells.items() if re.fullmatch(rf"{host_column}\d+", address)]
     assert sorted(int(host.split("-")[1]) for host in hosts) == sorted(host for _, host in _phpp_hosts(project))
+
+
+def test_only_the_window_whose_host_faces_an_attached_zone_is_reported(tmp_path):
+    project = _read_project(_write_shared(tmp_path / "shared.xml"))
+    building = project.variants[0].building
+    zone = PhxZone(display_name="Attic", zone_type=ZoneType.ATTACHED)
+    zone.id_num = 99
+    building.add_zone(zone)
+    roof = next(c for c in building.opaque_components if c.is_roof and c.hosted_aperture_elements)
+    roof.exposure_exterior = ComponentExposureExterior(zone.id_num)
+    connection = _connection()
+
+    connection._warn_windows_to_attached_zones(project, connection._windows_in_worksheet_order(project)[0])
+
+    [skylight] = roof.hosted_aperture_elements
+    [call] = connection.xl.warn.call_args_list
+    assert f": 1 windows face an attached Zone: '{skylight.polygon.display_name}'. " in call.args[0]

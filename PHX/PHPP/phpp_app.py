@@ -1135,9 +1135,8 @@ class PHPPConnection:
             id(element)
             for variant in phx_project.variants
             for component in variant.building.opaque_components
-            for aperture in component.apertures
-            if areas_custom_groups.attached_zones_by_component((component, aperture), variant.building.zones)
-            for element in aperture.elements
+            for element in component.hosted_aperture_elements
+            if areas_custom_groups.attached_zones_by_component((component, element.host), variant.building.zones)
         }
         names = [f"'{window.polygon.display_name}'" for window in _windows if id(window.element) in to_attached_zone]
         if not names:

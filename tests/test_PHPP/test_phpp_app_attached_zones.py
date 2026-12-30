@@ -19,6 +19,7 @@ from PHX.model.enums.building import ComponentExposureExterior, ZoneType
 from PHX.model.project import PhxProject
 from PHX.model.refusal import ModelRefusedError
 from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.sheet_io.io_areas import Areas
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.private_templates import load_fake_workbook, load_formulas, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
@@ -99,6 +100,17 @@ def test_a_roof_and_a_wall_get_the_groups_of_their_zones():
     assert _custom_group_cells(book) == _zone_cells(19, "X", "Attic") | _zone_cells(20, "Y", "Garage")
     assert _surfaces_in_group(book, 12) == {"roof"}
     assert _surfaces_in_group(book, 13) == {"wall"}
+
+
+def test_a_group_of_several_surfaces_is_written_once(monkeypatch):
+    written: list[list] = []
+    monkeypatch.setattr(Areas, "write_custom_group_summaries", lambda _self, groups, **_: written.append(groups))
+    project = _project("Attic", "Attic", "Attic")
+    _export(_workbook(), project)
+    [zone] = [zone for zone in project.variants[0].building.zones if zone.zone_type == ZoneType.ATTACHED]
+    facing = [c for c in project.variants[0].building.opaque_components if c.exposure_exterior.value == zone.id_num]
+    assert len(facing) > 1
+    assert [[group.number for group in groups] for groups in written] == [[12]]
 
 
 def test_a_floor_over_outdoor_air_keeps_group_12_beside_a_zone():
