@@ -397,6 +397,12 @@ Grasshopper component as text on stdout.
 - **A failed export exits with 1 and prints one `error` message.** It says that nothing was
   written, or that the export stopped part-way and the workbook should be closed
   without saving. A traceback goes to stderr, except for PHX's own refusals.
+- **An export that is told to stop puts Excel's settings back first.** The calculation setting belongs to Excel
+  and not to the workbook, so a workbook that is closed and opened again keeps manual calculation. The command line
+  turns the first SIGHUP (the user closed the Terminal window), SIGTERM or SIGINT into an exception, so that silent
+  mode ends normally, and ignores the ones that follow. That exception is no `Exception`, so code between the signal
+  and `main` must not use a bare `except:`. On Windows, SIGBREAK is included, but the system ends the process soon
+  after a console closes.
 - **`run.py` decides failure from the exit code only**, and raises `PHPPExportError`
   with that message. Text on stderr is not a failure. It takes the code from
   `process.wait()`, because IronPython on macOS leaves `returncode` at `None`.
@@ -528,7 +534,7 @@ with phpp_conn.xl.in_silent_mode():
     # ... remaining project writes ...
 ```
 
-`in_silent_mode()` is a context manager on `XLConnection` that disables screen updating, display alerts, and sets calculation to manual on enter. On exit it turns the first two back on, puts back the calculation setting it found, and recalculates if PHX changed any cells since the last recalculation.
+`in_silent_mode()` is a context manager on `XLConnection` that disables screen updating, display alerts, and sets calculation to manual on enter. On exit it turns the first two back on, puts back the calculation setting it found, and recalculates if PHX changed any cells since the last recalculation. A step that fails does not skip the others: it raises `ExcelSettingsError` at the end, or warns if the export itself failed.
 
 ---
 
