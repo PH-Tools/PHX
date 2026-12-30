@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
+from PHX.model.enums.hvac import PhxHotWaterTankType
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.phpp_model import (
@@ -40,6 +41,7 @@ from PHX.PHPP.sheet_io.io_exceptions import (
     VentilatorCapacityException,
     WindowTypeCapacityException,
 )
+from PHX.PHPP.sheet_io.io_hot_water import PIPE_COLUMN_COUNT
 from PHX.xl import xl_app
 from PHX.xl.xl_data import xl_writable
 from PHX.xl.xl_typing import xl_Sheet_Protocol
@@ -88,9 +90,8 @@ _MIN_VENTILATOR_ROWS = 10
 # -- The same for window types, on 'Components': 50 frame rows, and 89 or 91 glazing rows.
 _MIN_WINDOW_TYPE_ROWS = 50
 
-# -- The columns that PHX fills on 'DHW+Distribution': for tanks, and for each kind of pipe.
+# -- The tank columns that PHX fills on 'DHW+Distribution'.
 _MAX_HOT_WATER_TANKS = 2
-_MAX_PIPE_GROUPS = 5
 
 
 def _frame_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
@@ -132,7 +133,7 @@ def _with_length(
 def _describe_pipe_group(_segments: list[hvac.PhxPipeSegment]) -> str:
     """Return the diameter and length of a group of pipes that share one diameter."""
     length = sum(segment.length_m for segment in _segments)
-    return f"{_segments[0].diameter_mm:.1f} mm ({length:.1f} m long)"
+    return f"{_segments[0].diameter_mm:g} mm ({length:.1f} m long)"
 
 
 class _HostedWindow(NamedTuple):
@@ -1439,7 +1440,12 @@ class PHPPConnection:
             # -- Tanks
             dhw_tanks = mech_collection.dhw_tank_devices
             self._warn_hot_water_capacity(
-                "hot water tanks", _MAX_HOT_WATER_TANKS, [f"'{tank.display_name}'" for tank in dhw_tanks]
+                f"{_MAX_HOT_WATER_TANKS} hot water tanks",
+                [
+                    f"'{tank.display_name}'"
+                    for tank in dhw_tanks[_MAX_HOT_WATER_TANKS:]
+                    if tank.params.tank_type != PhxHotWaterTankType.NONE  # -- That type has no heat losses.
+                ],
             )
 
             tank_inputs = []
@@ -1457,10 +1463,11 @@ class PHPPConnection:
             branch_piping_inputs = []
             branch_pipe_groups = _with_length(mech_collection.dhw_distribution_piping_segments_by_diam)
             self._warn_hot_water_capacity(
-                "branch pipe diameters", _MAX_PIPE_GROUPS, [_describe_pipe_group(group) for group in branch_pipe_groups]
+                f"{PIPE_COLUMN_COUNT} branch pipe diameters",
+                [_describe_pipe_group(group) for group in branch_pipe_groups[PIPE_COLUMN_COUNT:]],
             )
 
-            for i, phx_branch_piping in enumerate(branch_pipe_groups[:_MAX_PIPE_GROUPS]):
+            for i, phx_branch_piping in enumerate(branch_pipe_groups[:PIPE_COLUMN_COUNT]):
                 branch_piping_inputs.append(
                     hot_water_piping.BranchPipingInput(
                         self.shape.DHW,
@@ -1475,12 +1482,11 @@ class PHPPConnection:
             recirc_piping_inputs = []
             recirc_pipe_groups = _with_length(mech_collection.dhw_recirc_piping_segments_by_diam)
             self._warn_hot_water_capacity(
-                "circulation pipe diameters",
-                _MAX_PIPE_GROUPS,
-                [_describe_pipe_group(group) for group in recirc_pipe_groups],
+                f"{PIPE_COLUMN_COUNT} circulation pipe diameters",
+                [_describe_pipe_group(group) for group in recirc_pipe_groups[PIPE_COLUMN_COUNT:]],
             )
 
-            for i, phx_recirc_piping in enumerate(recirc_pipe_groups[:_MAX_PIPE_GROUPS]):
+            for i, phx_recirc_piping in enumerate(recirc_pipe_groups[:PIPE_COLUMN_COUNT]):
                 recirc_piping_inputs.append(
                     hot_water_piping.RecircPipingInput(
                         self.shape.DHW,
@@ -1492,13 +1498,12 @@ class PHPPConnection:
 
         return None
 
-    def _warn_hot_water_capacity(self, _kind: str, _capacity: int, _names: list[str]) -> None:
+    def _warn_hot_water_capacity(self, _capacity: str, _left_out: list[str]) -> None:
         """Warn about the tanks or pipes that have no column on the 'DHW+Distribution' worksheet."""
-        if left_out := _names[_capacity:]:
+        if _left_out:
             self.xl.warn(
-                f"\nPHPPHotWaterCapacityWarning: the model has {len(_names)} {_kind}, and worksheet "
-                f"'{self.shape.DHW.name}' has room for {_capacity}. Not written, so their heat losses are missing: "
-                f"{', '.join(left_out)}.\n"
+                f"\nPHPPHotWaterCapacityWarning: worksheet '{self.shape.DHW.name}' has room for {_capacity}. "
+                f"Not written, so their heat losses are missing: {', '.join(_left_out)}.\n"
             )
 
     def write_project_res_elec_appliances(self, phx_project: project.PhxProject) -> None:
