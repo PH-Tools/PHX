@@ -338,6 +338,11 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    written to (`UValues.get_constructor_phpp_id`). On `U-Values` the layer names are
    in the same column as the Assembly names, so a search by name reads only the name
    cell of each block.
+   A `U-Values` block has one share per area section for all its layers. An Assembly
+   whose divided layers have different shares, or with more than three materials in a
+   layer, does not fit. Each of its divided layers is written as one material with an
+   equivalent conductivity (`ConstructorBlock._equivalent_conductivities`), and the
+   export warns. The average by area alone gives a U-value that is too high.
 
 3. **A list writer measures its block before writing.** Users extend an entry
    block by inserting rows (PHPP's Tools workbook), so capacity is
