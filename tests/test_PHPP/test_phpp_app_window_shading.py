@@ -50,7 +50,7 @@ def _aperture_element(
     return element
 
 
-def _project_with(*elements: components.PhxApertureElement) -> SimpleNamespace:
+def _project_with(*elements: components.PhxApertureElement, shades: tuple[str, ...] = ()) -> SimpleNamespace:
     """Return a project whose windows each sit in a Wall of their own."""
     opaque_components = []
     for i, element in enumerate(elements):
@@ -59,14 +59,18 @@ def _project_with(*elements: components.PhxApertureElement) -> SimpleNamespace:
         wall.child_polygon_ids = [e.polygon.id_num for a in host_component.apertures for e in a.elements if e.polygon]
         host_component.add_polygons(wall)
         opaque_components.append(host_component)
-    variant = SimpleNamespace(building=SimpleNamespace(opaque_components=opaque_components))
+    shading_components = [SimpleNamespace(display_name=name) for name in shades]
+    variant = SimpleNamespace(
+        building=SimpleNamespace(opaque_components=opaque_components, shading_components=shading_components)
+    )
     window_types = {element.host.window_type.identifier: element.host.window_type for element in elements}
     return SimpleNamespace(variants=[variant], window_types=window_types)
 
 
 def _connection(_window_rows: int = 152) -> PHPPConnection:
     connection = object.__new__(PHPPConnection)
-    connection.shape = SimpleNamespace(SHADING=object())
+    connection.shape = SimpleNamespace(SHADING=SimpleNamespace(name="Shading"))
+    connection.xl = SimpleNamespace(warn=Mock())
     connection.areas = SimpleNamespace(surfaces=SimpleNamespace(row_capacity=100))
     connection.windows = SimpleNamespace(row_capacity=_window_rows)
     connection.shading = SimpleNamespace(write_shading=Mock())
@@ -167,6 +171,15 @@ def test_only_the_windows_that_fit_on_the_windows_worksheet_get_a_shading_row() 
     connection = _connection(_window_rows=2)
     connection.write_project_window_shading(_project_with(*elements))
     assert len(_written_factors(connection)) == 2
+
+
+def test_one_warning_names_the_shade_geometry_that_phpp_does_not_get() -> None:
+    connection = _connection()
+    shades = tuple(f"Tree {i}" for i in range(1, 8))
+    connection.write_project_window_shading(_project_with(_aperture_element(_polygon_name="W-1"), shades=shades))
+    [warning] = [call.args[0] for call in connection.xl.warn.call_args_list]
+    assert "PHPPShadeGeometryWarning: the geometry of 7 shading objects" in warning
+    assert "'Tree 5', and 2 more" in warning
 
 
 # -----------------------------------------------------------------------------

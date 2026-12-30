@@ -52,8 +52,10 @@ def write_phx_project_to_phpp(
         * phx_project (PhxProject): The PhxProject to write to the PHPP.
         * activate_variants (bool): Set True to activate the PHPP 'Variants'
             inputs after writing. Default=False.
-        * clear_stale (bool): Clear the rows that an earlier, longer export left in the PHPP
-            lists. Set False to only warn about them. Default=False.
+        * clear_stale (bool): Clear the rows that an earlier, longer export left in the PHPP lists. Set
+            False to only warn about them. On 'Shading' it also empties the values that the model does not have,
+            such as those typed by hand. With False, they stay if their row still has the same window.
+            Default=False.
         * before_first_write (Callable | None): Called once the checks have passed, and before anything
             is written. A refused project never gets here. Default=None.
 

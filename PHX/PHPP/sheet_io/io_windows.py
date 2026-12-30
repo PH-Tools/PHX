@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Generator
+from typing import NamedTuple
 
 from ph_units.unit_type import Unit
 
@@ -22,6 +24,28 @@ END_MARKER_OFFSET = 3
 # -- The inputs 'WindowRow' writes. The others in the shape file are PHPP formulas, and must not be cleared.
 WRITTEN_FIELDS = ("variant_input", "quantity", "description", "host", "glazing_id", "frame_id", "width", "height")
 PSI_INSTALL_FIELDS = ("psi_i_left", "psi_i_right", "psi_i_bottom", "psi_i_top")
+
+
+class WindowInRow(NamedTuple):
+    """The window that an entry row holds, as far as the worksheet shows it."""
+
+    name: object
+    host_number: str
+    host_name: str
+    size: tuple
+    place: tuple[int, int] | None  # -- If others share both names: its number among those of its size, and their count
+
+    def is_same_window(self, _other: WindowInRow) -> bool:
+        """Return True if a later export has the same window here. In doubt, return False.
+
+        PHPP's number of the host surface changes when a surface is added, and a window can get a new size. Not both
+        at once: that can be a window in another surface with the same name.
+        """
+        if (self.name, self.host_name, self.place) != (_other.name, _other.host_name, _other.place):
+            return False
+        if self.place is not None:
+            return self.size == _other.size
+        return self.size == _other.size or self.host_number == _other.host_number
 
 
 class Windows:
@@ -230,6 +254,34 @@ class Windows:
     def _columns(self, *_field_names: str) -> list[str]:
         """Return the column letter of each window-row input."""
         return [str(getattr(self.shape.window_rows.inputs, name).column) for name in _field_names]
+
+    def get_windows_in_rows(self, _row_count: int | None = None) -> list[WindowInRow | None]:
+        """Return the window in each entry row, or None for an empty row.
+
+        With '_row_count', only the first rows count: those below them can be left from a longer export.
+        """
+        columns = [
+            _read_column_with_integrity_guard(
+                self.xl, self.shape.name, column, self.first_entry_row, self.last_entry_row
+            )[:_row_count]
+            for column in self._columns("description", "host", "width", "height")
+        ]
+        rows = []
+        for name, host, *size in zip(*columns, strict=True):
+            number, _, host_name = str(host or "").partition("-")
+            rows.append((name, number, host_name, tuple(round(x, 3) if isinstance(x, float) else x for x in size)))
+
+        count = Counter((name, host_name) for name, _, host_name, _ in rows)
+        count_of_size = Counter((name, host_name, size) for name, _, host_name, size in rows)
+        seen: Counter[tuple] = Counter()
+        windows: list[WindowInRow | None] = []
+        for name, number, host_name, size in rows:
+            place = None
+            if count[(name, host_name)] > 1:
+                seen[(name, host_name, size)] += 1
+                place = seen[(name, host_name, size)], count_of_size[(name, host_name, size)]
+            windows.append(WindowInRow(name, number, host_name, size, place) if name or host_name else None)
+        return windows
 
     def get_all_window_names(self) -> list[str]:
         """Return a list of all the window names found in the worksheet."""
