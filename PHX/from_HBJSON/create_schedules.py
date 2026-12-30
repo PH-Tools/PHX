@@ -146,18 +146,23 @@ def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
 
 def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval, _timestep: int) -> list[float]:
     """Return the values of a 365-day year at a timestep that is a multiple of the schedule's own."""
-    if not isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.values(timestep=_timestep)
+    if isinstance(_schedule, ScheduleFixedInterval):
+        year = fixed_interval_year(_schedule, _timestep)
+        if _schedule.is_leap_year:
+            del year[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
+        return year
 
-    year = fixed_interval_year(_schedule)
-    steps = _timestep // _schedule.timestep
-    if _schedule.interpolate:
-        next_values = year[1:] + year[:1]
-        values = [a + (b - a) * i / steps for a, b in zip(year, next_values, strict=True) for i in range(steps)]
-    else:
-        values = [value for value in year for _ in range(steps)]
-    if _schedule.is_leap_year:
-        del values[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
+    # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each of those days with a
+    # -- ScheduleFixedInterval, and keep the day's own first value. Honeybee's year starts on a Sunday (1).
+    values = _schedule.values(timestep=_timestep)
+    per_day = 24 * _timestep
+    for i in range(365):
+        rules = (rule for rule in _schedule.schedule_rules if rule.does_rule_apply(i + 1, i % 7 + 1))
+        rule = next(rules, None)
+        day = _schedule.default_day_schedule if rule is None else rule.schedule_day
+        if day.interpolate:
+            start, end = i * per_day, (i + 1) * per_day
+            values[start + 1 : end] = values[start : end - 1]
     return values
 
 
@@ -175,8 +180,8 @@ def _count_value_pairs(
 def _calc_four_part_vent_sched(_hb_room: room.Room, _cache: ValuePairCache | None = None) -> FourPartSched:
     """Return the Room's airflow over the year, as a part of its peak airflow, in four operating periods.
 
-    honeybee_ph_utils has the same calculation, but it reads a schedule only on each full hour, and it stops
-    on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
+    honeybee_ph_utils has the same calculation from honeybee-ph 2.0.16. Before, it reads a schedule only on each
+    full hour, and it stops on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
 
     Arguments:
     ----------
@@ -569,7 +574,7 @@ def _add_hb_style_vent_pattern(
 
 
 def _add_hb_style_vent_patterns(
-    _project: project.PhxProject, _hb_rooms: Iterable[room.Room], _cache: ValuePairCache
+    _project: project.PhxProject, _hb_rooms: Iterable[room.Room]
 ) -> dict[str, str | uuid.UUID]:
     """Add the patterns of Rooms on one schedule without PH periods. Return each Room's key, by Room identifier.
 
@@ -577,8 +582,9 @@ def _add_hb_style_vent_patterns(
     """
     rooms_by_values: defaultdict[VentPeriodValues, list[tuple[room.Room, ventilation.Vent_UtilPeriods]]]
     rooms_by_values = defaultdict(list)
+    cache: ValuePairCache = {}  # -- Not for the whole project: an interpolated schedule can have 525,600 values
     for hb_room in _hb_rooms:
-        periods = _create_vent_periods_from_hb_style(hb_room, _cache)
+        periods = _create_vent_periods_from_hb_style(hb_room, cache)
         rooms_by_values[_exported_values(periods)].append((hb_room, periods))
 
     pattern_ids: dict[str, str | uuid.UUID] = {}
@@ -633,10 +639,9 @@ def add_all_HB_Model_ventilation_schedules_to_PHX_Project(
 
     # -- LAST: Build the patterns of each schedule
     pattern_ids: dict[str, str | uuid.UUID] = {}
-    cache: ValuePairCache = {}
     for (schedule_id, is_hb_style), group in groups.items():
         if is_hb_style:
-            pattern_ids.update(_add_hb_style_vent_patterns(_project, group, cache))
+            pattern_ids.update(_add_hb_style_vent_patterns(_project, group))
             continue
 
         if not _project.vent_sched_in_project_collection(schedule_id):
