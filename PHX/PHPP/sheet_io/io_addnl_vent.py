@@ -463,8 +463,8 @@ class AddnlVent:
         self.spaces = Spaces(self.xl, self.shape)
         self.vent_units = VentUnits(self.xl, self.shape)
         self.vent_ducts = VentDucts(self.xl, self.shape)
-        # -- The unit rows 'write_vent_units' wrote for exhaust devices
-        self._exhaust_unit_rows: set[int] = set()
+        # -- The unit rows 'write_vent_units' wrote, and if each is for exhaust devices. None if it did not run.
+        self._written_unit_rows: dict[int, bool] | None = None
 
     def _write_section_rows(
         self,
@@ -510,13 +510,10 @@ class AddnlVent:
             # -- A duct row leaves out the cells that do not apply to it (the other units, the other air
             # -- direction, the other duct shape), so an earlier duct in the same row would show through.
             clear_rows(self.xl, self.shape.name, clear_columns, list(range(first_entry_row, first_row_below)))
-        elif _section is self.vent_ducts and rows:
-            # -- An earlier 'ExhaustDuctRow' has a quantity of 0. Its marks would give the new duct to other units.
-            quantities = _read_column_with_integrity_guard(
-                self.xl, self.shape.name, str(_input_block.inputs.quantity.column), first_entry_row, first_row_below - 1
-            )
-            earlier_marks = [row for row, quantity in enumerate(quantities, first_entry_row) if quantity == 0]
-            clear_rows(self.xl, self.shape.name, clear_columns, earlier_marks)
+        elif _section is self.vent_ducts:
+            self._clear_earlier_marks(range(first_entry_row, first_row_below), clear_columns, _rows_at_end)
+            if _rows_at_end:
+                self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
 
         for start_row, block in ((first_entry_row, rows), (last_entry_row + 1, _rows_at_end)):
             row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(block, start_row)]
@@ -533,6 +530,37 @@ class AddnlVent:
             _clear_stale=_clear_stale,
         )
         return len(rows)
+
+    def _clear_earlier_marks(
+        self, _duct_rows: range, _clear_columns: list[str], _rows_at_end: Sequence[exhaust_vent.ExhaustDuctRow]
+    ) -> None:
+        """Clear the marks that would share a duct between its ventilator and exhaust units.
+
+        A duct row does not write the marks of other units, so earlier ones stay in the rows about to be written.
+        """
+        inputs = self.shape.ducts.inputs
+        if _rows_at_end:
+            # -- An exhaust unit can have the number of an earlier ventilator
+            marks = [getattr(inputs, name).column for name in _rows_at_end[0].marked_fields]
+            clear_rows(self.xl, self.shape.name, marks, list(_duct_rows))
+
+        # -- An earlier ExhaustDuctRow was in the last rows of the section, so never above this one
+        for row in _duct_rows[exhaust_vent.MIN_DUCT_ROWS - exhaust_vent.DUCT_ROWS_PER_UNIT :]:
+            columns = [inputs.quantity.column, inputs.diameter.column, inputs.width.column, inputs.duct_length.column]
+            quantity, *dimensions = [self.xl.get_data(self.shape.name, f"{column}{row}") for column in columns]
+            if quantity == 0 and not any(_cell_has_value(value) for value in dimensions):
+                clear_rows(self.xl, self.shape.name, _clear_columns, [row])
+
+    def _warn_replaced_ducts(self, _row_start: int, _row_end: int) -> None:
+        """Warn if there is a duct in the rows that an ExhaustDuctRow is about to replace."""
+        quantities = _read_column_with_integrity_guard(
+            self.xl, self.shape.name, str(self.shape.ducts.inputs.quantity.column), _row_start, _row_end
+        )
+        if rows := [str(row) for row, value in enumerate(quantities, _row_start) if _cell_has_value(value) and value]:
+            self.xl.warn(
+                f"\nPHPPExhaustVentWarning: PHX replaced the ducts in rows {', '.join(rows)} of worksheet "
+                f"'{self.shape.name}'. It needs the last two duct rows for the marks of the exhaust devices.\n"
+            )
 
     def write_spaces(
         self, _spaces: Sequence[vent_space.VentSpaceRow | vent_space.ExhaustVentRow], *, clear_stale: bool = False
@@ -577,7 +605,7 @@ class AddnlVent:
             _clear_stale=clear_stale,
         )
         first_row = self.vent_units.section_first_entry_row if _vent_units else 0
-        self._exhaust_unit_rows = {row for row, unit in enumerate(_vent_units, first_row) if unit.is_exhaust}
+        self._written_unit_rows = {row: unit.is_exhaust for row, unit in enumerate(_vent_units, first_row)}
 
     def write_vent_ducts(
         self, _vent_ducts: Sequence[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow], *, clear_stale: bool = False
@@ -611,10 +639,11 @@ class AddnlVent:
             self.xl, self.shape.name, str(inputs.quantity.column), first_row, self.vent_units.section_last_entry_row
         )
         # -- PHX writes a quantity on every unit row, and it can be 0
+        written_rows = self._written_unit_rows or {}
         unit_rows = [
             row
             for row, quantity in enumerate(quantities, start=first_row)
-            if _cell_has_value(quantity) and row not in self._exhaust_unit_rows
+            if _cell_has_value(quantity) and not written_rows.get(row)
         ]
         if len(unit_rows) > 1:
             self.xl.warn(
@@ -625,6 +654,8 @@ class AddnlVent:
             return None
 
         for row in unit_rows:
+            if self._written_unit_rows is not None and row not in written_rows:
+                continue  # -- Left by an earlier export, so it can be for an exhaust device
             self.xl.write_xl_item(
                 xl_data.XlItem(
                     self.shape.name,

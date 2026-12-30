@@ -7,7 +7,7 @@ recovery (PHPP 10 manual, section 21.1.6 and table 14), and PHX does so for ever
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import partial
 
@@ -31,6 +31,12 @@ _NAME_OF_AN_UNNAMED_DEVICE = {
 
 # -- PHPP leaves out the heat recovery of the whole building if a unit has fewer duct rows than this.
 DUCT_ROWS_PER_UNIT = 2
+
+# -- 'Addl vent' has columns to assign a duct to this many units, also if the user adds unit rows.
+MAX_UNITS_WITH_DUCTS = 10
+
+# -- Every blank PHPP has this many duct rows. Users can only add rows.
+MIN_DUCT_ROWS = 20
 
 
 @dataclass(frozen=True)
@@ -108,19 +114,26 @@ def create_exhaust_units(_devices: Iterable[hvac.AnyPhxExhaustVent]) -> list[Exh
 
 @dataclass(slots=True)
 class ExhaustDuctRow:
-    """An 'Additional Vent' duct row that has only the marks of the exhaust units, and a quantity of 0.
+    """An 'Additional Vent' duct row with a quantity of 0 and no duct, only the marks of the exhaust units.
 
     PHPP does not calculate a unit with fewer than two duct rows. A row without a duct adds no heat loss.
-    It writes every input of the row, so that nothing of an earlier duct is left in it.
+    Every unit after the ventilators is marked, so an exhaust unit that an earlier, longer export left on the
+    worksheet keeps its marks. A mark for a row with no unit does nothing. The row writes all of its inputs, so
+    nothing of an earlier duct is left in it.
     """
 
     shape: shape_model.AddnlVent
-    phpp_vent_unit_numbers: Sequence[int]
+    first_unit_number: int
+
+    @property
+    def marked_fields(self) -> list[str]:
+        """The shape-file fields of the marks."""
+        return [f"duct_assign_{number}" for number in range(self.first_unit_number, MAX_UNITS_WITH_DUCTS + 1)]
 
     def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[xl_data.XlItem]:
         """Build the Excel items for the row."""
         inputs = self.shape.ducts.inputs
-        marked = {f"duct_assign_{number}" for number in self.phpp_vent_unit_numbers}
+        marked = self.marked_fields
         XLItemDuct = partial(xl_data.XlItem, _sheet_name)
         return [
             XLItemDuct(

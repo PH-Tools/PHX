@@ -85,16 +85,14 @@ class SurfaceAssemblyException(Exception):
 
 
 class VentilatorCapacityException(Exception):
-    """Raised when a project has more ventilators and exhaust units than a PHPP worksheet has rows for."""
+    """Raised when a project has more ventilators than a PHPP worksheet has rows for."""
 
-    def __init__(self, _sheet_name: str, _required: int, _available: int, _exhaust_units: int = 0):
-        """Raised before anything is written. '_required' includes the '_exhaust_units'."""
+    def __init__(self, _sheet_name: str, _required: int, _available: int):
+        """Raised before anything is written."""
         self.required = _required
         self.available = _available
         self.msg = (
-            f"\n\tError: This project has {_required - _exhaust_units} ventilators that serve a Space"
-            + (f" and {_exhaust_units} different exhaust devices" if _exhaust_units else "")
-            + f", but the PHPP '{_sheet_name}' "
+            f"\n\tError: This project has {_required} ventilators that serve a Space, but the PHPP '{_sheet_name}' "
             f"worksheet has room for {_available} ({_required - _available} too many). Nothing was written to the "
             "workbook. Please add ventilator rows with PHPP's Tools workbook, or combine ventilators in the model, "
             "then export again."
@@ -102,15 +100,15 @@ class VentilatorCapacityException(Exception):
         super().__init__(self.msg)
 
 
-class ExhaustDuctCapacityException(Exception):
-    """Raised when the duct rows that PHPP needs for the exhaust units do not fit on 'Additional Vent'."""
+class ExhaustUnitCapacityException(Exception):
+    """Raised when the exhaust devices of a project do not fit on 'Additional Vent' with their duct rows."""
 
-    def __init__(self, _reason: str):
+    def __init__(self, _sheet_name: str, _reason: str):
         """Raised before anything is written."""
         self.msg = (
-            "\n\tError: PHPP leaves out the heat recovery of the whole building if a ventilation unit has no duct "
-            f"rows, so an exhaust device needs two of them. {_reason} Nothing was written to the "
-            "workbook. Please combine ventilators, exhaust devices or ducts in the model, then export again."
+            f"\n\tError: Each exhaust device is a ventilation unit on the PHPP '{_sheet_name}' worksheet, and PHPP "
+            f"needs two duct rows for each unit. {_reason} Nothing was written to the workbook. Please combine "
+            "ventilators, exhaust devices or ducts in the model, then export again."
         )
         super().__init__(self.msg)
 

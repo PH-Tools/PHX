@@ -38,7 +38,7 @@ from PHX.PHPP.phpp_model import (
 )
 from PHX.PHPP.sheet_io import io_components, io_windows
 from PHX.PHPP.sheet_io.io_exceptions import (
-    ExhaustDuctCapacityException,
+    ExhaustUnitCapacityException,
     SeveralVariantsException,
     SurfaceAssemblyException,
     VentilatorCapacityException,
@@ -89,12 +89,6 @@ def get_ap_element_from_dict(
 # -- Every blank PHPP has at least this many ventilator rows, on 'Addl vent' (10) and on 'Components' (95 or 96).
 # -- Users can only add rows, so a project with no more ventilators than this needs no check of the workbook.
 _MIN_VENTILATOR_ROWS = 10
-
-# -- 'Addl vent' has columns to assign a duct to this many units, also if the user adds unit rows.
-_MAX_UNITS_WITH_DUCTS = 10
-
-# -- Every blank PHPP has this many duct rows on 'Addl vent'. Users can only add rows.
-_MIN_DUCT_ROWS = 20
 
 # -- The same for window types, on 'Components': 50 frame rows, and 89 or 91 glazing rows.
 _MIN_WINDOW_TYPE_ROWS = 50
@@ -1166,35 +1160,44 @@ class PHPPConnection:
         """Refuse, before anything is written, a project with more ventilators than PHPP has rows for.
 
         Raises VentilatorCapacityException. Ventilators are not cut off at the last row: PHPP counts the
-        airflow of a Space only through its unit, so the ventilation heat loss would be too low. The exhaust
-        units count too. Raises ExhaustDuctCapacityException if the duct rows they need do not fit.
+        airflow of a Space only through its unit, so the ventilation heat loss would be too low.
+
+        Raises ExhaustUnitCapacityException if the exhaust units do not fit after the ventilators.
         """
-        exhaust_units = len(self._exhaust_units(phx_project))
-        required = sum(1 for _ in self._iter_project_ventilators(phx_project)) + exhaust_units
-        if required > _MIN_VENTILATOR_ROWS:
-            available = {self.shape.COMPONENTS.name: self.components.ventilators.measure_row_capacity()}
-            if not self.easyPh:
-                available[self.shape.ADDNL_VENT.name] = self.addnl_vent.vent_units.count_entry_rows()
-            for sheet_name, rows in available.items():
-                if required > rows:
-                    raise VentilatorCapacityException(sheet_name, required, rows, exhaust_units)
-        if exhaust_units:
-            self._check_exhaust_duct_rows(phx_project, required)
+        required = sum(1 for _ in self._iter_project_ventilators(phx_project))
+        if exhaust_units := self._exhaust_units(phx_project):
+            self._check_exhaust_units(phx_project, required, len(exhaust_units))
+        if required <= _MIN_VENTILATOR_ROWS:
+            return None
+
+        available = {self.shape.COMPONENTS.name: self.components.ventilators.measure_row_capacity()}
+        if not self.easyPh:
+            available[self.shape.ADDNL_VENT.name] = self.addnl_vent.vent_units.count_entry_rows()
+        for sheet_name, rows in available.items():
+            if required > rows:
+                raise VentilatorCapacityException(sheet_name, required, rows)
         return None
 
-    def _check_exhaust_duct_rows(self, phx_project: project.PhxProject, _unit_count: int) -> None:
-        """Raise ExhaustDuctCapacityException if an exhaust unit would get no duct rows (see ExhaustDuctRow)."""
-        if _unit_count > _MAX_UNITS_WITH_DUCTS:
-            raise ExhaustDuctCapacityException(
-                f"PHPP can assign ducts to {_MAX_UNITS_WITH_DUCTS} units, and this project has {_unit_count}."
+    def _check_exhaust_units(self, phx_project: project.PhxProject, _ventilators: int, _exhaust_units: int) -> None:
+        """Raise ExhaustUnitCapacityException if an exhaust unit would get no duct rows (see ExhaustDuctRow).
+
+        Every blank PHPP has at least as many unit rows as units that can have ducts, so those rows need no check.
+        """
+        sheet_name = self.shape.ADDNL_VENT.name
+        if _ventilators + _exhaust_units > exhaust_vent.MAX_UNITS_WITH_DUCTS:
+            raise ExhaustUnitCapacityException(
+                sheet_name,
+                f"PHPP can assign ducts to {exhaust_vent.MAX_UNITS_WITH_DUCTS} units, and this project has "
+                f"{_ventilators} ventilators that serve a Space and {_exhaust_units} different exhaust devices.",
             )
         ducts = len(self._vent_duct_rows(phx_project, _warn=lambda _message: None))
         required = ducts + exhaust_vent.DUCT_ROWS_PER_UNIT
-        if required > _MIN_DUCT_ROWS and required > (available := self.addnl_vent.vent_ducts.count_entry_rows()):
-            raise ExhaustDuctCapacityException(
-                f"Worksheet '{self.shape.ADDNL_VENT.name}' has {available} duct rows, and this project has {ducts} "
-                "ducts."
-            )
+        if required > exhaust_vent.MIN_DUCT_ROWS:
+            available = self.addnl_vent.vent_ducts.count_entry_rows()
+            if required > available:
+                raise ExhaustUnitCapacityException(
+                    sheet_name, f"The worksheet has {available} duct rows, and this project has {ducts} ducts already."
+                )
         return None
 
     @staticmethod
@@ -1277,7 +1280,7 @@ class PHPPConnection:
             f"heat recovery on worksheet '{self.shape.VENTILATION.name}' is lower with them."
             f"\n- Their Room rows have an area of {vent_space.AREA_IN_PLACE_OF_ZERO} m2. Ignore the air change rates in "
             "these rows."
-            f"\n- The last two duct rows on '{addnl_vent}' hold only the numbers of these units. Keep them: without "
+            f"\n- The last two duct rows on '{addnl_vent}' have no duct, only marks for these units. Keep them: without "
             "them PHPP leaves out the heat recovery of the whole building."
             f"\n- PHPP asks for the frost protection of these units. They need none.{no_ventilator}\n"
         )
@@ -1386,10 +1389,10 @@ class PHPPConnection:
 
         rows: list[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow] = []
         rows += self._vent_duct_rows(phx_project, _warn=self.xl.warn)
-        if exhaust_units := self._exhaust_units(phx_project):
+        if self._exhaust_units(phx_project):
             first_number = sum(1 for _ in self._iter_project_ventilators(phx_project)) + 1
-            numbers = range(first_number, first_number + len(exhaust_units))
-            rows += [exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, numbers)] * exhaust_vent.DUCT_ROWS_PER_UNIT
+            marks = exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, first_number)
+            rows += [marks] * exhaust_vent.DUCT_ROWS_PER_UNIT
         if not rows and not clear_stale:
             return None
 
@@ -1508,11 +1511,9 @@ class PHPPConnection:
             return None
 
         # -- 'write_project_ventilators' writes the exhaust units after the ventilators
-        unit_count = len(unit_numbers) + len(exhaust_units)
-        numbers = self.addnl_vent.vent_units.get_unit_numbers_in_row_order(unit_count)[len(unit_numbers) :]
         exhaust_rows = [
             vent_space.ExhaustVentRow(self.shape.ADDNL_VENT, unit, number)
-            for unit, number in zip(exhaust_units, numbers, strict=True)
+            for number, unit in enumerate(exhaust_units, start=len(unit_numbers) + 1)
         ]
         rows_written = self.addnl_vent.write_spaces([*phpp_vent_rooms, *exhaust_rows], clear_stale=clear_stale)
         self._warn_exhaust_units_written(
