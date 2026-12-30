@@ -137,6 +137,23 @@ def _with_length(
     return [group for group in _pipe_groups if sum(segment.length_m for segment in group) > 0]
 
 
+def _select_hot_water_tanks(
+    _tanks: list[hvac.PhxHotWaterTank],
+) -> tuple[list[hvac.PhxHotWaterTank], list[hvac.PhxHotWaterTank]]:
+    """Return the tanks that get a column in PHPP, in their order, and the tanks with storage that do not.
+
+    A tank of the type 'no storage' has no heat losses, so it gives up its column first.
+    """
+
+    def has_storage(_tank: hvac.PhxHotWaterTank) -> bool:
+        return _tank.params.tank_type != PhxHotWaterTankType.NONE
+
+    by_need = sorted(range(len(_tanks)), key=lambda i: not has_storage(_tanks[i]))
+    selected = sorted(by_need[:_MAX_HOT_WATER_TANKS])
+    left_out = [_tanks[i] for i in by_need[_MAX_HOT_WATER_TANKS:] if has_storage(_tanks[i])]
+    return [_tanks[i] for i in selected], left_out
+
+
 def _describe_pipe_group(_segments: list[hvac.PhxPipeSegment]) -> str:
     """Return the diameter and length of a group of pipes that share one diameter."""
     length = sum(segment.length_m for segment in _segments)
@@ -1699,18 +1716,14 @@ class PHPPConnection:
             mech_collection = variant.default_mech_collection
 
             # -- Tanks
-            dhw_tanks = mech_collection.dhw_tank_devices
+            dhw_tanks, storage_tanks_left_out = _select_hot_water_tanks(mech_collection.dhw_tank_devices)
             self._warn_hot_water_capacity(
                 f"{_MAX_HOT_WATER_TANKS} hot water tanks",
-                [
-                    f"'{tank.display_name}'"
-                    for tank in dhw_tanks[_MAX_HOT_WATER_TANKS:]
-                    if tank.params.tank_type != PhxHotWaterTankType.NONE  # -- That type has no heat losses.
-                ],
+                [f"'{tank.display_name}'" for tank in storage_tanks_left_out],
             )
 
             tank_inputs = []
-            for i, phx_dhw_tank in enumerate(dhw_tanks[:_MAX_HOT_WATER_TANKS], start=1):
+            for i, phx_dhw_tank in enumerate(dhw_tanks, start=1):
                 tank_inputs.append(
                     hot_water_tank.TankInput(
                         self.shape.DHW,
