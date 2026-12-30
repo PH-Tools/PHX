@@ -7,6 +7,7 @@ from functools import partial
 
 from PHX.model import hvac
 from PHX.PHPP.phpp_localization import shape_model
+from PHX.PHPP.phpp_model.exhaust_vent import ExhaustVentUnit
 from PHX.xl import xl_data
 
 
@@ -16,8 +17,13 @@ class VentUnitRow:
 
     __slots__ = ("shape", "phx_vent_sys", "phpp_id_ventilator")
     shape: shape_model.AddnlVent
-    phx_vent_sys: hvac.PhxDeviceVentilator
+    phx_vent_sys: hvac.PhxDeviceVentilator | ExhaustVentUnit
     phpp_id_ventilator: str
+
+    @property
+    def is_exhaust(self) -> bool:
+        """Return True if the unit stands for exhaust devices, and not for a ventilator."""
+        return isinstance(self.phx_vent_sys, ExhaustVentUnit)
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the XL Range ("P12",...) for the specific field name."""

@@ -131,6 +131,7 @@ nav:
         - vent_space: api/PHPP/phpp_model/vent_space.md
         - vent_ducts: api/PHPP/phpp_model/vent_ducts.md
         - vent_units: api/PHPP/phpp_model/vent_units.md
+        - exhaust_vent: api/PHPP/phpp_model/exhaust_vent.md
         - ventilation_data: api/PHPP/phpp_model/ventilation_data.md
         - summ_vent_data: api/PHPP/phpp_model/summ_vent_data.md
         - hot_water_tank: api/PHPP/phpp_model/hot_water_tank.md

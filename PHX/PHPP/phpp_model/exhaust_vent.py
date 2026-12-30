@@ -1,0 +1,131 @@
+# -*- Python Version: 3.10 -*-
+
+"""Exhaust devices (kitchen hoods, dryers, user-defined) as PHPP ventilation units.
+
+PHPP has no input for an exhaust device. PHI enters a kitchen hood as a ventilation unit with 0 % heat
+recovery (PHPP 10 manual, section 21.1.6 and table 14), and PHX does so for every exhaust device.
+"""
+
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from functools import partial
+
+from PHX.model import hvac
+from PHX.model.enums.hvac import PhxExhaustVentType
+from PHX.PHPP.phpp_localization import shape_model
+from PHX.xl import xl_data
+
+# -- Wh/m3. PHI's value for a standard hood. The energy use of a dryer already includes its fan.
+ASSUMED_FAN_EFFICIENCY = {
+    PhxExhaustVentType.KITCHEN_HOOD: 0.30,
+    PhxExhaustVentType.USER_DEFINED: 0.30,
+    PhxExhaustVentType.DRYER: 0.0,
+}
+
+_NAME_OF_AN_UNNAMED_DEVICE = {
+    PhxExhaustVentType.KITCHEN_HOOD: "Kitchen hood",
+    PhxExhaustVentType.USER_DEFINED: "Exhaust fan",
+    PhxExhaustVentType.DRYER: "Dryer",
+}
+
+# -- PHPP leaves out the heat recovery of the whole building if a unit has fewer duct rows than this.
+DUCT_ROWS_PER_UNIT = 2
+
+
+@dataclass(frozen=True)
+class ExhaustVentUnit:
+    """One or more identical exhaust devices, as one PHPP ventilation unit.
+
+    Attributes:
+        display_name (str): The name of the unit.
+        quantity (int): The number of devices.
+        flow_m3h (float): The airflow of one device while it runs.
+        hours_per_day (float): The run time of one device, on average over the year.
+        params (hvac.PhxDeviceVentilatorParams): The performance values PHPP needs for the unit.
+    """
+
+    display_name: str
+    quantity: int
+    flow_m3h: float
+    hours_per_day: float
+    params: hvac.PhxDeviceVentilatorParams
+
+    def __str__(self) -> str:
+        return (
+            f"{self.display_name} ({self.quantity} x {self.flow_m3h:.1f} m3/h, {self.hours_per_day:.2f} h/day, "
+            f"{self.params.electric_efficiency:.2f} Wh/m3)"
+        )
+
+
+def device_name(_device: hvac.AnyPhxExhaustVent) -> str:
+    """Return the name of a device, or its type if it has none. PHPP leaves out a row without a name."""
+    name = str(_device.display_name or "").strip()
+    if not name or name.startswith("_unnamed_"):
+        return _NAME_OF_AN_UNNAMED_DEVICE[_device.params.exhaust_type]
+    return name
+
+
+def _flow_of_one_device(_device: hvac.AnyPhxExhaustVent) -> float:
+    """Return the airflow (m3/h) of one device. A user-defined record has the airflow of all of its devices."""
+    if _device.params.exhaust_type == PhxExhaustVentType.USER_DEFINED:
+        return _device.params.exhaust_flow_rate_m3h / _device.quantity
+    return _device.params.exhaust_flow_rate_m3h
+
+
+def moves_air(_device: hvac.AnyPhxExhaustVent) -> bool:
+    """Return True if the device has an airflow and a run time.
+
+    A unit with a design airflow and no average airflow makes PHPP leave out the heat recovery of the whole building.
+    """
+    return _device.params.exhaust_flow_rate_m3h > 0 and _device.params.annual_runtime_minutes > 0
+
+
+def create_exhaust_units(_devices: Iterable[hvac.AnyPhxExhaustVent]) -> list[ExhaustVentUnit]:
+    """Return one unit for each distinct device: devices of one type, airflow and run time are one unit."""
+    groups: dict[tuple, list[hvac.AnyPhxExhaustVent]] = defaultdict(list)
+    for device in _devices:
+        flow, minutes = _flow_of_one_device(device), device.params.annual_runtime_minutes
+        groups[device.params.exhaust_type, round(flow, 3), round(minutes, 3)].append(device)
+
+    units: list[ExhaustVentUnit] = []
+    for (exhaust_type, _, _), devices in groups.items():
+        first_name, *other_names = dict.fromkeys(device_name(device) for device in devices)
+        params = hvac.PhxDeviceVentilatorParams()
+        params.electric_efficiency = ASSUMED_FAN_EFFICIENCY[exhaust_type]
+        params.frost_protection_reqd = False
+        units.append(
+            ExhaustVentUnit(
+                display_name=f"{first_name} + {len(other_names)} more" if other_names else first_name,
+                quantity=sum(device.quantity for device in devices),
+                flow_m3h=_flow_of_one_device(devices[0]),
+                hours_per_day=min(devices[0].params.annual_runtime_minutes / 60 / 365, 24.0),
+                params=params,
+            )
+        )
+    return units
+
+
+@dataclass(slots=True)
+class ExhaustDuctRow:
+    """An 'Additional Vent' duct row that has only the marks of the exhaust units, and a quantity of 0.
+
+    PHPP does not calculate a unit with fewer than two duct rows. A row without a duct adds no heat loss.
+    It writes every input of the row, so that nothing of an earlier duct is left in it.
+    """
+
+    shape: shape_model.AddnlVent
+    phpp_vent_unit_numbers: Sequence[int]
+
+    def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[xl_data.XlItem]:
+        """Build the Excel items for the row."""
+        inputs = self.shape.ducts.inputs
+        marked = {f"duct_assign_{number}" for number in self.phpp_vent_unit_numbers}
+        XLItemDuct = partial(xl_data.XlItem, _sheet_name)
+        return [
+            XLItemDuct(
+                f"{getattr(inputs, name).column}{_row_num}",
+                0 if name == "quantity" else 1 if name in marked else None,
+            )
+            for name in type(inputs).model_fields
+        ]

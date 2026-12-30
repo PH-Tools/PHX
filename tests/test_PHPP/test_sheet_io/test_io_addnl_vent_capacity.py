@@ -21,6 +21,7 @@ from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 class SyntheticRow:
     value: int
     has_area_in_place_of_zero: bool = False
+    is_exhaust: bool = False
 
     def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[XlItem]:
         return [XlItem(_sheet_name, f"D{_row_num}", self.value)]
