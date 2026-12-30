@@ -11,7 +11,7 @@ import traceback
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 
-from PHX import _phpp_messages
+from PHX import _phpp_export_guard, _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_export_readiness
 from PHX.PHPP import phpp_app, workbook_copy
@@ -245,13 +245,21 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_
     except Exception:
         unsaved_changes = True  # -- Unknown: the message must not promise more than the copy holds
 
-    with ExitStack() as silent_mode:
+    with _phpp_export_guard.one_export_at_a_time(xl.warn), ExitStack() as silent_mode:
 
         def before_first_write() -> None:
             if copy_workbook:
                 _copy_workbook(xl, unsaved_changes)
             # -- Not before the checks: Excel can recalculate when silent mode ends, also if nothing was written.
-            silent_mode.enter_context(xl.in_silent_mode())
+            found = xl.wb.app.calculation
+            calculation = silent_mode.enter_context(_phpp_export_guard.calculation_on_record(xl.wb.app))
+            if calculation != found:
+                _print_message(
+                    _phpp_messages.REMARK,
+                    f"Excel was still in {found} calculation, because an earlier PHPP export was ended before it "
+                    f"could put the setting back. After this export it is {calculation} again.",
+                )
+            silent_mode.enter_context(xl.in_silent_mode(calculation))
             silent_mode.callback(_ignore_stop_signals)  # -- Runs first, so that nothing interrupts the restore
             _on_first_write()  # -- Not later: a workbook with some sheets unprotected is changed too
             xl.unprotect_all_sheets()

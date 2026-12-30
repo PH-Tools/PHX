@@ -4,11 +4,23 @@ import sys
 
 import pytest
 
+import PHX._phpp_export_guard
 import PHX.model
 from PHX.model import (
     geometry,
 )
 from tests.reference_exports import WUFI_XML_CASES
+
+
+@pytest.fixture(scope="session")
+def _export_guard_folder(tmp_path_factory):
+    return tmp_path_factory.mktemp("export_guard")
+
+
+@pytest.fixture(autouse=True)
+def no_shared_export_lock(monkeypatch, _export_guard_folder) -> None:
+    """Keep the tests away from the user's own lock and records, and from those of a test run beside this one."""
+    monkeypatch.setattr(PHX._phpp_export_guard, "_folder", lambda: _export_guard_folder)
 
 
 @pytest.fixture

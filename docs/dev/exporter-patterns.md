@@ -403,6 +403,17 @@ Grasshopper component as text on stdout.
   mode ends normally, and ignores the ones that follow. That exception is no `Exception`, so code between the signal
   and `main` must not use a bare `except:`. On Windows, SIGBREAK is included, but the system ends the process soon
   after a console closes.
+- **An export that is killed leaves a record.** `PHX/_phpp_export_guard.py` keeps the calculation setting to put back in
+  a small file, from before silent mode until Excel has the setting again. The next export uses it, and says so in a
+  `remark`, if it finds the same Excel (process number and start time) still in manual mode. In any other mode somebody
+  changed the setting since, and the record is dropped. PHX cannot tell manual mode that the user chose after the
+  export was killed from the manual mode that the export left.
+- **One export at a time.** The command line takes a lock before the checks, and refuses with `ExportRunningError`
+  if another export of the same user holds it. The operating system holds the lock, so it ends with its process.
+  Calculation is a setting of all of Excel, so two exports to different workbooks are refused too.
+- **The lock and the record are in one folder per user**: `~/Library/Application Support/PHX` on macOS,
+  `%LOCALAPPDATA%\PHX` on Windows. Only the command line uses them, not `XLConnection`. A problem with either one never
+  stops an export.
 - **`run.py` decides failure from the exit code only**, and raises `PHPPExportError`
   with that message. Text on stderr is not a failure. It takes the code from
   `process.wait()`, because IronPython on macOS leaves `returncode` at `None`.
@@ -534,7 +545,7 @@ with phpp_conn.xl.in_silent_mode():
     # ... remaining project writes ...
 ```
 
-`in_silent_mode()` is a context manager on `XLConnection` that disables screen updating, display alerts, and sets calculation to manual on enter. On exit it turns the first two back on, puts back the calculation setting it found, and recalculates if PHX changed any cells since the last recalculation. A step that fails does not skip the others: it raises `ExcelSettingsError` at the end, or warns if the export itself failed.
+`in_silent_mode()` is a context manager on `XLConnection` that disables screen updating, display alerts, and sets calculation to manual on enter. On exit it turns the first two back on, puts back the calculation setting it found (or the one it is given), and recalculates if PHX changed any cells since the last recalculation. A step that fails does not skip the others: it raises `ExcelSettingsError` at the end, or warns if the export itself failed.
 
 ---
 

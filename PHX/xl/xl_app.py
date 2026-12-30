@@ -646,10 +646,10 @@ class XLConnection:
             sheet.api.outline_object.show_levels(row_levels=1)
 
     @contextmanager
-    def in_silent_mode(self):
+    def in_silent_mode(self, _calculation_after: str | None = None):
         """Context Manager which turns off screen-refresh and auto-calc in the
         Excel App in order to help speed up read/write. When done or on any error, turns
-        screen-refresh back on, puts back the calculation setting it found, and recalculates
+        screen-refresh back on, puts back the calculation setting, and recalculates
         if PHX changed any cells since the last recalculation.
 
         An error in one of these steps does not skip the others. It is raised after the last one, or is
@@ -657,20 +657,25 @@ class XLConnection:
 
         Note: Excel can recalculate by itself when the setting goes back to automatic. To leave
         a workbook alone, do not enter this at all.
+
+        Arguments:
+        ----------
+            * _calculation_after: (str | None) The calculation setting to put back at the end, such as
+                "automatic". Default is None, for the one found now.
         """
-        found_calculation = self.wb.app.calculation
+        calculation_after = _calculation_after or self.wb.app.calculation
         try:
             self.wb.app.screen_updating = False
             self.wb.app.display_alerts = False
             self.wb.app.calculation = "manual"
             yield
         except BaseException:
-            if errors := self._leave_silent_mode(found_calculation):
+            if errors := self._leave_silent_mode(calculation_after):
                 # -- The output may be gone too, as when the user closes the window of the export.
                 with suppress(Exception):
                     self.warn(str(ExcelSettingsError(errors)))
             raise
-        if errors := self._leave_silent_mode(found_calculation):
+        if errors := self._leave_silent_mode(calculation_after):
             raise ExcelSettingsError(errors)
 
     def _leave_silent_mode(self, _calculation: str) -> dict[str, Exception]:
