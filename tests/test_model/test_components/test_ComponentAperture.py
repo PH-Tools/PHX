@@ -1,4 +1,4 @@
-from PHX.model import components, constructions
+from PHX.model import building, components, constructions
 
 
 def test_default_component_aperture(reset_class_counters) -> None:
@@ -91,3 +91,19 @@ def test_apertures_with_different_shades_are_not_equal_and_do_not_share_unique_k
 
     assert ap1 != ap2
     assert ap1.unique_key != ap2.unique_key
+
+
+def test_grouped_apertures_keep_their_own_install_depth(reset_class_counters) -> None:
+    host = components.PhxComponentOpaque()
+    window_type = constructions.PhxConstructionWindow()
+    for depth in (0.08, 0.21, 0.08):
+        aperture = components.PhxComponentAperture(_host=host)
+        aperture.window_type, aperture.install_depth = window_type, depth
+        aperture.add_element(components.PhxApertureElement(_host=aperture))
+        host.add_aperture(aperture)
+    phx_building = building.PhxBuilding()
+    phx_building.add_component(host)
+
+    phx_building.merge_aperture_components_by_assembly()
+
+    assert [(a.install_depth, len(a.elements)) for a in host.apertures] == [(0.08, 2), (0.21, 1)]

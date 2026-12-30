@@ -2,12 +2,41 @@
 
 """Model class for a PHPP Shading/Shading-Entry row"""
 
+import copy
 from dataclasses import dataclass
 from functools import partial
 
 from PHX.model import components
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.xl import xl_data
+
+
+def shading_dimensions_with_reveal(
+    _element: components.PhxApertureElement,
+) -> components.PhxApertureShadingDimensions:
+    """Return the shading dimensions of a window, with its installation depth as the reveal if none is authored.
+
+    PHPP has one pair of reveal cells for the two sides of a window, so the distance from the glazing edge is
+    the mean width of the side frames. The reveal above the glazing is not part of it.
+    """
+    dimensions = _element.shading_dimensions
+    depth = _element.host.install_depth or 0.0
+    # -- PHPP multiplies the reveal and the factors. Authored factors can already hold the reveal: those from
+    # -- the honeybee-ph radiation component do.
+    if (
+        dimensions.o_reveal is not None
+        or dimensions.d_reveal is not None
+        or _element.winter_shading_factor is not None
+        or _element.summer_shading_factor is not None
+        or depth <= 0  # -- Not behind the wall surface. PHPP would take a 0 for entered shading
+    ):
+        return dimensions
+
+    window_type = _element.host.window_type
+    with_reveal = copy.copy(dimensions)  # -- The WUFI and METr exports read the original
+    with_reveal.o_reveal = depth
+    with_reveal.d_reveal = (window_type.frame_left.width + window_type.frame_right.width) / 2
+    return with_reveal
 
 
 @dataclass

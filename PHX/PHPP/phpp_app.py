@@ -1096,7 +1096,7 @@ class PHPPConnection:
             [
                 shading_rows.ShadingRow(
                     self.shape.SHADING,
-                    window.element.shading_dimensions,
+                    shading_rows.shading_dimensions_with_reveal(window.element),
                     window.element.winter_shading_factor,
                     window.element.summer_shading_factor,
                 )
