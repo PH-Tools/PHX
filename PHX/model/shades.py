@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -62,3 +63,9 @@ class PhxWindowShade:
 
     def __hash__(self) -> int:
         return hash(self.identifier)
+
+
+def shades_in_use(_shades: Iterable[PhxWindowShade], _id_nums: Iterable[int]) -> list[PhxWindowShade]:
+    """Return the shades that have one of the ID numbers, such as those of the windows of a project."""
+    id_nums = set(_id_nums)
+    return [shade for shade in _shades if shade.id_num in id_nums]

@@ -2,10 +2,11 @@
 
 """Each window keeps its own shade in the WUFI XML and METr JSON, also when windows share a base construction.
 
-The same after a WUFI import, when windows share a window type.
+The same after a WUFI import, when windows share a window type. PHPP and PPP do not get the shades, and say so.
 """
 
 import json
+import logging
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -22,8 +23,11 @@ from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.project import PhxProject
 from PHX.model.shades import PhxWindowShade
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_text
+from PHX.to_PPP.ppp_builder import build_ppp_file
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_from_WUFI._round_trip import round_trip
+from tests.test_PHPP.test_phpp_app_window_shading import _connection
+from tests.test_PHPP.test_sheet_io.conftest import load_shape
 
 
 def _project(_shades: list[str | None], _group_components: bool) -> PhxProject:
@@ -127,3 +131,34 @@ def test_windows_with_one_window_type_keep_their_own_shade_after_a_wufi_import(s
     assert _shades_in_wufi(project) == shades
     assert _shades_in_metr(project) == shades
     assert len(project.window_types) == 1
+
+
+def _phpp_warnings(_project: PhxProject) -> list[str]:
+    connection = _connection()
+    connection.shape = load_shape()
+    connection.write_project_window_shading(_project)
+    return [call.args[0] for call in connection.xl.warn.call_args_list]
+
+
+def _ppp_warnings(_project: PhxProject, _caplog: pytest.LogCaptureFixture) -> list[str]:
+    _caplog.clear()
+    with _caplog.at_level(logging.WARNING, logger="PHX.to_PPP"):
+        build_ppp_file(_project)
+    return [record.getMessage() for record in _caplog.records if record.name.startswith("PHX.to_PPP")]
+
+
+@pytest.mark.parametrize("group_components", [True, False])
+def test_phpp_and_ppp_exports_name_the_shades_they_leave_out(group_components: bool, caplog) -> None:
+    project = _project(["Screen", "Blind", None, "Screen"], group_components)
+
+    for [warning] in (_phpp_warnings(project), _ppp_warnings(project, caplog)):
+        assert "'Screen', 'Blind'" in warning
+        assert "temporary sun protection" in warning
+
+
+def test_phpp_and_ppp_exports_do_not_warn_about_a_shade_that_no_window_uses(caplog) -> None:
+    project = _project([None, None], True)
+    project.add_new_shade_type(PhxWindowShade(display_name="Unused"))
+
+    assert _phpp_warnings(project) == []
+    assert _ppp_warnings(project, caplog) == []

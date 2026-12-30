@@ -64,7 +64,7 @@ def _project_with(*elements: components.PhxApertureElement, shades: tuple[str, .
         building=SimpleNamespace(opaque_components=opaque_components, shading_components=shading_components)
     )
     window_types = {element.host.window_type.identifier: element.host.window_type for element in elements}
-    return SimpleNamespace(variants=[variant], window_types=window_types)
+    return SimpleNamespace(variants=[variant], window_types=window_types, shade_types={})
 
 
 def _connection(_window_rows: int = 152) -> PHPPConnection:

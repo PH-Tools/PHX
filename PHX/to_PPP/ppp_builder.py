@@ -4,7 +4,10 @@
 
 from __future__ import annotations
 
+import logging
+
 from PHX.model.project import PhxProject, PhxVariant
+from PHX.model.shades import shades_in_use
 from PHX.to_PPP.ppp_schemas import (
     ASSEMBLY_ID_OFFSET,
     MAX_SURFACES,
@@ -35,6 +38,8 @@ from PHX.to_PPP.ppp_schemas import (
     window_sections,
 )
 from PHX.to_PPP.ppp_sections import PppFile
+
+logger = logging.getLogger(__name__)
 
 
 class PppCapacityError(Exception):
@@ -123,6 +128,17 @@ def _check_capacity(
         raise PppCapacityError(too_long)
 
 
+def _warn_window_shades(_project: PhxProject, _variant: PhxVariant) -> None:
+    """Warn if a window has a movable shade. A PPP file has no section for one."""
+    id_nums = [element.host.shade_type_id_num for element, _ in exported_window_elements(_variant)]
+    if in_use := shades_in_use(_project.shade_types.values(), id_nums):
+        logger.warning(
+            "The window shades of the model are not written to the PPP file: %s. Please enter the temporary sun "
+            "protection of these windows by hand, on worksheet 'Shading' of the PHPP.",
+            ", ".join(repr(shade.display_name) for shade in in_use),
+        )
+
+
 def build_ppp_file(project: PhxProject) -> PppFile:
     """Build a complete PppFile from a PhxProject.
 
@@ -140,6 +156,7 @@ def build_ppp_file(project: PhxProject) -> PppFile:
     frame_map = _build_frame_map(project)
     surface_index_map = _build_surface_index_map(variant)
     _check_capacity(variant, assembly_map, glazing_map, frame_map)
+    _warn_window_shades(project, variant)
 
     sections = []
     sections += meta_sections(project, variant)
