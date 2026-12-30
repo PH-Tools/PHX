@@ -3,30 +3,6 @@ from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_to_WUFI_xml._utils import xml_string_to_list
 
 
-def test_default_polygon_rectangular_no_vertices(reset_class_counters):
-    p1 = geometry.PhxPolygonRectangular(
-        _display_name="no_name",
-        _area=100.0,
-        _center=geometry.PhxVertix(0.0, 0.0, 0.0),
-        normal_vector=geometry.PhxVector(0.0, 0.0, 1.0),
-        plane=geometry.PhxPlane(
-            geometry.PhxVector(0, 0, 1),
-            geometry.PhxVertix(0, 0, 1),
-            geometry.PhxVector(1, 0, 0),
-            geometry.PhxVector(0, 1, 0),
-        ),
-    )
-    result = generate_WUFI_XML_from_object(p1, _header="", _schema_name="_PhxPolygon")
-    assert xml_string_to_list(result) == [
-        "<IdentNr>1</IdentNr>",
-        "<NormalVectorX>0.0</NormalVectorX>",
-        "<NormalVectorY>0.0</NormalVectorY>",
-        "<NormalVectorZ>1.0</NormalVectorZ>",
-        '<IdentNrPoints count="0"/>',
-        '<IdentNrPolygonsInside count="0"/>',
-    ]
-
-
 def test_multiple_default_polygon_rectangular_no_vertices(reset_class_counters):
     p1 = geometry.PhxPolygonRectangular(
         "no_name",

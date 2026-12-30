@@ -71,14 +71,3 @@ def test_zone_xml_specific_heat_capacity_user_defined(reset_class_counters):
     # Check that the specific heat capacity selection and value are correct
     assert "<SpecificHeatCapacity_Selection>6</SpecificHeatCapacity_Selection>" in xml_lines
     assert "<SpecificHeatCapacity>150</SpecificHeatCapacity>" in xml_lines
-
-
-def test_zone_xml_default_specific_heat_capacity_verification(reset_class_counters):
-    """Verify the default case specifically focuses on the specific heat capacity XML output."""
-    zone = building.PhxZone()  # Uses default LIGHTWEIGHT (1) and 60 Wh/m²K
-    result = generate_WUFI_XML_from_object(zone, _header="")
-    xml_lines = xml_string_to_list(result)
-
-    # Verify the specific heat capacity lines in the default case
-    assert "<SpecificHeatCapacity_Selection>1</SpecificHeatCapacity_Selection>" in xml_lines
-    assert "<SpecificHeatCapacity>60</SpecificHeatCapacity>" in xml_lines

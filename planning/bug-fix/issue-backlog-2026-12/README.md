@@ -25,6 +25,7 @@ One unattended run on 2026-12-24 did the simple issues (batches W, D, P and H). 
 | W4 | #412, METr half of #396 | 1 | Merged, PR #415, PHX 2.1.38. Added by Ed, 2026-12-24 |
 | P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
 | H1 | #291 | 2 | Merged, PR #405, PHX 2.1.36. Ed's rule: a Space always uses the Room that contains it |
+| #332 | #332 | | Merged, PR #430, PHX 2.1.45. METr check passed, closed |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
 
 ## Questions for Ed
@@ -38,11 +39,10 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 
 | Issue | Note |
 |---|---|
-| #332 | METr writer. Also needs the METr sign-in |
 | #105 | WUFI importer |
 | #49 | PHPP Ground |
 | #66 | PHPP SummVent, after #49 |
-| #65 | PHPP Areas, after #66 and #332 |
+| #65 | PHPP Areas, after #66 |
 | #11 | PHPP Addl vent, after #65 |
 | #64 | PHPP Cooling Units, after #11 |
 | #240 | Waits for #105, and comes last of all |
@@ -50,18 +50,43 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 
 New issues found by this run are filed and left:
 
-- #400: custom electrical devices lose their built-in name.
-- #402: WUFI import drops a hot water tank's auxiliary energy.
-- #406: WUFI import accepts a blank required number that has a unit.
-- #407: a live model in feet gets no warning for a moved Space. The other half of the issue is settled by #291.
-- #411: a non-residential Room with no Spaces loses its process loads. Since #291 this also applies to a live model where
-  a move empties a Room, as it already did for its saved file.
-- #416: the documented 100% coverage floor is not enforced. The public tests reach 87%.
+- #400: custom electrical devices and elevators lost their built-in name. Fixed in #422 (PHX 2.1.43).
+- #402: WUFI import dropped a hot water tank's auxiliary energy. Fixed in #428 (PHX 2.1.64). Found with it: #478,
+  a blank `InConditionedSpace` read as outside the envelope for three device types. Fixed in #482 (PHX 2.1.83).
+- #406: WUFI import accepts a blank required number that has a unit. Fixed in #426 (PHX 2.1.46). The types that only
+  cast a value: #438, fixed in #439 (PHX 2.1.47).
+- #407: a live model in feet got no warning for a moved Space. The other half of the issue is settled by #291.
+  Fixed in #520 (PHX 2.1.84). Found with it: #519, a live model in metres used the HVAC of an outdated copy of a
+  Space's own Room. Fixed in #521 (PHX 2.1.85).
+- #411: a non-residential Room with no Spaces lost its process loads. Fixed in #435 (PHX 2.1.42): it counts, with no warning.
+- #437: WUFI import reads a reduction factor of 0 as 1.0, for attached Zones and solar protection. Found by #430.
+  Fixed in #441 (PHX 2.1.48).
+- #440: WUFI import reads a circulation running time of 0 hours as 24. Found by #437. Fixed in #443 (PHX 2.1.49),
+  with the room and flow temperatures and the trunk count.
+- #442: WUFI import fills a blank flow temperature and running time with values WUFI-Passive does not use. Found by #440.
+  Fixed in #444 (PHX 2.1.50): 60 °C and 0 hours, as WUFI-Passive 3.6.0.1 calculates them.
+- #445: WUFI import changes the circulation pipe heat loss coefficient, and stops on a high one. Found by #444.
+- #459: windows are scaled twice if one WUFI component spans a wall and a roof. Found by #432.
+  Fixed in #462 (PHX 2.1.58).
+- #461: the PHPP export stops, and PPP repeats windows, if one WUFI component spans several walls or roofs. Found by #459.
+  Fixed in #464 and #469 (PHX 2.1.59 and 2.1.60).
+- #467: windows from a WUFI file have no width and height. Found by #464. Fixed in #469 (PHX 2.1.60).
+- #468: PHPP windows go to the wrong wall if two surfaces share a name. Found by #464. Fixed in #471 (PHX 2.1.61).
+- #470: the PHPP export of a WUFI model stops without a circulation pipe or airflow. Found by #469.
+  Fixed in #472 (PHX 2.1.62).
+- #473: a PHPP export with fewer hot water pipes keeps the earlier ones. Found by #472. Fixed in #475 (PHX 2.1.63).
+- #474: the same for hot water tanks. Found by #475. Open: check first in Excel what PHPP counts for a tank with no type.
+- #463: WUFI import drops or misplaces a window that no wall lists as its child. Found by #462.
+  Fixed in #479 (PHX 2.1.65).
+- #481: the WUFI and METr exports leave a hole around a scaled window that fills a gap in its wall. Found by #463.
+  Fixed in #483 (PHX 2.1.66).
+- #416: **done** (#522). The coverage floor is a backstop in `pyproject.toml`, and CI enforces it.
 
 ## Owed at the end
 
-- One METr sign-in: #165, #245, #332. In the same sitting, load a boiler export from PHX 2.1.38 (#412), and a project
+- One METr sign-in: #165, #245. In the same sitting, load a boiler export from PHX 2.1.38 (#412), and a project
   read from WUFI XML and exported again (#403). Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
+  Done on 2026-12-27: #332.
 - One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360. Done on 2026-12-24: the wind protection
   classes from #391.
 - The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results. So far:
@@ -75,6 +100,15 @@ New issues found by this run are filed and left:
   | #403 | 2.1.33 | Projects read from WUFI XML: trunk recirculation, auxiliary energy, device location, basement slab area |
   | #405 | 2.1.36 | Live models with a moved Space use the HVAC of the Room that contains it |
   | #415 | 2.1.38 | METr: a boiler inside the thermal envelope loads as inside; a boiler's solar fraction |
+  | #435 | 2.1.42 | Phius non-residential: a Room with no Spaces adds its electric equipment and Process loads |
+  | #422 | 2.1.43 | Projects read from WUFI XML: a custom electrical device with no comment shows "User defined...", and custom devices can change order |
+  | #433 | 2.1.44 | Context shading stored as a `ShadeMesh` is now exported. Before, it was left out with no warning |
+  | #430 | 2.1.45 | METr: heat loss to an attached Zone goes down when its temperature reduction factor is below 1.0 |
+  | #462 | 2.1.58 | Projects read from WUFI XML: METr net wall and roof areas, where one window component is in several walls or roofs |
+  | #464, #469 | 2.1.59, 2.1.60 | Projects read from WUFI XML: PPP window count and sizes. The PHPP export no longer stops at the windows |
+  | #471 | 2.1.61 | PHPP: windows of surfaces that share a name are on their own surface, with its orientation |
+  | #479 | 2.1.65 | Projects read from WUFI XML: a window that no wall lists is in its own wall, which changes wall areas and window counts |
+  | #483 | 2.1.66 | Projects read from WUFI XML: a wall keeps its full area in WUFI and METr when a window in a gap of its outline is scaled |
 
 ## What each worker is told
 
@@ -86,7 +120,7 @@ New issues found by this run are filed and left:
   `PHX.__file__` is inside the worktree.
 - Keep every scratch file, and `COVERAGE_FILE`, in its own subfolder. Two workers overwrote each other's logs in a
   shared one.
-- Failing test first. Cover every line you add or change (the total is below 100%, see #416). Run every test, split into parts that run at the same time.
+- Failing test first. Test each behavior you add or change; do not write a test only to raise the coverage total. Run every test, split into parts that run at the same time.
 - A pull request whose exports change says so in its first line. Use "Part of" instead of "Closes" while a METr or Excel
   check is still owed.
 - Review, answer every thread, then merge. Auto-merge is off, so a merge may need a second try once CI ends.

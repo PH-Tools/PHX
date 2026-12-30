@@ -312,7 +312,7 @@ class PhxClimate:
         peak_cooling_2 (PhxClimatePeakLoad): Second peak cooling design-day conditions.
             Default: PhxClimatePeakLoad().
         display_name (str): Name of the climate dataset or weather station. A label only: not
-            part of the equality check, and not the Site name PHPP uses. Default: "" (no name).
+            part of the equality check. Default: "" (no name).
     """
 
     station_elevation: float = 3.0
@@ -361,6 +361,26 @@ class PhxClimate:
             and self.peak_heating_2 == other.peak_heating_2
             and self.peak_cooling_1 == other.peak_cooling_1
             and self.peak_cooling_2 == other.peak_cooling_2
+        )
+
+    @property
+    def has_monthly_data(self) -> bool:
+        """True if any monthly value is not zero. A honeybee-ph Climate that nobody filled in has only zeros.
+
+        Peak loads alone do not count: an annual balance with zero for every month means nothing.
+        """
+        return any(
+            any(monthly_values)
+            for monthly_values in (
+                self.temperature_air,
+                self.temperature_dewpoint,
+                self.temperature_sky,
+                self.radiation_north,
+                self.radiation_east,
+                self.radiation_south,
+                self.radiation_west,
+                self.radiation_global,
+            )
         )
 
     @property
@@ -442,6 +462,11 @@ class PhxPHPPCodes:
     region_code: str = "New York"
     dataset_name: str = "US0055b-New York"
 
+    @property
+    def is_blank(self) -> bool:
+        """True if the model names no PHPP library climate at all."""
+        return not any(str(code or "").strip() for code in (self.country_code, self.region_code, self.dataset_name))
+
     def __eq__(self, other) -> bool:
         return (
             self.country_code == other.country_code
@@ -482,6 +507,11 @@ class PhxSite:
     ground: PhxGround = field(default_factory=PhxGround)
 
     energy_factors: PhxSiteEnergyFactors = field(default_factory=PhxSiteEnergyFactors)
+
+    @property
+    def climate_name(self) -> str:
+        """The name of the Climate, or of the Site if the Climate has none."""
+        return (self.climate.display_name or "").strip() or self.display_name
 
     def __eq__(self, other) -> bool:
         return (

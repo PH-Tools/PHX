@@ -2,9 +2,13 @@
 
 """Functions to create a new PhxBuilding from Honeybee-Rooms"""
 
+import logging
 import math
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
+from copy import copy
 from functools import partial
+from typing import Any
 
 from honeybee import aperture, door, face, room
 from honeybee_energy.construction import window
@@ -26,7 +30,7 @@ from PHX.from_HBJSON.create_process_loads import (
     is_phius_non_residential,
 )
 from PHX.from_HBJSON.create_rooms import create_room_from_space
-from PHX.model import building, components, constructions
+from PHX.model import building, components, constructions, shades
 from PHX.model.enums.building import (
     AttachedZoneType,
     ComponentColor,
@@ -43,6 +47,8 @@ from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Occupancy,
     UtilizationPatternCollection_Ventilation,
 )
+
+logger = logging.getLogger(__name__)
 
 # -- The factor honeybee-ph gives an Aperture for both seasons when none is authored.
 HBPH_DEFAULT_SHADING_FACTOR = 0.75
@@ -192,6 +198,7 @@ def create_component_from_hb_aperture(
     _hb_room: room.Room,
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
 ) -> building.PhxComponentAperture:
     """Create a new Transparent (window) Component based on a Honeybee Aperture.
 
@@ -201,6 +208,8 @@ def create_component_from_hb_aperture(
         * _hb_aperture (aperture.Aperture): The Honeybee-Aperture to use as the source.
         * _hb_room (room.Room): The Honeybee-Room to use as the source.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -219,6 +228,9 @@ def create_component_from_hb_aperture(
     phx_ap.exposure_interior = hb_room_prop_ph.id_num
     phx_ap.exposure_exterior = _host_compo.exposure_exterior
     phx_ap.window_type = _window_type_dict[hb_ap_const.identifier]
+    if _shade_type_dict is not None and hasattr(hb_ap_prop_energy.construction, "window_construction"):
+        # -- its a WindowConstructionShade. Other Apertures can share the window type, so set the shade here.
+        phx_ap.shade_type_id_num = _shade_type_dict[hb_ap_prop_energy.construction.shade_material.identifier].id_num
     phx_ap.variant_type_name = hb_ap_prop_ph.variant_type
     phx_ap._install_depth = hb_ap_prop_ph.install_depth
     monthly_fac = getattr(hb_ap_prop_ph, "default_monthly_shading_correction_factor", 1.0)
@@ -271,6 +283,7 @@ def create_components_from_hb_face(
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
     _room_certification_map: Mapping[str, bool | None] | None = None,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
 ) -> components.PhxComponentOpaque:
     """Returns a new Opaque Component (and any child components) based on a Honeybee Face,
 
@@ -280,6 +293,8 @@ def create_components_from_hb_face(
         * _hb_room (room.Room)L The Honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -317,7 +332,7 @@ def create_components_from_hb_face(
     # -- Create Child Apertures, register the Aperture with the Parent Compo
     for hb_aperture in _hb_face.apertures:
         phx_compo_aperture = create_component_from_hb_aperture(
-            opaque_compo, hb_aperture, _hb_room, _window_type_dict, _tolerance
+            opaque_compo, hb_aperture, _hb_room, _window_type_dict, _tolerance, _shade_type_dict
         )
         phx_polygon.add_child_poly_id(phx_compo_aperture.polygon_ids)
         opaque_compo.add_aperture(phx_compo_aperture)
@@ -366,6 +381,7 @@ def create_components_from_hb_room(
     _window_type_dict: dict[str, constructions.PhxConstructionWindow],
     _tolerance: float = 0.001,
     _room_certification_map: Mapping[str, bool | None] | None = None,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
 ) -> list[components.PhxComponentOpaque]:
     """Create new Opaque and Transparent PHX-Components based on Honeybee-Room Faces.
 
@@ -373,7 +389,9 @@ def create_components_from_hb_room(
     ----------
         * _hb_room (room.Room): The honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
-        * _assembly_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
 
     Returns:
     --------
@@ -388,6 +406,7 @@ def create_components_from_hb_room(
             _window_type_dict,
             _tolerance,
             _room_certification_map=_room_certification_map,
+            _shade_type_dict=_shade_type_dict,
         )
         room_components.append(host)
         for hb_door in get_opaque_doors(hb_face):
@@ -412,14 +431,55 @@ def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.
     return zone
 
 
-def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, int]:
-    """Return the specific heat capacity type and value (Wh/m2K) from PH room properties."""
+def get_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float | None]:
+    """Return the specific heat capacity type and value (Wh/m2K). The value is None if a user-defined one is missing."""
     spec_heat_type = SpecificHeatCapacityType(_room_prop_ph.specific_heat_capacity.number)
     try:
-        value = SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
+        return spec_heat_type, SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
     except KeyError:
-        value = getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", 60)
+        return spec_heat_type, getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", None)
+
+
+def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float]:
+    """Return the specific heat capacity type and value (Wh/m2K) of a Zone from its merged Room's PH properties."""
+    spec_heat_type, value = get_specific_heat_capacity(_room_prop_ph)
+    if value is None:
+        value = building.PhxZone.specific_heat_capacity_wh_m2k
+        logger.warning(
+            "Zone '%s': the specific heat capacity is user-defined, but it has no value. %s Wh/m2K is used.",
+            getattr(getattr(_room_prop_ph, "host", None), "display_name", None),
+            value,
+        )
     return spec_heat_type, value
+
+
+def check_attached_zone_identifiers(_hb_rooms: Iterable[room.Room]) -> None:
+    """Refuse two different attached Zones (PhAdditionalZone boundary conditions) under one identifier.
+
+    PHX builds one Zone per identifier, so all but the first definition would be silently lost.
+    `zone_id_num` may differ: PHX sets its own, and older HBJSON files can hold any number there.
+
+    Arguments:
+    ----------
+        * _hb_rooms (Iterable[room.Room]): The HB Rooms to check, before they are merged.
+    """
+    first_use: dict[str, tuple[dict[str, Any], str]] = {}
+    for hb_room in _hb_rooms:
+        for hb_face in hb_room.faces:
+            zone_bc = hb_face.boundary_condition
+            if not isinstance(zone_bc, PhAdditionalZone):
+                continue
+            fields = {k: v for k, v in zone_bc.to_dict().items() if k != "zone_id_num"}
+            source = f"Face '{hb_face.display_name}' ({hb_face.identifier}) of HB Room '{hb_room.display_name}'"
+            first_fields, first_source = first_use.setdefault(zone_bc.identifier, (fields, source))
+            if first_fields != fields:
+                differences = ", ".join(sorted(k for k in fields if first_fields[k] != fields[k]))
+                raise ValueError(
+                    f"Two different attached Zones share the identifier '{zone_bc.identifier}': "
+                    f"'{first_fields['zone_name']}' on {first_source} and '{zone_bc.zone_name}' on {source} "
+                    f"(they differ in: {differences}). PHX builds one Zone per identifier: give each attached "
+                    "Zone its own identifier, or use the same values on every Face of one Zone."
+                )
 
 
 def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.PhxZone]:
@@ -461,11 +521,13 @@ def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.Phx
         new_zone.attached_zone_reduction_factor = attached_zone_bc.temperature_reduction_factor
         attached_zones.append(new_zone)
 
-        # -- Set the face BC's Id-Num. to match the new Zone-Id
-        # -- Note: this might be considered a side-effect and may be a bad way to do this...
+        # -- Set the face BC's Id-Num. to match the new Zone-Id. On a copy: a duplicated Honeybee Face
+        # -- keeps the boundary condition object of its source, so the source Model would change too.
         hb_faces: list[face.Face] = faces_by_additional_zone_bc[k]["faces"]
         for f in hb_faces:
-            f.boundary_condition.zone_id_num = new_zone.id_num
+            zone_bc = copy(f.boundary_condition)
+            zone_bc.zone_id_num = new_zone.id_num
+            f.boundary_condition = zone_bc
 
     return attached_zones
 
@@ -508,6 +570,7 @@ def create_zone_from_hb_room(
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
     _vent_unit_id_nums: Mapping[str, int] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> building.PhxZone:
     """Create a new PHX-Zone based on a honeybee-Room.
 
@@ -519,6 +582,8 @@ def create_zone_from_hb_room(
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling. If omitted, the index is derived
             from the Rooms hosting this zone's Spaces for backwards compatibility.
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each HB Room's ventilation pattern in the
+            collection, by the Room's identifier. A host that is not in it gets the pattern of its schedule.
 
     Returns:
     --------
@@ -546,13 +611,14 @@ def create_zone_from_hb_room(
         _lighting_sched_collection=_lighting_sched_collection,
         _dwelling_occupancy=_dwelling_occupancy,
         _vent_unit_id_nums=_vent_unit_id_nums,
+        _vent_pattern_ids=_vent_pattern_ids,
     )
     new_zone.spaces = [_create_space(sp) for sp in sorted_spaces]
 
     # -- Set Zone properties
     new_zone.volume_gross = _hb_room.volume
-    new_zone.weighted_net_floor_area = sum(rm.weighted_floor_area for rm in new_zone.spaces)
-    new_zone.volume_net = sum(rm.net_volume for rm in new_zone.spaces)
+    new_zone.weighted_net_floor_area = sum(rm.quantity * rm.weighted_floor_area for rm in new_zone.spaces)
+    new_zone.volume_net = sum(rm.quantity * rm.net_volume for rm in new_zone.spaces)
     new_zone.merge_spaces_by_erv = _merge_spaces_by_erv
 
     # -- Set the Zone's Specific Heat Capacity
@@ -570,11 +636,15 @@ def create_zone_from_hb_room(
     # -- Phius non-residential: equipment and annual-average occupants come from the Honeybee-Energy
     # -- loads and schedules per source Room.
     if is_phius_non_residential(_hb_room):
-        space_host_rooms = {sp.host.identifier: sp.host for sp in sorted_spaces if sp.host} or {"": _hb_room}
-        new_zone.process_loads = build_process_loads_from_hb_rooms(space_host_rooms.values())
+        hosts = {sp.host.identifier: sp.host for sp in sorted_spaces if sp.host}
+        sources = {rm.identifier: rm for rm in _source_hb_rooms} or hosts or {"": _hb_room}
+        # -- The Rooms hosting Spaces come first, in Space order, then the Rooms with no Spaces. A host
+        # -- outside the source Rooms is the old host of a moved Space, so its loads are not this zone's.
+        load_rooms = [sources[key] for key in hosts if key in sources]
+        load_rooms += [rm for key, rm in sources.items() if key not in hosts]
+        new_zone.process_loads = build_process_loads_from_hb_rooms(load_rooms)
         if new_zone.res_occupant_quantity == 0:
-            occ_source_rooms = list(_source_hb_rooms) if _source_hb_rooms else list(space_host_rooms.values())
-            new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(occ_source_rooms)
+            new_zone.non_res_occupant_quantity = calc_non_res_average_occupants(load_rooms)
 
     # --  Set the ICFA / TFA Override Values
     new_zone.icfa_override = room_prop_ph.ph_bldg_segment.phius_certification.icfa_override

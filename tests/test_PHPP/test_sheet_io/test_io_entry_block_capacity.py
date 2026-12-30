@@ -10,6 +10,7 @@ import pytest
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.sheet_io._row_capacity import find_last_numbered_row
 from PHX.PHPP.sheet_io.io_areas import Areas
+from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
 from PHX.PHPP.sheet_io.io_shading import Shading
 from PHX.PHPP.sheet_io.io_windows import Windows
 from PHX.xl.xl_app import XLConnection
@@ -140,6 +141,31 @@ def test_a_numbered_block_with_no_end_is_an_error() -> None:
 def test_an_end_marker_above_the_first_row_is_an_error_and_writes_nothing(section: str) -> None:
     with pytest.raises(ValueError, match="ends above its first entry row"):
         _export(SECTIONS[section], load_shape(), _capacity=0, _n_rows=3)
+
+
+def _areas_with_numbered_rows(_count: int) -> Areas:
+    shape = load_shape().AREAS
+    fake_xl = FakeXLFramework([shape.name], seed={shape.name: _numbered_block(shape.surface_rows, _count)})
+    areas = Areas(XLConnection(xl_framework=fake_xl), shape)
+    areas.surfaces._section_header_row = FIRST_ROW - 5
+    return areas
+
+
+def test_surfaces_with_one_name_have_the_phpp_id_of_their_own_row() -> None:
+    surfaces = _areas_with_numbered_rows(3).surfaces
+
+    assert surfaces.get_phpp_ids_in_row_order(["Roof", "Wall", "Wall", "Too many"]) == ["1-Roof", "2-Wall", "3-Wall"]
+    assert surfaces.get_phpp_ids_in_row_order([]) == []
+
+
+def test_a_surface_row_without_a_number_is_an_error() -> None:
+    areas = _areas_with_numbered_rows(3)
+    assert areas.surfaces.row_capacity == 3
+    id_column = areas.shape.surface_rows.locator_col_entry
+    areas.xl.wb.sheets[areas.shape.name].range(f"{id_column}{FIRST_ROW + 1}").value = None
+
+    with pytest.raises(ResolveComponentIDException, match=f"{id_column}{FIRST_ROW + 1}"):
+        areas.surfaces.get_phpp_ids_in_row_order(["Roof", "Wall"])
 
 
 def test_the_last_surface_of_an_extended_block_can_be_looked_up_and_listed() -> None:

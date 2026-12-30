@@ -96,11 +96,11 @@ Keep PPP independent unless it gains a concrete numeric-reference contract.
 `from_HBJSON/create_schedules.py` supports both schedule representations that occur in source
 models. When a schedule has explicit Passive House `daily_operating_periods`, PHX preserves the
 PH-style start/end windows, operating days, and relative utilization factor. When those periods
-are absent, PHX derives an HB-style fallback from the Honeybee hourly schedule instead of
+are absent, PHX derives an HB-style fallback from the Honeybee schedule instead of
 exporting an all-zero utilization factor.
 
 For occupancy and lighting, the fallback is a `0 / 24 / 365` pattern whose relative utilization
-factor is the annual mean of the hourly Honeybee values. The two representations are equivalent
+factor is the annual mean of the Honeybee values. The two representations are equivalent
 at the annual level:
 
 ```
@@ -111,6 +111,21 @@ Thus a PH-style `7-18`, 250-day pattern at factor `1.0` and a `0-24`, 365-day pa
 `0.313927` carry the same annual utilization. Ventilation follows the same PH-style-versus-HB-style
 branching pattern but uses its existing four-part Honeybee fallback because ventilation needs
 daily operating periods rather than a single annual mean.
+
+The fallback reads a schedule at the timestep that shows each of its changes, so a change at 08:30 counts
+from 08:30. A Honeybee `ScheduleFixedInterval` never has PH periods, so it always takes the fallback.
+Hours that its values do not cover get the schedule's `placeholder_value`.
+
+The hours of the four ventilation periods are rounded to 0.01 h, the precision of the exports, and high speed gets
+the rest of the 24 h. If the rounding leaves nothing for high speed, the longest period gives up the excess.
+A ventilation pattern without PH periods is calculated for each HB Room, from its own airflows and occupancy schedule,
+so one ventilation schedule can give several patterns, all with its name. Rooms on one schedule share a pattern if
+WUFI XML and METr JSON write the same values for them (0.01 h and 0.01 speed); it has the lowest unrounded speeds of
+these Rooms. The patterns of one schedule are numbered by their values, so the Room order does not change them; the
+schedules themselves are numbered in Room order. The conversion passes the pattern of each Room to its Spaces by Room
+identifier (`_vent_pattern_ids`).
+A PH-style schedule on a certified Room whose standard, basic and minimum periods are more than 24 h (plus a tolerance
+of 0.001 h) is refused before conversion (`create_schedules.check_ph_style_ventilation_hours`).
 
 Lighting full-load hours are then calculated as the lighting schedule's annual operating-window
 hours multiplied by its relative utilization factor. This is EFLH (the sum of hourly load
@@ -337,7 +352,9 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    the empty row after it. On `Windows` and `Shading` the end marker sits a few
    rows below the last row that has formulas; the last entry row is the one with
    formulas (152 window rows on a standard blank). A window whose host surface did
-   not fit is left out too. `Windows` and `Shading` take their rows from one
+   not fit is left out too. A window that no surface lists as a child gets the
+   surface of its Component in the same plane that it lies in, or the nearest one. It is left
+   out with a warning if there is none. `Windows` and `Shading` take their rows from one
    ordered list in `PHPPConnection`, never from names read back off the worksheet.
    A `Components` block ends above PHPP's own entries (see below). A window type
    that did not fit there uses the row of a type with the same name and values. The psi
@@ -417,8 +434,19 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
   straight below PHX's rows is stale, so entries a user keeps below an empty row are safe.
 - **An empty list still counts.** With `clear_stale=True` it clears the section. With `False` it does
   not touch the worksheet at all (`Components` still reads and warns).
+- **Hot water pipes are in columns, not rows.** `io_hot_water.py` does the same for the columns after the
+  pipes it wrote, and always looks, because PHPP goes on counting the heat losses of a pipe left there.
+  It clears the length, diameter and insulation. The other inputs hold a formula or a default.
+- **Hot water tanks are in columns too**, and PHPP counts the standby losses of each tank unless its type is
+  "0-No storage tank". An unused column has a default text for the type and the location, so a clear writes
+  those two texts back and empties the other four cells. PHX never writes to or clears the buffer tank column.
 - **A row that is written again can keep old cells** if its row class leaves some out. Only
   `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
+- **A single cell where PHPP calculates its own value** (the two window air change rates of `SummVent`): without
+  a modeled value, a formula in the cell is PHPP's or the user's and stays. A number above zero in its place is
+  from an earlier export or the user, so PHX warns, and `clear_stale=True` puts back what an empty PHPP of that
+  version has. `xl.get_formula` tells the two apart; a value alone cannot. If the Excel framework cannot read
+  formulas, the cell stays as it is, with a warning.
 
 ### Electricity: an authored category replaces the template
 
@@ -459,12 +487,22 @@ tries the model's `PhxPHPPCodes`: write the country, recalculate, check it again
 its validation list; then the region; then check the data-set name. Each list is
 recomputed from the selectors above it, so every check needs the recalculation
 before it. A valid triple selects the library data set and writes no user-defined
-block. Any miss writes the block, names it through the `Klimadaten_Muster` /
+block. Any miss puts back the selection the workbook had, and warns with the codes.
+
+If the codes are blank or not found, and the model has monthly climate data, the
+export writes the block, names it through the `Klimadaten_Muster` /
 `Klimadaten_Muster_Quelle` defined names, and selects it with the shape's
-`user_defined_selectors` literals and `ud---00-<display_name>`. Validation ranges
-and selector literals are per-shape data (`library_validation_ranges`,
-`user_defined_selectors`), not Python constants. A blank Site `display_name` fails
-PHPP export readiness, because `ud---00-` selects nothing.
+`user_defined_selectors` literals and `ud---00-<name>`. The name is
+`PhxSite.climate_name`: the climate's name, or the Site's if the climate has none.
+PHPP looks up only the first seven characters of the selector, so any name works.
+A blank Site `display_name` still fails PHPP export readiness.
+
+If the model has no monthly climate data (honeybee-ph's default is zero for every
+month), the export selects nothing and warns. It still writes the site elevation if
+the model has one, because that belongs to the building and corrects any climate.
+
+Validation ranges and selector literals are per-shape data
+(`library_validation_ranges`, `user_defined_selectors`), not Python constants.
 
 Rule 2 matters because the failure is silent end-to-end. PHPP reports `#N/A` on
 a sheet most users never open, the dependent result cell shows a clean `0`, and
@@ -570,8 +608,18 @@ WUFI `RoomsVentilation` and the METr room lists are written from
 `PHX/model/ventilation_rooms.ventilation_rooms(zone)`, one read-only projection both exporters share.
 It returns frozen `VentilationRoom` records: one per ventilated Space, or, when the Zone's
 `merge_spaces_by_erv` is set, one per Ventilation Assignment, with floor areas and flows summed and
-clear height area-weighted exactly as `PhxSpace.__add__` would (a left fold, so the floats are
-bit-identical). Exporters never construct, copy, rename or merge a `PhxSpace`, so an export allocates
+clear height area-weighted. A row holds the area and airflow of one room, so each merged Space counts as
+often as its `quantity`, in these sums and in the averages below, and the merged row has quantity 1. Spaces with
+quantity 0 are left out, so a ventilator that serves no others gets no row. The
+arithmetic is that of `PhxSpace.__add__` (a left fold, so the floats are
+bit-identical). Merged Spaces with one exported ventilation pattern keep it, with the lowest ID Number if
+several patterns have the same values. Merged Spaces with different patterns get their airflow-weighted
+average: each of the four periods has the average hours and the speed that keeps its airflow, which is the
+averaging that Phius 2024 1.4.4.10 describes. An export may not add a pattern to the Project, so the HBJSON
+conversion registers the averages (`create_schedules.add_merged_ventilation_patterns`) and the Zone keeps them
+in `merged_ventilation_patterns`. The export warns and names the ventilator in two cases: supply and extract
+need different averages (one pattern serves both, so only the total is kept), or the Zone has no average that
+fits its Spaces, as in a model changed after the conversion. Exporters never construct, copy, rename or merge a `PhxSpace`, so an export allocates
 no Space ID Numbers and leaves the model unchanged. PHPP `Addl vent` and PPP keep reading the
 unmerged `zone.spaces`. `tests/test_export/test_erv_room_merge_golden.py` pins the room output.
 
@@ -590,10 +638,13 @@ Space, while `RoomsVentilation` includes only Spaces with nonzero ventilation ai
 preserves WUFI's asymmetric list membership through a WUFI XML → PHX → WUFI XML round-trip.
 
 WUFI XML and METr JSON write the same areas on these rows. A person row's area
-(`FloorAreaUtilizationZone` / `flAUZone`) is `PhxSpace.weighted_floor_area`. A lighting row's
+(`FloorAreaUtilizationZone` / `flAUZone`) is `PhxSpace.weighted_floor_area` × `quantity`, and its occupants are
+`peak_occupancy` × `quantity`, because the row has no quantity of its own. The WUFI importer divides both by the
+quantity of the ventilation room. A quantity of 0 turns off the ventilation room only: these rows then keep the
+values of one room (`PhxSpace.load_row_quantity`). A lighting row's
 `FractionTreatedFloorArea` / `frFloorA` is `PhxZone.space_floor_area_fraction(space)`, the Space's
-share of the weighted floor area of all the Zone's Spaces, because the target applies the row's
-installed power to that fraction of the Zone's floor area. The importer does not read the
+share of the weighted floor area of all the Zone's Spaces, each counted as often as its `quantity`. The
+target applies the row's installed power to that fraction of the Zone's floor area. The importer does not read the
 `FractionTreatedFloorArea` of a WUFI file, so re-exporting an imported file writes the calculated share.
 
 ### Ventilation assignment boundaries

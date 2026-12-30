@@ -57,6 +57,7 @@ from PHX.model.enums.building import (
     ComponentFaceOpacity,
     ComponentFaceType,
     SpecificHeatCapacityType,
+    SpecificHeatCapacityValueWhM2K,
     ThermalBridgeType,
     WindExposureType,
     ZoneType,
@@ -72,7 +73,7 @@ from PHX.model.enums.phius_certification import (
     PhiusCertificationProgram,
 )
 from PHX.model.enums.phx_site import SiteClimateSelection, SiteEnergyFactorSelection, SiteSelection
-from PHX.model.geometry import PhxLineSegment, PhxPlane, PhxPolygon, PhxVector, PhxVertix
+from PHX.model.geometry import OpeningFit, PhxLineSegment, PhxPlane, PhxPolygon, PhxVector, PhxVertix
 from PHX.model.ground import PhxFoundation, PhxHeatedBasement, PhxSlabOnGrade, PhxUnHeatedBasement, PhxVentedCrawlspace
 from PHX.model.hvac import (
     AnyPhxHeaterBoiler,
@@ -153,6 +154,9 @@ class _WritableIdentity(Protocol):
 
 
 logger = logging.getLogger(__name__)
+
+# -- How far an imported circulation pipe heat loss coefficient can be from the file's value without a warning (W/mK)
+PIPE_HEAT_LOSS_TOLERANCE_WMK = 1e-4
 
 # -- Collection-key for the shared Occupancy Pattern used by Spaces with no person-load.
 _UNOCCUPIED_PATTERN_IDENTIFIER = "__phx_unoccupied__"
@@ -444,7 +448,8 @@ def _PhxWindowShade(_data: wufi_xml.WufiSolarProtectionType) -> PhxWindowShade:
     phx_obj.identifier = str(_data.IdentNr)
     phx_obj.display_name = _data.Name
     phx_obj.operation_mode = _data.OperationMode
-    phx_obj.reduction_factor = _data.MaxRedFactorRadiation or 1.0
+    if _data.MaxRedFactorRadiation is not None:
+        phx_obj.reduction_factor = _data.MaxRedFactorRadiation
     return phx_obj
 
 
@@ -624,9 +629,11 @@ def _PhxSupportiveDevice(_data: wufi_xml.WufiSupportiveDevice) -> PhxSupportiveD
     new_supportive_device = PhxSupportiveDevice()
 
     new_supportive_device.display_name = _data.Name or ""
+    # -- WUFI's types are 4, 6, 7 and 10, so a 0 is not a real choice. Read it as 10 (Other).
     new_supportive_device.device_type = PhxSupportiveDeviceType(_data.Type or 10)
     new_supportive_device.quantity = _data.Quantity or 0
-    new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace or False
+    if _data.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+        new_supportive_device.params.in_conditioned_space = _data.InConditionedSpace
     new_supportive_device.params.norm_energy_demand_W = _data.NormEnergyDemand or 0.0
     new_supportive_device.params.annual_period_operation_khrs = _data.PeriodOperation or 0.0
 
@@ -771,9 +778,14 @@ def _PhxRecirculationParameters(
     new_params.units_or_floors = PhxHotWaterSelectionUnitsOrFloors(_data.SelectionUnitsOrFloors)
     if (pipe_diameter_mm := _simplified_pipe_diameter_mm(_data.PipeDiameterSimplifiedMethod)) is not None:
         new_params.pipe_diameter = pipe_diameter_mm
-    new_params.air_temp = _data.TemperatureRoom_WR or 20.0
-    new_params.water_temp = _data.DesignFlowTemperature_WR or 50.0
-    new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR or 24.0
+    # -- WUFI-Passive calculates with a 0, so it stays 0. It calculates a blank flow temperature as 60 C and a
+    # -- blank running time as no circulation loss (checked in 3.6.0.1), which are the defaults of the PHX model.
+    if _data.TemperatureRoom_WR is not None:
+        new_params.air_temp = _data.TemperatureRoom_WR
+    if _data.DesignFlowTemperature_WR is not None:
+        new_params.water_temp = _data.DesignFlowTemperature_WR
+    if _data.DailyRunningHoursCirculation_WR is not None:
+        new_params.daily_recirc_hours = _data.DailyRunningHoursCirculation_WR
 
     # -- Keep the saved Simplified Individual Pipes values, so a re-export writes them back.
     if new_params.calc_method == PhxHotWaterPipingCalcMethod.SIMPLIFIED_INDIVIDUAL_PIPES:
@@ -805,11 +817,18 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
     # -- We have to do this since the heat-loss-coeff is only solved for
     # -- based on the piping when exporting to WUFI-XML from PHX.
     # -- And for some reason the actual Pipe values are not saved in the XML?
-    insul_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
+    new_segment.insulation_conductivity = new_segment.reverse_solve_for_insulation_conductivity(
         target_result=known_heat_loss_WMK,
         starting_conductivity=0.1,
     )
-    new_segment.insulation_conductivity = insul_conductivity
+    # -- 'not <=', so that a NaN in the file gives the warning too
+    if not abs(new_segment.pipe_heat_loss_coefficient - known_heat_loss_WMK) <= PIPE_HEAT_LOSS_TOLERANCE_WMK:
+        logger.warning(
+            "HeatLossCoefficient_WR: PHX cannot model hot water circulation pipes with a heat loss coefficient of "
+            "%s W/mK. The nearest value, %.4f W/mK, is used.",
+            known_heat_loss_WMK,
+            new_segment.pipe_heat_loss_coefficient,
+        )
     new_recirc_pipe.add_segment(new_segment)
 
     return new_recirc_pipe
@@ -818,7 +837,7 @@ def _RecirculationTrunk(_data: wufi_xml.WufiDistributionDHW) -> PhxPipeElement:
 def _Trunc(_data: wufi_xml.WufiTrunc) -> PhxPipeTrunk:
     new_trunc = PhxPipeTrunk()
     new_trunc.display_name = _data.Name or ""
-    new_trunc.multiplier = _data.CountUnitsOrFloors or 1
+    new_trunc.multiplier = _data.CountUnitsOrFloors
     new_trunc.demand_recirculation = _data.DemandRecirculation
 
     # -- Since we lose the actual geometry in WUFI,
@@ -911,6 +930,78 @@ def _get_compo_data_by_type(
     return opaque_dicts, ap_dicts
 
 
+def _find_component_that_window_fits(
+    _window: PhxPolygon, _window_name: str, _components: list[PhxComponentOpaque]
+) -> PhxComponentOpaque | None:
+    """Return the Component with the surface that a window fits best, or None if it is in no surface.
+
+    An inner partition comes last, since an export leaves out its windows. A shade is never the host.
+    """
+    fits = []
+    for component in _components:
+        if component.is_shade:
+            continue
+        for surface in component.polygons:
+            fit = surface.fit_of_opening(_window)
+            if fit is not None and fit[0] != OpeningFit.APART:
+                fits.append(((component.is_inner_partition, *fit), component, surface))
+    if not fits:
+        return None
+
+    rank, host, surface = min(fits, key=lambda fit: fit[0])
+    if rank[1] != OpeningFit.INSIDE:
+        surface.add_gap_opening(_window)
+
+    # -- Two Components can fit alike, and then only the shared edge or the distance decides
+    others = {c.id_num: c.display_name for other, c, _ in fits if other[:2] == rank[:2] and c is not host}
+    if others:
+        names = ", ".join(f"'{name}'" for name in others.values())
+        logger.warning(f"{_window_name} It is counted in '{host.display_name}', but it also fits {names}.")
+    return host
+
+
+def _give_each_window_one_host(_aperture: PhxComponentAperture, _components: list[PhxComponentOpaque]) -> None:
+    """Put each window in one Component, and record on the others that have this Aperture that it is not in them.
+
+    A window is in the Component whose polygon lists it as a child, or in the first one if several do. The file
+    can leave a window out of every list. It then goes to the Component that it fits. If there is none, it stays
+    in a wall, roof or floor that has this Aperture, and is left out if none has.
+    """
+    hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
+    child_ids = [{child_id for polygon in host.polygons for child_id in polygon.child_polygon_ids} for host in hosts]
+    owners: dict[int, PhxComponentOpaque] = {}
+    in_no_surface: list[tuple[PhxPolygon, str]] = []
+    for window in _aperture.polygons:
+        listed_in = [host for host, ids in zip(hosts, child_ids, strict=True) if window.id_num in ids]
+        if listed_in:
+            # -- An export leaves out the windows of an inner partition or a shade, so another owner comes first
+            owners[window.id_num] = min(listed_in, key=lambda host: host.is_inner_partition or host.is_shade)
+            continue
+        name = f"No wall or roof lists window polygon {window.id_num} of Component '{_aperture.display_name}'."
+        owner = _find_component_that_window_fits(window, name, _components)
+        if owner is None:
+            in_no_surface.append((window, name))
+            continue
+        owner.add_aperture(_aperture)
+        owners[window.id_num] = owner
+
+    hosts = [c for c in _components if any(ap is _aperture for ap in c.apertures)]
+    eligible = [host for host in hosts if not host.is_shade]
+    for window, name in in_no_surface:
+        if not eligible:
+            logger.warning(f"{name} It is not in or beside any surface in its plane, so it is left out.")
+            continue
+        face_type = ComponentFaceType.by_angle(window.angle_from_horizontal)
+        owner = min(eligible, key=lambda host: (host.is_inner_partition, host.face_type != face_type))
+        logger.warning(
+            f"{name} It is not in or beside any surface in its plane, so it is counted in '{owner.display_name}'."
+        )
+        owners[window.id_num] = owner
+
+    for host in hosts:
+        host.aperture_polygon_ids_elsewhere.update(id_num for id_num, owner in owners.items() if owner is not host)
+
+
 def _PhxBuilding(
     _data: tuple[wufi_xml.WufiBuilding, wufi_xml.WufiGraphics_3D],
     _phx_project_host: PhxProject,
@@ -950,6 +1041,9 @@ def _PhxBuilding(
             _aperture_dict=aperture_dict,
         )
         phx_obj.add_component(op_component)
+
+    for ap_component in aperture_dict.values():
+        _give_each_window_one_host(ap_component, phx_obj._components)
 
     # ------------------------------------------------------------------
     # -- Build and add the Zones
@@ -1033,7 +1127,8 @@ def _PhxComponentAperture(
 
     if _data.IdentNrWindowType:
         phx_obj.window_type = _window_types[str(_data.IdentNrWindowType)]
-        phx_obj.window_type.id_num_shade = _data.IdentNrSolarProtection
+    # -- On the Component and not on its window type, which other Components can share
+    phx_obj.shade_type_id_num = _data.IdentNrSolarProtection
 
     phx_obj.install_depth = _data.DepthWindowReveal
     phx_obj.default_monthly_shading_correction_factor = _data.DefaultCorrectionShadingMonth
@@ -1409,20 +1504,52 @@ def _PhxSiteEnergyFactors(_data: wufi_xml.WufiPH_ClimateLocation) -> PhxSiteEner
 # -- Zones
 
 
-def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone:
-    def _spec_cap_WH_m2k(_input):
-        if _input <= 60.0:
-            return 1
-        elif _input <= 132.0:
-            return 2
-        else:
-            return 3
+def _specific_heat_capacity(_data: wufi_xml.WufiZone) -> tuple[SpecificHeatCapacityType, float]:
+    """Return the specific heat capacity selection of a Zone and its value (Wh/m2K).
 
+    The file's own selection and value are kept, also where the value is not the standard one for the selection.
+    If only one of them is there, the other is the one that fits it.
+    """
+    selection, value = _data.SpecificHeatCapacity_Selection, _data.SpecificHeatCapacity
+    standard_values = {SpecificHeatCapacityType[v.name]: v.value for v in SpecificHeatCapacityValueWhM2K}
+
+    if selection in {t.value for t in SpecificHeatCapacityType}:
+        capacity_type = SpecificHeatCapacityType(selection)
+    else:
+        if selection is not None:
+            logger.warning(
+                "Zone '%s': SpecificHeatCapacity_Selection %s is not known to PHX. The selection is taken from the "
+                "value instead.",
+                _data.Name,
+                selection,
+            )
+        if value is None:
+            capacity_type = SpecificHeatCapacityType.LIGHTWEIGHT
+        else:
+            types_by_value = {v: t for t, v in standard_values.items()}
+            capacity_type = types_by_value.get(value, SpecificHeatCapacityType.USER_DEFINED)
+
+    if value is not None:
+        return capacity_type, value
+    if capacity_type in standard_values:
+        return capacity_type, standard_values[capacity_type]
+
+    default_value = PhxZone.specific_heat_capacity_wh_m2k
+    logger.warning(
+        "Zone '%s': SpecificHeatCapacity is user-defined, but it has no value. %s Wh/m2K is used.",
+        _data.Name,
+        default_value,
+    )
+    return capacity_type, default_value
+
+
+def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone:
     phx_obj = PhxZone()
 
     phx_obj.zone_type = ZoneType(_data.KindZone)
     phx_obj.attached_zone_type = AttachedZoneType(_data.KindAttachedZone or 0)
-    phx_obj.attached_zone_reduction_factor = _data.TemperatureReductionFactorUserDefined or 1.0
+    if _data.TemperatureReductionFactorUserDefined is not None:
+        phx_obj.attached_zone_reduction_factor = _data.TemperatureReductionFactorUserDefined
     _claim_object_identity(phx_obj, IdentityNamespaces.ZONES, _data.IdentNr, f"Zone[{_data.Name}]")
     phx_obj.display_name = _data.Name
     phx_obj.volume_gross = _data.GrossVolume or 0.0
@@ -1431,7 +1558,7 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
     phx_obj.clearance_height = _data.ClearanceHeight or 0.0
     phx_obj.res_occupant_quantity = _data.OccupantQuantityUserDef
     phx_obj.res_number_bedrooms = _data.NumberBedrooms or 0
-    phx_obj.specific_heat_capacity = SpecificHeatCapacityType(_spec_cap_WH_m2k(_data.SpecificHeatCapacity))
+    phx_obj.specific_heat_capacity, phx_obj.specific_heat_capacity_wh_m2k = _specific_heat_capacity(_data)
 
     # ----------------------------------------------------------------------
     # -- Build Spaces from the union of the Zone's three Space-shaped lists: the
@@ -1473,7 +1600,7 @@ def _PhxZone(_data: wufi_xml.WufiZone, _phx_project_host: PhxProject) -> PhxZone
             space = PhxSpace(
                 display_name=occupancy_data.Name,
                 floor_area=floor_area,
-                weighted_floor_area=floor_area,
+                weighted_floor_area=occupancy_data.FloorAreaUtilizationZone,
             )
 
         space = _add_occupancy_data_to_space(space, _phx_project_host, occupancy_data)
@@ -1601,9 +1728,12 @@ def _add_occupancy_data_to_space(
     # -- WUFI, so fall back to the person-load's own utilization-zone area in that case.
     # -- NOTE: when the room DOES carry an area the two may still disagree; which one
     # -- wins is the open 'FloorAreaUtilizationZone' contract question, left alone here.
+    # -- A person-load has no quantity: its area and occupants are those of all the rooms of the
+    # -- Space together, and a Space has the values of one room.
+    n_rooms = _space.load_row_quantity
     if not _space.floor_area and (utilization_zone_area := _occupancy_data.FloorAreaUtilizationZone):
-        _space.floor_area = utilization_zone_area
-        _space.weighted_floor_area = utilization_zone_area
+        _space.floor_area = utilization_zone_area / n_rooms
+        _space.weighted_floor_area = utilization_zone_area / n_rooms
 
     # -- Get the Project's Occupancy Utilization Pattern
     project_util_patterns_occ = _phx_project_host.utilization_patterns_occupancy
@@ -1627,7 +1757,7 @@ def _add_occupancy_data_to_space(
     _space.occupancy.schedule = project_util_patterns_occ[str(occ_pattern_id)]
 
     # -- Set the occupancy load for the space.
-    _space.peak_occupancy = _occupancy_data.NumberOccupants
+    _space.peak_occupancy = _occupancy_data.NumberOccupants / n_rooms
 
     return _space
 
@@ -1676,7 +1806,7 @@ def _PhxSpace(_data: wufi_xml.WufiRoom, _phx_project_host: PhxProject) -> PhxSpa
     phx_obj.wufi_type = _data.Type
     phx_obj.quantity = _data.Quantity
     phx_obj.floor_area = _data.AreaRoom or 0.0
-    phx_obj.weighted_floor_area = _data.AreaRoom or 0.0
+    phx_obj.weighted_floor_area = _data.AreaRoom
     phx_obj.clear_height = _data.ClearRoomHeight or 0.0
 
     # -- Ventilation Unit (ERV) number
@@ -1754,14 +1884,15 @@ def _PhxDevice_Ventilation(_data: wufi_xml.WufiDevice) -> PhxDeviceVentilator:
     phx_obj.params.latent_heat_recovery = _data.MoistureRecovery
 
     if _data.PH_Parameters:
-        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
+        if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+            phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
         phx_obj.params.quantity = _data.PH_Parameters.Quantity or 0
         phx_obj.params.electric_efficiency = _data.PH_Parameters.ElectricEfficiency or 0.0
         phx_obj.params.frost_protection_reqd = _data.PH_Parameters.FrostProtection
         phx_obj.params.temperature_below_defrost_used = _data.PH_Parameters.TemperatureBelowDefrostUsed or 0.0
         phx_obj.params.subsoil_heat_exchange_efficiency = _data.PH_Parameters.SubsoilHeatExchangeEfficiency
         phx_obj.params.preheated_intake_temperature_c = _data.PH_Parameters.PreheatedIntakeTemperature
-        # -- Default to 1 (balanced) when the PHX-extension node is absent.
+        # -- Default to 1 (balanced) when the PHX-extension node is absent. The types start at 1, so a 0 is not a real one.
         phx_obj.params.sys_type = _data.PH_Parameters.SystemTypeVentilation or 1
 
     return phx_obj
@@ -1883,7 +2014,8 @@ def _PhxDevice_UserDefined(_data: wufi_xml.WufiDevice) -> PhxHeaterUserDefined:
     phx_obj.params.co2e_factor = _data.PH_Parameters.CO2EmissionFactor
     phx_obj.params.aux_energy = _data.PH_Parameters.AuxiliaryEnergy
     phx_obj.params.aux_energy_dhw = _data.PH_Parameters.AuxiliaryEnergyDHW
-    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace or False
+    if _data.PH_Parameters.InConditionedSpace is not None:  # -- Blank: keep the default (inside)
+        phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
     return phx_obj
 
 
@@ -1964,7 +2096,7 @@ def _PhxDevice_WaterStorage(_data: wufi_xml.WufiDevice) -> PhxHotWaterTank:
     phx_obj.quantity = _data.PH_Parameters.QauntityWS
     phx_obj.params.display_name = _data.Name or "unnamed_hot_water_tank"
     phx_obj.params.input_option = hvac_enums.PhxHotWaterInputOptions(_data.PH_Parameters.InputOption)
-    phx_obj.params.in_conditioned_space = _data.PH_Parameters.InConditionedSpace
+    _set_auxiliary_energy_and_location(phx_obj.params, _data.PH_Parameters)
     phx_obj.params.storage_loss_rate = _data.PH_Parameters.AverageHeatReleaseStorage
 
     phx_obj.params.storage_capacity = _data.PH_Parameters.SolarThermalStorageCapacity
@@ -2115,6 +2247,7 @@ def _PhxDeviceClothesWasher(_data: wufi_xml.WufiHomeDevice) -> PhxDeviceClothesW
 
 def _PhxDeviceClothesDryer(_data: wufi_xml.WufiHomeDevice) -> PhxDeviceClothesDryer:
     phx_obj = PhxDeviceClothesDryer()
+    # -- WUFI's dryer types are 1 to 6, so a 0 is not a real choice. Read it as 4 (Condensation dryer).
     phx_obj.dryer_type = _data.Dryer_Choice or 4
     phx_obj.gas_consumption = _data.GasConsumption
     phx_obj.gas_efficiency_factor = _data.EfficiencyFactorGas

@@ -442,7 +442,8 @@ def test_merge_hb_shades_courtyard_with_corner_touching_roof_does_not_subtract_a
 
     merged_with_extra = cleanup_merge_faces.merge_hb_shades(shades, 0.001, 1.0)
     assert sum(s.area for s in merged_with_extra) == pytest.approx(36.0)
-    assert len(merged_with_extra) == 9
+    # -- The ring, with its hole, and the roof at its corner
+    assert len(merged_with_extra) == 2
 
 
 def test_merge_faces_explicit_tolerance_applies_to_inter_segment_shading() -> None:

@@ -62,3 +62,32 @@ def test_apertures_with_different_element_psi_do_not_share_unique_key(reset_clas
     # -- explicit values equal to the type's values keep the same key (no-op invariant)
     el2.install_psi = components.PhxApertureElementPsiInstall(top=0.04, right=0.04, bottom=0.04, left=0.04)
     assert ap1.unique_key == ap2.unique_key
+
+
+def test_aperture_without_its_own_shade_uses_the_one_of_its_window_type(reset_class_counters) -> None:
+    win_type = constructions.PhxConstructionWindow()
+    win_type.id_num_shade = 5
+    ap1 = components.PhxComponentAperture(_host=components.PhxComponentOpaque())
+    ap2 = components.PhxComponentAperture(_host=components.PhxComponentOpaque())
+    ap1.window_type = ap2.window_type = win_type
+
+    ap2.shade_type_id_num = -1  # -- No shade
+
+    assert ap1.shade_type_id_num == 5
+    assert ap2.shade_type_id_num == -1
+    assert win_type.id_num_shade == 5
+
+
+def test_apertures_with_different_shades_are_not_equal_and_do_not_share_unique_key(reset_class_counters) -> None:
+    win_type = constructions.PhxConstructionWindow()
+    host = components.PhxComponentOpaque()
+    ap1 = components.PhxComponentAperture(_host=host)
+    ap2 = components.PhxComponentAperture(_host=host)
+    ap1.window_type = ap2.window_type = win_type
+    assert ap1 == ap2
+    assert ap1.unique_key == ap2.unique_key
+
+    ap2.shade_type_id_num = 1
+
+    assert ap1 != ap2
+    assert ap1.unique_key != ap2.unique_key

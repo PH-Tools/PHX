@@ -85,7 +85,7 @@ PhxProject
 │           └── cells: list[PhxLayerDivisionCell]
 ├── window_types: dict[str, PhxConstructionWindow]
 │   ├── frame_top/right/bottom/left: PhxWindowFrameElement
-│   └── _id_num_shade → PhxWindowShade
+│   └── id_num_shade → PhxWindowShade (only for an aperture that sets no shade_type_id_num)
 ├── shade_types: dict[str, PhxWindowShade]
 ├── utilization_patterns_ventilation: UtilizationPatternCollection_Ventilation
 ├── utilization_patterns_occupancy: UtilizationPatternCollection_Occupancy
@@ -105,6 +105,7 @@ PhxProject
     │   │   │   └── vertices: list[PhxVertix]
     │   │   └── apertures: list[PhxComponentAperture]
     │   │       ├── window_type → PhxConstructionWindow (ref by identifier)
+    │   │       ├── shade_type_id_num → PhxWindowShade (ref by ID number, -1 = no shade)
     │   │       └── elements: list[PhxApertureElement]
     │   │           ├── polygon: PhxPolygonRectangular | PhxPolygon | None
     │   │           ├── shading_dimensions: PhxApertureShadingDimensions
@@ -166,7 +167,9 @@ PhxProject
 | You want to find... | Navigate to... |
 |---------------------|----------------|
 | Wall/floor/roof surfaces | `PhxBuilding._components` (list of `PhxComponentOpaque`) |
-| Windows in a wall | `PhxComponentOpaque.apertures` (list of `PhxComponentAperture`) |
+| Windows in a wall | `PhxComponentOpaque.apertures` (list of `PhxComponentAperture`). From a WUFI file, one `PhxComponentAperture` can be in several opaque components: use `PhxComponentOpaque.hosted_aperture_elements` for the windows of this wall only |
+| Area of a wall surface | `PhxPolygon.component_area`, windows included. The outline of a WUFI wall can go around a window, so `PhxPolygon.area` leaves it out: the import keeps the window's shape in `gap_openings`, and `component_area` adds it. If the window is scaled, the WUFI and METr exports first fill the gap and list the window as a child (`fill_gaps_around_scaled_windows` in `model/transforms.py`) |
+| A window that no WUFI polygon lists | The import puts it in the wall or roof that it fits (`PhxPolygon.fit_of_opening`), and logs a warning if there is none or several. `child_polygon_ids` stays as in the file until a scaled model is exported |
 | Exterior doors | `PhxBuilding._components`, where `PhxComponentOpaque.is_exterior_door` is True |
 | Any opaque door, louver or panel | A `PhxComponentOpaque` whose polygon is in another opaque Component's `PhxPolygon.child_polygon_ids`. The Bare PHX Model sets no exterior door flag |
 | Construction/U-value | `PhxComponentOpaque.assembly` → `PhxConstructionOpaque` |
@@ -276,7 +279,9 @@ later allocation.
 
 The completed project retains its allocator. Later model construction that must
 join the project graph uses `with phx_project.identity_scope(owner=variant.id_num):`
-for variant-owned objects. Concurrent mutation of the same project is not
+for variant-owned objects. Scaling needs no scope: `PhxPolygon.scale()`, and the
+Component and `PhxBuilding` methods that call it, number the new corners from the
+project the polygon was made in. Concurrent mutation of the same project is not
 supported. Legacy `_count` ClassVars remain only as a compatibility fallback for
 standalone constructors outside a project identity scope.
 
@@ -365,14 +370,18 @@ occupancy, and any airflow the Space does not state. On a live model, a Space mo
 another HB Room (`Space.move()`, then `add_new_space()`) still has its old HB Room as
 host, so `create_variant.from_hb_room` gives the merged HB Room's copy of the Space the
 HB Room that contains it, as an HBJSON round trip does. This holds within one segment,
-between segments, and when the old host is outside certification or no longer in the
-Model. When the old host is in another segment, a second warning per conversion names the
-first three such Spaces, each with its old host and both segments, and counts the rest.
+between segments, when the old host is outside certification or no longer in the Model,
+and when the host is an outdated copy of the HB Room that contains the Space. When the
+old host is in another segment, certified or not, a second warning per conversion names
+the first three such Spaces, each with its old host and both segments, and counts the
+rest. `from_honeybee` converts a Model that is not in metres on a copy, and gives
+the copy's Spaces their old hosts back, so the warning does not depend on the units.
 
 PHX makes no shading between segments on its own. `shade_between_segments` adds the
 exterior faces of every other segment, certified or not, to each Variant, which is right
 for parts of one site and wrong for versions of one building. The Honeybee
-model's orphaned shades reach every Variant, as always.
+model's orphaned shades and shade meshes reach every Variant, as always. Shades and
+meshes with one display name become one shading Component.
 
 Call `PhxVariant.ventilation_assignment_issues()` to collect every invalid
 Space and duct reference, or `assert_ventilation_assignments_ready()` to raise
@@ -412,6 +421,10 @@ its peak design occupancy (`NumberOccupants` / `lPersZ[].nOcc`) for internal gai
 writers take `res_occupant_quantity` truncated to a whole number, as before. WUFI-Passive
 holds the value as an integer.
 
+`PhxZone.process_loads` reads the same pre-merge Rooms, so a Room with no PH-Spaces still
+contributes its electric equipment and Process loads. The Rooms hosting PH-Spaces come first,
+in Space order, then the Rooms with none.
+
 `PhxScheduleLighting.full_load_lighting_hours` is an equivalent-full-load-hours (EFLH) value:
 the schedule's annual operating-window hours multiplied by its relative utilization factor,
 clamped to 0-8760. It is not merely the operating window. This follows the Phius non-residential
@@ -432,9 +445,11 @@ Constructions/windows/shades live in project-level dicts; components reference t
 ### Piping Hierarchy
 DHW piping uses a three-level hierarchy: `PhxPipeTrunk` → `PhxPipeBranch` → `PhxPipeElement` (fixtures). Each `PhxPipeElement` contains `PhxPipeSegment` objects. Recirculation piping is stored separately as flat `PhxPipeElement` entries.
 
-One `PhxRecirculationParameters` per variant holds the piping calculation method (`calc_method`, 1 to 4) and its inputs. `from_HBJSON` reads it from honeybee-ph's `PhHotWaterSystem.piping_method`: hot water systems with no method are ignored, and systems that disagree log a warning and keep the default, the floor method (4). Under Simplified Individual Pipes (1), `dhw_individual_pipes_length_m` is the explicit length or else `dhw_distribution_source_to_tap_length_m` (trunk + branch + twig per tap, times the trunk `multiplier`), and `dhw_individual_pipes_diameter_mm` is the nominal diameter plus 1/8 in (3.175 mm). Both writers use these two properties. `demand_recirc` is the distribution's own value: `from_HBJSON` turns it on when any trunk has demand recirculation and otherwise off, `from_WUFI_XML` keeps the saved value, and both writers write it as it is.
+One `PhxRecirculationParameters` per variant holds the piping calculation method (`calc_method`, 1 to 4) and its inputs. `from_HBJSON` reads it from honeybee-ph's `PhHotWaterSystem.piping_method`: hot water systems with no method are ignored, and systems that disagree log a warning and keep the default, the floor method (4). Under Simplified Individual Pipes (1), `dhw_individual_pipes_length_m` is the explicit length or else `dhw_distribution_source_to_tap_length_m` (trunk + branch + twig per tap, times the trunk `multiplier`), and `dhw_individual_pipes_diameter_mm` is the nominal diameter plus 1/8 in (3.175 mm). Both writers use these two properties. WUFI and METr take a trunk, branch, fixture or simplified-method pipe size from a fixed list of eight: both writers get it from `PhxHotWaterPipingInchDiameterType.nearest_key_from_mm()`, which gives the nearest size, and the smaller one when the diameter is halfway between two. `demand_recirc` is the distribution's own value: `from_HBJSON` turns it on when any trunk has demand recirculation and otherwise off, `from_WUFI_XML` keeps the saved value, and both writers write it as it is.
 
 `from_HBJSON` reads a Building Segment's HVAC (ventilation, heating, heat pumps, exhaust, supportive and renewable devices, and hot water systems) from the host Room of each PH-Space and from every other Room in the segment, so a Room with no PH-Spaces still contributes. The host of a PH-Space is the Room that contains it, also when the Space was moved there from another Room. Systems and devices found more than once count once, by key or identifier. honeybee-ph keeps a Room's heating and heat-pump systems and its exhaust, supportive and renewable devices in sets, so `from_HBJSON` reads each Room's in identifier order; otherwise their order and ID numbers in every export would follow Python's hash seed. A ventilator on such a Room serves no Space (`PhxVariant.ventilation_device_ids_serving_spaces()`): METr and WUFI write it with no rooms, PHPP leaves it and its ducts out with a warning, and it does not make an unassigned Space's airflow an export error. For hot water, a system shared by several Rooms counts once, by identifier, in first-occurrence order; two different systems under one identifier are refused. The tap point count is the total over the distinct systems (an explicit 0 is kept). Only systems with recirculation piping of positive length set the recirculation temperature and hours; when they disagree a warning names each system's value and the defaults apply (60 °C, 24 h), as they do when none has any. Before conversion `create_shw_devices.check_hot_water_children` refuses two different tanks, heaters, Trunks or recirculation pipes under one identifier within a certified Variant (one identifier is one device or pipe, whichever systems list it, so a heater shared by two systems is one device). PHX never writes to the Honeybee-PH system. A Heating System (direct electric, boiler or district heat) shared by several Rooms is one device per Variant, keyed by and keeping its Honeybee-PH identifier, with its own coverage: six Rooms on a 60% heater still give one heating use at 60%. A Heat Pump System is likewise one device per Variant, with its own heating coverage and, when any cooling mode is used, its own cooling coverage and cooling parameters. WUFI-Passive and METr hold one set of cooling values per mechanical system, so both writers use `PhxMechanicalSystemCollection.combined_cooling_params`: for each mode, over the heat pumps that use it, capacity and airflow add up, the COP is the one that uses the same electricity as the separate units (1 / Σ(share / COP), each share being the unit's cooling coverage over the total), and the coil temperature is the lowest. `create_hvac.check_conditioning_coverage` refuses a heating or cooling coverage outside 0 to 1, and warns, without refusing, when the systems of a Variant together cover more than 100% of its heating or cooling load. `check_mechanical_device_keys` refuses a heater or heat pump that shares an identifier with another mechanical device (Ventilation System, Heating System, Heat Pump System, hot water tank or heater). A PV array shared by several Rooms is one record per Variant, with its own size, generation and method choices; equal arrays with their own identifiers are separate records. The record keeps the array's Honeybee-PH identifier, so importing the same Room twice adds nothing. A Supportive Device shared by several Rooms is likewise one record per Variant, keyed by its Honeybee-PH identifier, with its own quantity, power, hours, location and heat-gain profile; importing the same Room twice adds nothing, and devices with their own identifiers are never combined. An Exhaust Ventilator (dryer, range hood or user-defined) shared by several Rooms is one record on each simulated Zone, keyed by and keeping its Honeybee-PH identifier; devices with their own identifiers stay separate PHX devices unless `merge_exhaust_vent_devices` is on. Both writers use `PhxExhaustVentilatorCollection.export_devices`, which gives at most one range hood line and one dryer line per zone whatever that option is, since each such line already accounts for the full annual use (Phius 2024 §1.4.4.10, Phius 2021 §6.7.4). In an export the option therefore only decides whether user-defined devices share one line. An exhaust device's quantity is kept on the PHX record. WUFI-Passive and METr have no quantity on an exhaust record, so a user-defined record writes the total flow of its units (3 fans at 100 m³/h write 300 m³/h) at the per-unit runtime, while an unmerged range hood or dryer writes the flow of one unit, since those types take their exhaust from the target's usage pattern (Phius 2024 §1.4.4.10). Merging keeps those meanings: merged hoods or dryers write the average flow of one unit (each record weighted by its quantity), and merged user-defined records the total. `merge_all_devices` on the exhaust, supportive and renewable collections replaces the collection only once every group has merged: a merge that fails, or two device types under one identifier, raises and leaves the collection as it was. A device with quantity 0 is left out.
+
+A PH-Space with a `quantity` over 1 stands for more rooms than are drawn. The calculated floor area, net volume, lighting shares, person rows and Ventilation Rooms count them all. The gross volume, the Zone's occupants, the equipment and the envelope come from the Rooms as drawn, so `from_HBJSON` logs one warning that names these Spaces (`_items_in_several_variants.warn_of_repeated_spaces`). It does not multiply those values, because a Room can hold Spaces with different quantities.
 
 ### `unique_key` Property
 Classes that may be grouped by construction or type expose a `unique_key` property. Components with the same `unique_key` can be merged via `__add__`. For example, `PhxComponentOpaque` instances sharing the same assembly identifier have the same `unique_key` and can be combined into a single component.
@@ -456,6 +471,7 @@ Some enums use `_missing_()` to handle unknown values at runtime rather than rai
 | `Door` (opaque) | `PhxComponentOpaque` | A Component of its own, beside its host's. `is_exterior_door` comes from honeybee-ph. The host polygon lists the door's polygon as a child and `opaque_children_area` takes its area out of the host. A glass `Door` is not converted, and PHX logs a warning. |
 | `OpaqueConstruction` | `PhxConstructionOpaque` | Reusable assembly in `PhxProject.assembly_types`. |
 | `WindowConstruction` | `PhxConstructionWindow` | Reusable window type in `PhxProject.window_types`. |
+| `WindowConstructionShade` | `PhxWindowShade` + the base construction's `PhxConstructionWindow` | One shade type per shade material in `PhxProject.shade_types`. The shade goes on the aperture (`shade_type_id_num`), because shaded and bare windows can share a window type. WUFI and METr get it; PHPP and PPP do not ([#492](https://github.com/PH-Tools/PHX/issues/492)). |
 | `EnergyMaterial` | `PhxMaterial` | Part of construction layers. |
 | `EnergyMaterialNoMass` | `PhxLayer` + `PhxMaterial` | Has no thickness of its own, so PHX assigns a 0.1 m default and back-solves conductivity from the R-value. A marked Declared-U Assembly overrides that (see below). |
 | `IdealAirSystem` / HVAC | `PhxMechanicalSystemCollection` | HB HVAC → PHX device collections. |
@@ -536,6 +552,10 @@ WUFI XML and METr JSON write each to its own field, and the WUFI import reads bo
 the ceiling area: Honeybee-PH has no slab area for an unheated basement. A blank slab area in a WUFI file stays blank;
 one with no element equals the ceiling area.
 
+**Attached zones:** each Variant gets one attached `PhxZone` per distinct `PhAdditionalZone` identifier on the Faces of its
+HB Rooms. Two different definitions under one identifier, on any HB Room of the model, are refused before conversion
+(`create_building.check_attached_zone_identifiers`). `zone_id_num` may differ.
+
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
 
 **HVAC disaggregation:** HB uses high-level `IdealAirSystem`. PHX disaggregates into specific device types (ventilators, heaters, heat pumps, hot water tanks, piping) with usage profiles specifying coverage percentages.
@@ -564,7 +584,7 @@ for the file-oriented CLI workflows:
 - `create_hvac.py` — HVAC device conversion
 - `create_schedules.py` — schedule conversion
 - `create_elec_equip.py` — electrical equipment conversion
-- `create_shades.py` — orphaned shade and optional inter-Segment shading conversion
+- `create_shades.py` — orphaned shade, shade mesh and optional inter-Segment shading conversion
 - `create_shw_devices.py` — service hot water device conversion
 - `create_foundations.py` — foundation/ground conversion
 - `cleanup.py`, `cleanup_merge_faces.py` — post-conversion cleanup (vertex welding, face merging, component grouping)

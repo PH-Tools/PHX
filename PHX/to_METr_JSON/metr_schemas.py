@@ -24,7 +24,14 @@ from PHX.model import (
     shades,
     spaces,
 )
-from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, ZoneType
+from PHX.model.enums.building import (
+    AttachedZoneType,
+    ComponentExposureExterior,
+    ComponentFaceType,
+    SpecificHeatCapacityType,
+    SpecificHeatCapacityValueWhM2K,
+    ZoneType,
+)
 from PHX.model.enums.foundations import PerimeterInsulationPosition
 from PHX.model.enums.hvac import (
     DeviceType,
@@ -601,7 +608,7 @@ def _PhxPolygon(_p: geometry.PhxPolygon) -> dict:
         "vertH": round(vert_height, 6),
         "nVec": [_p.normal_vector.x, _p.normal_vector.y, _p.normal_vector.z],
         "idVert": _p.vertices_id_numbers,
-        "idPolyI": _p.child_polygon_ids,
+        "idPolyI": list(_p.child_polygon_ids),
     }
 
 
@@ -943,7 +950,7 @@ def _PhxComponentAperture(_c: components.PhxComponentAperture, _index: int) -> d
 # -- ZONES ---------------------------------------------------------------------
 
 
-def _zone_design_conditions() -> dict:
+def _zone_design_conditions(_reduction_factor: float) -> dict:
     """Default zone design conditions, referencing value profiles by ID."""
     return {
         "minTZ": {"PF": 1, "PTVid": [[-1, 1, 1]], "FCid": [-1, -1]},
@@ -967,8 +974,25 @@ def _zone_design_conditions() -> dict:
         "sumVentNight": 0.0,
         "lSumVentD": [],
         "lSumVentN": [],
-        "TRedUD": 1.0,
+        "TRedUD": _reduction_factor,
     }
+
+
+def _zone_specific_heat_capacity(_z: building.PhxZone) -> dict:
+    """Build a zone's 'shCapZ' dict. METr calculates with 'val[iV]' only, and 'sel' is just the option it shows.
+
+    The active slot holds the zone's own value, which is not always the standard value of its selection.
+    """
+    # -- 'iV' is the position of the selection in METr's option list, so the order matters.
+    values: dict[SpecificHeatCapacityType, float | None] = {
+        SpecificHeatCapacityType.LIGHTWEIGHT: float(SpecificHeatCapacityValueWhM2K.LIGHTWEIGHT.value),
+        SpecificHeatCapacityType.MIXED: float(SpecificHeatCapacityValueWhM2K.MIXED.value),
+        SpecificHeatCapacityType.MASSIVE: float(SpecificHeatCapacityValueWhM2K.MASSIVE.value),
+        SpecificHeatCapacityType.USER_DEFINED: None,
+    }
+    selection = _z.specific_heat_capacity
+    values[selection] = float(_z.specific_heat_capacity_wh_m2k)
+    return {"sel": selection.value, "val": list(values.values()), "iV": list(values).index(selection)}
 
 
 def _zone_loads(_z: building.PhxZone) -> dict:
@@ -1170,9 +1194,12 @@ def _PhxZone(
     """Convert a PhxZone to a METR JSON zone dict.
 
     The foundations belong to the Variant's heated zone. An attached zone gets an empty list.
+    Only an attached zone writes its attached-zone type and temperature reduction factor.
     """
+    is_attached = _z.zone_type == ZoneType.ATTACHED
+    reduction_factor = _z.attached_zone_reduction_factor if is_attached else 1.0
     room_list = [_ventilation_room(room) for room in ventilation_rooms(_z)]
-    zone_foundations = [] if _z.zone_type == ZoneType.ATTACHED else (_foundations or [])
+    zone_foundations = [] if is_attached else (_foundations or [])
 
     return {
         "n": _z.display_name,
@@ -1197,7 +1224,7 @@ def _PhxZone(
         "iCliZ": 1,
         "indexCurvZ": -1,
         "idOptCliZ": -1,
-        "desCondZ": _zone_design_conditions(),
+        "desCondZ": _zone_design_conditions(reduction_factor),
         "loadsZ": _zone_loads(_z),
         "calcParZ": _zone_calc_params(),
         "boundCondZ": {
@@ -1208,7 +1235,7 @@ def _PhxZone(
         },
         "idPHcase": 1,
         "tRoomH": {"sel": 1, "val": [_z.clearance_height, None], "iV": 0},
-        "shCapZ": {"sel": _z.specific_heat_capacity.value, "val": [60.0, 132.0, 204.0, None], "iV": 0},
+        "shCapZ": _zone_specific_heat_capacity(_z),
         "humCapZ": 700.0,
         "nHeavyStr": NaN,
         "lTbZ": [_PhxComponentThermalBridge(tb) for tb in _z.thermal_bridges],
@@ -1228,7 +1255,9 @@ def _PhxZone(
         "dVent4108": 1,
         "nVent4108": 1,
         "nMVent4108": 1,
-        "tAttZ": 0,
+        "tAttZ": _z.attached_zone_type.value if is_attached else AttachedZoneType.NONE.value,
+        # -- METr reads 'TRedUD' here, and on load moves it up from 'desCondZ' only when it is not 0.
+        **({"TRedUD": reduction_factor} if is_attached else {}),
         "iCliAZ": 1,
         "idOptCliAZ": -1,
     }
@@ -1243,7 +1272,7 @@ def _PhxSpace(_sp: spaces.PhxSpace) -> dict:
         "n": _sp.display_name,
         "tRoom": _sp.wufi_type,
         "quantity": _sp.quantity,
-        "area": round(_sp.weighted_floor_area, 6),
+        "area": round(_sp.weighted_floor_area or 0.0, 6),
         "clearH": round(_sp.clear_height, 6),
         "dVFrSup": round(_sp.ventilation.load.flow_supply, TOL_LEV1),
         "dVFrEx": round(_sp.ventilation.load.flow_extract, TOL_LEV1),
@@ -1439,13 +1468,16 @@ def _ProcessLoad(_p: PhxProcessLoad) -> dict:
 
 
 def _LoadsOccupancy(_sp: spaces.PhxSpace) -> dict:
-    """Convert a PhxSpace's occupancy data to a METR JSON persons load dict."""
+    """Convert a PhxSpace's occupancy data to a METR JSON persons load dict.
+
+    The row has no quantity, so it has the occupants and the area of all the identical rooms together.
+    """
     return {
         "n": _sp.display_name,
         "idUPat": _sp.occupancy.schedule.id_num,
         "actPers": 3,
-        "nOcc": _sp.peak_occupancy,
-        "flAUZone": round(_sp.weighted_floor_area, 6),
+        "nOcc": _sp.load_row_quantity * _sp.peak_occupancy,
+        "flAUZone": round(_sp.load_row_quantity * (_sp.weighted_floor_area or 0.0), 6),
     }
 
 
@@ -2135,8 +2167,7 @@ def _PhxSupportiveDevice(_d) -> dict:
 
 def _diameter_enum_value(_diameter_mm: float) -> int:
     """Convert a pipe diameter in mm to the METR/WUFI inch-diameter enum value."""
-    diameter_inches = (_diameter_mm / 25.4) if _diameter_mm else 0.0
-    return PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches).value
+    return PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_diameter_mm).value
 
 
 def _DistributionDHWTwig(_twg) -> dict:

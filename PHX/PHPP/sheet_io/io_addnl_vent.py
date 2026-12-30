@@ -469,10 +469,10 @@ class AddnlVent:
         ),
         *,
         _clear_stale: bool,
-    ) -> None:
-        """Locate a section's capacity, then write only rows that fit within it."""
+    ) -> int:
+        """Locate a section's capacity, then write only rows that fit within it. Return the number of rows written."""
         if not _rows and not _clear_stale:
-            return
+            return 0
 
         _section.find_section_shape()
         first_entry_row = _section.section_first_entry_row
@@ -508,20 +508,29 @@ class AddnlVent:
             _row_end=last_entry_row,
             _clear_stale=_clear_stale,
         )
+        return len(rows)
 
     def write_spaces(self, _spaces: list[vent_space.VentSpaceRow], *, clear_stale: bool = False) -> None:
         """Write VentSpaceRow objects to the PHPP Additional Vent worksheet.
 
         Warns if filled rows remain below the written block in the Rooms section;
         pass clear_stale=True to blank those rows' non-default input columns as well.
+        Also warns about the Spaces whose area is not the modeled one.
         """
-        self._write_section_rows(
+        row_count = self._write_section_rows(
             _spaces,
             self.spaces,
             "Rooms",
             self.shape.rooms,
             _clear_stale=clear_stale,
         )
+        if names := [row.phx_room_vent.display_name for row in _spaces[:row_count] if row.has_area_in_place_of_zero]:
+            self.xl.warn(
+                f"\nPHPPAddlVentAreaWarning: these Spaces have an airflow but no floor area (TFA): {', '.join(names)}. "
+                "PHPP cannot calculate the air change rate of a room with an area of 0, so their area on worksheet "
+                f"'{self.shape.name}' is {vent_space.AREA_IN_PLACE_OF_ZERO} m2. Their airflow is not changed. "
+                "Ignore the air change rates in these rows.\n"
+            )
 
     def write_vent_units(self, _vent_units: list[vent_units.VentUnitRow], *, clear_stale: bool = False) -> None:
         """Write VentUnitRow objects to the PHPP Additional Vent worksheet.

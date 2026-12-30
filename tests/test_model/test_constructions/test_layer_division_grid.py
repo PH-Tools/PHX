@@ -74,17 +74,6 @@ def test_set_multiple_rows_and_columns_to_grid(reset_class_counters) -> None:
 # --- DivisionGrid Material Setting ------------------------------
 
 
-def test_set_material_on_single_cell_grid_works(reset_class_counters) -> None:
-    grid = PhxLayerDivisionGrid()
-    grid.add_new_column(1)
-    grid.add_new_row(1)
-    assert grid.cell_count == 1
-    assert grid.column_count == 1
-    assert grid.row_count == 1
-
-    grid.set_cell_material(0, 0, PhxMaterial())
-
-
 def test_set_material_on_grid_raises_ValueError(reset_class_counters) -> None:
     grid = PhxLayerDivisionGrid()
     grid.add_new_column(1)

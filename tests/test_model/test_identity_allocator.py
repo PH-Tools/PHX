@@ -1,5 +1,6 @@
 import pytest
 
+from PHX.model import elec_equip, hvac
 from PHX.model.identity import (
     DuplicateIdentityError,
     IdentityAllocator,
@@ -73,6 +74,16 @@ def test_fallback_preserves_direct_constructor_counter_behavior():
         assert LegacyCounter._count == 41
     finally:
         LegacyCounter._count = original
+
+
+def _with_subclasses(base: type) -> list[type]:
+    return [base, *(cls for sub in base.__subclasses__() for cls in _with_subclasses(sub))]
+
+
+@pytest.mark.parametrize("base", [elec_equip.PhxElectricalDevice, hvac.PhxMechanicalDevice])
+def test_two_devices_of_a_class_have_different_id_numbers(base, reset_class_counters):
+    for device_class in _with_subclasses(base):
+        assert device_class().id_num != device_class().id_num, device_class.__name__
 
 
 def test_allocator_snapshot_is_sorted_and_diagnostic_only():

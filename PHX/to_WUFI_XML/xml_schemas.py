@@ -6,8 +6,6 @@ import logging
 import sys
 from dataclasses import dataclass
 
-from ph_units.converter import convert
-
 from PHX.model import (
     building,
     certification,
@@ -978,7 +976,7 @@ def _PhxSpace(_r: spaces.PhxSpace) -> list[xml_writable]:
         XML_Node("IdentNrUtilizationPatternVent", _r.ventilation.schedule.id_num),
         XML_Node("IdentNrVentilationUnit", _r.vent_unit_id_num or 0),
         XML_Node("Quantity", _r.quantity),
-        XML_Node("AreaRoom", _r.weighted_floor_area, "unit", "m²"),
+        XML_Node("AreaRoom", _r.weighted_floor_area or 0.0, "unit", "m²"),
         XML_Node("ClearRoomHeight", _r.clear_height, "unit", "m"),
         XML_Node(
             "DesignVolumeFlowRateSupply",
@@ -1472,8 +1470,7 @@ def _DeviceWaterStoragePhParams(_t: hvac.PhxHotWaterTank) -> list[xml_writable]:
 
 
 def _DistributionDHWTwig(_twg: hvac.PhxPipeElement) -> list[xml_writable]:
-    diameter_inches = convert(_twg.weighted_diameter_mm, "MM", "IN") or 0.0
-    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches)
+    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_twg.weighted_diameter_mm)
     return [
         XML_Node("Name", _twg.display_name),
         XML_Node("IdentNr", _twg.id_num),
@@ -1484,8 +1481,7 @@ def _DistributionDHWTwig(_twg: hvac.PhxPipeElement) -> list[xml_writable]:
 
 
 def _DistributionDHWBranch(_br: hvac.PhxPipeBranch) -> list[xml_writable]:
-    diameter_inches = convert(_br.pipe_element.weighted_diameter_mm, "MM", "IN") or 0.0
-    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches)
+    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_br.pipe_element.weighted_diameter_mm)
     return [
         XML_Node("Name", _br.display_name),
         XML_Node("IdentNr", _br.id_num),
@@ -1503,8 +1499,7 @@ def _DistributionDHWBranch(_br: hvac.PhxPipeBranch) -> list[xml_writable]:
 
 
 def _DistributionDHWTrunc(_t: hvac.PhxPipeTrunk) -> list[xml_writable]:
-    diameter_inches = convert(_t.pipe_element.weighted_diameter_mm, "MM", "IN") or 0.0
-    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(diameter_inches)
+    diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(_t.pipe_element.weighted_diameter_mm)
     return [
         XML_Node("Name", _t.display_name),
         XML_Node("IdentNr", _t.id_num),
@@ -1527,8 +1522,7 @@ def _DistributionDHW(_c: hvac.PhxMechanicalSystemCollection):
     # -- alias
     p = _c._distribution_hw_recirculation_params
     # -- WUFI stores the simplified-method pipe diameter as its pipe size index, not mm.
-    pipe_diameter_inches = convert(p.pipe_diameter, "MM", "IN") or 0.0
-    pipe_diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key(pipe_diameter_inches)
+    pipe_diameter_type = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(p.pipe_diameter)
     return [
         # -- Settings
         XML_Node("CalculationMethodIndividualPipes", p.calc_method.value),
@@ -1945,13 +1939,14 @@ def _UtilizationPattern(_p: occupancy.PhxScheduleOccupancy) -> list[xml_writable
 
 
 def _LoadPerson(_sp: spaces.PhxSpace) -> list[xml_writable]:
+    # -- The row has no quantity, so it has the occupants and the area of all the identical rooms together.
     return [
         XML_Node("Name", _sp.display_name),
         # XML_Node("IdentNrUtilizationPattern", 1), #<---- changed
         XML_Node("IdentNrUtilizationPattern", _sp.occupancy.schedule.id_num),  # <---- changed
         XML_Node("ChoiceActivityPersons", 3),
-        XML_Node("NumberOccupants", _sp.peak_occupancy),
-        XML_Node("FloorAreaUtilizationZone", _sp.weighted_floor_area, "unit", "m²"),
+        XML_Node("NumberOccupants", _sp.load_row_quantity * _sp.peak_occupancy),
+        XML_Node("FloorAreaUtilizationZone", _sp.load_row_quantity * (_sp.weighted_floor_area or 0.0), "unit", "m²"),
     ]
 
 

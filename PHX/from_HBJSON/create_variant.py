@@ -3,6 +3,7 @@
 """Functions to build PHX-Variant from Honeybee Rooms"""
 
 import logging
+import uuid
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -36,7 +37,7 @@ from PHX.from_HBJSON.create_shw_devices import (
     build_phx_pipe_element,
     build_phx_trunk_pipe,
 )
-from PHX.model import certification, constructions, phx_site, project
+from PHX.model import certification, constructions, phx_site, project, shades
 from PHX.model.enums import hvac, phi_certification_phpp_9, phi_certification_phpp_10, phius_certification
 from PHX.model.enums.building import ZoneType
 from PHX.model.hvac.piping import PhxRecirculationParameters
@@ -86,6 +87,8 @@ def add_building_from_hb_room(
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
     _room_certification_map: Mapping[str, bool | None] | None = None,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> None:
     """Create the  PHX-Building with all Components and Zones based on a Honeybee-Room.
 
@@ -95,6 +98,8 @@ def add_building_from_hb_room(
         * _hb_room (room.Room): The honeybee-Room to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
         * _vent_sched_collection (UtilizationPatternVentCollection): The PhxProject's
             UtilizationPatternVentCollection with the ventilation schedules.
         * _occ_sched_collection (UtilizationPatternOccCollection): The PhxProject's
@@ -103,6 +108,8 @@ def add_building_from_hb_room(
             UtilizationPatternLightingCollection with the lighting schedules.
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling.
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each Honeybee Room's ventilation
+            pattern, by the Room's identifier. Without it, a Space gets the pattern of its schedule.
         * group_components (bool): default=False. Set to true to have the converter
             group the components by assembly-type.
 
@@ -122,6 +129,7 @@ def add_building_from_hb_room(
         _dwelling_occupancy=_dwelling_occupancy,
         _source_hb_rooms=_source_hb_rooms,
         _vent_unit_id_nums=ventilator_id_nums(_variant),
+        _vent_pattern_ids=_vent_pattern_ids,
     )
     _variant.building.add_zones(simulated_zone)
     room_ph_prop = getattr(_hb_room.properties, "ph", None)
@@ -137,6 +145,7 @@ def add_building_from_hb_room(
             _window_type_dict,
             _tolerance,
             _room_certification_map=_room_certification_map,
+            _shade_type_dict=_shade_type_dict,
         )
     )
     if _group_components:
@@ -561,9 +570,9 @@ def _host_spaces_in_containing_rooms(_hb_room: room.Room, _source_hb_rooms: Sequ
     """Give each PH-Space of the merged Room the source Room that contains it as host.
 
     A Space moved with `Space.move()` and `add_new_space()` keeps its old host until an HBJSON round trip, but
-    PHX reads HVAC and the program from the host. A host with the containing Room's identifier is that Room, or a
-    duplicate of it, and stays. Only the merged Room's copies of the Spaces change: if the Room is itself one of
-    the source Rooms, its Spaces are the user's own and stay as they are.
+    PHX reads HVAC and the program from the host. A host can also be an outdated duplicate of the containing Room.
+    Only the merged Room's copies of the Spaces change: if the Room is itself one of the source Rooms, its Spaces
+    are the user's own and stay as they are.
 
     Arguments:
     ----------
@@ -585,9 +594,7 @@ def _host_spaces_in_containing_rooms(_hb_room: room.Room, _source_hb_rooms: Sequ
     for space in get_ph_prop_from_room(_hb_room).spaces:
         if not (rooms := containing_rooms[space.identifier]):
             continue  # -- Not a Space of these Rooms, so a direct caller's own
-        containing_room = rooms.pop(0)
-        if getattr(space.host, "identifier", None) != containing_room.identifier:
-            space.host = containing_room
+        space.host = rooms.pop(0)
 
 
 def _ph_hvac_sources(_hb_room: room.Room, _source_hb_rooms: Sequence[room.Room] = ()) -> list[RoomPhHvacProperties]:
@@ -1199,6 +1206,8 @@ def from_hb_room(
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
     _room_certification_map: Mapping[str, bool | None] | None = None,
+    _shade_type_dict: Mapping[str, shades.PhxWindowShade] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> project.PhxVariant:
     """Create a new PHX-Variant based on a single PH/Honeybee Room.
 
@@ -1207,8 +1216,12 @@ def from_hb_room(
         * _hb_room (honeybee.room.Room): The honeybee room to base the Variant on.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
         * _window_type_dict (Dict[str, constructions.PhxConstructionWindow]): The Window Type dict.
+        * _shade_type_dict (Mapping[str, shades.PhxWindowShade] | None): The Shade Type dict. Without it,
+            an Aperture gets the shade of its Window Type.
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling.
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each Honeybee Room's ventilation
+            pattern, by the Room's identifier. Without it, a Space gets the pattern of its schedule.
         * _group_components (bool): default=False. Set to true to have the converter
             group the components by assembly-type.
         * _merge_spaces_by_erv (bool): default=False. Set to true to merge spaces that
@@ -1254,6 +1267,8 @@ def from_hb_room(
         _tolerance=_tolerance,
         _source_hb_rooms=_source_hb_rooms,
         _room_certification_map=_room_certification_map,
+        _shade_type_dict=_shade_type_dict,
+        _vent_pattern_ids=_vent_pattern_ids,
     )
     # -- Ventilation-Exhaust Equip must come AFTER zones are instantiated, since these
     # -- devices are down at the zone level instead of up at the Variant level.

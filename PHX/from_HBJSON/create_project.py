@@ -13,6 +13,7 @@ from honeybee_ph.team import ProjectTeamMember
 from PHX.from_HBJSON import (
     cleanup,
     create_assemblies,
+    create_building,
     create_hvac,
     create_schedules,
     create_shades,
@@ -26,7 +27,7 @@ from PHX.from_HBJSON._certification_scope import (
     sort_hb_rooms_by_bldg_segment,
 )
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
-from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants
+from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants, warn_of_repeated_spaces
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.project import PhxProject, PhxProjectData, ProjectData_Agent
 
@@ -170,10 +171,10 @@ def _convert_hb_model_to_PhxProject(
     scope = CertificationScope.from_hb_rooms(_hb_model.rooms)
     certified_groups = [group for _, group in scope.certified_room_groups]
 
-    # -- Before anything is built (building assigns ID Numbers to the source): every run,
-    # -- Foundation, Ventilation, Hot Water, Heating and Heat Pump System, PV array, Supportive
-    # -- Device and Exhaust Ventilator on every HB Room, certified or not, must be one consistent
-    # -- definition, as in HBJSON. Each certified Variant counts each of them once.
+    # -- Before anything is built: every run, Foundation, Ventilation, Hot Water, Heating and Heat
+    # -- Pump System, PV array, Supportive Device, Exhaust Ventilator and attached Zone on every HB Room,
+    # -- certified or not, must be one consistent definition, as in HBJSON. Each certified Variant
+    # -- counts each of them once.
     _hb_model.properties.ph.thermal_bridges
     _hb_model.properties.ph.foundations
     _hb_model.properties.ph_hvac.ventilation_systems
@@ -183,11 +184,14 @@ def _convert_hb_model_to_PhxProject(
     _hb_model.properties.ph_hvac.exhaust_vent_devices
     _hb_model.properties.ph_hvac.heating_systems
     _hb_model.properties.ph_hvac.heat_pump_systems
+    create_building.check_attached_zone_identifiers(_hb_model.rooms)
+    create_schedules.check_ph_style_ventilation_hours(scope.certified_rooms)
     for room_group in certified_groups:
         create_hvac.check_mechanical_device_keys(room_group)
         create_hvac.check_conditioning_coverage(room_group)
         create_shw_devices.check_hot_water_children(room_group)
-    warn_of_items_in_several_variants(certified_groups)
+    warn_of_items_in_several_variants(certified_groups, _hb_model.rooms)
+    warn_of_repeated_spaces(certified_groups)
 
     phx_project = PhxProject()
     phx_project.project_data = get_project_data_from_hb_model(_hb_model)
@@ -195,7 +199,9 @@ def _convert_hb_model_to_PhxProject(
     create_assemblies.build_transparent_assembly_types_from_HB_Model(
         phx_project, get_hb_apertures_from_rooms(scope.certified_rooms)
     )
-    create_schedules.add_all_HB_schedules_to_PHX_Project(phx_project, _hb_model, _hb_rooms=scope.certified_rooms)
+    vent_pattern_ids = create_schedules.add_all_HB_schedules_to_PHX_Project(
+        phx_project, _hb_model, _hb_rooms=scope.certified_rooms
+    )
 
     # -- TODO: Make all these operations if..else... with flags in the func arguments.
 
@@ -234,6 +240,8 @@ def _convert_hb_model_to_PhxProject(
                 _tolerance=_hb_model.tolerance,
                 _source_hb_rooms=room_group,
                 _room_certification_map=scope.room_certification_map,
+                _shade_type_dict=phx_project.shade_types,
+                _vent_pattern_ids=vent_pattern_ids,
             )
 
             if _shade_between_segments:
@@ -248,6 +256,7 @@ def _convert_hb_model_to_PhxProject(
                     _angle_tolerance_degrees=_hb_model.angle_tolerance,
                 )
 
+            create_schedules.add_merged_ventilation_patterns(phx_project, new_variant)
             new_variant = cleanup.weld_vertices(new_variant)
 
             create_shades.add_hb_model_shades_to_variant(

@@ -25,6 +25,7 @@ from PHX.model.hvac import collection
 from PHX.model.identity import IdentityNamespaces, allocate_identity
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.programs import occupancy
+from PHX.model.schedules import ventilation
 
 
 @dataclass
@@ -57,7 +58,7 @@ class PhxZone:
         res_number_dwellings (int): Number of dwelling units (residential). Default: 0.
         specific_heat_capacity (SpecificHeatCapacityType): Thermal mass classification.
             Default: LIGHTWEIGHT.
-        specific_heat_capacity_wh_m2k (int): Specific heat capacity in Wh/m2K. Default: 60.
+        specific_heat_capacity_wh_m2k (float): Specific heat capacity in Wh/m2K. Default: 60.
         zone_type (ZoneType): Whether the zone is simulated or non-simulated. Default: SIMULATED.
         attached_zone_reduction_factor (float): Temperature reduction factor for attached zones. Default: 1.0.
         spaces (list[PhxSpace]): The collection of spaces within the zone.
@@ -69,6 +70,8 @@ class PhxZone:
         tfa_override (Optional[float]): User override for TFA (Treated Floor Area) in m2.
         icfa_override (Optional[float]): User override for iCFA (interior Conditioned Floor Area) in m2.
         merge_spaces_by_erv (bool): If True, spaces are merged by ERV assignment during XML export. Default: False.
+        merged_ventilation_patterns (list[PhxScheduleVentilation]): The average patterns of ventilators whose
+            merged Spaces have different patterns. Registered on the Project. Default: none.
     """
 
     _count: ClassVar[int] = 0
@@ -84,7 +87,7 @@ class PhxZone:
     res_number_bedrooms: int = 0
     res_number_dwellings: int = 0
     specific_heat_capacity: SpecificHeatCapacityType = SpecificHeatCapacityType.LIGHTWEIGHT
-    specific_heat_capacity_wh_m2k: int = 60
+    specific_heat_capacity_wh_m2k: float = 60
 
     # -- Neeed for WUFI's Attached Zones
     zone_type: ZoneType = ZoneType.SIMULATED
@@ -120,6 +123,7 @@ class PhxZone:
 
     # -- Last, so the positional constructor arguments before it keep their order
     non_res_occupant_quantity: Optional[float] = None
+    merged_ventilation_patterns: list[ventilation.PhxScheduleVentilation] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.ZONES, self.__class__)
@@ -169,12 +173,13 @@ class PhxZone:
         """Return a Space's share (0-1) of the total weighted floor area (iCFA/TFA) of the Zone's Spaces.
 
         WUFI-Passive and METr apply each lighting row's installed power to this fraction of
-        the Zone's floor area. Returns 1.0 when none of the Spaces has a weighted floor area.
+        the Zone's floor area. Each Space counts as often as its quantity (see
+        'PhxSpace.load_row_quantity'). Returns 1.0 when none of the Spaces has a weighted floor area.
         """
-        zone_area = sum(sp.weighted_floor_area for sp in self.spaces)
+        zone_area = sum(sp.load_row_quantity * (sp.weighted_floor_area or 0.0) for sp in self.spaces)
         if not zone_area:
             return 1.0
-        return _space.weighted_floor_area / zone_area
+        return _space.load_row_quantity * (_space.weighted_floor_area or 0.0) / zone_area
 
     @property
     def ventilated_spaces(self) -> list[spaces.PhxSpace]:
@@ -183,15 +188,16 @@ class PhxZone:
 
     @property
     def ventilated_spaces_grouped_by_erv(self) -> list[list[spaces.PhxSpace]]:
-        """Return a dictionary of spaces grouped by their ERV ID."""
+        """Return the ventilated spaces as one list per ERV ID, without those of quantity 0 (they stand for no room)."""
         # -- Get all the spaces, sorted by ERV-id-number
         grouped_spaces = defaultdict(list)
         for s in self.ventilated_spaces:
-            grouped_spaces[s.vent_unit_id_num].append(s)
+            if s.quantity:
+                grouped_spaces[s.vent_unit_id_num].append(s)
 
         # -- Return the spaces as a list of lists, sorted by the ERV-id-number
         spaces_ = []
-        for k in sorted(grouped_spaces.keys()):
+        for k in sorted(grouped_spaces.keys(), key=lambda id_num: (id_num is not None, id_num or 0)):
             spaces_.append(grouped_spaces[k])
         return spaces_
 
@@ -400,9 +406,17 @@ class PhxBuilding:
         """Return all aperture components in the building (currently unfiltered)."""
         return [ap for ap in self.aperture_components]
 
+    @staticmethod
+    def _aperture_elements_in(_hosts: Sequence[PhxComponentOpaque]) -> list[PhxApertureElement]:
+        """Return the Aperture Elements which are in the given Components, each one once."""
+        unique_elements = {id(element): element for host in _hosts for element in host.hosted_aperture_elements}
+        return list(unique_elements.values())
+
     @property
     def wall_aperture_components(self) -> list[PhxComponentAperture]:
         """Returns a sorted list (by display name) of all the wall aperture (window) components in the building.
+
+        A component which also has skylights is in 'roof_aperture_components' as well.
 
         Returns:
         --------
@@ -419,6 +433,8 @@ class PhxBuilding:
     @property
     def roof_aperture_components(self) -> list[PhxComponentAperture]:
         """Returns a sorted list (by display name) of all the roof aperture (skylight) components in the building.
+
+        A component which also has wall windows is in 'wall_aperture_components' as well.
 
         Returns:
         --------
@@ -513,33 +529,33 @@ class PhxBuilding:
         return sum(c.get_total_net_component_area() for c in self.roof_components)
 
     def get_total_wall_aperture_area(self) -> float:
-        """Returns the total window area of all the opaque components in the building."""
-        return sum(c.get_total_aperture_area() for c in self.wall_aperture_components)
+        """Returns the total area of the windows in the building's above grade walls."""
+        return sum(element.area for element in self._aperture_elements_in(self.above_grade_wall_components))
 
     def get_total_roof_aperture_area(self) -> float:
-        """Returns the total skylight area of all the opaque components in the building."""
-        return sum(c.get_total_aperture_area() for c in self.roof_aperture_components)
+        """Returns the total area of the skylights in the building's roofs."""
+        return sum(element.area for element in self._aperture_elements_in(self.roof_components))
 
     def get_total_gross_envelope_area(self) -> float:
         """Returns the total gross envelope area of envelope opaque components (excluding inner partitions)."""
         return sum(c.get_total_gross_component_area() for c in self.opaque_components if not c.is_inner_partition)
 
     def scale_all_wall_aperture_components(self, _scale_factor: float = 1.0) -> None:
-        """Scale all the wall-aperture component's polygons by a given factor.
+        """Scale the windows in the above grade walls by a given factor, and no skylight.
 
         Args:
         -----
-            * scale_factor (float): The factor to scale the aperture components by.
+            * scale_factor (float): The factor to scale the width and height of each opening by.
         """
-        for c in self.wall_aperture_components:
-            c.scale(_scale_factor)
+        for element in self._aperture_elements_in(self.above_grade_wall_components):
+            element.scale(_scale_factor)
 
     def scale_all_roof_aperture_components(self, _scale_factor: float = 1.0) -> None:
-        """Scale all the roof-aperture component's polygons by a given factor.
+        """Scale the skylights in the roofs by a given factor, and no wall window.
 
         Args:
         -----
-            * scale_factor (float): The factor to scale the aperture components by.
+            * scale_factor (float): The factor to scale the width and height of each opening by.
         """
-        for c in self.roof_aperture_components:
-            c.scale(_scale_factor)
+        for element in self._aperture_elements_in(self.roof_components):
+            element.scale(_scale_factor)

@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Protocol, TypeAlias, TypeVar
 
 IdentityNamespace: TypeAlias = Hashable
@@ -169,6 +170,28 @@ def identity_owner_scope(owner: Hashable) -> Iterator[None]:
         yield
     finally:
         _CURRENT_OWNER.reset(token)
+
+
+@dataclass(frozen=True)
+class IdentityContext:
+    """The allocator and owner that numbered an object, kept so that its later parts can join them."""
+
+    allocator: IdentityAllocator | None
+    owner: Hashable | None
+
+    @classmethod
+    def current(cls) -> IdentityContext:
+        """Return the context which is active now."""
+        return cls(_CURRENT_ALLOCATOR.get(), _CURRENT_OWNER.get())
+
+    @contextmanager
+    def entered(self) -> Iterator[None]:
+        """Number new objects in this context. A context without an allocator leaves the active one in place."""
+        if self.allocator is None:
+            yield
+            return
+        with identity_scope(self.allocator), identity_owner_scope(self.owner):
+            yield
 
 
 def allocate_identity(namespace: IdentityNamespace, legacy_counter_owner: type[LegacyCounterOwner]) -> int:

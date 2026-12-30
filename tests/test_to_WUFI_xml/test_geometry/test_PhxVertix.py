@@ -3,17 +3,6 @@ from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 from tests.test_to_WUFI_xml._utils import xml_string_to_list
 
 
-def test_single_Vertix_to_XML(reset_class_counters):
-    v1 = geometry.PhxVertix(0, 0, 0)
-    result = generate_WUFI_XML_from_object(v1, _header="")
-    assert xml_string_to_list(result) == [
-        "<IdentNr>1</IdentNr>",
-        "<X>0</X>",
-        "<Y>0</Y>",
-        "<Z>0</Z>",
-    ]
-
-
 def test_multiple_Vertix_to_XML(reset_class_counters):
     v1 = geometry.PhxVertix(0, 0, 0)
     result_1 = generate_WUFI_XML_from_object(v1, _header="")

@@ -47,6 +47,30 @@ def test_adding_spaces_sums_the_ventilation_load(reset_class_counters) -> None:
     assert merged.ventilation.load.flow_extract == pytest.approx(106.48)
 
 
+def test_adding_spaces_counts_each_as_often_as_its_quantity(reset_class_counters) -> None:
+    space_a, space_b = _space_with_flow(90.0), _space_with_flow(60.0)
+    space_a.quantity, space_a.ventilation_reference_height = 3, 2.0
+    space_a.ventilation.load.flow_transfer = 5.0
+
+    merged = space_a + space_b
+
+    assert merged.quantity == 1
+    assert (merged.floor_area, merged.weighted_floor_area, merged.net_volume) == (40.0, 40.0, 110.0)
+    assert merged.ventilation.load.flow_supply == 330.0
+    assert merged.ventilation.load.flow_transfer == 15.0
+    assert merged.ventilation_reference_height == pytest.approx((3 * 2.0 + 2.5) / 4)
+
+
+@pytest.mark.parametrize("area_a, area_b, expected", [(None, None, None), (None, 10.0, 10.0), (0.0, None, 0.0)])
+def test_the_merged_weighted_floor_area_is_unset_only_if_both_are(
+    reset_class_counters, area_a: float | None, area_b: float | None, expected: float | None
+) -> None:
+    space_a, space_b = _space_with_flow(90.0), _space_with_flow(60.0)
+    space_a.weighted_floor_area, space_b.weighted_floor_area = area_a, area_b
+
+    assert (space_a + space_b).weighted_floor_area == expected
+
+
 def test_adding_spaces_does_not_mutate_either_source(reset_class_counters) -> None:
     """'__add__' must not write the summed load back through a shared reference.
 

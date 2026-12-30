@@ -18,7 +18,7 @@ the domain's name disagree, the "Aliases to avoid" column names the loser and th
 | **Exporter** | A `to_*` package (or the PHPP write path) that writes a **PHX Model** to a **Target Format**. | writer, serializer, dumper |
 | **Reader** | A `from_*` package that extracts data from a source *without* building a **PHX Model** (today: `from_PHPP`, which yields a `ResultsRecord`). | importer, scraper |
 | **Conversion** | One end-to-end **Source Format** → **PHX Model** transformation. | import, translation, parse |
-| **Bare PHX Model** | The **PHX Model** that `from_honeybee` builds when honeybee-ph is not importable: envelope only (**Assemblies**, **Window Types**, one **Variant**, one **Zone** per Honeybee Room, **Components**, orphaned shades), built from Honeybee and honeybee-energy data alone; everything else stays at PHX defaults. | lite model, partial model, geometry-only model |
+| **Bare PHX Model** | The **PHX Model** that `from_honeybee` builds when honeybee-ph is not importable: envelope only (**Assemblies**, **Window Types**, one **Variant**, one **Zone** per Honeybee Room, **Components**, orphaned shades and shade meshes), built from Honeybee and honeybee-energy data alone; everything else stays at PHX defaults. | lite model, partial model, geometry-only model |
 | **Refusal** | A typed, explanatory "I will not read this" returned by a **Reader** instead of a partial or guessed result. | error, exception, failure |
 
 ---
@@ -137,7 +137,7 @@ the domain's name disagree, the "Aliases to avoid" column names the loser and th
 - A **Space** holds exactly one ventilation, one occupancy, and one lighting **Program**, and has at most one **Ventilation Assignment**.
 - A **Program** owns its **Load** outright and *shares* its **Utilization Pattern** with the **Project**.
 - Two **Spaces** merge only when their **Unique Key** matches, which for a **Space** means the same WUFI type and the same **Ventilation Assignment**.
-- WUFI and METr write one **Ventilation Room** per ventilated **Space**, or one per **Ventilation Assignment** when the **Zone** merges Spaces. A merged **Ventilation Room** is a read-only export record (`VentilationRoom`, from `ventilation_rooms()`), never a new **Space**; PHPP always writes the unmerged **Spaces**.
+- WUFI and METr write one **Ventilation Room** per ventilated **Space**, or one per **Ventilation Assignment** when the **Zone** merges Spaces. A merged **Ventilation Room** is a read-only export record (`VentilationRoom`, from `ventilation_rooms()`), never a new **Space**. It counts each **Space** as often as the **Space's** quantity. The HBJSON conversion does the same for the floor area and net volume of the **Zone**. If its **Spaces** have different ventilation **Utilization Patterns**, it has their airflow-weighted average, which the conversion registers on the **Project**. PHPP always writes the unmerged **Spaces**.
 - A **Mechanical System Collection** serves **Zones** through **Zone Coverage** and end uses through each **Device's Usage Profile**.
 
 ---

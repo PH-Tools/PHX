@@ -18,6 +18,7 @@ from honeybee import room
 from honeybee_energy.load.process import Process
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from honeybee_ph_utils.schedule_values import schedule_timestep
 
 from PHX.from_HBJSON._type_utils import MissingEnergyPropertiesError, get_room_energy_properties
 from PHX.model.enums.phius_certification import PhiusCertificationBuildingCategoryType
@@ -38,16 +39,15 @@ def is_phius_non_residential(_hb_room: room.Room) -> bool:
 def annual_full_load_hours(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> float:
     """Return a schedule's annual full-load hours: its mean fractional value x 8760 [h].
 
-    Fixed-interval schedules are read at their own timestep (sub-hourly values are not
-    sampled), rulesets are sampled at the coarsest divisor of 60 minutes covering every
-    ScheduleDay transition, and leap-year schedules scale to an 8760-hour year. Uses
-    ``math.fsum`` to avoid float drift across 8,760+ terms.
+    Each value counts, also those between full hours. A leap year scales to 8760 hours. Uses ``math.fsum``
+    to avoid float drift across 8,760+ terms.
     """
     if isinstance(_schedule, ScheduleFixedInterval):
-        values = _schedule.values_at_timestep(_schedule.timestep)
-        return math.fsum(values) / len(values) * 8760
-    minutes = [t.minute for day in _schedule.day_schedules for t in day.times]
-    timestep = 60 // math.gcd(60, *minutes)
+        # -- A mean does not need the dates of the values. The rest of the year has the placeholder.
+        year_length = (366 if _schedule.is_leap_year else 365) * 24 * _schedule.timestep
+        rest_of_year = [_schedule.placeholder_value] * (year_length - len(_schedule.values))
+        return math.fsum([*_schedule.values, *rest_of_year]) / year_length * 8760
+    timestep = schedule_timestep(_schedule)
     return math.fsum(_schedule.values(timestep=timestep)) / timestep
 
 

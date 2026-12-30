@@ -33,6 +33,8 @@ def test_project_export_forwards_clear_stale_to_list_writers(monkeypatch, clear_
     connection.write_project_ventilators.assert_called_once_with(phx_project, clear_stale=clear_stale)
     connection.write_project_vent_ducting.assert_called_once_with(phx_project, clear_stale=clear_stale)
     connection.write_project_spaces.assert_called_once_with(phx_project, clear_stale=clear_stale)
+    connection.write_project_summer_ventilation.assert_called_once_with(phx_project, clear_stale=clear_stale)
+    connection.write_project_hot_water.assert_called_once_with(phx_project, clear_stale=clear_stale)
 
 
 def _project_with_ventilator_and_duct() -> project.PhxProject:
@@ -64,6 +66,7 @@ def _phpp_connection() -> phpp_app.PHPPConnection:
     connection.windows = Mock()
     connection.shading = Mock()
     connection.variants = Mock()
+    connection.hot_water = Mock()
     return connection
 
 
@@ -82,6 +85,7 @@ def test_phpp_app_forwards_clear_stale_to_sheet_writers(reset_class_counters, cl
     connection.write_project_thermal_bridges(phx_project, **kwargs)
     connection.write_project_window_surfaces(phx_project, **kwargs)
     connection.write_project_window_shading(phx_project, **kwargs)
+    connection.write_project_hot_water(phx_project, **kwargs)
 
     connection.components.write_glazings.assert_called_once_with([], clear_stale=clear_stale)
     connection.components.write_frames.assert_called_once_with([], clear_stale=clear_stale)
@@ -96,6 +100,9 @@ def test_phpp_app_forwards_clear_stale_to_sheet_writers(reset_class_counters, cl
     connection.areas.write_thermal_bridges.assert_called_once_with([], clear_stale=clear_stale)
     connection.windows.write_windows.assert_called_once_with([], clear_stale=clear_stale)
     connection.shading.write_shading.assert_called_once_with([], clear_stale=clear_stale)
+    connection.hot_water.write_tanks.assert_called_once_with([], clear_stale=clear_stale)
+    connection.hot_water.write_branch_piping.assert_called_once_with([], clear_stale=clear_stale)
+    connection.hot_water.write_recirc_piping.assert_called_once_with([], clear_stale=clear_stale)
 
 
 @pytest.mark.parametrize(

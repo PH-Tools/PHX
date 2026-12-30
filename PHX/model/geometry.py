@@ -5,11 +5,17 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
+from copy import copy
 from dataclasses import dataclass, field
+from enum import IntEnum
+from types import MappingProxyType
 from typing import ClassVar
 
-from PHX.model.identity import IdentityNamespaces, allocate_identity
+from ladybug_geometry.geometry2d import Point2D, Polygon2D
+from ladybug_geometry.geometry3d import Face3D, Point3D
+
+from PHX.model.identity import IdentityContext, IdentityNamespaces, allocate_identity
 
 
 class PolygonEdgeError(Exception):
@@ -305,6 +311,25 @@ class PhxLineSegment:
         return bool(self.vertix_1 == other.vertix_2 and self.vertix_2 == other.vertix_1)
 
 
+# -- How far an opening may be out of the plane or off the edge of a surface, in m, and how far it may be turned
+# -- from it, as a cosine (about 1 degree)
+_OPENING_DISTANCE = 0.01
+_OPENING_DIRECTION_COSINE = 0.9998
+
+# -- Two positions closer than this, in m, are the same but for rounding in a file
+_COORDINATE_PRECISION = 1e-6
+
+
+class OpeningFit(IntEnum):
+    """Where an opening is in the plane of a surface, the best place for it first."""
+
+    INSIDE = 0  # -- the outline holds it
+    IN_GAP = 1  # -- it shares an edge with the outline, which goes around it
+    BESIDE = 2  # -- it shares an edge with the outline
+    SURROUNDED = 3  # -- the outline goes around it and they share no edge, as for a window that was scaled down
+    APART = 4
+
+
 @dataclass
 class PhxPolygon:
     """A 3D polygon surface defined by 3 or more coplanar vertices.
@@ -319,6 +344,9 @@ class PhxPolygon:
         child_polygon_ids (list[int]): IDs of child polygons (e.g., window openings in a wall).
         opaque_children_area (float): The area of the child polygons which are opaque Components
             of their own (e.g., a door in a wall). Default: 0.0.
+        gap_openings (dict[int, PhxPolygon]): Each window which fills a gap in the outline, by polygon ID, with the
+            corners that it had when it was added. The polygon's own area leaves these out. Scaling the window does
+            not change them. Default: {}.
     """
 
     _count: ClassVar[int] = 0
@@ -332,8 +360,10 @@ class PhxPolygon:
     _vertices: list[PhxVertix] = field(init=False, default_factory=list)
     child_polygon_ids: list[int] = field(init=False, default_factory=list)
     opaque_children_area: float = field(init=False, default=0.0)
+    gap_openings: dict[int, PhxPolygon] = field(init=False, default_factory=dict, repr=False)
 
     id_num: int = field(init=False, default=0)
+    _identity_context: IdentityContext = field(init=False, repr=False, compare=False)
 
     def __eq__(self, other: PhxPolygon) -> bool:
         # -- Check the PolyIds
@@ -362,12 +392,20 @@ class PhxPolygon:
             self._area = _in
 
     @property
+    def gap_opening_areas(self) -> Mapping[int, float]:
+        """The area of each window which fills a gap in the outline, by polygon ID, as it was when it was added.
+
+        Read-only. Use 'add_gap_opening' to add a window.
+        """
+        return MappingProxyType({id_num: opening.area for id_num, opening in self.gap_openings.items()})
+
+    @property
     def component_area(self) -> float:
-        """The area this polygon gives its Component: its own, less any opaque children's.
+        """The area this polygon gives its Component: its own, less any opaque children's, windows included.
 
         Aperture children are not taken out. The Component does that for its net area.
         """
-        return self.area - self.opaque_children_area
+        return self.area - self.opaque_children_area + sum(self.gap_opening_areas.values())
 
     @property
     def center(self) -> PhxVertix:
@@ -383,6 +421,7 @@ class PhxPolygon:
 
     def __post_init__(self):
         self.id_num = allocate_identity(IdentityNamespaces.POLYGONS, PhxPolygon)
+        self._identity_context = IdentityContext.current()
 
     @property
     def display_name(self) -> str:
@@ -514,9 +553,125 @@ class PhxPolygon:
         self.add_child_poly_id(_child.id_num)
         self.opaque_children_area += _child.area
 
+    def add_gap_opening(self, _opening: PhxPolygon) -> None:
+        """Record a window which fills a gap in the outline, with the corners that it has now."""
+        opening = copy(_opening)
+        opening._vertices = list(_opening.vertices)
+        self.gap_openings[_opening.id_num] = opening
+
+    def fill_gaps(self) -> list[int]:
+        """Join the outline with the windows which fill gaps in it, and return the IDs of these windows.
+
+        A joined window is no longer in 'gap_openings', and the caller lists it as a child polygon. The area of the
+        Component stays the same, except that a strip between a window and the edge of its gap (up to 10 mm wide)
+        becomes wall. A window which does not connect to the outline stays a gap opening. If the outline cannot be
+        joined to a single polygon, nothing changes and no ID is returned.
+        """
+        outline = self._corners_in_plane_of_self(self)
+        apart = {id_num: self._corners_in_plane_of_self(opening) for id_num, opening in self.gap_openings.items()}
+        joined = [outline]
+        joined_ids: list[int] = []
+        # -- A window can touch the outline only through other windows. The list grows while it is read.
+        for corners in joined:
+            for id_num in [i for i, other in apart.items() if _shared_edge_length(corners, other)]:
+                joined.append(apart.pop(id_num))
+                joined_ids.append(id_num)
+        if not joined_ids:
+            return []
+
+        polygons = [Polygon2D(corners) for corners in joined]
+        union = Polygon2D.boolean_union_all(polygons, _OPENING_DISTANCE)
+        if len(union) != 1:
+            return []
+
+        # -- The union has only corners which the outline or a window had. Those of the outline come first.
+        openings = [self.gap_openings[id_num] for id_num in joined_ids]
+        vertices = [vertex for polygon in (self, *openings) for vertex in polygon.vertices]
+        points = [point for corners in joined for point in corners]
+        indices = [min(range(len(points)), key=lambda i: points[i].distance_to_point(p)) for p in union[0].vertices]
+        filled = Polygon2D([points[i] for i in indices])
+
+        # -- A window can be a little smaller than its gap, and the strip around it becomes wall
+        expected_area = sum(polygon.area for polygon in polygons)
+        strip_area = _OPENING_DISTANCE * sum(polygon.perimeter for polygon in polygons[1:])
+        if abs(filled.area - expected_area) > strip_area:
+            return []
+
+        # -- Keep the direction and, if it is still a corner, the first corner of the outline
+        if filled.is_clockwise != polygons[0].is_clockwise:
+            indices.reverse()
+        start = indices.index(min(indices))
+        # -- The plane of an imported polygon comes from its first edge, so a corner out of the plane changes the area
+        self._vertices = [
+            vertices[i] if i < len(outline) else self._in_plane_of_self(vertices[i])
+            for i in indices[start:] + indices[:start]
+        ]
+        self._area = None
+        self._center = None
+        for id_num in joined_ids:
+            del self.gap_openings[id_num]
+        return joined_ids
+
+    def fit_of_opening(self, _opening: PhxPolygon) -> tuple[OpeningFit, float] | None:
+        """Return how well an opening fits this surface, or None if it is not in its plane or faces another way.
+
+        The lowest result is the best surface for the opening. The number tells apart two surfaces with the same
+        OpeningFit: the longest shared edge is the lowest, or the shortest distance if no edge is shared.
+        """
+        if len(self.vertices) < 3 or len(_opening.vertices) < 3:
+            return None
+
+        # -- A file can round the normals, so they are not quite of length 1
+        normal, opening_normal = (PhxVector(n.x, n.y, n.z) for n in (self.normal_vector, _opening.normal_vector))
+        if not normal.dot(normal) or not opening_normal.dot(opening_normal):
+            return None
+        normal.unitize()
+        opening_normal.unitize()
+        if normal.dot(opening_normal) < _OPENING_DIRECTION_COSINE:
+            return None
+
+        origin = self.plane.origin
+        for v in _opening.vertices:
+            if abs(normal.dot(PhxVector(v.x - origin.x, v.y - origin.y, v.z - origin.z))) > _OPENING_DISTANCE:
+                return None
+
+        outline = self._corners_in_plane_of_self(self)
+        corners = self._corners_in_plane_of_self(_opening)
+        # -- The average of the corners is inside a convex shape, but it can be outside an L shape
+        opening = Polygon2D(corners)
+        center = Point2D(sum(c.x for c in corners) / len(corners), sum(c.y for c in corners) / len(corners))
+        if not opening.is_convex:
+            center = opening.pole_of_inaccessibility(_OPENING_DISTANCE)
+        distance = Polygon2D(outline).distance_to_point(center)
+        if distance == 0:
+            return OpeningFit.INSIDE, 0.0
+
+        # -- The outline goes around the center if no half of the plane is free of corners, as seen from there
+        angles = sorted(math.atan2(corner.y - center.y, corner.x - center.x) for corner in outline)
+        widest = max(b - a for a, b in zip(angles, [*angles[1:], angles[0] + math.tau], strict=True))
+        is_surrounded = widest < math.pi
+
+        shared_length = _shared_edge_length(corners, outline)
+        if shared_length:
+            return (OpeningFit.IN_GAP if is_surrounded else OpeningFit.BESIDE), -shared_length
+        return (OpeningFit.SURROUNDED if is_surrounded else OpeningFit.APART), distance
+
+    def _in_plane_of_self(self, _vertex: PhxVertix) -> PhxVertix:
+        """Return a vertex, or a new one at the nearest point if it is out of this polygon's plane."""
+        with self._identity_context.entered():
+            in_plane = self.plane.xy_to_xyz(self.plane.xyz_to_xy(_vertex))
+        return _vertex if _vertex.distance_to(in_plane) < _COORDINATE_PRECISION else in_plane
+
+    def _corners_in_plane_of_self(self, _polygon: PhxPolygon) -> list[Point2D]:
+        """Return the corners of a polygon in the 2D coordinates of this polygon's plane."""
+        corners = [self.plane.xyz_to_xy(vertex) for vertex in _polygon.vertices]
+        return [Point2D(corner.x, corner.y) for corner in corners]
+
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
-        """Set a vertex at a specific index."""
+        """Set a vertex at a specific index, and forget the kept area and center."""
         self.vertices[index] = _phx_vertix
+        self._area = None
+        self._center = None
 
     def calculate_area(self) -> float:
         """Calculate the area of the polygon."""
@@ -550,22 +705,62 @@ class PhxPolygon:
     def scale(self, _scale_factor: float = 1.0) -> None:
         """Scale the polygon in-place about its centroid by the given factor.
 
+        The polygon gets new corner vertices, and the old ones stay where they
+        are: a corner may be shared with a neighbouring polygon or with the host
+        wall. The new corners are numbered by the project the polygon was made in,
+        so the caller does not have to open ``PhxProject.identity_scope()``.
+
         Arguments:
         ----------
             * _scale_factor (float): The scale multiplier. Default: 1.0.
         """
-        for vertex in self.vertices:
-            vertex.x -= self.center.x
-            vertex.y -= self.center.y
-            vertex.z -= self.center.z
+        with self._identity_context.entered():
+            center = self.center
+            for index, vertex in enumerate(list(self.vertices)):
+                self.set_vertex(
+                    PhxVertix(
+                        center.x + (vertex.x - center.x) * _scale_factor,
+                        center.y + (vertex.y - center.y) * _scale_factor,
+                        center.z + (vertex.z - center.z) * _scale_factor,
+                    ),
+                    index,
+                )
 
-            vertex.x *= _scale_factor
-            vertex.y *= _scale_factor
-            vertex.z *= _scale_factor
+    def calculate_width_and_height(self) -> tuple[float, float]:
+        """Return the width and height of the polygon, as seen from straight in front of it.
 
-            vertex.x += self.center.x
-            vertex.y += self.center.y
-            vertex.z += self.center.z
+        A rectangle gives the lengths of its edges. Ladybug decides which corner is the upper left one, as it does
+        for a window from an HBJSON file. Any other shape gives its full horizontal width, and the height of a
+        rectangle with that width and the same area.
+        """
+        TOLERANCE = 0.001  # -- m, and also the part of the area
+        if len(self.vertices) < 3 or self.area < TOLERANCE**2:
+            return 0.0, 0.0
+
+        face = Face3D([Point3D(v.x, v.y, v.z) for v in self.vertices]).remove_colinear_vertices(TOLERANCE)
+        if len(face.vertices) == 4:
+            upper_left, lower_left, lower_right, upper_right = face.upper_left_counter_clockwise_vertices
+            width = upper_left.distance_to_point(upper_right)
+            height = upper_left.distance_to_point(lower_left)
+            # -- The diagonals of a rectangle are equal and cross in the middle. The area shows if corners were
+            # -- taken out of a flat arch.
+            diagonal_1, diagonal_2 = lower_right - upper_left, upper_right - lower_left
+            middle_offset = ((upper_left + lower_right) - (lower_left + upper_right)).magnitude / 2
+            if (
+                abs(diagonal_1.magnitude - diagonal_2.magnitude) <= TOLERANCE
+                and middle_offset <= TOLERANCE
+                and abs(width * height - self.area) <= TOLERANCE * self.area
+            ):
+                return width, height
+
+        # -- The horizontal direction in the plane. Ladybug takes a rise of up to 10 mm as flat, with Y as up.
+        across = PhxVector(1.0, 0.0, 0.0)
+        if not face.is_horizontal(0.01):
+            across = PhxVector(-face.plane.n.y, face.plane.n.x, 0.0)
+            across.unitize()
+        positions = [across.x * v.x + across.y * v.y for v in self.vertices]
+        width = max(positions) - min(positions)
+        return width, self.area / width
 
     def perimeter_length(self) -> float:
         """Calculate the total perimeter length of the polygon."""
@@ -573,6 +768,25 @@ class PhxPolygon:
         for i in range(len(self.vertices)):
             perimeter += self.vertices[i].distance_to(self.vertices[i - 1])
         return perimeter
+
+
+def _shared_edge_length(_corners: list[Point2D], _other_corners: list[Point2D]) -> float:
+    """Return the length over which the edges of two outlines lie on each other. A shared corner has none."""
+    shared_length = 0.0
+    for start, end in zip(_corners, [*_corners[1:], _corners[0]], strict=True):
+        edge = end - start
+        if edge.magnitude <= _OPENING_DISTANCE:
+            continue
+        along = edge.normalize()
+        for other_ends in zip(_other_corners, [*_other_corners[1:], _other_corners[0]], strict=True):
+            offsets = [point - start for point in other_ends]
+            if any(abs(along.determinant(offset)) > _OPENING_DISTANCE for offset in offsets):
+                continue
+            first, last = sorted(along.dot(offset) for offset in offsets)
+            overlap = min(edge.magnitude, last) - max(0.0, first)
+            if overlap > _OPENING_DISTANCE:
+                shared_length += overlap
+    return shared_length
 
 
 @dataclass
@@ -654,9 +868,10 @@ class PhxPolygonRectangular(PhxPolygon):
         return [v for v in corner_vertices if v]
 
     def set_vertex(self, _phx_vertix: PhxVertix, index: int):
-        """Set a vertex at a specific index."""
+        """Set a vertex at a specific index, and forget the kept center."""
         vert_name = self.VERTEX_ORDER[index]
         setattr(self, vert_name, _phx_vertix)
+        self._center = None
 
     @property
     def area(self) -> float:

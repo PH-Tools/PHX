@@ -11,7 +11,8 @@ from ph_units.unit_type import Unit
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import areas_data, areas_surface, areas_thermal_bridges
 from PHX.PHPP.sheet_io._row_capacity import find_last_numbered_row, rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import input_columns, warn_or_clear_stale_rows
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard, input_columns, warn_or_clear_stale_rows
+from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
 
@@ -197,6 +198,25 @@ class Surfaces:
         self.surface_cache[_name] = name
 
         return name
+
+    def get_phpp_ids_in_row_order(self, _names: Sequence[str]) -> list[str]:
+        """Return the PHPP ID ("1-NorthRoofSurface", ...) of each surface, from the first entry row down.
+
+        '_names' are the names of the surfaces in the order they were written. Two surfaces can share a name, so
+        the ID comes from the row. The result is shorter than '_names' if they do not all fit on the worksheet.
+        Raises ResolveComponentIDException if the row number beside a surface is empty.
+        """
+        if not _names:
+            return []
+        names = _names[: self.row_capacity]
+        id_column = col_offset(str(self.shape.surface_rows.inputs.description.column), -1)
+        start = self.section_first_entry_row
+        numbers = _read_column_with_integrity_guard(self.xl, self.shape.name, id_column, start, start + len(names) - 1)
+        for row, (number, name) in enumerate(zip(numbers, names, strict=True), start=start):
+            if number is None or not str(number).strip():
+                raise ResolveComponentIDException(name, self.shape.name, f"{id_column}{row}")
+        # -- The number comes in from Excel as 1.0
+        return [f"{int(float(str(number)))}-{name}" for number, name in zip(numbers, names, strict=True)]
 
     def get_all_construction_names(self) -> set[str]:
         """Return a set of all the construction names used in the Areas worksheet."""

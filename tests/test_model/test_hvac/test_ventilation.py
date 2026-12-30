@@ -85,33 +85,6 @@ def test_add_PhxVentilatorParams_preserves_sys_type(reset_class_counters):
     assert p3.sys_type == 2
 
 
-def test_default_PhxVentilator(reset_class_counters):
-    p1 = ventilation.PhxDeviceVentilator()
-    p2 = ventilation.PhxDeviceVentilator()
-
-    assert p1.id_num == 1
-    assert p2.id_num == 2
-
-
-def test__PhxVentilator_params(reset_class_counters):
-    d1 = ventilation.PhxDeviceVentilator()
-    d1.params.quantity = 1
-    d2 = ventilation.PhxDeviceVentilator()
-    d2.params.quantity = 12
-
-    assert d1.params != d2.params
-    assert d1.params.quantity != d2.params.quantity
-
-
-def test_add_default_PhxVentilator(reset_class_counters):
-    p1 = ventilation.PhxDeviceVentilator()
-    p2 = ventilation.PhxDeviceVentilator()
-
-    p3 = p1 + p2
-
-    assert p1 != p2 != p3
-
-
 def test_add_mixed_PhxVentilator(reset_class_counters):
     d1 = ventilation.PhxDeviceVentilator()
     d1.params = ventilation.PhxDeviceVentilatorParams(

@@ -130,7 +130,7 @@ class ClimateDataBlock:
 
         # -- Build the Header assembly attributes
         xl_items_list: list[xl_data.XlItem] = [
-            XLItemClimate(block_name_range, self.phx_site.display_name),
+            XLItemClimate(block_name_range, f"'{self.phx_site.climate_name}"),
             XLItemClimate(create_range("latitude", 0), phx_site.latitude),
             XLItemClimate(create_range("longitude", 0), phx_site.longitude),
             XLItemClimate(

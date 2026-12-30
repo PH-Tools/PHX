@@ -11,6 +11,28 @@ from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
 # ------------------------------------------------------------------------------
+# -- Blank values
+
+
+def is_blank(value: Any) -> bool:
+    """True if an XML element holds no value: it is empty, or holds only whitespace or the text 'None'."""
+    return value is None or str(value).strip().upper() in ("", "NONE")
+
+
+def refuse_blank(type_name: str, v: Any) -> None:
+    """Raise a ValueError if the input holds no value.
+
+    Only a required field gets here with a blank: WufiBaseModel turns a blank optional field into None
+    first. It has to be a ValueError, because Pydantic adds the field's name to that and not to a TypeError.
+    """
+    if isinstance(v, dict):
+        if is_blank(v.get("value")):
+            raise ValueError(f"Blank value for '{type_name}' (unit: {v.get('unit_type')}).")
+    elif is_blank(v):
+        raise ValueError(f"Blank value for '{type_name}'.")
+
+
+# ------------------------------------------------------------------------------
 # -- Base Unit Type Converters
 
 
@@ -38,13 +60,11 @@ class BaseConverter:
             * '7.5'
         """
 
+        refuse_blank(cls.__name__, v)
+
         # If _input is NOT a dictionary, just cast it to the correct type and return it
         if not isinstance(v, dict):
             return cls.__value_type__(v)
-
-        # If _input IS a dictionary but does NOT contain a 'value', return None
-        if not v.get("value", None):
-            return None
 
         # -- Otherwise, pull the value out of the dict and convert the value to the right unit
         try:
@@ -74,22 +94,16 @@ class BaseCaster:
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]):
-        # def validate(cls, v: Union[Dict[str, Union[float, int]], None, float]):
         """
-        _input: Dict[str, Any] | None | float
+        _input: Dict[str, Any] | str
             * {value: 7.5, unit_type: "hr"}
-            * None
             * '7.5'
         """
 
-        # If v is a dictionary, get the 'value' key.
-        # If 'value' key is not present, default to None.
-        # If v is not a dictionary, use it as is.
-        value = v.get("value", None) if isinstance(v, dict) else v
+        refuse_blank(cls.__name__, v)
 
-        # If value is None or the string "NONE", return None.
-        if value is None or str(value).upper() == "NONE":
-            return None
+        # If v is a dictionary, get the 'value' key. If v is not a dictionary, use it as is.
+        value = v["value"] if isinstance(v, dict) else v
 
         # Cast the value to the correct type and return it.
         return cls.__value_type__(value)
@@ -177,6 +191,8 @@ class kWh_per_kWh(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]) -> float | None:
+        refuse_blank(cls.__name__, v)
+
         # If v is not a dictionary, cast it to the correct type and return it
         if not isinstance(v, dict):
             return cls.__value_type__(v)
@@ -185,8 +201,7 @@ class kWh_per_kWh(float):
         value = v.get("value", None)
         unit_type = v.get("unit_type", None)
 
-        # If value is not present or unit_type is "-", cast value to the correct type and return it
-        if not value or (unit_type == "-"):
+        if unit_type == "-":
             return cls.__value_type__(value)
 
         # Try to convert the value
@@ -254,11 +269,10 @@ class Liter(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]) -> float | None:
+        refuse_blank(cls.__name__, v)
+
         if not isinstance(v, dict):
             return cls.__value_type__(v)
-
-        if not v["value"]:
-            return None
 
         if v["unit_type"] == "-":
             return cls.__value_type__(v["value"])
@@ -285,6 +299,8 @@ class DegreeDeltaK(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]):
+        refuse_blank(cls.__name__, v)
+
         if not isinstance(v, dict):
             return float(v)
 
@@ -420,11 +436,10 @@ class WUFI_Vapor_Resistance_Factor(float):
 
     @classmethod
     def validate(cls, v: str | dict[str, Any]) -> float | None:
+        refuse_blank(cls.__name__, v)
+
         if not isinstance(v, dict):
             return cls.__value_type__(v)
-
-        if not v["value"]:
-            return None
 
         if v["unit_type"] == "-":
             return cls.__value_type__(v["value"])

@@ -459,7 +459,9 @@ Worksheet key: `ADDNL_VENT`
 | `period_minimum_time` | V |  |
 
 `VentSpaceRow` writes `PhxSpace.weighted_floor_area` (the TFA / iCFA share, falling back to
-`floor_area` when no weighted area was set) into `weighted_floor_area`, and
+`floor_area` when it is `None`, which means it was never set) into `weighted_floor_area`. PHPP divides
+a room's airflow by its area, so a Space with an airflow and an area of 0 gets 0.001 m2 instead, and
+the export warns about it. It also writes
 `PhxSpace.ventilation_reference_height` (2.5 m by PHI convention) into `clear_height`: PHPP
 multiplies that column by the area for the ventilated volume Vv, so the room's actual
 `clear_height` belongs to the WUFI `ClearRoomHeight` node, not here.
@@ -615,6 +617,18 @@ Worksheet key: `SUMM_VENT`
 - `input_column`: `R`
 - `option_row_offsets`: `1`, `2`, `3`, `4`
 - `options`: `1` → index `0`; `2` → index `1`; `3` → index `2`; `4` → index `3`
+
+### columns.window_ach_day and columns.window_ach_night
+
+PHPP 10 only. PHX writes the modeled window air change rate (1/h), and only when it is above zero.
+
+| Field Key | Label (`locator_string`) | Locator Col | Input Col | PHPP's own result (`phpp_result`) |
+|-----------|-------------------------|-------------|-----------|-----------------------------------|
+| `window_ach_day` | Window ventilation air change rate: | J | L | column AI of the row `Result: Air change rate` in col Z |
+| `window_ach_night` | Night ventilation rate | N | O | column AI of the row `Result: Night ventilation rates` in col Z |
+
+An empty SI edition links each input to PHPP's own result. An empty IP edition holds 0, so its shape file has no
+`phpp_result`.
 
 ---
 

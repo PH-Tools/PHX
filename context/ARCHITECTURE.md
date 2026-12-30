@@ -8,6 +8,10 @@ boundaries are checks in `tests/test_optional_dependencies.py`, `tests/test_from
   `room.properties.ph.ph_bldg_segment.identifier` (`create_project.sort_hb_rooms_by_bldg_segment`), then merged to one
   Room per segment (`cleanup.merge_rooms()`). Each segment gives one `PhxVariant` with one `PhxZone`. PHX sees nothing
   else of how the caller divided the Rooms.
+- **Rooms with different specific heat capacities give the Zone their average**, weighted by iCFA/TFA and written as
+  user-defined, with a warning (`cleanup.merge_specific_heat_capacities()`). The value is per m² of iCFA/TFA, and both
+  PHI and Phius estimate it from the average number of heavy surfaces per room, so the average is the value of the Zone
+  ([#528](https://github.com/PH-Tools/PHX/issues/528)).
 - **Dwellings are counted by `PhDwellings` object identity** (`honeybee_energy_ph.dwellings.total_dwelling_count()`),
   so a dwelling that spans several Rooms counts once. The count goes to `PhxZone.res_number_dwellings` and
   `ph_building_data.num_of_units`, then to WUFI `NumberUnits`, PHPP `num_of_units`, METr `nUnits` and PPP `num_units`.

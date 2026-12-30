@@ -73,6 +73,9 @@ class PhxComponentOpaque(PhxComponentBase):
             this surface. Default: [].
         polygons (list[PhxPolygon]): Geometry polygons defining this component's area.
             Default: [].
+        aperture_polygon_ids_elsewhere (set[int]): IDs of the Aperture Element polygons which are in one of
+            this Component's Apertures, but in another Component. A WUFI window component may hold the windows
+            of a wall and of a roof, and both then have the same Aperture. Default: set().
         is_exterior_door (bool): True for an opaque door which people use to enter or leave the
             building. Default: False.
     """
@@ -95,6 +98,7 @@ class PhxComponentOpaque(PhxComponentBase):
 
         self.apertures: list[PhxComponentAperture] = []
         self.polygons: list[geometry.PhxPolygon] = []
+        self.aperture_polygon_ids_elsewhere: set[int] = set()
 
     def __eq__(self, other: PhxComponentOpaque) -> bool:
         if (
@@ -216,6 +220,18 @@ class PhxComponentOpaque(PhxComponentBase):
         """Return a list of all the Aperture Elements found in the Component's Aperture group."""
         return [element for aperture in self.apertures for element in aperture.elements]
 
+    @property
+    def hosted_aperture_elements(self) -> list[PhxApertureElement]:
+        """Return the Aperture Elements which are in this Component.
+
+        This leaves out the Elements which are in another Component that has the same Aperture.
+        """
+        return [
+            element
+            for element in self.aperture_elements
+            if element.polygon is None or element.polygon.id_num not in self.aperture_polygon_ids_elsewhere
+        ]
+
     def __add__(self, other: PhxComponentOpaque) -> PhxComponentOpaque:
         """Merge with another Component into a single new Component.
 
@@ -227,11 +243,17 @@ class PhxComponentOpaque(PhxComponentBase):
         --------
             * (PhxComponentOpaque): A new Component with attributes merged.
         """
+        # -- Before the apertures are merged, since the new Component shares the list of this one
+        hosted = self.hosted_aperture_elements + other.hosted_aperture_elements
+        hosted_ids = {element.polygon.id_num for element in hosted if element.polygon}
+        ids_elsewhere = (self.aperture_polygon_ids_elsewhere | other.aperture_polygon_ids_elsewhere) - hosted_ids
+
         new_compo = self.__class__()
         for attr_name, attr_val in vars(self).items():
             if attr_name.startswith("_"):
                 continue
             setattr(new_compo, attr_name, attr_val)
+        new_compo.aperture_polygon_ids_elsewhere = ids_elsewhere
 
         new_compo.display_name = f"{self.face_type.name} [{self.assembly.display_name}]"
         new_compo.polygons = self.polygons + other.polygons
@@ -335,8 +357,8 @@ class PhxComponentOpaque(PhxComponentBase):
         return sum([polygon.component_area for polygon in self.polygons])
 
     def get_total_aperture_area(self) -> float:
-        """Return the total Gross aperture area of the Component."""
-        return sum([aperture.get_total_aperture_area() for aperture in self.apertures])
+        """Return the total Gross area of the Aperture Elements which are in the Component."""
+        return sum(element.area for element in self.hosted_aperture_elements)
 
     def get_total_net_component_area(self) -> float:
         """Return the total net area of the Component (gross - apertures)."""
@@ -469,25 +491,21 @@ class PhxApertureElement(PhxComponentBase):
 
     @property
     def width(self) -> float:
-        """Width of the element's polygon, or perimeter/4 as fallback for non-rectangular shapes."""
+        """Width of the element's polygon. See PhxPolygon.calculate_width_and_height for other shapes."""
         if not self.polygon:
             return 0.0
-
-        try:
-            return self.polygon.width  # type: ignore
-        except AttributeError:
-            return self.polygon.perimeter_length() / 4
+        if isinstance(self.polygon, geometry.PhxPolygonRectangular):
+            return self.polygon.width
+        return self.polygon.calculate_width_and_height()[0]
 
     @property
     def height(self) -> float:
-        """Height of the element's polygon, or perimeter/4 as fallback for non-rectangular shapes."""
+        """Height of the element's polygon. See PhxPolygon.calculate_width_and_height for other shapes."""
         if not self.polygon:
             return 0.0
-
-        try:
-            return self.polygon.height  # type: ignore
-        except AttributeError:
-            return self.polygon.perimeter_length() / 4
+        if isinstance(self.polygon, geometry.PhxPolygonRectangular):
+            return self.polygon.height
+        return self.polygon.calculate_width_and_height()[1]
 
     @property
     def frame_element_areas(self) -> list[tuple[constructions.PhxWindowFrameElement, float]]:
@@ -594,6 +612,8 @@ class PhxComponentAperture(PhxComponentBase):
             Default: -1.
         window_type (PhxConstructionWindow): Window construction (frame and glazing
             properties). Default: new PhxConstructionWindow().
+        shade_type_id_num (int): ID of the Aperture's own shade type, or -1 for no shade.
+            If it is not set, the window type's 'id_num_shade' applies. Default: not set.
         variant_type_name (str): Name key used to group apertures by window-type variant.
             Default: "_unnamed_type_".
         elements (list[PhxApertureElement]): Child sash/pane elements. Default: [].
@@ -614,6 +634,7 @@ class PhxComponentAperture(PhxComponentBase):
         self.interior_attachment_id: int = -1
 
         self.window_type: constructions.PhxConstructionWindow = constructions.PhxConstructionWindow()
+        self._shade_type_id_num: int | None = None
 
         self.variant_type_name: str = "_unnamed_type_"
         self._install_depth: float = 0.1016  # m
@@ -657,8 +678,16 @@ class PhxComponentAperture(PhxComponentBase):
 
     @property
     def shade_type_id_num(self) -> int:
-        """Return the ID-Number of the Component Construction's Shade-Type, or -1 if None."""
-        return self.window_type._id_num_shade
+        """Return the ID-Number of the Aperture's Shade-Type (its own, or else its Window-Type's), or -1 if None."""
+        if self._shade_type_id_num is None:
+            return self.window_type.id_num_shade
+        return self._shade_type_id_num
+
+    @shade_type_id_num.setter
+    def shade_type_id_num(self, _id_num: int | None) -> None:
+        """Set the ID-Number of the Aperture's own Shade-Type. Use -1 for no shade."""
+        if _id_num is not None:
+            self._shade_type_id_num = _id_num
 
     @property
     def window_type_id_num(self) -> int:
@@ -744,6 +773,7 @@ class PhxComponentAperture(PhxComponentBase):
 
         # -- Get the Properties as well
         new_compo.install_depth = self.install_depth
+        new_compo._shade_type_id_num = self._shade_type_id_num
         new_compo.default_monthly_shading_correction_factor = self.default_monthly_shading_correction_factor
 
         if self.window_type.display_name == other.window_type.display_name:
@@ -768,6 +798,7 @@ class PhxComponentAperture(PhxComponentBase):
             or self.exposure_interior != other.exposure_interior
             or self.interior_attachment_id != other.interior_attachment_id
             or self.window_type_id_num != other.window_type_id_num
+            or self.shade_type_id_num != other.shade_type_id_num
             or self.variant_type_name != other.variant_type_name
             or abs(self.install_depth - other.install_depth) > 0.001
             or abs(self.default_monthly_shading_correction_factor - other.default_monthly_shading_correction_factor)

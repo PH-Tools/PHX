@@ -6,8 +6,9 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
-from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
+from PHX.model import building, certification, components, constructions, geometry, ground, hvac, phx_site, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
+from PHX.model.enums.hvac import PhxHotWaterTankType
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.phpp_model import (
@@ -40,6 +41,7 @@ from PHX.PHPP.sheet_io.io_exceptions import (
     VentilatorCapacityException,
     WindowTypeCapacityException,
 )
+from PHX.PHPP.sheet_io.io_hot_water import PIPE_COLUMN_COUNT
 from PHX.xl import xl_app
 from PHX.xl.xl_data import xl_writable
 from PHX.xl.xl_typing import xl_Sheet_Protocol
@@ -88,6 +90,9 @@ _MIN_VENTILATOR_ROWS = 10
 # -- The same for window types, on 'Components': 50 frame rows, and 89 or 91 glazing rows.
 _MIN_WINDOW_TYPE_ROWS = 50
 
+# -- The tank columns that PHX fills on 'DHW+Distribution'.
+_MAX_HOT_WATER_TANKS = 2
+
 
 def _frame_entry(_window_type: constructions.PhxConstructionWindow) -> tuple:
     """Return the name and values that make two window types the same entry in the PHPP frame list."""
@@ -118,13 +123,42 @@ def _worksheet_order(_display_name: str) -> str:
     return _display_name.lower()
 
 
+def _with_length(
+    _pipe_groups: list[list[hvac.PhxPipeSegment]],
+) -> list[list[hvac.PhxPipeSegment]]:
+    """Return the pipe groups that have a length, so that an empty one takes no column on 'DHW+Distribution'."""
+    return [group for group in _pipe_groups if sum(segment.length_m for segment in group) > 0]
+
+
+def _describe_pipe_group(_segments: list[hvac.PhxPipeSegment]) -> str:
+    """Return the diameter and length of a group of pipes that share one diameter."""
+    length = sum(segment.length_m for segment in _segments)
+    return f"{_segments[0].diameter_mm:g} mm ({length:.1f} m long)"
+
+
 class _HostedWindow(NamedTuple):
-    """One window of the model, with the surface that hosts it."""
+    """One window of the model, with the surface that hosts it, or None if it is in no surface."""
 
     aperture: components.PhxComponentAperture
     element: components.PhxApertureElement
-    polygon: geometry.PhxPolygonRectangular
-    host_surface: geometry.PhxPolygon
+    polygon: geometry.PhxPolygon
+    host_surface: geometry.PhxPolygon | None
+
+
+def _find_host_surface(
+    _component: components.PhxComponentOpaque, _window: geometry.PhxPolygon
+) -> geometry.PhxPolygon | None:
+    """Return the surface of a Component that a window is in, or None.
+
+    A WUFI file can leave a window out of the child polygons of every surface. PHPP takes the orientation of a
+    window from its surface, so the window then gets the surface in its own plane that it fits best, or the nearest.
+    """
+    for surface in _component.polygons:
+        if _window.id_num in surface.child_polygon_ids or _window.id_num in surface.gap_openings:
+            return surface
+    fits = [(surface.fit_of_opening(_window), surface) for surface in _component.polygons]
+    in_plane = [(fit, surface) for fit, surface in fits if fit is not None]
+    return min(in_plane, key=lambda fit_and_surface: fit_and_surface[0], default=(None, None))[1]
 
 
 class PHPPConnection:
@@ -413,25 +447,60 @@ class PHPPConnection:
         return None
 
     def write_climate_data(self, phx_project: project.PhxProject) -> None:
-        """Write the variant's weather-station data to the PHPP 'Climate' worksheet."""
+        """Select the variant's climate on the PHPP 'Climate' worksheet.
+
+        That is the PHPP library climate its codes name. If they are blank or not found, it is the model's own
+        climate, in the user-defined block. If the model has none, the workbook keeps the climate it has.
+        """
         if self.easyPh:
             return None
 
         for phx_variant in phx_project.variants:
-            active_climate_data = climate_entry.ClimateSettings(shape=self.shape.CLIMATE, phx_site=phx_variant.site)
-            library_codes_valid = self.climate.try_library_codes(active_climate_data)
+            site = phx_variant.site
+            active_climate_data = climate_entry.ClimateSettings(shape=self.shape.CLIMATE, phx_site=site)
+            library_codes_valid = (
+                False if site.phpp_codes.is_blank else self.climate.try_library_codes(active_climate_data)
+            )
             if library_codes_valid:
                 continue
 
-            # -- Write model weather data when the library selection is invalid,
-            # -- or unconditionally for an older shape that has no validation gate.
-            weather_station_data = climate_entry.ClimateDataBlock(shape=self.shape.CLIMATE, phx_site=phx_variant.site)
-            self.climate.write_climate_block(weather_station_data)
+            has_own_climate = site.climate.has_monthly_data
+            if has_own_climate:
+                self.climate.write_climate_block(climate_entry.ClimateDataBlock(self.shape.CLIMATE, site))
 
-            if library_codes_valid is False:
+            if library_codes_valid is None:  # -- This shape has no lists to check the codes against.
+                self.climate.write_active_climate(active_climate_data)
+                continue
+
+            self._warn_climate_not_in_library(site)
+            if has_own_climate:
                 self.climate.write_user_defined_active_climate(active_climate_data)
             else:
-                self.climate.write_active_climate(active_climate_data)
+                self.climate.write_site_elevation(active_climate_data)
+        return None
+
+    def _warn_climate_not_in_library(self, _site: phx_site.PhxSite) -> None:
+        """Say which climate the PHPP uses, when the codes are not found or there is no climate at all."""
+        codes = _site.phpp_codes
+        has_own_climate = _site.climate.has_monthly_data
+        if codes.is_blank and has_own_climate:
+            return None  # -- The model's own climate is the one that was asked for.
+
+        if codes.is_blank:
+            reason = "the model has no climate library codes"
+        else:
+            reason = (
+                f"the climate library codes '{codes.country_code}', '{codes.region_code}', '{codes.dataset_name}' "
+                f"are not in the lists of worksheet '{self.shape.CLIMATE.name}'"
+            )
+        if has_own_climate:
+            result = f". The model's own climate '{_site.climate_name}' is used in their place."
+        else:
+            result = (
+                " and the model has no monthly climate data. The climate selected in the PHPP was not changed: "
+                "select the right one there, or correct the model."
+            )
+        self.xl.warn(f"\nPHPPClimateWarning: {reason}{result}\n")
         return None
 
     @staticmethod
@@ -836,7 +905,23 @@ class PHPPConnection:
 
         By identity, not by name: PHX allows two surfaces with the same name.
         """
-        polygons = sorted(
+        polygons = self._surfaces_in_worksheet_order(phx_project)
+        return {id(polygon) for polygon in polygons[self.areas.surfaces.row_capacity :]}
+
+    def _phpp_ids_by_surface(self, phx_project: project.PhxProject) -> dict[int, str]:
+        """Return the PHPP ID of each surface polygon on the 'Areas' worksheet, by polygon 'id()'."""
+        polygons = self._surfaces_in_worksheet_order(phx_project)
+        phpp_ids = self.areas.surfaces.get_phpp_ids_in_row_order([polygon.display_name for polygon in polygons])
+        ids_by_surface: dict[int, str] = {}
+        # -- 'phpp_ids' is shorter if some did not fit
+        for polygon, phpp_id in zip(polygons, phpp_ids, strict=False):
+            ids_by_surface.setdefault(id(polygon), phpp_id)  # -- The first row, if two Components share a polygon
+        return ids_by_surface
+
+    @staticmethod
+    def _surfaces_in_worksheet_order(phx_project: project.PhxProject) -> list[geometry.PhxPolygon]:
+        """Return the surface polygons in the order of their rows on the PHPP 'Areas' worksheet."""
+        return sorted(
             (
                 phx_polygon
                 for phx_variant in phx_project.variants
@@ -846,7 +931,6 @@ class PHPPConnection:
             ),
             key=lambda polygon: _worksheet_order(polygon.display_name),
         )
-        return {id(polygon) for polygon in polygons[self.areas.surfaces.row_capacity :]}
 
     def _windows_in_worksheet_order(
         self, phx_project: project.PhxProject
@@ -854,20 +938,19 @@ class PHPPConnection:
         """Return the project's windows in the order of their rows on the PHPP 'Windows' worksheet.
 
         'Windows' and 'Shading' both follow this list, so a window and its shading stay on matching rows.
-        The second list holds the windows whose host surface did not fit on the 'Areas' worksheet.
+        The second list holds the windows with no host surface, or with one that did not fit on 'Areas'.
         """
         windows = [
             _HostedWindow(
-                phx_aperture,
+                ap_element.host,
                 ap_element,
                 ap_element.polygon,
-                phx_component.get_host_polygon_by_child_id_num(ap_element.polygon.id_num),
+                _find_host_surface(phx_component, ap_element.polygon),
             )
             for phx_variant in phx_project.variants
             for phx_component in phx_variant.building.opaque_components
             if not phx_component.is_inner_partition
-            for phx_aperture in phx_component.apertures
-            for ap_element in phx_aperture.elements
+            for ap_element in phx_component.hosted_aperture_elements
             if ap_element.polygon is not None
         ]
         if not windows:
@@ -875,10 +958,11 @@ class PHPPConnection:
 
         windows.sort(key=lambda window: _worksheet_order(window.polygon.display_name))
         left_out = self._surfaces_left_out(phx_project)
-        return (
-            [window for window in windows if id(window.host_surface) not in left_out],
-            [window for window in windows if id(window.host_surface) in left_out],
-        )
+        with_host, without_host = [], []
+        for window in windows:
+            has_host = window.host_surface is not None and id(window.host_surface) not in left_out
+            (with_host if has_host else without_host).append(window)
+        return with_host, without_host
 
     def _windows_that_fit(self, _windows: list[_HostedWindow]) -> list[_HostedWindow]:
         """Return the windows that get a row on the PHPP 'Windows' worksheet."""
@@ -926,8 +1010,9 @@ class PHPPConnection:
     def write_project_window_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write all of the window surfaces from a PhxProject to the PHPP 'Windows' worksheet.
 
-        A window is left out, with a warning, when its host surface did not fit on the 'Areas' worksheet.
-        Call 'write_project_window_components' first, with the same project: frames and glazings are found by row.
+        A window is left out, with a warning, when it has no host surface or that one did not fit on 'Areas'.
+        Call 'write_project_opaque_surfaces' and 'write_project_window_components' first, with the same project:
+        host surfaces, frames and glazings are found by row.
         """
 
         windows, windows_without_host = self._windows_in_worksheet_order(phx_project)
@@ -938,33 +1023,38 @@ class PHPPConnection:
         )
 
         # -- Write in the window-data
-        if windows_without_host:
+        in_no_surface = [window for window in windows_without_host if window.host_surface is None]
+        if in_no_surface:
+            names = ", ".join(f"'{window.polygon.display_name}'" for window in in_no_surface)
             self.xl.warn(
-                f"\nPHPPWindowsCapacityWarning: {len(windows_without_host)} windows are not written, because their "
+                f"\nPHPPWindowsHostWarning: {len(in_no_surface)} windows are not written, because no surface of "
+                f"their Component lists them or is in their plane: {names}. Add them to PHPP by hand, or correct the model.\n"
+            )
+        if not_fitting := len(windows_without_host) - len(in_no_surface):
+            self.xl.warn(
+                f"\nPHPPWindowsCapacityWarning: {not_fitting} windows are not written, because their "
                 f"host surfaces did not fit on worksheet '{self.shape.AREAS.name}'.\n"
             )
 
         frame_ids: dict[int, str | None] = {}
         glazing_ids: dict[int, str | None] = {}
+        surface_ids: dict[int, str] = {}
         if windows:
+            surface_ids = self._phpp_ids_by_surface(phx_project)
             frame_ids = self._component_ids_by_window_type(phx_project, self.components.frames, _frame_entry)
             glazing_ids = self._component_ids_by_window_type(phx_project, self.components.glazings, _glazing_entry)
         phpp_windows: list[windows_rows.WindowRow] = []
         for window in windows:
             # -- None if the Variants worksheet had no room for the type
             variant_type = window_type_phpp_ids.get(window.aperture.variant_type_name)
-            phpp_host_surface_id_name = self.areas.surfaces.get_surface_phpp_id_by_name(
-                window.host_surface.display_name, _use_cache=True
-            )
             window_type_id_num = window.aperture.window_type.id_num
 
-            # TODO: Convert PhxPolygon to PhxPolygonRectangular
             phpp_windows.append(
                 windows_rows.WindowRow(
                     shape=self.shape.WINDOWS,
                     phx_polygon=window.polygon,
                     phx_aperture_element=window.element,
-                    phpp_host_surface_id_name=phpp_host_surface_id_name,
+                    phpp_host_surface_id_name=surface_ids[id(window.host_surface)],
                     phpp_id_frame=frame_ids.get(window_type_id_num),
                     phpp_id_glazing=glazing_ids.get(window_type_id_num),
                     phpp_id_variant_type=variant_type.phpp_id if variant_type else None,
@@ -1219,15 +1309,12 @@ class PHPPConnection:
                         )
                         phpp_row_ventilator = unit_numbers[id(phx_variant), phx_mech_ventilator.id_num]
 
-                    phx_vent_pattern = phx_project.utilization_patterns_ventilation.get_pattern_by_id_num(
-                        room.ventilation.schedule.id_num
-                    )
-
                     phpp_rm = vent_space.VentSpaceRow(
                         shape=self.shape.ADDNL_VENT,
                         phx_room_vent=room,
                         phpp_row_ventilator=phpp_row_ventilator,
-                        phx_vent_pattern=phx_vent_pattern,
+                        # -- Not from the project's collection: a WUFI Space with no airflow has a schedule of its own
+                        phx_vent_pattern=room.ventilation.schedule,
                     )
                     phpp_vent_rooms.append(phpp_rm)
 
@@ -1277,8 +1364,11 @@ class PHPPConnection:
         )
         return balanced
 
-    def write_project_summer_ventilation(self, phx_project: project.PhxProject) -> None:
-        """Write each Variant's summer heat-recovery mode to the PHPP 'SummVent' worksheet."""
+    def write_project_summer_ventilation(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
+        """Write each Variant's summer heat-recovery mode and window ventilation to the PHPP 'SummVent' worksheet.
+
+        PHX writes window ventilation to PHPP 10 only.
+        """
         if self.easyPh:
             return None
 
@@ -1298,6 +1388,16 @@ class PHPPConnection:
             self.summ_vent.write_summer_hrv_mode(
                 summ_vent_data.SummerHrvMode(self.shape.SUMM_VENT, summer_ventilation.summer_bypass_mode)
             )
+
+            columns = self.shape.SUMM_VENT.columns
+            for input_shape, ach in (
+                (columns.window_ach_day, summer_ventilation.daytime_window_ach),
+                (columns.window_ach_night, summer_ventilation.nighttime_window_ach),
+            ):
+                if input_shape:
+                    self.summ_vent.write_window_air_change(
+                        summ_vent_data.WindowAirChange(input_shape, ach), clear_stale=clear_stale
+                    )
         return None
 
     def write_project_volume(self, phx_project: project.PhxProject) -> None:
@@ -1364,7 +1464,7 @@ class PHPPConnection:
             )
         return None
 
-    def write_project_hot_water(self, phx_project: project.PhxProject) -> None:
+    def write_project_hot_water(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write the Hot Water data to the PHPP 'DHW+Distribution' worksheet."""
         if self.easyPh:
             return None
@@ -1373,12 +1473,18 @@ class PHPPConnection:
             mech_collection = variant.default_mech_collection
 
             # -- Tanks
-            # Use only the first 2 tanks for PHPP
-            if len(mech_collection.dhw_tank_devices) > 2:
-                pass
+            dhw_tanks = mech_collection.dhw_tank_devices
+            self._warn_hot_water_capacity(
+                f"{_MAX_HOT_WATER_TANKS} hot water tanks",
+                [
+                    f"'{tank.display_name}'"
+                    for tank in dhw_tanks[_MAX_HOT_WATER_TANKS:]
+                    if tank.params.tank_type != PhxHotWaterTankType.NONE  # -- That type has no heat losses.
+                ],
+            )
 
             tank_inputs = []
-            for i, phx_dhw_tank in enumerate(mech_collection.dhw_tank_devices[:2], start=1):
+            for i, phx_dhw_tank in enumerate(dhw_tanks[:_MAX_HOT_WATER_TANKS], start=1):
                 tank_inputs.append(
                     hot_water_tank.TankInput(
                         self.shape.DHW,
@@ -1386,15 +1492,17 @@ class PHPPConnection:
                         i,
                     )
                 )
-            self.hot_water.write_tanks(tank_inputs)
+            self.hot_water.write_tanks(tank_inputs, clear_stale=clear_stale)
 
             # -- Branch Piping
             branch_piping_inputs = []
-            branch_pipe_groups = mech_collection.dhw_distribution_piping_segments_by_diam
-            if len(branch_pipe_groups) > 5:
-                pass
+            branch_pipe_groups = _with_length(mech_collection.dhw_distribution_piping_segments_by_diam)
+            self._warn_hot_water_capacity(
+                f"{PIPE_COLUMN_COUNT} branch pipe diameters",
+                [_describe_pipe_group(group) for group in branch_pipe_groups[PIPE_COLUMN_COUNT:]],
+            )
 
-            for i, phx_branch_piping in enumerate(branch_pipe_groups[:5]):
+            for i, phx_branch_piping in enumerate(branch_pipe_groups[:PIPE_COLUMN_COUNT]):
                 branch_piping_inputs.append(
                     hot_water_piping.BranchPipingInput(
                         self.shape.DHW,
@@ -1403,15 +1511,17 @@ class PHPPConnection:
                         mech_collection._distribution_num_hw_tap_points,
                     )
                 )
-            self.hot_water.write_branch_piping(branch_piping_inputs)
+            self.hot_water.write_branch_piping(branch_piping_inputs, clear_stale=clear_stale)
 
             # -- Recirculation Piping
             recirc_piping_inputs = []
-            recirc_pipe_groups = mech_collection.dhw_recirc_piping_segments_by_diam
-            if len(recirc_pipe_groups) > 5:
-                pass
+            recirc_pipe_groups = _with_length(mech_collection.dhw_recirc_piping_segments_by_diam)
+            self._warn_hot_water_capacity(
+                f"{PIPE_COLUMN_COUNT} circulation pipe diameters",
+                [_describe_pipe_group(group) for group in recirc_pipe_groups[PIPE_COLUMN_COUNT:]],
+            )
 
-            for i, phx_recirc_piping in enumerate(recirc_pipe_groups[:5]):
+            for i, phx_recirc_piping in enumerate(recirc_pipe_groups[:PIPE_COLUMN_COUNT]):
                 recirc_piping_inputs.append(
                     hot_water_piping.RecircPipingInput(
                         self.shape.DHW,
@@ -1419,9 +1529,17 @@ class PHPPConnection:
                         i,
                     )
                 )
-            self.hot_water.write_recirc_piping(recirc_piping_inputs)
+            self.hot_water.write_recirc_piping(recirc_piping_inputs, clear_stale=clear_stale)
 
         return None
+
+    def _warn_hot_water_capacity(self, _capacity: str, _left_out: list[str]) -> None:
+        """Warn about the tanks or pipes that have no column on the 'DHW+Distribution' worksheet."""
+        if _left_out:
+            self.xl.warn(
+                f"\nPHPPHotWaterCapacityWarning: worksheet '{self.shape.DHW.name}' has room for {_capacity}. "
+                f"Not written, so their heat losses are missing: {', '.join(_left_out)}.\n"
+            )
 
     def write_project_res_elec_appliances(self, phx_project: project.PhxProject) -> None:
         """Write out all of the detailed residential appliances to the "Electricity" Worksheet."""
