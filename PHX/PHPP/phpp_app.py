@@ -90,6 +90,9 @@ _MIN_VENTILATOR_ROWS = 10
 # -- The same for window types, on 'Components': 50 frame rows, and 89 or 91 glazing rows.
 _MIN_WINDOW_TYPE_ROWS = 50
 
+# -- A model can hold hundreds of shading objects.
+_MAX_NAMES_IN_WARNING = 5
+
 # -- The tank columns that PHX fills on 'DHW+Distribution'.
 _MAX_HOT_WATER_TANKS = 2
 
@@ -172,6 +175,9 @@ class PHPPConnection:
         13: ("A", "Floor over uncond. zone"),
         14: ("B", "Underground roof / ceiling"),
     }
+
+    # -- The windows on 'Windows' before 'write_project_window_surfaces' wrote it, until 'Shading' is written too.
+    _earlier_windows: list[tuple | None] | None = None
 
     def __init__(self, _xl: xl_app.XLConnection):
         # -- Setup the Excel connection and facade object.
@@ -1084,25 +1090,49 @@ class PHPPConnection:
         if written:
             self._warn_psi_install_unit()
 
+        self._earlier_windows = self.windows.get_window_identities() if written else None
         self.windows.write_windows(phpp_windows, clear_stale=clear_stale)
         return None
 
-    def write_project_window_shading(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
-        """Write the shading data of each window on the PHPP 'Windows' worksheet to the 'Shading' worksheet."""
-        windows, _ = self._windows_in_worksheet_order(phx_project)
+    def _rows_with_the_same_window(self, _window_count: int) -> list[bool]:
+        """Return, for each window on the 'Windows' worksheet, whether its row held the same one before this export.
 
-        # TODO: option to clear all the dimensional info?
+        Empty if 'write_project_window_surfaces' did not write it: the earlier windows are then not known.
+        """
+        earlier, self._earlier_windows = self._earlier_windows, None
+        if earlier is None:
+            return []
+        windows = self.windows.get_window_identities(_window_count)
+        return [now is not None and now == before for now, before in zip(windows, earlier, strict=False)]
+
+    def _warn_shade_geometry(self, phx_project: project.PhxProject) -> None:
+        """Warn if the model has shade geometry, which PHPP has no place for."""
+        shades = [shade for variant in phx_project.variants for shade in variant.building.shading_components]
+        if not shades:
+            return None
+        names = [f"'{shade.display_name}'" for shade in shades[:_MAX_NAMES_IN_WARNING]]
+        if len(shades) > len(names):
+            names.append(f"and {len(shades) - len(names)} more")
+        self.xl.warn(
+            f"\nPHPPShadeGeometryWarning: the geometry of {len(shades)} shading objects is not written to PHPP: "
+            f"{', '.join(names)}. Please check that the values on worksheet '{self.shape.SHADING.name}' "
+            "include their shading.\n"
+        )
+
+    def write_project_window_shading(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
+        """Write the shading data of each window on the PHPP 'Windows' worksheet to the 'Shading' worksheet.
+
+        A value that the user typed on 'Shading' stays if its row still holds the same window. Call
+        'write_project_window_surfaces' first, with the same connection: it records the windows it replaces.
+        """
+        windows = self._windows_that_fit(self._windows_in_worksheet_order(phx_project)[0])
+        if windows:
+            self._warn_shade_geometry(phx_project)
+
         self.shading.write_shading(
-            [
-                shading_rows.ShadingRow(
-                    self.shape.SHADING,
-                    shading_rows.shading_dimensions_with_reveal(window.element),
-                    window.element.winter_shading_factor,
-                    window.element.summer_shading_factor,
-                )
-                for window in self._windows_that_fit(windows)
-            ],
+            [shading_rows.ShadingRow.from_aperture_element(self.shape.SHADING, window.element) for window in windows],
             clear_stale=clear_stale,
+            same_window=self._rows_with_the_same_window(len(windows)),
         )
         return None
 

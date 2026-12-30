@@ -25,7 +25,15 @@ FIRST_ROW = 210
 class SyntheticRow:
     value: int
 
-    def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[XlItem]:
+    # -- The 'Shading' writer reads the two methods below.
+    @property
+    def values(self) -> dict[str, int]:
+        return {"r_other_winter": self.value, "r_other_summer": self.value}
+
+    def reveal_from_earlier_export(self, _cells) -> set[str]:
+        return set()
+
+    def create_xl_items(self, _sheet_name: str, _row_num: int, _leave=()) -> list[XlItem]:
         return [XlItem(_sheet_name, f"BZ{_row_num}", self.value)]
 
 

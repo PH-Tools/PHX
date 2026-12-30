@@ -395,6 +395,27 @@ def test_every_unit_row_of_an_extended_workbook_can_be_used(shape_filename: str)
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_shading_typed_by_hand_survives_a_second_export_of_the_same_model(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    shape = load_shape(shape_filename)
+    book = copy.deepcopy(_blank(shape_filename))
+    _export(book, _project(), clear_stale=False)
+    first_row = PHPPConnection(XLConnection(xl_framework=book)).shading.entry_row_start
+    sheet, inputs = book.books.active.sheets[shape.SHADING.name], shape.SHADING.shading_rows.inputs
+    # -- 'Win_A', in the first row, has no horizon in the model.
+    for item, value in ((inputs.h_hori, 9.0), (inputs.d_hori, 30.0), (inputs.temp_z, 0.3)):
+        sheet.range(f"{item.column}{first_row}").value = value
+    before = dict(sheet.cells)
+
+    _export(book, _project(), clear_stale=False)
+
+    assert sheet.cells == before
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
 def test_a_second_export_keeps_each_assembly_and_window_type_linked_to_the_same_slot(shape_filename: str) -> None:
     path = template_path(shape_filename)
     if not path.exists():

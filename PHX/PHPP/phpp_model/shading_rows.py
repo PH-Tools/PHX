@@ -2,44 +2,33 @@
 
 """Model class for a PHPP Shading/Shading-Entry row"""
 
+from __future__ import annotations
+
 import copy
+import math
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from functools import partial
 
 from PHX.model import components
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.xl import xl_data
 
 
-def shading_dimensions_with_reveal(
-    _element: components.PhxApertureElement,
-) -> components.PhxApertureShadingDimensions:
-    """Return the shading dimensions of a window, with its installation depth as the reveal if none is authored.
+def installation_reveal(_element: components.PhxApertureElement) -> tuple[float, float] | None:
+    """Return the reveal of a window that its installation depth gives, as (depth, distance from the glazing edge).
 
-    PHPP has one pair of reveal cells for the two sides of a window, so the distance from the glazing edge is
-    the mean width of the side frames. The reveal above the glazing is not part of it.
+    PHPP has one pair of reveal cells for the two sides of a window, so the distance is the mean width of the
+    side frames. The reveal above the glazing is not part of it. None if the window is not behind the wall
+    surface: PHPP would take a depth of 0 for entered shading.
     """
-    dimensions = _element.shading_dimensions
     depth = _element.host.install_depth or 0.0
-    # -- PHPP multiplies the reveal and the factors. Authored factors can already hold the reveal: those from
-    # -- the honeybee-ph radiation component do.
-    if (
-        dimensions.o_reveal is not None
-        or dimensions.d_reveal is not None
-        or _element.winter_shading_factor is not None
-        or _element.summer_shading_factor is not None
-        or depth <= 0  # -- Not behind the wall surface. PHPP would take a 0 for entered shading
-    ):
-        return dimensions
-
+    if depth <= 0:
+        return None
     window_type = _element.host.window_type
-    with_reveal = copy.copy(dimensions)  # -- The WUFI and METr exports read the original
-    with_reveal.o_reveal = depth
-    with_reveal.d_reveal = (window_type.frame_left.width + window_type.frame_right.width) / 2
-    return with_reveal
+    return depth, (window_type.frame_left.width + window_type.frame_right.width) / 2
 
 
-@dataclass
+@dataclass(slots=True)
 class ShadingRow:
     """Model class for a single Window's Shading entry row.
 
@@ -47,80 +36,88 @@ class ShadingRow:
     own default if there are none.
     """
 
-    __slots__ = (
-        "shape",
-        "shading_dims",
-        "winter_shading_factor",
-        "summer_shading_factor",
-    )
     shape: shape_model.Shading
     shading_dims: components.PhxApertureShadingDimensions
     winter_shading_factor: float | None
     summer_shading_factor: float | None
+    # -- The reveal that is not written, because the authored factors can already hold it.
+    left_out_reveal: tuple[float, float] | None = None
+
+    @classmethod
+    def from_aperture_element(cls, _shape: shape_model.Shading, _element: components.PhxApertureElement) -> ShadingRow:
+        """Create the row of a window. Its installation depth is the reveal, if none is authored."""
+        dimensions = _element.shading_dimensions
+        factors = (_element.winter_shading_factor, _element.summer_shading_factor)
+        is_authored = dimensions.o_reveal is not None or dimensions.d_reveal is not None
+        reveal = None if is_authored else installation_reveal(_element)
+        if reveal is None:
+            return cls(_shape, dimensions, *factors)
+        # -- PHPP multiplies the reveal and the factors. Authored factors can already hold the reveal: those from
+        # -- the honeybee-ph radiation component do.
+        if factors != (None, None):
+            return cls(_shape, dimensions, *factors, left_out_reveal=reveal)
+        with_reveal = copy.copy(dimensions)  # -- The WUFI and METr exports read the original
+        with_reveal.o_reveal, with_reveal.d_reveal = reveal
+        return cls(_shape, with_reveal, *factors)
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the XL Range ("P12",...) for the specific field name."""
         col = getattr(self.shape.shading_rows.inputs, _field_name).column
         return f"{col}{_row_num}"
 
-    def _get_target_unit(self, _field_name: str) -> str:
+    def _get_target_unit(self, _field_name: str) -> str | None:
         "Return the right target unit for the PHPP item writing (IP | SI)"
         return getattr(self.shape.shading_rows.inputs, _field_name).unit
 
-    def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[xl_data.XlItem]:
+    @property
+    def values(self) -> dict[str, float | None]:
+        """The value of each input PHX writes, by its field name in the shape file. None if the model has none."""
+        dims = self.shading_dims
+        return {
+            "h_hori": dims.h_hori,
+            "d_hori": dims.d_hori,
+            "o_reveal": dims.o_reveal,
+            "d_reveal": dims.d_reveal,
+            "o_over": dims.o_over,
+            "d_over": dims.d_over,
+            "r_other_winter": self.winter_shading_factor,
+            "r_other_summer": self.summer_shading_factor,
+        }
+
+    def reveal_from_earlier_export(self, _cells: Mapping[str, object]) -> set[str]:
+        """Return the reveal fields, if the cells hold the reveal that is now left out. PHX wrote them, not the user."""
+        if self.left_out_reveal is None:
+            return set()
+        for field_name, value in zip(("o_reveal", "d_reveal"), self.left_out_reveal, strict=True):
+            written = self._create_xl_item("", field_name, 1, value).write_value
+            found = _cells.get(field_name)
+            if not isinstance(found, float) or not math.isclose(found, float(str(written)), abs_tol=1e-6):
+                return set()
+        return {"o_reveal", "d_reveal"}
+
+    def _create_xl_item(
+        self, _sheet_name: str, _field_name: str, _row_num: int, _value: float | None
+    ) -> xl_data.XlItem:
+        target_unit = self._get_target_unit(_field_name)
+        input_unit = "M" if target_unit else None
+        return xl_data.XlItem(_sheet_name, self._create_range(_field_name, _row_num), _value, input_unit, target_unit)
+
+    def create_xl_items(self, _sheet_name: str, _row_num: int, _leave: Collection[str] = ()) -> list[xl_data.XlItem]:
         """Returns a list of the XL Items to write for this Surface Entry
 
         Arguments:
         ----------
             * _sheet_name: (str) The name of the worksheet to write to.
             * _row_num: (int) The row number to build the XlItems for
+            * _leave: (Collection[str]) The fields whose cells must stay as they are.
         Returns:
         --------
             * (List[XlItem]): The XlItems to write to the sheet.
         """
-        create_range = partial(self._create_range, _row_num=_row_num)
-        XLItemShading = partial(xl_data.XlItem, _sheet_name)
-        items: list[xl_data.XlItem] = [
-            XLItemShading(
-                create_range("h_hori"),
-                self.shading_dims.h_hori,
-                "M",
-                self._get_target_unit("h_hori"),
-            ),
-            XLItemShading(
-                create_range("d_hori"),
-                self.shading_dims.d_hori,
-                "M",
-                self._get_target_unit("d_hori"),
-            ),
-            XLItemShading(
-                create_range("o_reveal"),
-                self.shading_dims.o_reveal,
-                "M",
-                self._get_target_unit("o_reveal"),
-            ),
-            XLItemShading(
-                create_range("d_reveal"),
-                self.shading_dims.d_reveal,
-                "M",
-                self._get_target_unit("d_reveal"),
-            ),
-            XLItemShading(
-                create_range("o_over"),
-                self.shading_dims.o_over,
-                "M",
-                self._get_target_unit("o_over"),
-            ),
-            XLItemShading(
-                create_range("d_over"),
-                self.shading_dims.d_over,
-                "M",
-                self._get_target_unit("d_over"),
-            ),
-            XLItemShading(create_range("r_other_winter"), self.winter_shading_factor),
-            XLItemShading(create_range("r_other_summer"), self.summer_shading_factor),
-        ]
-
-        items_merged = xl_data.merge_xl_item_row(items)
-
-        return items_merged
+        return xl_data.merge_xl_item_row(
+            [
+                self._create_xl_item(_sheet_name, field_name, _row_num, value)
+                for field_name, value in self.values.items()
+                if field_name not in _leave
+            ]
+        )
