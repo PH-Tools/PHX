@@ -13,6 +13,7 @@ from honeybee.face import Face
 from honeybee.room import Room
 from honeybee_ph.bldg_segment import group_hb_rooms_by_bldg_segment
 
+from PHX.from_HBJSON._honeybee_ph_refusals import honeybee_ph_refusals
 from PHX.model.refusal import ModelRefusedError
 
 
@@ -181,7 +182,8 @@ class CertificationScope:
         identifier before building the map, so no Room or segment copy silently wins.
         """
         check_unique_room_identifiers(_hb_rooms)
-        segment_groups = group_hb_rooms_by_bldg_segment(_hb_rooms)
+        with honeybee_ph_refusals():
+            segment_groups = group_hb_rooms_by_bldg_segment(_hb_rooms)
         all_room_groups = [rooms for _, rooms in segment_groups]
         room_certification_map = {
             rm.identifier: normalize_is_certified(segment.is_certified)

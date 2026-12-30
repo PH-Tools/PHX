@@ -167,7 +167,7 @@ def _stop_signals_raise() -> Iterator[Callable[[], None]]:
 def _no_traceback_of_a_refusal() -> Iterator[None]:
     """Hold back what is printed to stderr, and drop it if the model is refused.
 
-    Honeybee prints the traceback of each error that honeybee-ph raises while it reads a model.
+    Honeybee prints the traceback of each error that honeybee-ph raises while it reads or scales a model.
     """
     held_back = io.StringIO()
     try:
@@ -177,7 +177,8 @@ def _no_traceback_of_a_refusal() -> Iterator[None]:
         held_back.truncate(0)
         raise
     finally:
-        sys.stderr.write(held_back.getvalue())
+        if sys.stderr is not None:  # -- As in a program without a console
+            sys.stderr.write(held_back.getvalue())
 
 
 def _describe_failure(_error: BaseException, _writing: bool) -> str:

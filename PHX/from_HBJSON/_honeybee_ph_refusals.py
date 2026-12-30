@@ -2,8 +2,8 @@
 
 """Tell the refusals of honeybee-ph from errors.
 
-Honeybee-PH refuses a model with a plain ValueError, which is also what a real bug can raise. While Honeybee reads a
-model, it catches either one and raises its own exception, with the text of the first.
+Honeybee-PH refuses a model with a plain ValueError, which is also what a real bug can raise. While Honeybee reads or
+scales a model, it catches either one and raises its own exception, with the text of the first.
 """
 
 import linecache
@@ -26,13 +26,18 @@ def _package_that_raised(_error: BaseException) -> str:
 
 
 def _is_refusal(_error: BaseException | None) -> bool:
-    """Return True if honeybee-ph raised this ValueError on purpose, or Honeybee raised this because of one."""
+    """Return True if honeybee-ph raised this on purpose about its input, or if it only passes on such an error."""
     while _error is not None:
         package = _package_that_raised(_error)
-        if package in _HONEYBEE_PH_PACKAGES:
-            return isinstance(_error, ValueError)
-        if package not in _HONEYBEE_PACKAGES:
+        if package not in _HONEYBEE_PH_PACKAGES | _HONEYBEE_PACKAGES:
             return False
+        if package in _HONEYBEE_PH_PACKAGES and (
+            isinstance(_error, ValueError)
+            # -- Its own classes for a value it does not know, some of which raise a plain Exception themselves.
+            or type(_error).__module__.partition(".")[0] in _HONEYBEE_PH_PACKAGES
+            or (type(_error) is Exception and _error.__context__ is None)
+        ):
+            return True
         _error = _error.__cause__ or _error.__context__
     return False
 
@@ -41,7 +46,7 @@ def _is_refusal(_error: BaseException | None) -> bool:
 def honeybee_ph_refusals() -> Iterator[None]:
     """Raise ModelRefusedError if honeybee-ph refuses the model. Leave any other exception as it is.
 
-    Put it around the calls that read or check a model, and not around a whole conversion.
+    Put it around the calls that read, scale or check a model, and not around a whole conversion.
     """
     try:
         yield

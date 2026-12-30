@@ -80,8 +80,11 @@ def _in_metres(hb_model: Model) -> Model:
     """Return the model in metres: itself, or a converted copy so the caller's model is left as it was."""
     if hb_model.units == "Meters":
         return hb_model
+    from PHX.from_HBJSON._honeybee_ph_refusals import honeybee_ph_refusals
+
     metric_model = hb_model.duplicate()
-    metric_model.convert_to_units("Meters")
+    with honeybee_ph_refusals():
+        metric_model.convert_to_units("Meters")
     return metric_model
 
 

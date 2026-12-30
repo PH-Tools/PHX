@@ -254,16 +254,28 @@ def _missing_segment(_hbjson: dict) -> None:
     _hbjson["rooms"][0]["properties"]["ph"]["ph_bldg_segment_id"] = "gone"
 
 
+def _unknown_choice(_hbjson: dict) -> None:
+    _hbjson["properties"]["ph"]["bldg_segments"][0]["wind_exposure_type"]["value"] = "windy"
+
+
+def _space_without_a_face(_hbjson: dict) -> None:
+    # -- Honeybee-PH builds the face when it is scaled to metres.
+    _hbjson["units"] = "Feet"
+    _hbjson["rooms"][0]["properties"]["ph"]["spaces"][0]["volumes"][0]["geometry"][0]["boundary"] = []
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
         (_not_certified, "no certified Building Segments"),  # -- by PHX
         (_newer_format, "saved by a newer version of Honeybee-PH"),  # -- by honeybee-ph
         (_missing_segment, "links to Building Segment 'gone'"),  # -- by honeybee-ph, and passed on by Honeybee
+        (_unknown_choice, "Value: windy not allowed"),  # -- the same, with a class of honeybee-ph
+        (_space_without_a_face, "The geometry of SpaceVolume"),
     ],
 )
 def test_a_refused_model_gives_one_message_and_no_traceback(monkeypatch, export, change, reason: str) -> None:
-    hbjson = json.loads((REPLAY_DIR / "Single_Zone.hbjson").read_text(encoding="utf-8"))
+    hbjson = json.loads((REPLAY_DIR / "Multi_Room_Apertures.hbjson").read_text(encoding="utf-8"))
     change(hbjson)
     monkeypatch.setattr(hbjson_to_phpp.read_HBJSON_file, "read_hb_json_from_file", lambda _: hbjson)
 
