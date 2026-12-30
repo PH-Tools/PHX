@@ -2,6 +2,7 @@
 
 """Data-entry constructor for the U-Values Worksheet."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from functools import partial
 
@@ -9,6 +10,26 @@ from PHX.model.constructions import PhxConstructionOpaque, PhxLayer
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.xl import xl_data
+
+# -- PHPP has three area sections in each block, and one share for each of them.
+MAX_SECTIONS = 3
+
+# -- EN ISO 6946 surface resistances (m2K/W). PHPP uses its own: these only weigh the heat-flow paths.
+R_SI = {ComponentFaceType.ROOF_CEILING: 0.10, ComponentFaceType.FLOOR: 0.17}
+R_SI_WALL = 0.13
+R_SE_EXTERIOR = 0.04
+
+
+def _layer_paths(_layer: PhxLayer) -> list[tuple[float, float]]:
+    """Return the (share of the area, conductivity) of each material in a layer, the base material first."""
+    base, *others = _layer.materials
+    paths = [(material.percentage_of_assembly, material.conductivity) for material in others]
+    return [(1 - sum(share for share, _ in paths), base.conductivity), *paths]
+
+
+def _mean_conductivity(_layer: PhxLayer) -> float:
+    """Return the average conductivity of a layer, weighted by area."""
+    return sum(share * conductivity for share, conductivity in _layer_paths(_layer))
 
 
 @dataclass
@@ -67,6 +88,77 @@ class ConstructorBlock:
 
         return False
 
+    @property
+    def _layers(self) -> list[PhxLayer]:
+        """Return the layers of the Assembly that PHPP gets, without any 'Mass' layer."""
+        return [layer for layer in self.phx_construction.layers if not self.is_mass_material(layer)]
+
+    @property
+    def combines_materials(self) -> bool:
+        """Return True if the sections of a PHPP block cannot describe the divided layers of the Assembly.
+
+        A block has one share per section for all its layers, so two layers with different shares do not fit.
+        Neither does a layer with more materials than there are sections.
+        """
+        shares_by_section: dict[int, float] = {}
+        for layer in self._layers:
+            others = _layer_paths(layer)[1:]
+            if len(others) >= MAX_SECTIONS:
+                return True
+            for section, (share, _) in enumerate(others, start=2):
+                if abs(shares_by_section.setdefault(section, share) - share) > 1e-6:
+                    return True
+        return False
+
+    def _equivalent_conductivities(self) -> dict[int, float]:
+        """Return the conductivity that stands for all the materials of a divided layer, by the 'id()' of the layer.
+
+        With them, the resistance of the Assembly is the mean of the two limits in EN ISO 6946, which is also what
+        PHPP calculates. The average by area alone is only the lower limit (isothermal planes), and gives a U-value
+        that is too high. For the upper limit (parallel paths), framing in different layers is taken as staggered,
+        as honeybee-ph does. The difference between the mean and the lower limit is spread over the divided layers
+        in proportion to their resistance.
+        """
+        r_si = R_SI.get(self.face_type, R_SI_WALL)
+        selectors = self.shape.constructor.inputs.r_se_selectors
+        r_se = {selectors.ground: 0.0, selectors.ventilated: r_si}.get(self.r_se_selector, R_SE_EXTERIOR)
+
+        divided = [layer for layer in self._layers if len(layer.materials) > 1 and _mean_conductivity(layer) > 0]
+        r_other_layers = sum(
+            layer.thickness_m / layer.material.conductivity
+            for layer in self._layers
+            if len(layer.materials) == 1 and layer.material.conductivity > 0
+        )
+        r_divided = sum(layer.thickness_m / _mean_conductivity(layer) for layer in divided)
+        if not r_divided:
+            return {}
+
+        # -- {resistance of a path: its share of the area}
+        paths: dict[float, float] = {r_si + r_se + r_other_layers: 1.0}
+        for layer in divided:
+            longer_paths: dict[float, float] = defaultdict(float)
+            for r_path, path_share in paths.items():
+                for share, conductivity in _layer_paths(layer):
+                    if conductivity > 0:  # -- no heat passes through a material with none
+                        # -- Rounded, so that paths with the same resistance become one.
+                        longer_paths[round(r_path + layer.thickness_m / conductivity, 5)] += path_share * share
+            paths = longer_paths
+        r_upper = 1 / sum(share / r_path for r_path, share in paths.items())
+        r_lower = r_si + r_se + r_other_layers + r_divided
+
+        factor = 1 + (r_upper - r_lower) / 2 / r_divided
+        return {id(layer): _mean_conductivity(layer) / factor for layer in divided}
+
+    def _layer_sections(self, _layer: PhxLayer, _equivalent: dict[int, float]) -> list[tuple[str, float, float]]:
+        """Return the (name, conductivity, share of the area) for each PHPP section of a layer."""
+        if id(_layer) in _equivalent:
+            names = " + ".join(dict.fromkeys(material.display_name for material in _layer.materials))
+            return [(names, _equivalent[id(_layer)], 1.0)]
+        return [
+            (material.display_name, material.conductivity, material.percentage_of_assembly)
+            for material in _layer.materials[:MAX_SECTIONS]
+        ]
+
     def create_xl_items(self, _sheet_name: str, _start_row: int) -> list[xl_data.XlItem]:
         """Convert the PHX-Construction into a list of XLItems for writing to the PHPP."""
 
@@ -92,6 +184,8 @@ class ConstructorBlock:
             ),
         ]
 
+        equivalent = self._equivalent_conductivities() if self.combines_materials else {}
+
         # -- Build all the layers of the assembly
         for i, layer in enumerate(
             self.phx_construction.layers,
@@ -109,16 +203,15 @@ class ConstructorBlock:
                 )
             )
 
-            # -- add in each of the PhxMaterials found in the PhxLayer.materials collection
-            for j, material in enumerate(layer.materials, start=1):
+            for j, (name, conductivity, share) in enumerate(self._layer_sections(layer, equivalent), start=1):
                 layer_items: list[xl_data.XlItem] = [
                     XLItemUValues(
                         create_range(f"sec_{j}_description", i),
-                        f"'{material.display_name}",
+                        f"'{name}",
                     ),
                     XLItemUValues(
                         create_range(f"sec_{j}_conductivity", i),
-                        material.conductivity,
+                        conductivity,
                         "W/MK",
                         self._get_target_unit(f"sec_{j}_conductivity"),
                     ),
@@ -131,7 +224,7 @@ class ConstructorBlock:
                                 f"sec_{j}_percentage",
                                 getattr(self.shape.constructor.inputs, f"sec_{j}_percentage").row,
                             ),
-                            material.percentage_of_assembly,
+                            share,
                         )
                     )
                 xl_items_list.extend(layer_items)
