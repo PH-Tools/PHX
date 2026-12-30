@@ -38,21 +38,33 @@ def is_phius_non_residential(_hb_room: room.Room) -> bool:
 def schedule_timestep(_schedule: ScheduleRuleset | ScheduleFixedInterval) -> int:
     """Return the values per hour that a schedule needs to show each of its changes."""
     if isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.timestep
+        return 60 if _schedule.interpolate else _schedule.timestep  # -- As for an interpolated ruleset
     if any(day.interpolate for day in _schedule.day_schedules):
         return 60  # -- The value changes all the time
     return 60 // math.gcd(60, *(t.minute for day in _schedule.day_schedules for t in day.times))
 
 
-def fixed_interval_year(_schedule: ScheduleFixedInterval) -> list[float]:
-    """Return a year of values at the schedule's own timestep, with 'placeholder_value' where it has none.
+def fixed_interval_year(_schedule: ScheduleFixedInterval, _timestep: int | None = None) -> list[float]:
+    """Return a year of values, with 'placeholder_value' where the schedule has none.
 
-    Honeybee's 'values_at_timestep' returns a wrong number of values for a leap year that starts after 1 January.
+    The timestep is a multiple of the schedule's own, which is the default. Honeybee's 'values_at_timestep'
+    returns a wrong number of values for a leap year that starts after 1 January.
     """
-    values_per_day = 24 * _schedule.timestep
+    timestep = _schedule.timestep if _timestep is None else _timestep
+    steps = timestep // _schedule.timestep
+    values = list(_schedule.values)
+    if _schedule.interpolate:
+        # -- Only between the schedule's own values, never with the placeholder. The order of arithmetic is
+        # -- Honeybee's, so that a ScheduleRuleset gives exactly the same values.
+        next_values = values[1:] + values[:1]
+        values = [a + (i / steps) * (b - a) for a, b in zip(values, next_values, strict=True) for i in range(steps)]
+    else:
+        values = [value for value in values for _ in range(steps)]
+
+    values_per_day = 24 * timestep
     year = [_schedule.placeholder_value] * (366 if _schedule.is_leap_year else 365) * values_per_day
     start = (_schedule.start_date.doy - 1) * values_per_day
-    for i, value in enumerate(_schedule.values, start):
+    for i, value in enumerate(values, start):
         year[i % len(year)] = value
     return year
 

@@ -146,18 +146,19 @@ def _room_has_ph_style_lighting(_hb_room: room.Room) -> bool:
 
 def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterval, _timestep: int) -> list[float]:
     """Return the values of a 365-day year at a timestep that is a multiple of the schedule's own."""
-    if not isinstance(_schedule, ScheduleFixedInterval):
-        return _schedule.values(timestep=_timestep)
+    if isinstance(_schedule, ScheduleFixedInterval):
+        year = fixed_interval_year(_schedule, _timestep)
+        if _schedule.is_leap_year:
+            del year[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
+        return year
 
-    year = fixed_interval_year(_schedule)
-    steps = _timestep // _schedule.timestep
-    if _schedule.interpolate:
-        next_values = year[1:] + year[:1]
-        values = [a + (b - a) * i / steps for a, b in zip(year, next_values, strict=True) for i in range(steps)]
-    else:
-        values = [value for value in year for _ in range(steps)]
-    if _schedule.is_leap_year:
-        del values[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
+    values = _schedule.values(timestep=_timestep)
+    if all(day.interpolate for day in _schedule.typical_day_schedules):
+        # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each day with a
+        # -- ScheduleFixedInterval, and keep the day's own first value.
+        per_day = 24 * _timestep
+        days = [values[i : i + per_day] for i in range(0, len(values), per_day)]
+        values = [value for day in days for value in day[:1] + day[:-1]]
     return values
 
 
@@ -175,8 +176,8 @@ def _count_value_pairs(
 def _calc_four_part_vent_sched(_hb_room: room.Room, _cache: ValuePairCache | None = None) -> FourPartSched:
     """Return the Room's airflow over the year, as a part of its peak airflow, in four operating periods.
 
-    honeybee_ph_utils has the same calculation, but it reads a schedule only on each full hour, and it stops
-    on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
+    honeybee_ph_utils has the same calculation from honeybee-ph 2.0.16. Before, it reads a schedule only on each
+    full hour, and it stops on a ScheduleFixedInterval (https://github.com/PH-Tools/honeybee_ph/issues/279).
 
     Arguments:
     ----------
