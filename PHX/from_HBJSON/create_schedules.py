@@ -152,13 +152,17 @@ def _annual_values(_schedule: hbe_ruleset.ScheduleRuleset | ScheduleFixedInterva
             del year[59 * 24 * _timestep : 60 * 24 * _timestep]  # -- 29 February
         return year
 
+    # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each of those days with a
+    # -- ScheduleFixedInterval, and keep the day's own first value. Honeybee's year starts on a Sunday (1).
     values = _schedule.values(timestep=_timestep)
-    if all(day.interpolate for day in _schedule.typical_day_schedules):
-        # -- Honeybee reads an interpolated ScheduleDay one value early. Line up each day with a
-        # -- ScheduleFixedInterval, and keep the day's own first value.
-        per_day = 24 * _timestep
-        days = [values[i : i + per_day] for i in range(0, len(values), per_day)]
-        values = [value for day in days for value in day[:1] + day[:-1]]
+    per_day = 24 * _timestep
+    for i in range(365):
+        rules = (rule for rule in _schedule.schedule_rules if rule.does_rule_apply(i + 1, i % 7 + 1))
+        rule = next(rules, None)
+        day = _schedule.default_day_schedule if rule is None else rule.schedule_day
+        if day.interpolate:
+            start, end = i * per_day, (i + 1) * per_day
+            values[start + 1 : end] = values[start : end - 1]
     return values
 
 
@@ -570,7 +574,7 @@ def _add_hb_style_vent_pattern(
 
 
 def _add_hb_style_vent_patterns(
-    _project: project.PhxProject, _hb_rooms: Iterable[room.Room], _cache: ValuePairCache
+    _project: project.PhxProject, _hb_rooms: Iterable[room.Room]
 ) -> dict[str, str | uuid.UUID]:
     """Add the patterns of Rooms on one schedule without PH periods. Return each Room's key, by Room identifier.
 
@@ -578,8 +582,9 @@ def _add_hb_style_vent_patterns(
     """
     rooms_by_values: defaultdict[VentPeriodValues, list[tuple[room.Room, ventilation.Vent_UtilPeriods]]]
     rooms_by_values = defaultdict(list)
+    cache: ValuePairCache = {}  # -- Not for the whole project: an interpolated schedule can have 525,600 values
     for hb_room in _hb_rooms:
-        periods = _create_vent_periods_from_hb_style(hb_room, _cache)
+        periods = _create_vent_periods_from_hb_style(hb_room, cache)
         rooms_by_values[_exported_values(periods)].append((hb_room, periods))
 
     pattern_ids: dict[str, str | uuid.UUID] = {}
@@ -634,10 +639,9 @@ def add_all_HB_Model_ventilation_schedules_to_PHX_Project(
 
     # -- LAST: Build the patterns of each schedule
     pattern_ids: dict[str, str | uuid.UUID] = {}
-    cache: ValuePairCache = {}
     for (schedule_id, is_hb_style), group in groups.items():
         if is_hb_style:
-            pattern_ids.update(_add_hb_style_vent_patterns(_project, group, cache))
+            pattern_ids.update(_add_hb_style_vent_patterns(_project, group))
             continue
 
         if not _project.vent_sched_in_project_collection(schedule_id):

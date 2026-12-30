@@ -255,6 +255,24 @@ def test_an_interpolated_schedule_is_interpolated_at_a_finer_timestep():
     assert periods[::2] == pytest.approx([5, 9, 20 / 3, 10 / 3], abs=0.2)
 
 
+@pytest.mark.parametrize("on_saturday", [False, True], ids=["unused rule", "Saturday rule"])
+def test_a_day_without_interpolation_does_not_move_the_interpolated_days(on_saturday):
+    """The people and the fan of the Zone add up to half of the peak on each day. Only the people have a stepped day."""
+    ramp = [0.0] * 6 + [0.25, 0.5, 0.75] + [1.0] * 6 + [0.75, 0.5, 0.25] + [0.0] * 6
+    schedules = []
+    for name, values, saturday in (
+        ("People", ramp, ScheduleDay("Stepped", [1], interpolate=False)),
+        ("Fan", [1 - value for value in ramp], ScheduleDay("Interpolated", [0], interpolate=True)),
+    ):
+        day = ScheduleDay(name, values, [Time(hour, 0) for hour in range(24)], interpolate=True)
+        rule = ScheduleRule(saturday)
+        rule.apply_saturday = on_saturday
+        schedules.append(ScheduleRuleset(name, day, [rule]))
+    people, fan = schedules
+
+    assert _interpolated_periods(fan, people) == pytest.approx([24, 0.5, 0, 0, 0, 0, 0, 0])
+
+
 def test_the_placeholder_does_not_change_the_values_at_the_ends_of_an_interpolated_schedule():
     """On 1 March, half a day at 1 and half a day at 0.5. The placeholder (0) applies on the other days."""
     schedule = ScheduleFixedInterval(
