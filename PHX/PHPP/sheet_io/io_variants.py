@@ -4,12 +4,13 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from string import ascii_lowercase
 
 from PHX.PHPP.phpp_localization import shape_model
-from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard
+from PHX.PHPP.sheet_io._stale_rows import _cell_has_value, _read_column_with_integrity_guard
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
 
@@ -38,11 +39,22 @@ class VariantWindowTypeName:
         return f"{self.prefix}-{self.display_name}"
 
 
+@dataclass
+class VariantSlot:
+    """One slot for an Assembly or a Window Type, as it is on the Variants worksheet."""
+
+    prefix: str  # -- PHPP's own ID letter. PHPP finds the values of a slot by this letter alone.
+    row: int
+    name: str
+    has_values: bool  # -- True if the user typed a value for any variant
+
+
 class Variants:
     """IO Controller for the PHPP "Variants" worksheet."""
 
     # -- The Building Assembly Layers section has a slot every other row, in every PHPP version.
     ASSEMBLY_LAYER_SLOTS = 26
+    VARIANT_COLUMNS = 99
 
     def __init__(self, _xl: xl_app.XLConnection, _shape: shape_model.Variants):
         self.xl = _xl
@@ -196,15 +208,142 @@ class Variants:
 
         # -- Variants assemblies are input every other row
         row_offset = (_assembly_num * 2) + 1
-        self.xl.write_xl_item(
-            xl_data.XlItem(
-                self.shape.name,
-                f"{self.shape.assemblies.input_col}{self.start_assembly_layers + row_offset}",
-                f"'{_assembly_name}",  # -- text, so that Excel does not turn a name like '1-2' into a date
-            )
-        )
+        self._write_name(self.shape.assemblies.input_col, self.start_assembly_layers + row_offset, _assembly_name)
 
         return None
+
+    def _write_name(self, _column: str, _row: int, _name: str) -> None:
+        # -- The leading apostrophe makes Excel keep the name as text, so that it matches the PHPP ID.
+        # -- Without it, a name like '1-2' is stored as a date.
+        self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{_column}{_row}", f"'{_name}"))
+
+    def _read_slots(self, _name_column: str, _prefixes: list[tuple[str, int]], _rows: int) -> list[VariantSlot]:
+        """Return the slots at the (ID letter, row number) of '_prefixes', each '_rows' rows high."""
+        if not _prefixes:
+            return []
+
+        first_row, last_row = _prefixes[0][1], _prefixes[-1][1] + _rows - 1
+        self.xl.forget_column_reads(self.shape.name)  # -- a user can change a name between two calls
+        names = _read_column_with_integrity_guard(self.xl, self.shape.name, _name_column, first_row, last_row)
+        filled_rows = self._rows_with_typed_values(first_row, last_row)
+        return [
+            VariantSlot(
+                prefix=prefix,
+                row=row,
+                name=str(names[row - first_row]) if _cell_has_value(names[row - first_row]) else "",
+                has_values=not filled_rows.isdisjoint(range(row, row + _rows)),
+            )
+            for prefix, row in _prefixes
+        ]
+
+    def _rows_with_typed_values(self, _first_row: int, _last_row: int) -> set[int]:
+        """Return the rows where the user typed a value for any variant."""
+        # -- The first column after the active value belongs to PHPP: it holds formulas.
+        first_column = col_offset(self.shape.active_value_column, 2)
+        last_column = col_offset(self.shape.active_value_column, 1 + self.VARIANT_COLUMNS)
+
+        # -- What was typed, not the values: on macOS a cell with an error has no value, and reads as an empty one.
+        rows = (
+            self.xl.get_sheet_by_name(self.shape.name)
+            .range(f"{first_column}{_first_row}:{last_column}{_last_row}")
+            .formula
+        )
+        all_rows = range(_first_row, _last_row + 1)
+        if len(rows) != len(all_rows) or any(len(row) != self.VARIANT_COLUMNS for row in rows):
+            return set(all_rows)  # -- Excel left cells out: take no slot for an empty one
+        return {row for row, typed in zip(all_rows, rows, strict=True) if any(map(_cell_has_value, typed))}
+
+    def _assign_names(
+        self, _names: Iterable[str], _slots: list[VariantSlot], _name_column: str, _kind: str
+    ) -> tuple[list[VariantSlot], list[str]]:
+        """Give each name a slot, and write the names that are not on the worksheet yet.
+
+        A name that is on the worksheet stays in its slot, because the user types values for it there. New
+        names go, in alphabetical order, to the slots that are empty or hold only an unused name. An unused
+        name with typed values stays, with a warning: under another name, its values would be wrong.
+
+        Arguments:
+        ----------
+            * _names (Iterable[str]): One entry for each slot needed. Assemblies can share a name.
+            * _slots (list[VariantSlot]): Every slot of the section, from the top down.
+            * _kind (str): What the names are, for the warnings. ie: "Assemblies"
+
+        Returns:
+        --------
+            * tuple[list[VariantSlot], list[str]]: The slots in use, from the top down, and the names with no slot.
+        """
+        not_placed = Counter(_names)
+        used: list[VariantSlot] = []
+        free: list[VariantSlot] = []
+        left_over: list[VariantSlot] = []
+        for slot in _slots:
+            if not_placed[slot.name]:
+                not_placed[slot.name] -= 1
+                used.append(slot)
+            elif slot.name and slot.has_values:
+                left_over.append(slot)
+            else:
+                free.append(slot)
+
+        new_names = sorted(not_placed.elements())
+        new_slots = free[: len(new_names)]
+        for slot, name in zip(new_slots, new_names, strict=False):
+            slot.name = name
+            self._write_name(_name_column, slot.row, name)
+
+        if left_over:
+            self.xl.warn(
+                f"\nPHPPVariantsLeftoverWarning: worksheet '{self.shape.name}' holds typed values for {_kind} that "
+                f"are not in this model: {self._list_slots(left_over)}. PHX did not change these slots. If one was "
+                "renamed, move its values to the slot of the new name. To free a slot, clear its name and values.\n"
+            )
+        if filled := [slot for slot in new_slots if slot.has_values]:
+            self.xl.warn(
+                f"\nPHPPVariantsValuesWarning: worksheet '{self.shape.name}' already held values, with no name, in "
+                f"the slots that these {_kind} now use: {self._list_slots(filled)}. Check these values.\n"
+            )
+        if same_name := [slot for slot in new_slots if slot.name in {kept.name for kept in used if kept.has_values}]:
+            self.xl.warn(
+                f"\nPHPPVariantsSameNameWarning: this model has more {_kind} with the same name than worksheet "
+                f"'{self.shape.name}' had, and PHX cannot tell them apart. New: {self._list_slots(same_name)}. Check "
+                "that the values in each slot with this name are for the right one.\n"
+            )
+        return sorted(used + new_slots, key=lambda slot: slot.row), new_names[len(new_slots) :]
+
+    @staticmethod
+    def _list_slots(_slots: list[VariantSlot]) -> str:
+        return ", ".join(f"'{slot.name}' (slot {slot.prefix})" for slot in _slots)
+
+    def write_assembly_layers(self, _assembly_names: Iterable[str]) -> list[VariantAssemblyLayerName]:
+        """Write the Assembly names to the Variants worksheet. A name that is already there keeps its slot.
+
+        Arguments:
+        ----------
+            * _assembly_names (Iterable[str]): The name of every Assembly. Two that share a name get two slots.
+
+        Returns:
+        --------
+            * list[VariantAssemblyLayerName]: The PHPP ID of each Assembly with a slot, from the top down.
+        """
+        if not self.start_assembly_layers:
+            self.start_assembly_layers = self.get_assembly_layers_start()
+
+        name_column = self.shape.assemblies.input_col
+        first_row = self.start_assembly_layers + 1
+        prefixes = _read_column_with_integrity_guard(
+            self.xl,
+            self.shape.name,
+            col_offset(name_column, -1),
+            first_row,
+            first_row + 2 * self.ASSEMBLY_LAYER_SLOTS - 1,
+        )
+        slots = self._read_slots(
+            name_column,
+            [(str(prefix), row) for row, prefix in enumerate(prefixes, start=first_row) if _cell_has_value(prefix)],
+            _rows=2,
+        )
+        used, _ = self._assign_names(_assembly_names, slots, name_column, "Assemblies")
+        return [VariantAssemblyLayerName(slot.prefix, slot.name) for slot in used]
 
     def get_window_type_slots(self, _rows: int = 300) -> list[tuple[str, int]]:
         """Return the (ID letter, row number) of every slot in the Window Types input section, in order.
@@ -243,19 +382,13 @@ class Variants:
                 f"Cannot write window type '{_window_type_name}' to slot {_window_type_num} of the "
                 f"'{self.shape.name}' worksheet: it has {len(slots)} slots, numbered from 0."
             )
-        self._write_window_type_name(_window_type_name, slots[_window_type_num][1])
-
-    def _write_window_type_name(self, _window_type_name: str, _row: int) -> None:
-        # -- The leading apostrophe makes Excel keep the name as text, so that it matches the PHPP ID.
-        # -- Without it, a name like '1-2' is stored as a date.
-        self.xl.write_xl_item(
-            xl_data.XlItem(self.shape.name, f"{self.shape.windows.input_col}{_row}", f"'{_window_type_name}")
-        )
+        self._write_name(self.shape.windows.input_col, slots[_window_type_num][1], _window_type_name)
 
     def write_window_types(self, _window_type_names: Iterable[str]) -> dict[str, VariantWindowTypeName]:
         """Write each distinct Window Type name to its own slot on the Variants worksheet.
 
-        Warns, and leaves out the last names, if there are more names than slots.
+        A name that is already there keeps its slot. Warns, and leaves out the last new names, if there are
+        more than free slots.
 
         Arguments:
         ----------
@@ -267,23 +400,19 @@ class Variants:
             * dict[str, VariantWindowTypeName]: The PHPP ID of each name written, keyed by name.
                 ie: {'Casement': VariantWindowTypeName('a', 'Casement'), ...}
         """
-        names = sorted({name for name in _window_type_names if name})
-        if not names:
-            return {}
-
-        slots = self.get_window_type_slots()
-        if len(names) > len(slots):
+        names = {name for name in _window_type_names if name}
+        prefixes = self.get_window_type_slots()
+        rows_per_slot = prefixes[1][1] - prefixes[0][1] if len(prefixes) > 1 else 9
+        name_column = self.shape.windows.input_col
+        slots = self._read_slots(name_column, prefixes, rows_per_slot)
+        used, not_written = self._assign_names(names, slots, name_column, "window types")
+        if not_written:
             self.xl.warn(
                 f"\nPHPPVariantsCapacityWarning: the model has {len(names)} window types but worksheet "
-                f"'{self.shape.name}' has room for {len(slots)}. Not written, and left blank on their "
-                f"windows: {', '.join(names[len(slots) :])}.\n"
+                f"'{self.shape.name}' has {len(slots)} slots, and room for {len(used)} of them. Not written, and "
+                f"left blank on their windows: {', '.join(not_written)}.\n"
             )
-
-        window_type_ids: dict[str, VariantWindowTypeName] = {}
-        for name, (id_letter, row) in zip(names, slots, strict=False):
-            self._write_window_type_name(name, row)
-            window_type_ids[name] = VariantWindowTypeName(id_letter, name)
-        return window_type_ids
+        return {slot.name: VariantWindowTypeName(slot.prefix, slot.name) for slot in used}
 
     def get_window_type_phpp_ids(self) -> dict[str, VariantWindowTypeName]:
         """Return the PHPP ID of every Window Type now on the Variants worksheet, keyed by name.

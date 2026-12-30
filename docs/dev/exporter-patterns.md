@@ -361,6 +361,12 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    average on that row is weighted with the edge lengths of every type that uses it.
    `Variants` has 26 Assembly slots and 26 window type slots. When Variants are
    activated, an Assembly past the last slot is not linked and keeps its own layers.
+   Users type the values of each slot beside its name, and PHPP finds them by the slot
+   letter alone. So a second export leaves every name in its slot
+   (`Variants._assign_names`), and new names take the free slots. An unused name with
+   typed values stays, with a warning, also with `clear_stale`: PHX did not write those
+   values. An unused name with none makes room. Two Assemblies that share a name get two
+   slots, matched from the top down, because nothing on the worksheet tells them apart.
 
 4. **A project the workbook cannot hold at all is refused before the first write.**
    `write_phx_project_to_phpp` runs its `check_project_*` steps first: more than
