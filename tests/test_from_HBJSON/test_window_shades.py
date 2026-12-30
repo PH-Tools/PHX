@@ -133,9 +133,9 @@ def test_windows_with_one_window_type_keep_their_own_shade_after_a_wufi_import(s
     assert len(project.window_types) == 1
 
 
-def _phpp_warnings(_project: PhxProject) -> list[str]:
+def _phpp_warnings(_project: PhxProject, _shape_filename: str = "EN_10_6.json") -> list[str]:
     connection = _connection()
-    connection.shape = load_shape()
+    connection.shape = load_shape(_shape_filename)
     connection.write_project_window_shading(_project)
     return [call.args[0] for call in connection.xl.warn.call_args_list]
 
@@ -150,10 +150,25 @@ def _ppp_warnings(_project: PhxProject, _caplog: pytest.LogCaptureFixture) -> li
 @pytest.mark.parametrize("group_components", [True, False])
 def test_phpp_and_ppp_exports_name_the_shades_they_leave_out(group_components: bool, caplog) -> None:
     project = _project(["Screen", "Blind", None, "Screen"], group_components)
+    project.add_new_shade_type(PhxWindowShade(display_name="Unused"))
 
     for [warning] in (_phpp_warnings(project), _ppp_warnings(project, caplog)):
         assert "'Screen', 'Blind'" in warning
         assert "temporary sun protection" in warning
+        assert "Unused" not in warning
+
+
+@pytest.mark.parametrize("shape_filename, column", [("EN_9_7IP.json", "AH"), ("EN_10_6.json", "AJ")])
+def test_the_phpp_warning_names_the_column_for_temporary_sun_protection(shape_filename: str, column: str) -> None:
+    [warning] = _phpp_warnings(_project(["Blind"], True), shape_filename)
+    assert f"in column {column} of worksheet 'Shading'" in warning
+
+
+def test_the_ppp_warning_can_be_printed_in_any_encoding(caplog) -> None:
+    project = _project(["Blind"], True)
+    next(iter(project.shade_types.values())).display_name = "Blind \u906e\u9633"
+    [warning] = _ppp_warnings(project, caplog)
+    assert warning.isascii() and "'Blind " in warning
 
 
 def test_phpp_and_ppp_exports_do_not_warn_about_a_shade_that_no_window_uses(caplog) -> None:

@@ -129,13 +129,14 @@ def _check_capacity(
 
 
 def _warn_window_shades(_project: PhxProject, _variant: PhxVariant) -> None:
-    """Warn if a window has a movable shade. A PPP file has no section for one."""
+    """Warn if a window has a movable shade, which is not written to the PPP file."""
     id_nums = [element.host.shade_type_id_num for element, _ in exported_window_elements(_variant)]
     if in_use := shades_in_use(_project.shade_types.values(), id_nums):
         logger.warning(
             "The window shades of the model are not written to the PPP file: %s. Please enter the temporary sun "
             "protection of these windows by hand, on worksheet 'Shading' of the PHPP.",
-            ", ".join(repr(shade.display_name) for shade in in_use),
+            # -- Not 'repr': a name that the output of a Windows subprocess cannot hold makes 'PHX.run' report a failure.
+            ", ".join(ascii(shade.display_name) for shade in in_use),
         )
 
 
