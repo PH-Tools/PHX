@@ -465,7 +465,7 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
   above them. PHX never writes to or clears them. Above them, only the unbroken run of filled rows
   straight below PHX's rows is stale, so entries a user keeps below an empty row are safe.
 - **`Shading` keeps what a user typed beside a window.** Its rows follow `Windows`, so they move when the model changes.
-  `write_project_window_surfaces` records which window each row held (`Windows.get_window_identities`: name and host
+  `write_project_window_surfaces` records which window each row held (`WindowInRow.is_same_window`: name and host
   surface, plus size and place when windows share both). A cell the model has no value for stays only if its row still
   holds that window. Otherwise it is emptied, with a warning. `clear_stale=True` empties it in every row. PHX cannot
   tell its own old value from a typed one, so a value removed from the model stays too, with a warning.

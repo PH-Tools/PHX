@@ -367,8 +367,9 @@ def write_hbjson_to_phpp(
             Note: Args must be strings, not actual boolean True/False.
 
         * _clear_stale (str): Default="False". Set True to clear stale PHPP list
-            rows after writing. Note: Args must be strings, not actual boolean
-            True/False.
+            rows after writing, and to empty the values on 'Shading' that the model does
+            not have, such as those typed by hand. Note: Args must be strings, not
+            actual boolean True/False.
     Returns:
     --------
         * Tuple:

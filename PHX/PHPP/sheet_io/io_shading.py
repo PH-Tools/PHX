@@ -177,6 +177,7 @@ class Shading:
         emptied: list[int] = []
         kept: list[int] = []
         without_data: list[int] = []
+        without_reveal: list[int] = []
         for i, (shading_row, found) in enumerate(zip(_rows, self._read_inputs(len(_rows)), strict=True)):
             row_num = self.entry_row_start + i
             values = shading_row.values
@@ -187,6 +188,8 @@ class Shading:
             for item in shading_row.create_xl_items(self.shape.name, row_num, leave):
                 self.xl.write_xl_item(item)
 
+            if own:
+                without_reveal.append(row_num)
             if not_in_model and not keep:
                 emptied.append(row_num)
             elif not_in_model.keys() & values.keys():  # -- PHX never writes the other inputs: no doubt who did
@@ -198,6 +201,12 @@ class Shading:
         inputs = self.shape.shading_rows.inputs
         clear_rows(self.xl, self.shape.name, [str(inputs.temp_z.column), str(inputs.regulated.column)], emptied)
         self._warn_values_not_in_model(emptied, kept, _clear_stale)
+        if without_reveal:
+            self.xl.warn(
+                f"\nPHPPShadingRevealWarning: on worksheet '{self.shape.name}', the reveal from the installation depth "
+                f"was emptied in {_format_stale_rows(without_reveal)}, because the model has shading factors for these "
+                "windows. Such factors can already include the reveal, and PHPP multiplies the two.\n"
+            )
         if without_data:
             self.xl.warn(
                 f"\nPHPPShadingDefaultWarning: worksheet '{self.shape.name}' has no shading data for one or both "
@@ -206,7 +215,10 @@ class Shading:
             )
 
     def _read_inputs(self, _row_count: int) -> list[dict[str, object]]:
-        """Return the filled inputs of the first entry rows, by field name, as they are before the export."""
+        """Return the inputs of the first entry rows that are not empty, by field name, as they are before the export.
+
+        A formula without a result counts too: it reads back as an empty text, and an empty cell as None.
+        """
         if not _row_count:
             return []
         inputs = self.shape.shading_rows.inputs
@@ -219,7 +231,7 @@ class Shading:
             for name in names
         ]
         return [
-            {name: value for name, value in zip(names, values, strict=True) if _cell_has_value(value)}
+            {name: value for name, value in zip(names, values, strict=True) if value is not None}
             for values in zip(*columns, strict=True)
         ]
 

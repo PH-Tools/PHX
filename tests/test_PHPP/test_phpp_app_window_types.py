@@ -50,7 +50,7 @@ def _connection(
     )
     connection.components = _components(_frame_rows, _glazing_rows)
     connection.windows = SimpleNamespace(
-        write_windows=Mock(), row_capacity=_window_rows, get_window_identities=lambda: []
+        write_windows=Mock(), row_capacity=_window_rows, get_windows_in_rows=lambda: []
     )
     connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     return connection

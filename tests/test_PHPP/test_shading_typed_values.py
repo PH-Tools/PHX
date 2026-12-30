@@ -24,7 +24,7 @@ from PHX.PHPP.sheet_io.io_windows import Windows
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_phpp_app_window_shading import _aperture_element, _project_with
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 
 WINDOWS_ROW, SHADING_ROW = 12, 32
 Window = components.PhxApertureElement
@@ -161,11 +161,25 @@ def test_typed_values_stay_only_with_their_window(workbook: Workbook, before, af
     assert f"row {SHADING_ROW + row}." in warning
 
 
-def test_a_new_number_of_the_host_surface_does_not_make_it_another_window(workbook: Workbook) -> None:
+@pytest.mark.parametrize("new_width, stays", [(1.0, True), (2.0, False)])
+def test_with_a_new_number_of_the_host_surface_the_size_must_match(workbook: Workbook, new_width, stays) -> None:
+    # -- The number changes when a surface is added. Two surfaces can also have one name.
     workbook.export(_window("W-1"))
     workbook.cell("r_other_winter", 0).value = 0.9
-    workbook.export(_window("W-1"), first_surface=7)
-    assert workbook.cell("r_other_winter", 0).value == 0.9
+    workbook.export(_window("W-1", _width=new_width), first_surface=7)
+    assert workbook.cell("r_other_winter", 0).value == (0.9 if stays else None)
+
+
+def test_a_formula_without_a_result_does_not_stay_beside_another_window(workbook: Workbook) -> None:
+    # -- Excel reads it back as an empty text. The fake workbook has no formulas, so the text is seeded.
+    workbook.export(_window("W-5"))
+    cells = workbook.book.books.active.sheets[workbook.shape.SHADING.name].cells
+    cell = parse_cell(f"{workbook.shape.SHADING.shading_rows.inputs.temp_z.column}{SHADING_ROW}")
+    cells[cell] = ""
+
+    [warning] = workbook.export(_window("W-1"))
+
+    assert cells[cell] is None and "PHPPShadingEmptiedWarning" in warning
 
 
 def _remove_the_overhang(_window: Window) -> None:
@@ -194,7 +208,8 @@ def test_factors_added_to_the_model_replace_the_reveal_of_the_earlier_export(sha
     assert workbook.cell("o_reveal", 0).value > 0
     window.winter_shading_factor, window.summer_shading_factor = 0.6, 0.5
 
-    assert workbook.export(window) == []
+    [warning] = workbook.export(window)
+    assert "PHPPShadingRevealWarning" in warning and f"row {SHADING_ROW}," in warning
     assert [workbook.cell(field, 0).value for field in ("o_reveal", "d_reveal")] == [None, None]
 
     workbook.cell("o_reveal", 0).value, workbook.cell("d_reveal", 0).value = 9.0, 1.0  # -- typed by hand

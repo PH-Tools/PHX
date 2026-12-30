@@ -34,7 +34,7 @@ from PHX.PHPP.phpp_model import (
     version,
     windows_rows,
 )
-from PHX.PHPP.sheet_io import io_components
+from PHX.PHPP.sheet_io import io_components, io_windows
 from PHX.PHPP.sheet_io.io_exceptions import (
     SeveralVariantsException,
     SurfaceAssemblyException,
@@ -177,7 +177,7 @@ class PHPPConnection:
     }
 
     # -- The windows on 'Windows' before 'write_project_window_surfaces' wrote it, until 'Shading' is written too.
-    _earlier_windows: list[tuple | None] | None = None
+    _earlier_windows: list[io_windows.WindowInRow | None] | None = None
 
     def __init__(self, _xl: xl_app.XLConnection):
         # -- Setup the Excel connection and facade object.
@@ -1090,7 +1090,7 @@ class PHPPConnection:
         if written:
             self._warn_psi_install_unit()
 
-        self._earlier_windows = self.windows.get_window_identities() if written else None
+        self._earlier_windows = self.windows.get_windows_in_rows() if written else None
         self.windows.write_windows(phpp_windows, clear_stale=clear_stale)
         return None
 
@@ -1102,8 +1102,11 @@ class PHPPConnection:
         earlier, self._earlier_windows = self._earlier_windows, None
         if earlier is None:
             return []
-        windows = self.windows.get_window_identities(_window_count)
-        return [now is not None and now == before for now, before in zip(windows, earlier, strict=False)]
+        windows = self.windows.get_windows_in_rows(_window_count)
+        return [
+            before is not None and now is not None and before.is_same_window(now)
+            for before, now in zip(earlier, windows, strict=False)
+        ]
 
     def _warn_shade_geometry(self, phx_project: project.PhxProject) -> None:
         """Warn if the model has shade geometry, which PHPP has no place for."""
