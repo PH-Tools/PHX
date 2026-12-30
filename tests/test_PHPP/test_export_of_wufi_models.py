@@ -99,6 +99,49 @@ def test_tanks_and_pipes_that_do_not_fit_are_named_in_one_warning_per_kind(n_too
         assert warning.strip().endswith(f"are missing: {', '.join(names)}.")
 
 
+@pytest.mark.parametrize(
+    "tanks, written, named_in_warning",
+    [
+        ("A- B C", "B C", None),
+        ("A- B- C", "A- C", None),
+        ("A- B C D", "B C", "'D'"),
+        # -- These export as before
+        ("A- B C-", "A- B", None),
+        ("A- B", "A- B", None),
+        ("A B C-", "A B", None),
+    ],
+)
+def test_a_tank_without_storage_takes_no_column_that_a_tank_with_storage_needs(tanks, written, named_in_warning):
+    def tank(_name: str) -> PhxHotWaterTank:
+        new_tank = _tank(_name)
+        if _name.endswith("-"):
+            new_tank.params.tank_type = PhxHotWaterTankType.NONE
+        return new_tank
+
+    connection = object.__new__(PHPPConnection)
+    connection.shape = load_shape(SHAPE_FILENAME)
+    connection.easyPh = False
+    connection.hot_water, connection.xl = Mock(), Mock()
+    mech_collection = SimpleNamespace(
+        dhw_tank_devices=[tank(name) for name in tanks.split()],
+        dhw_distribution_piping_segments_by_diam=[],
+        dhw_recirc_piping_segments_by_diam=[],
+        _distribution_num_hw_tap_points=1,
+    )
+
+    connection.write_project_hot_water(
+        SimpleNamespace(variants=[SimpleNamespace(default_mech_collection=mech_collection)])
+    )
+
+    [inputs] = connection.hot_water.write_tanks.call_args.args
+    assert " ".join(item.phx_tank.display_name for item in inputs) == written
+    assert [item.input_column for item in inputs] == ["J", "M"]
+    warnings = [call.args[0].strip() for call in connection.xl.warn.call_args_list]
+    assert [warning.split("are missing: ")[1] for warning in warnings] == (
+        [f"{named_in_warning}."] if named_in_warning else []
+    )
+
+
 def test_a_circulation_pipe_without_length_has_no_cells():
     [pipe_group] = _pipe_groups(0)
     assert RecircPipingInput(load_shape(SHAPE_FILENAME).DHW, pipe_group, 0).create_xl_items("DHW", 20) == []
