@@ -14,7 +14,7 @@ from PHX.PHPP.sheet_io.io_hot_water import HotWater
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.private_templates import load_fake_workbook, load_formulas, template_path
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, cell_name
 
 # -- The label of each input, in column E of the worksheet
 LABELS = {
@@ -147,7 +147,8 @@ def test_a_cleared_tank_column_is_as_in_the_blank_workbook(shape_filename: str) 
     # -- The comparison above does not see a formula with no saved value, so check the addresses too
     _export(book, shape_filename, 2)
     _export(book, shape_filename, 0, clear_stale=True)
-    assert set(book.written_state()[name]).isdisjoint(load_formulas(path, name))
+    cleared = {cell_name(*key) for key in book.books.active.sheets[name].cleared}
+    assert (set(book.written_state()[name]) | cleared).isdisjoint(load_formulas(path, name))
 
 
 def test_only_a_filled_tank_column_is_stale() -> None:
