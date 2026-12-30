@@ -14,7 +14,7 @@ from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.model.spaces import PhxSpace
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model.exhaust_vent import create_exhaust_units
-from PHX.PHPP.sheet_io.io_exceptions import ExhaustUnitCapacityException
+from PHX.PHPP.sheet_io.io_exceptions import ExhaustUnitCapacityException, VentilatorCapacityException
 from PHX.xl.xl_app import XLConnection
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, cell_name
 
@@ -256,6 +256,11 @@ def test_exhaust_units_that_do_not_fit_are_refused_before_the_first_write(
     assert book.written_state() == {}
 
 
+def test_too_many_ventilators_are_refused_as_without_exhaust_devices(reset_class_counters):
+    with pytest.raises(VentilatorCapacityException, match=r"11 ventilators.* 10 \(1 too many\)"):
+        _export(_workbook(), _project(_hood(), ventilators=11))
+
+
 def test_as_many_units_and_ducts_as_phpp_has_room_for_are_written(reset_class_counters):
     cells, _ = _export(_workbook(), _project(_hood(), _dryer(), ventilators=8, ducts=18))
 
@@ -313,26 +318,6 @@ def test_the_same_devices_again_give_no_warning_about_old_rows(reset_class_count
     assert not [message for message in messages if "leftover" in message]
 
 
-def test_a_duct_in_the_row_of_earlier_marks_belongs_to_its_own_ventilator_only(reset_class_counters):
-    book = _workbook()
-    _export(book, _project(_hood()))
-
-    cells, _ = _export(book, _project(ducts=20))
-
-    assert [_row(cells["Addl vent"], "Q R Z", row) for row in (112, 113, 114)] == [[1, None, None]] * 3
-
-
-def test_a_duct_of_quantity_zero_that_is_no_mark_keeps_what_the_user_typed(reset_class_counters):
-    book = _workbook()
-    sheet = book.books.active.sheets["Addl vent"]
-    for cell, value in {"D114": 0, "E114": 160, "J114": "x"}.items():
-        sheet.range(cell).value = value
-
-    cells, _ = _export(book, _project(ducts=20))
-
-    assert _row(cells["Addl vent"], "J Q", 114) == ["x", 1]
-
-
 def test_a_device_left_by_an_earlier_export_keeps_its_marks(reset_class_counters):
     # -- Without its marks, PHPP would leave out the heat recovery of the whole building
     book = _workbook()
@@ -344,22 +329,35 @@ def test_a_device_left_by_an_earlier_export_keeps_its_marks(reset_class_counters
     assert [_row(cells["Addl vent"], "S", row) for row in (113, 114)] == [[1], [1]]
 
 
+@pytest.mark.parametrize("ducts", [2, 19, 20])
+def test_the_last_device_left_by_an_earlier_export_keeps_its_marks(reset_class_counters, ducts):
+    book = _workbook()
+    _export(book, _project(_hood()))
+
+    cells, _ = _export(book, _project(ducts=ducts))
+
+    assert _row(cells["Addl vent"], "E", 71) == ["Hood"]
+    assert [_row(cells["Addl vent"], "R", row) for row in (113, 114)] == [[1], [1]]
+
+
 def test_a_hood_does_not_get_the_ducts_of_an_earlier_ventilator_with_its_number(reset_class_counters):
     book = _workbook()
-    shared = _project(ventilators=2)
+    shared = _project(ventilators=3)
     [collection] = shared.variants[0].mech_collections
     for duct in collection.vent_ducting:
-        duct.other_vent_unit_ids = [collection.ventilation_devices[1].id_num]
-    assert _row(_export(book, shared)[0]["Addl vent"], "Q R", 95) == [1, 1]
+        duct.other_vent_unit_ids = [ventilator.id_num for ventilator in collection.ventilation_devices[1:]]
+    assert _row(_export(book, shared)[0]["Addl vent"], "Q R S", 95) == [1, 1, 1]
 
     cells, _ = _export(book, _project(_hood()))
 
-    assert [_row(cells["Addl vent"], "Q R", row) for row in (95, 96)] == [[1, None], [1, None]]
+    # -- The third ventilator is still on the worksheet, with its ducts
+    assert [_row(cells["Addl vent"], "Q R S", row) for row in (95, 96)] == [[1, None, 1], [1, None, 1]]
 
 
 def test_ducts_that_the_marks_replace_are_named(reset_class_counters):
     book = _workbook()
     _export(book, _project(ducts=20))
+    book.books.active.sheets["Addl vent"].range("D114").value = 0
 
     _, messages = _export(book, _project(_hood()))
 

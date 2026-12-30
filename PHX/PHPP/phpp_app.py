@@ -1165,17 +1165,16 @@ class PHPPConnection:
         Raises ExhaustUnitCapacityException if the exhaust units do not fit after the ventilators.
         """
         required = sum(1 for _ in self._iter_project_ventilators(phx_project))
+        if required > _MIN_VENTILATOR_ROWS:
+            available = {self.shape.COMPONENTS.name: self.components.ventilators.measure_row_capacity()}
+            if not self.easyPh:
+                available[self.shape.ADDNL_VENT.name] = self.addnl_vent.vent_units.count_entry_rows()
+            for sheet_name, rows in available.items():
+                if required > rows:
+                    raise VentilatorCapacityException(sheet_name, required, rows)
+
         if exhaust_units := self._exhaust_units(phx_project):
             self._check_exhaust_units(phx_project, required, len(exhaust_units))
-        if required <= _MIN_VENTILATOR_ROWS:
-            return None
-
-        available = {self.shape.COMPONENTS.name: self.components.ventilators.measure_row_capacity()}
-        if not self.easyPh:
-            available[self.shape.ADDNL_VENT.name] = self.addnl_vent.vent_units.count_entry_rows()
-        for sheet_name, rows in available.items():
-            if required > rows:
-                raise VentilatorCapacityException(sheet_name, required, rows)
         return None
 
     def _check_exhaust_units(self, phx_project: project.PhxProject, _ventilators: int, _exhaust_units: int) -> None:
@@ -1292,7 +1291,7 @@ class PHPPConnection:
         Call 'write_project_ventilation_components' first, with the same project. Two ventilators can share a
         name and have different values, so a unit takes its component ID from the row and not from the name.
 
-        Raises VentilatorCapacityException (see check_project_ventilators).
+        Raises VentilatorCapacityException or ExhaustUnitCapacityException (see check_project_ventilators).
         """
         if self.easyPh:
             return None
@@ -1389,9 +1388,9 @@ class PHPPConnection:
 
         rows: list[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow] = []
         rows += self._vent_duct_rows(phx_project, _warn=self.xl.warn)
-        if self._exhaust_units(phx_project):
+        if exhaust_units := self._exhaust_units(phx_project):
             first_number = sum(1 for _ in self._iter_project_ventilators(phx_project)) + 1
-            marks = exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, first_number)
+            marks = exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, first_number, len(exhaust_units))
             rows += [marks] * exhaust_vent.DUCT_ROWS_PER_UNIT
         if not rows and not clear_stale:
             return None
@@ -1474,7 +1473,7 @@ class PHPPConnection:
 
         Call 'write_project_ventilators' first, with the same project: the unit of a Space is found by row.
 
-        Raises VentilatorCapacityException (see check_project_ventilators).
+        Raises VentilatorCapacityException or ExhaustUnitCapacityException (see check_project_ventilators).
         """
         if self.easyPh:
             return None
