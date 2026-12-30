@@ -218,6 +218,8 @@ def test_a_u_value_of_zero_has_no_r_value_and_is_written_blank(shape_filename):
 @pytest.mark.parametrize("shape_filename", IP_FILENAMES)
 def test_a_wall_that_is_not_there_gets_an_r_value_where_a_blank_breaks_the_ip_calculation(shape_filename):
     crawlspace = _cells(ground.PhxVentedCrawlspace(), _filename=shape_filename)
+    interior_wall_without_u_value = ground.PhxVentedCrawlspace()
+    interior_wall_without_u_value.interior_wall_to_heated_area_m2 = 3.0
     basement = ground.PhxUnHeatedBasement()
     all_below_grade = _cells(basement, _filename=shape_filename)
     basement.floor_slab_exposed_perimeter_m = 40.0
@@ -225,6 +227,7 @@ def test_a_wall_that_is_not_there_gets_an_r_value_where_a_blank_breaks_the_ip_ca
     wall_without_u_value = _cells(basement, _filename=shape_filename)
 
     assert (crawlspace["H44"], crawlspace["P44"]) == (0.0, 100_000.0)
+    assert _cells(interior_wall_without_u_value, _filename=shape_filename)["P44"] == 100_000.0
     assert (all_below_grade["H34"], all_below_grade["P34"]) == (0.0, 100_000.0)
     assert wall_without_u_value["P34"] == ""  # -- PHPP then flags 'Data missing' at 'S34'
 
