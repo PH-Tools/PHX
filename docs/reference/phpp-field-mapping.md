@@ -407,6 +407,10 @@ the left and right frames. A window with authored factors gets no such reveal: P
 of honeybee-ph's radiation component already hold the reveal. PHPP takes the reveal above the glazing as an overhang,
 and PHX does not write that one from the installation depth.
 
+PHX does not write `temp_z` and `regulated`. If a window of the model has a movable shade, the export warns and names
+the shade. The `reduction_factor` of a `PhxWindowShade` is not PHPP's `z`: from an HBJSON file it is the solar
+transmittance of the shade material, and from a WUFI file it is WUFI's own reduction factor.
+
 ### shading_rows_end
 
 - Header locator: col `T`, string `"Shading"`

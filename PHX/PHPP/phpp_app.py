@@ -9,6 +9,7 @@ from typing import NamedTuple
 from PHX.model import building, certification, components, constructions, geometry, ground, hvac, phx_site, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
 from PHX.model.enums.hvac import PhxHotWaterTankType
+from PHX.model.shades import shades_in_use
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.phpp_model import (
@@ -1122,6 +1123,18 @@ class PHPPConnection:
             "include their shading.\n"
         )
 
+    def _warn_window_shades(self, phx_project: project.PhxProject, _windows: list[_HostedWindow]) -> None:
+        """Warn if a window has a movable shade, which is not written to PHPP."""
+        id_nums = [window.aperture.shade_type_id_num for window in _windows]
+        if not (in_use := shades_in_use(phx_project.shade_types.values(), id_nums)):
+            return None
+        self.xl.warn(
+            "\nPHPPWindowShadeWarning: the window shades of the model are not written to PHPP: "
+            f"{', '.join(repr(shade.display_name) for shade in in_use)}. Please enter the temporary sun protection "
+            f"of these windows by hand, in column {self.shape.SHADING.shading_rows.inputs.temp_z.column} of worksheet "
+            f"'{self.shape.SHADING.name}'. PHPP calculates a window without it if the cell is empty.\n"
+        )
+
     def write_project_window_shading(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
         """Write the shading data of each window on the PHPP 'Windows' worksheet to the 'Shading' worksheet.
 
@@ -1131,6 +1144,7 @@ class PHPPConnection:
         windows = self._windows_that_fit(self._windows_in_worksheet_order(phx_project)[0])
         if windows:
             self._warn_shade_geometry(phx_project)
+            self._warn_window_shades(phx_project, windows)
 
         self.shading.write_shading(
             [shading_rows.ShadingRow.from_aperture_element(self.shape.SHADING, window.element) for window in windows],
