@@ -11,7 +11,7 @@ import traceback
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 
-from PHX import _phpp_messages
+from PHX import _phpp_export_guard, _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_export_readiness
 from PHX.PHPP import phpp_app, workbook_copy
@@ -111,6 +111,10 @@ def _print_message(_level: str, _text: str) -> None:
     print(_phpp_messages.format_message(_level, _text), flush=True)
 
 
+def _print_warning(_text: str) -> None:
+    _print_message(_phpp_messages.WARNING, _text)
+
+
 def _print_progress(_text: str) -> None:
     """Print normal output on one line, so that no text from the model can start a line like a message does."""
     print("\\n".join(_text.splitlines()), flush=True)
@@ -121,7 +125,7 @@ class _MessageLogHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         if record.levelno < logging.ERROR:
-            _print_message(_phpp_messages.WARNING, record.getMessage())
+            _print_warning(record.getMessage())
         else:
             # -- PHX logs an error just before it raises it, and 'main' reports what is raised.
             _print_progress(record.getMessage())
@@ -199,7 +203,7 @@ def _is_phx_exception(_error: BaseException) -> bool:
 
 
 def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_signals: Callable[[], None]) -> None:
-    """Convert the HBJSON file named in the command-line arguments and write it to the open PHPP."""
+    """Export the HBJSON file named in the command-line arguments, unless another export is running."""
     try:
         import xlwings as xw
     except ModuleNotFoundError as e:
@@ -212,6 +216,15 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_
             name=e.name,
         ) from e
 
+    # -- Before the conversion, so that a refused export ends at once.
+    with _phpp_export_guard.one_export_at_a_time(_print_warning):
+        _convert_and_write(xw, _argv, _on_first_write, _ignore_stop_signals)
+
+
+def _convert_and_write(
+    _xl_framework, _argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_signals: Callable[[], None]
+) -> None:
+    """Convert the HBJSON file, and write it to the open PHPP. No other export of this user may be running."""
     # --- Command line arguments
     # -------------------------------------------------------------------------
     source_file = pathlib.Path(str(_argv[1])).resolve()
@@ -233,9 +246,7 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_
 
     # --- Connect to open instance of XL, Load the correct PHPP Shape file
     # -------------------------------------------------------------------------
-    xl = xl_app.XLConnection(
-        xl_framework=xw, output=_print_progress, warn=lambda text: _print_message(_phpp_messages.WARNING, text)
-    )
+    xl = xl_app.XLConnection(xl_framework=_xl_framework, output=_print_progress, warn=_print_warning)
     phpp_conn = phpp_app.PHPPConnection(xl)
     xl.output(f"> connected to excel doc: {xl.wb.name}")
 
@@ -251,7 +262,14 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_
             if copy_workbook:
                 _copy_workbook(xl, unsaved_changes)
             # -- Not before the checks: Excel can recalculate when silent mode ends, also if nothing was written.
-            silent_mode.enter_context(xl.in_silent_mode())
+            found, calculation = silent_mode.enter_context(_phpp_export_guard.calculation_on_record(xl.wb.app))
+            if calculation != found:
+                _print_message(
+                    _phpp_messages.REMARK,
+                    f"Excel was still in {found} calculation, because an earlier PHPP export was ended before it "
+                    f"could put the setting back. This export sets it back to {calculation} when it ends.",
+                )
+            silent_mode.enter_context(xl.in_silent_mode(calculation))
             silent_mode.callback(_ignore_stop_signals)  # -- Runs first, so that nothing interrupts the restore
             _on_first_write()  # -- Not later: a workbook with some sheets unprotected is changed too
             xl.unprotect_all_sheets()

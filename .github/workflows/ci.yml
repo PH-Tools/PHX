@@ -34,6 +34,19 @@ jobs:
       # -- '--locked' fails if uv.lock does not match pyproject.toml: run 'uv lock' and commit the result.
       - run: uv run --locked --extra dev python -m pytest tests/
 
+  # -- The lock, the start time of a process and the stop signals of the PHPP export have their own code on Windows.
+  # -- There is no Excel here: the tests use a fake one.
+  windows:
+    name: PHPP export (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - run: pip install '.[dev]'
+      - run: python -m pytest tests/test_PHPP/test_export_guard.py tests/test_PHPP/test_export_messages.py
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

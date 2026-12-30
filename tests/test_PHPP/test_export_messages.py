@@ -9,6 +9,7 @@ import io
 import logging
 import os
 import signal
+import subprocess
 import sys
 import threading
 from types import SimpleNamespace
@@ -346,6 +347,29 @@ def test_a_signal_before_the_first_write_leaves_the_workbook_alone(monkeypatch, 
     assert exit_code == 1 and stderr == ""
     assert "SIGTERM" in text and text.endswith("Nothing was written to the workbook.")
     assert fake_xl.written_state() == {} and _is_protected(fake_xl) == {True}
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Only Windows has this signal")
+def test_a_break_in_a_windows_console_stops_the_export() -> None:
+    code = """
+import time
+from PHX import hbjson_to_phpp
+try:
+    with hbjson_to_phpp._stop_signals_raise():
+        print("ready", flush=True)
+        for _ in range(600):
+            time.sleep(0.1)
+except hbjson_to_phpp._ExportStopped as e:
+    print(e)
+"""
+    child = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
+    )
+    assert child.stdout.readline().strip() == b"ready"
+
+    child.send_signal(signal.CTRL_BREAK_EVENT)
+
+    assert b"told to stop (SIGBREAK)" in child.communicate(timeout=30)[0]
 
 
 def test_an_export_outside_the_main_thread_still_runs(export) -> None:
