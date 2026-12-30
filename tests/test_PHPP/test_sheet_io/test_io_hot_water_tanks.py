@@ -24,13 +24,13 @@ LABELS = {
 PHPP_UNITS = {"W/K": "W/K", "BTU/HR-F": "BTU/hr.°F", "L": "litre", "GA": "gallons", "C": "°C", "F": "°F"}
 
 
-def _tank() -> PhxHotWaterTank:
+def _tank(_volume: float) -> PhxHotWaterTank:
     tank = PhxHotWaterTank()
     tank.quantity = 1
     tank.params.tank_type = PhxHotWaterTankType.DHW_ONLY
     tank.params.in_conditioned_space = False
     tank.params.standby_losses = 4.0
-    tank.params.storage_capacity = 200.0
+    tank.params.storage_capacity = _volume
     tank.params.standby_fraction = 0.3
     tank.params.water_temp = 55.0
     return tank
@@ -40,7 +40,7 @@ def _write_two_tanks(_book: FakeXLFramework, _shape_filename: str) -> dict[str, 
     """Return {cell: value} of the cells that were written."""
     shape = load_shape(_shape_filename).DHW
     hot_water = HotWater(XLConnection(xl_framework=_book, output=lambda _: None), shape)
-    hot_water.write_tanks([TankInput(shape, _tank(), number) for number in (1, 2)])
+    hot_water.write_tanks([TankInput(shape, _tank(200.0 * number), number) for number in (1, 2)])
     return _book.written_state()[shape.name]
 
 
@@ -50,11 +50,10 @@ def test_each_tank_value_goes_to_its_own_row_in_the_right_unit(shape_filename: s
 
     rows = (186, 191, 192, 193, 195, 198) if shape_filename.startswith("EN_9") else (191, 196, 197, 198, 200, 203)
     losses, volume, temperature = (7.582536, 52.834410, 131.0) if "IP" in shape_filename else (4.0, 200.0, 55.0)
-    values = ("2-DHW only", losses, volume, 0.3, "2-Outside", temperature)
     assert written == {
         f"{column}{row}": pytest.approx(value) if isinstance(value, float) else value
-        for column in "JM"
-        for row, value in zip(rows, values, strict=True)
+        for column, tank_volume in (("J", volume), ("M", 2 * volume))
+        for row, value in zip(rows, ("2-DHW only", losses, tank_volume, 0.3, "2-Outside", temperature), strict=True)
     }
 
 
