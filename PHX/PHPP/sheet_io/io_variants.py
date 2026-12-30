@@ -401,7 +401,7 @@ class Variants:
         """
         names = {name for name in _window_type_names if name}
         prefixes = self.get_window_type_slots()
-        rows_per_slot = prefixes[1][1] - prefixes[0][1] if len(prefixes) > 1 else 2
+        rows_per_slot = prefixes[1][1] - prefixes[0][1] if len(prefixes) > 1 else 9
         name_column = self.shape.windows.input_col
         slots = self._read_slots(name_column, prefixes, rows_per_slot)
         used, not_written = self._assign_names(names, slots, name_column, "window types")

@@ -408,7 +408,7 @@ def test_a_second_export_keeps_each_assembly_and_window_type_linked_to_the_same_
     type_column = shape.WINDOWS.window_rows.inputs.variant_input.column
     link_column = shape.UVALUES.constructor.inputs.variants_layer_name
 
-    def export(_names: list[str], _window_types: list[str], **_options: bool) -> tuple[set[str], list[str], list[str]]:
+    def export(_names: list[str], _window_types: list[str], **_options: bool) -> tuple[list[str], list[str], list[str]]:
         """Return the Assembly links, the types of the windows, and the warnings about Variants."""
         phx_project = _project()
         with phx_project.identity_scope():
@@ -426,7 +426,7 @@ def test_a_second_export_keeps_each_assembly_and_window_type_linked_to_the_same_
         first_row = phpp.windows.first_entry_row
         types = sheets[shape.WINDOWS.name].range(f"{type_column}{first_row}:{type_column}{first_row + 4}").value
         return (
-            {link for link in links if re.match("[a-z]-", str(link))},
+            [link for link in links if re.match("[a-z]-", str(link))],
             sorted(types),
             [message for message in messages if "PHPPVariants" in message],
         )
@@ -445,7 +445,7 @@ def test_a_second_export_keeps_each_assembly_and_window_type_linked_to_the_same_
     links_after, types, warnings = export(
         ["A wall", "M wall"], ["Fixed"] * 2 + ["Casement"] * 2 + ["Awning"], activate_variants=True
     )
-    assert links < links_after and len(links_after) == len(links) + 1
+    assert set(links) < set(links_after) and len(links_after) == len(links) + 1
     assert types == ["a-Casement"] * 2 + ["b-Fixed"] * 2 + ["c-Awning"] and warnings == []
 
     # -- With Variants off and 'clear_stale' on, the values of a removed type stay under its name.
