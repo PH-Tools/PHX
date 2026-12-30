@@ -298,8 +298,13 @@ def signal_handlers() -> dict[str, object]:
 
 @pytest.mark.skipif(os.name == "nt", reason="'os.kill' ends the process on Windows")
 @pytest.mark.parametrize("name", STOP_SIGNALS)
-def test_a_signal_during_the_write_puts_back_excels_settings(monkeypatch, export, signal_handlers, name: str) -> None:
-    monkeypatch.setattr(PHPPConnection, "write_project_ventilators", _send(name))
+@pytest.mark.parametrize(
+    ("owner", "step"), [(PHPPConnection, "write_project_ventilators"), (XLConnection, "unprotect_all_sheets")]
+)
+def test_a_signal_during_the_write_puts_back_excels_settings(
+    monkeypatch, export, signal_handlers, owner, step: str, name: str
+) -> None:
+    monkeypatch.setattr(owner, step, _send(name))
 
     exit_code, messages, stderr, fake_xl = export()
 

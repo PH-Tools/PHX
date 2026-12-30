@@ -253,8 +253,8 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_
             # -- Not before the checks: Excel can recalculate when silent mode ends, also if nothing was written.
             silent_mode.enter_context(xl.in_silent_mode())
             silent_mode.callback(_ignore_stop_signals)  # -- Runs first, so that nothing interrupts the restore
+            _on_first_write()  # -- Not later: a workbook with some sheets unprotected is changed too
             xl.unprotect_all_sheets()
-            _on_first_write()
 
         write_phx_project_to_phpp(
             phpp_conn,
