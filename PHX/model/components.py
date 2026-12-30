@@ -735,6 +735,7 @@ class PhxComponentAperture(PhxComponentBase):
             "shade_type_id_num": self.shade_type_id_num,
             "variant_type_name": self.variant_type_name,
             "default_monthly_shading_correction_factor": self.default_monthly_shading_correction_factor,
+            "install_depth": self.install_depth,
             "psi_install_key": self.psi_install_key,
         }
         return "-".join(f"{v}" for k, v in attributes.items())

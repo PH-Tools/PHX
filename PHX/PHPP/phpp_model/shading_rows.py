@@ -20,7 +20,7 @@ def shading_dimensions_with_reveal(
     the mean width of the side frames. The reveal above the glazing is not part of it.
     """
     dimensions = _element.shading_dimensions
-    depth = _element.host.install_depth
+    depth = _element.host.install_depth or 0.0
     # -- PHPP multiplies the reveal and the factors. Authored factors can already hold the reveal: those from
     # -- the honeybee-ph radiation component do.
     if (
@@ -28,7 +28,7 @@ def shading_dimensions_with_reveal(
         or dimensions.d_reveal is not None
         or _element.winter_shading_factor is not None
         or _element.summer_shading_factor is not None
-        or not depth
+        or depth <= 0  # -- Not behind the wall surface. PHPP would take a 0 for entered shading
     ):
         return dimensions
 

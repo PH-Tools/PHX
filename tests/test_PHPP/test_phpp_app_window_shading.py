@@ -208,10 +208,11 @@ def test_a_window_with_authored_factors_gets_no_reveal_from_its_install_depth(fa
     assert _reveal_written(element) == (None, None)
 
 
-def test_a_window_flush_with_the_wall_gets_no_reveal() -> None:
+@pytest.mark.parametrize("depth", [0.0, -0.05])
+def test_a_window_flush_with_or_outside_the_wall_gets_no_reveal(depth) -> None:
     # -- A depth of 0 would count as 'shading entered', and PHPP would drop its winter default of 0.75.
     element = _aperture_element(_polygon_name="W-1")
-    element.host.install_depth = 0.0
+    element.host.install_depth = depth
     assert _reveal_written(element) == (None, None)
 
 
@@ -268,7 +269,7 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
                 f"{shading.shading_rows.locator_col_entry}30": shading.shading_rows.locator_string_entry,
                 f"{shading.shading_rows_end.locator_col_entry}40": shading.shading_rows_end.locator_string_entry,
                 # -- An earlier export, whose values must not show through where a window has none.
-                **{f"{column}{row}": 9.9 for column in columns.values() for row in (32, 33, 34, 35)},
+                **{f"{column}{row}": 9.9 for column in columns.values() for row in range(32, 37)},
             },
         },
     )
@@ -285,21 +286,20 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
     unshaded = _aperture_element("W-2", "W-2")
     reveal_only = _shaded_element("W-3", 0.83, 0.56, o_reveal=0.16, d_reveal=0.09)
     reveal_no_factors = _shaded_element("W-4", None, None, o_reveal=0.13, d_reveal=0.08)
+    factors_only = _shaded_element("W-5", 0.77, 0.66)
+    elements = (shaded, unshaded, reveal_only, reveal_no_factors, factors_only)
 
-    for element in (shaded, unshaded, reveal_only, reveal_no_factors):
+    for element in elements:
         element.polygon.vertix_upper_left = geometry.PhxVertix(0, 1, 0)
         element.polygon.vertix_lower_left = geometry.PhxVertix(0, 0, 0)
         element.polygon.vertix_lower_right = geometry.PhxVertix(1, 0, 0)
         element.polygon.vertix_upper_right = geometry.PhxVertix(1, 1, 0)
 
     # -- The worksheet order differs from the model order.
-    connection.windows.write_windows(
-        [
-            WindowRow(windows, e.polygon, e, None, None, None, None)
-            for e in (shaded, unshaded, reveal_only, reveal_no_factors)
-        ]
+    connection.windows.write_windows([WindowRow(windows, e.polygon, e, None, None, None, None) for e in elements])
+    connection.write_project_window_shading(
+        _project_with(reveal_no_factors, factors_only, reveal_only, shaded, unshaded)
     )
-    connection.write_project_window_shading(_project_with(reveal_no_factors, reveal_only, shaded, unshaded))
 
     is_ip = shape_filename.endswith("IP.json")
     horizon, edge = (FEET, INCHES) if is_ip else (1.0, 1.0)
@@ -310,6 +310,7 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
         13: ("W-2", None, None, 0.1016 * edge, 0.1 * edge, None, None, None, None),
         14: ("W-3", None, None, 0.16 * edge, 0.09 * edge, None, None, 0.83, 0.56),
         15: ("W-4", None, None, 0.13 * edge, 0.08 * edge, None, None, None, None),
+        16: ("W-5", None, None, None, None, None, None, 0.77, 0.66),
     }
     sheets = fake_xl.books.active.sheets
     for window_row, (name, *values) in expected.items():
