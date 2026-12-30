@@ -164,9 +164,10 @@ def test_group_mixed_supportive_devices(reset_class_counters):
     assert len(gr) == 2
 
 
-def test_merge_homogeneous_supportive_devices(reset_class_counters):
+@pytest.mark.parametrize("device_type", PhxSupportiveDeviceType)
+def test_merge_homogeneous_supportive_devices(reset_class_counters, device_type):
     c1 = collection.PhxSupportiveDeviceCollection()
-    supp_device1 = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.OTHER)
+    supp_device1 = supportive_devices.PhxSupportiveDevice(device_type=device_type)
     supp_device2 = copy(supp_device1)
     supp_device3 = copy(supp_device1)
 
@@ -206,63 +207,6 @@ def test_merge_mixed_supportive_devices(reset_class_counters):
     assert c1.devices[2].identifier == supp_device3.identifier
 
 
-def test_merge_homogeneous_DHW_recirc_supportive_devices(reset_class_counters):
-    c1 = collection.PhxSupportiveDeviceCollection()
-    supp_device1 = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.DHW_CIRCULATING_PUMP)
-    supp_device2 = copy(supp_device1)
-    supp_device3 = copy(supp_device1)
-
-    assert supp_device1.identifier == supp_device2.identifier
-    assert supp_device1.identifier == supp_device3.identifier
-
-    c1.add_new_device(supp_device1.identifier, supp_device1)
-    c1.add_new_device(supp_device2.identifier, supp_device2)
-    c1.add_new_device(supp_device3.identifier, supp_device3)
-
-    c1.merge_all_devices()
-
-    assert len(c1.devices) == 1
-    assert c1.devices[0].identifier == supp_device1.identifier
-
-
-def test_merge_homogeneous_DHW_storage_supportive_devices(reset_class_counters):
-    c1 = collection.PhxSupportiveDeviceCollection()
-    supp_device1 = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.DHW_STORAGE_LOAD_PUMP)
-    supp_device2 = copy(supp_device1)
-    supp_device3 = copy(supp_device1)
-
-    assert supp_device1.identifier == supp_device2.identifier
-    assert supp_device1.identifier == supp_device3.identifier
-
-    c1.add_new_device(supp_device1.identifier, supp_device1)
-    c1.add_new_device(supp_device2.identifier, supp_device2)
-    c1.add_new_device(supp_device3.identifier, supp_device3)
-
-    c1.merge_all_devices()
-
-    assert len(c1.devices) == 1
-    assert c1.devices[0].identifier == supp_device1.identifier
-
-
-def test_merge_homogeneous_Heat_Recirc_supportive_devices(reset_class_counters):
-    c1 = collection.PhxSupportiveDeviceCollection()
-    supp_device1 = supportive_devices.PhxSupportiveDevice(device_type=PhxSupportiveDeviceType.HEAT_CIRCULATING_PUMP)
-    supp_device2 = copy(supp_device1)
-    supp_device3 = copy(supp_device1)
-
-    assert supp_device1.identifier == supp_device2.identifier
-    assert supp_device1.identifier == supp_device3.identifier
-
-    c1.add_new_device(supp_device1.identifier, supp_device1)
-    c1.add_new_device(supp_device2.identifier, supp_device2)
-    c1.add_new_device(supp_device3.identifier, supp_device3)
-
-    c1.merge_all_devices()
-
-    assert len(c1.devices) == 1
-    assert c1.devices[0].identifier == supp_device1.identifier
-
-
 def test_merge_supportive_devices_with_distinct_keys_preserves_identifier_and_remerges():
     c1 = collection.PhxSupportiveDeviceCollection()
     for key in ("supp-a", "supp-b"):
@@ -287,15 +231,3 @@ def test_merge_supportive_devices_with_distinct_keys_preserves_identifier_and_re
     assert len(c1.devices) == 1
     assert c1.devices[0].quantity == 3
     assert c1.devices[0].identifier == "one-pump"
-
-
-# TODO: Finish Mech Collection Tests
-# -- Heating
-
-# -- Cooling
-
-# -- DHW
-
-# -- DHW Recric Piping
-
-# -- DHW Branch Piping

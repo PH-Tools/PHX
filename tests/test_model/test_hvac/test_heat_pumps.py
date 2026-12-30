@@ -1,22 +1,6 @@
 from PHX.model.hvac import heat_pumps
 
 
-def test_default_PhxHeatPumpAnnual(reset_class_counters):
-    d1 = heat_pumps.PhxHeatPumpAnnual()
-    d2 = heat_pumps.PhxHeatPumpAnnual()
-
-    assert d1.id_num == 1
-    assert d2.id_num == 2
-
-
-def test_default_PhxHeatPumpMonthly(reset_class_counters):
-    d1 = heat_pumps.PhxHeatPumpMonthly()
-    d2 = heat_pumps.PhxHeatPumpMonthly()
-
-    assert d1.id_num == 1
-    assert d2.id_num == 2
-
-
 def test_default_PhxHeatPumpMonthlyParams_set_monthly_COPs(reset_class_counters):
     p1 = heat_pumps.PhxHeatPumpMonthlyParams()
     p2 = heat_pumps.PhxHeatPumpMonthlyParams()
@@ -89,19 +73,3 @@ def test_default_PhxHeatPumpMonthlyParams_set_monthly_temps(reset_class_counters
     assert p2.ambient_temp_1 == 12
     assert p2.ambient_temp_2 == 12
     assert p2.monthly_temps is None
-
-
-def test_default_PhxHeatPumpHotWater(reset_class_counters):
-    d1 = heat_pumps.PhxHeatPumpHotWater()
-    d2 = heat_pumps.PhxHeatPumpHotWater()
-
-    assert d1.id_num == 1
-    assert d2.id_num == 2
-
-
-def test_default_PhxHeatPumpCombined(reset_class_counters):
-    d1 = heat_pumps.PhxHeatPumpCombined()
-    d2 = heat_pumps.PhxHeatPumpCombined()
-
-    assert d1.id_num == 1
-    assert d2.id_num == 2

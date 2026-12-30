@@ -811,8 +811,27 @@ class SummVentInputItem(BaseModel):
     options: dict[str, int]
 
 
+class SummVentPhppResult(BaseModel):
+    """The cell with PHPP's own result, in 'column' of the row that has the label."""
+
+    locator_col: str
+    locator_string: str
+    column: str
+
+
+class SummVentWindowInputItem(BaseModel):
+    """A window air change rate. An empty PHPP links the input to 'phpp_result', or holds 0 if there is none."""
+
+    locator_col: str
+    locator_string: str
+    input_column: str
+    phpp_result: SummVentPhppResult | None = None
+
+
 class ColSummVent(BaseModel):
     hrv_summer_mode: SummVentInputItem | None = None
+    window_ach_day: SummVentWindowInputItem | None = None
+    window_ach_night: SummVentWindowInputItem | None = None
 
 
 class SummVent(BaseModel):

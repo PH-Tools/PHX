@@ -45,12 +45,6 @@ def _aperture_elements_diff(_xml_el: PhxApertureElement, _hbjson_el: PhxAperture
     return f"aperture element polygons differ: xml={_xml_el!r}, hbjson={_hbjson_el!r}"
 
 
-def _aperture_elements_are_equal(_xml_el: PhxApertureElement, _hbjson_el: PhxApertureElement) -> bool:
-    """Don't check the Shading Factors when reading from WUFI XML."""
-
-    return _aperture_elements_diff(_xml_el, _hbjson_el) is None
-
-
 def _apertures_diff(_xml_ap: PhxComponentAperture, _hbjson_ap: PhxComponentAperture) -> str | None:
     """Custom Aperture Equality Checker. Can't check shading factors when reading from WUFI XML."""
 
@@ -116,12 +110,6 @@ def _apertures_diff(_xml_ap: PhxComponentAperture, _hbjson_ap: PhxComponentApert
         return f"unexpected exception: {type(exc).__name__}: {exc}"
 
 
-def _apertures_are_equal(_xml_ap: PhxComponentAperture, _hbjson_ap: PhxComponentAperture) -> bool:
-    """Custom Aperture Equality Checker. Can't check shading factors when reading from WUFI XML."""
-
-    return _apertures_diff(_xml_ap, _hbjson_ap) is None
-
-
 def _components_diff(_xml_compo: PhxComponentOpaque, _hbjson_compo: PhxComponentOpaque) -> str | None:
     """Custom Component Equality Checker. Can't check shading factors when reading from WUFI XML."""
 
@@ -170,12 +158,6 @@ def _components_diff(_xml_compo: PhxComponentOpaque, _hbjson_compo: PhxComponent
         return None
     except Exception as exc:
         return f"unexpected exception: {type(exc).__name__}: {exc}"
-
-
-def _components_are_equal(_xml_compo: PhxComponentOpaque, _hbjson_compo: PhxComponentOpaque) -> bool:
-    """Custom Component Equality Checker. Can't check shading factors when reading from WUFI XML."""
-
-    return _components_diff(_xml_compo, _hbjson_compo) is None
 
 
 def test_building_all_components_are_equal(

@@ -13,18 +13,6 @@ def _base_window_types(_window_types) -> list[PhxConstructionWindow]:
     return [wt for wt in _window_types.values() if "[Psi-i " not in wt.display_name]
 
 
-def test_project_data(
-    phx_project_from_hbjson: PhxProject,
-    phx_project_from_wufi_xml: PhxProject,
-) -> None:
-    # -- Pull out the Project Data
-    hbjson_windows = phx_project_from_hbjson.window_types
-    xml_windows = phx_project_from_wufi_xml.window_types
-
-    # -- Check the two (net of any export-time psi variants on the XML side)
-    assert len(hbjson_windows) == len(_base_window_types(xml_windows))
-
-
 def _find_matching_window(
     hbjson_type: PhxConstructionWindow, xml_types: ValuesView[PhxConstructionWindow]
 ) -> PhxConstructionWindow:

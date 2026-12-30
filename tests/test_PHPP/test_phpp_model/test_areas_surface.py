@@ -5,14 +5,13 @@
 Verifies that the PHPP group number is assigned based on BOTH face_type AND
 exposure_exterior — not face_type alone. Floors over open air or unconditioned
 zones must NOT be lumped into group 11 (ground-contact).
-
-See: PHX_BUG_REPORT_floor_group_type.md
 """
 
 import pytest
 
 from PHX.model import components, geometry
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
+from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model import areas_surface, version
 
 # ---------------------------------------------------------------------------
@@ -92,13 +91,11 @@ def _surface_row(
 
 
 # ===========================================================================
-# Group 1: Regression guards — existing behaviour MUST be preserved
+# Group 1: The PHPP's own groups
 # ===========================================================================
 
 
-class TestRegressionExistingGroupNumbers:
-    """These should pass both before AND after the fix."""
-
+class TestStandardGroupNumbers:
     def test_wall_exterior_returns_8(self, shape, phpp_v10):
         row = _surface_row(shape, phpp_v10, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR)
         assert row.phpp_group_number == "8-"
@@ -121,13 +118,11 @@ class TestRegressionExistingGroupNumbers:
 
 
 # ===========================================================================
-# Group 2: Bug-fix cases — these FAIL on the current code, PASS after fix
+# Group 2: Exposures with no PHPP group of their own go to the custom groups 12-14
 # ===========================================================================
 
 
-class TestBugFixNewGroupNumbers:
-    """These test the corrected exposure-based branching."""
-
+class TestCustomGroupNumbers:
     def test_floor_exterior_returns_12(self, shape, phpp_v10):
         """Floor over open air / crawlspace should be custom group 12, not group 11 (ground)."""
         row = _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, ComponentExposureExterior.EXTERIOR)
@@ -175,7 +170,7 @@ class TestEdgeCases:
 
 
 # ===========================================================================
-# Group 4: PHPP version formatting
+# Group 4: The group number without formatting
 # ===========================================================================
 
 
@@ -212,11 +207,6 @@ class TestVersionFormatting:
         row = _surface_row(shape, phpp_v9, ComponentFaceType.FLOOR, ComponentExposureExterior.GROUND)
         assert row.phpp_group_number == "11"
 
-    def test_v10_format_has_dash(self, shape, phpp_v10):
-        """PHPP v10 appends a dash: '11-'."""
-        row = _surface_row(shape, phpp_v10, ComponentFaceType.FLOOR, ComponentExposureExterior.GROUND)
-        assert row.phpp_group_number == "11-"
-
     def test_v9_floor_exterior_no_dash(self, shape, phpp_v9):
         """v9 format for the new group 12 should also be bare: '12'."""
         row = _surface_row(shape, phpp_v9, ComponentFaceType.FLOOR, ComponentExposureExterior.EXTERIOR)
@@ -224,7 +214,57 @@ class TestVersionFormatting:
 
 
 # ===========================================================================
-# Group 6: Surface radiation properties (absorptivity AI / emissivity AJ)
+# Group 6: Opaque exterior doors
+# ===========================================================================
+
+
+def _door_row(shape, phpp_version, face_type, exposure, is_exterior_door: bool = True) -> areas_surface.SurfaceRow:
+    row = _surface_row(shape, phpp_version, face_type, exposure)
+    row.phx_component.is_exterior_door = is_exterior_door
+    return row
+
+
+class TestExteriorDoor:
+    """An opaque exterior door to outdoor air counts in PHPP's own group 7, 'Exterior door' (#466)."""
+
+    @pytest.mark.parametrize("face_type", [ComponentFaceType.WALL, ComponentFaceType.FLOOR])
+    def test_exterior_door_is_group_7_and_needs_no_custom_group(self, shape, phpp_v10, phpp_v9, face_type):
+        row = _door_row(shape, phpp_v10, face_type, ComponentExposureExterior.EXTERIOR)
+        assert row.phpp_group_number == "7-"
+        assert PHPPConnection._collect_custom_groups([row]) == set()
+        assert _door_row(shape, phpp_v9, face_type, ComponentExposureExterior.EXTERIOR).phpp_group_number == "7"
+
+    def test_opaque_door_without_the_flag_stays_a_wall(self, shape, phpp_v10):
+        row = _door_row(shape, phpp_v10, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, False)
+        assert row.phpp_group_number_int == 8
+
+    @pytest.mark.parametrize(
+        "exposure, group",
+        [
+            (ComponentExposureExterior.GROUND, 9),
+            (ComponentExposureExterior(2), 12),
+            (ComponentExposureExterior.SURFACE, 18),
+        ],
+    )
+    def test_door_to_another_exposure_keeps_its_group(self, shape, phpp_v10, exposure, group):
+        assert _door_row(shape, phpp_v10, ComponentFaceType.WALL, exposure).phpp_group_number_int == group
+
+    def test_only_the_group_cell_differs_from_a_wall_row(self, shape, phpp_v10):
+        door, wall = (
+            _door_row(shape, phpp_v10, ComponentFaceType.WALL, ComponentExposureExterior.EXTERIOR, is_exterior_door)
+            for is_exterior_door in (True, False)
+        )
+        wall.phx_polygon, wall.phx_component.assembly = door.phx_polygon, door.phx_component.assembly
+        differing = [
+            a.xl_range
+            for a, b in zip(door.create_xl_items("Areas", 50), wall.create_xl_items("Areas", 50), strict=True)
+            if (a.xl_range, a.write_value) != (b.xl_range, b.write_value)
+        ]
+        assert differing == [f"{shape.surface_rows.inputs.group_number.column}50"]
+
+
+# ===========================================================================
+# Group 7: Surface radiation properties (absorptivity AI / emissivity AJ)
 # ===========================================================================
 
 

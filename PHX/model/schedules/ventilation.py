@@ -10,6 +10,9 @@ from typing import ClassVar
 
 from PHX.model.identity import IdentityNamespaces, allocate_identity
 
+# -- Decimal places of the hours and speeds of a ventilation Utilization Pattern in WUFI XML and METr JSON.
+VENT_PATTERN_DECIMALS = 2
+
 
 @dataclass
 class Vent_OperatingPeriod:
@@ -73,6 +76,17 @@ class Vent_UtilPeriods:
             return False
         return self.minimum == other.minimum
 
+    @property
+    def values(self) -> tuple[float, ...]:
+        """The speeds and then the hours of the four periods, from high to minimum."""
+        periods = (self.high, self.standard, self.basic, self.minimum)
+        return tuple(p.period_operation_speed for p in periods) + tuple(p.period_operating_hours for p in periods)
+
+    @property
+    def exported_values(self) -> tuple[float, ...]:
+        """The speeds and the hours as WUFI XML and METr JSON write them."""
+        return tuple(round(float(value), VENT_PATTERN_DECIMALS) for value in self.values)
+
     def __add__(self, other: Vent_UtilPeriods) -> Vent_UtilPeriods:
         new_periods = Vent_UtilPeriods()
         new_periods.high = self.high + other.high
@@ -80,6 +94,32 @@ class Vent_UtilPeriods:
         new_periods.basic = self.basic + other.basic
         new_periods.minimum = self.minimum + other.minimum
         return new_periods
+
+    def force_max_hours(self, _max_hours: float = 24.0, _tol: int = 2) -> None:
+        """Round the periods and give high speed the rest, so that together they are the maximum hours.
+
+        The exporters write each period with this precision, so the rounded hours are stored. If the
+        rounded lower periods are one step (0.01 h) over the maximum, which rounding alone can cause,
+        the longest of them gives up that step and high speed gets 0.
+
+        Lower periods that are further over the maximum are wrong input, and give high speed a negative
+        number of hours. The HBJSON conversion refuses them first ('check_ph_style_ventilation_hours').
+
+        Arguments:
+        ----------
+            * _max_hours (float): Total daily hours of the four periods. Default: 24.0.
+            * _tol (int): Rounding precision (decimal places). Default: 2.
+        """
+        lower_periods = (self.standard, self.basic, self.minimum)
+        for period in lower_periods:
+            period.period_operating_hours = round(period.period_operating_hours, _tol)
+
+        remainder = round(_max_hours - sum(p.period_operating_hours for p in lower_periods), _tol)
+        if -(10**-_tol) <= remainder <= 0:  # -- Three roundings add 0.015 at most, which is one step of 0.01
+            longest = max(lower_periods, key=lambda p: p.period_operating_hours)
+            longest.period_operating_hours = round(longest.period_operating_hours + remainder, _tol)
+            remainder = 0.0
+        self.high.period_operating_hours = remainder
 
 
 @dataclass
@@ -116,32 +156,14 @@ class PhxScheduleVentilation:
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.VENTILATION_PATTERNS, self.__class__)
 
+    @property
+    def exported_values(self) -> tuple[float, ...]:
+        """The operating days, weeks, speeds and hours as WUFI XML and METr JSON write them."""
+        return (float(self.operating_days), float(self.operating_weeks), *self.operating_periods.exported_values)
+
     def force_max_utilization_hours(self, _max_hours: float = 24.0, _tol: int = 2) -> None:
-        """Round the periods and give high speed the rest, so that together they are the maximum hours.
-
-        The exporters write each period with this precision, so the rounded hours are stored. If the
-        rounded lower periods are one step (0.01 h) over the maximum, which rounding alone can cause,
-        the longest of them gives up that step and high speed gets 0.
-
-        Lower periods that are further over the maximum are wrong input, and give high speed a negative
-        number of hours. The HBJSON conversion refuses them first ('check_ph_style_ventilation_hours').
-
-        Arguments:
-        ----------
-            * _max_hours (float): Total daily hours of the four periods. Default: 24.0.
-            * _tol (int): Rounding precision (decimal places). Default: 2.
-        """
-        periods = self.operating_periods
-        lower_periods = (periods.standard, periods.basic, periods.minimum)
-        for period in lower_periods:
-            period.period_operating_hours = round(period.period_operating_hours, _tol)
-
-        remainder = round(_max_hours - sum(p.period_operating_hours for p in lower_periods), _tol)
-        if -(10**-_tol) <= remainder <= 0:  # -- Three roundings add 0.015 at most, which is one step of 0.01
-            longest = max(lower_periods, key=lambda p: p.period_operating_hours)
-            longest.period_operating_hours = round(longest.period_operating_hours + remainder, _tol)
-            remainder = 0.0
-        periods.high.period_operating_hours = remainder
+        """Round the periods and give high speed the rest. See 'Vent_UtilPeriods.force_max_hours'."""
+        self.operating_periods.force_max_hours(_max_hours, _tol)
 
     def __hash__(self):
         return hash(self.identifier)

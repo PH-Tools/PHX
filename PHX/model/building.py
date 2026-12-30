@@ -25,6 +25,7 @@ from PHX.model.hvac import collection
 from PHX.model.identity import IdentityNamespaces, allocate_identity
 from PHX.model.loads.process import PhxProcessLoad
 from PHX.model.programs import occupancy
+from PHX.model.schedules import ventilation
 
 
 @dataclass
@@ -57,7 +58,7 @@ class PhxZone:
         res_number_dwellings (int): Number of dwelling units (residential). Default: 0.
         specific_heat_capacity (SpecificHeatCapacityType): Thermal mass classification.
             Default: LIGHTWEIGHT.
-        specific_heat_capacity_wh_m2k (int): Specific heat capacity in Wh/m2K. Default: 60.
+        specific_heat_capacity_wh_m2k (float): Specific heat capacity in Wh/m2K. Default: 60.
         zone_type (ZoneType): Whether the zone is simulated or non-simulated. Default: SIMULATED.
         attached_zone_reduction_factor (float): Temperature reduction factor for attached zones. Default: 1.0.
         spaces (list[PhxSpace]): The collection of spaces within the zone.
@@ -69,6 +70,8 @@ class PhxZone:
         tfa_override (Optional[float]): User override for TFA (Treated Floor Area) in m2.
         icfa_override (Optional[float]): User override for iCFA (interior Conditioned Floor Area) in m2.
         merge_spaces_by_erv (bool): If True, spaces are merged by ERV assignment during XML export. Default: False.
+        merged_ventilation_patterns (list[PhxScheduleVentilation]): The average patterns of ventilators whose
+            merged Spaces have different patterns. Registered on the Project. Default: none.
     """
 
     _count: ClassVar[int] = 0
@@ -84,7 +87,7 @@ class PhxZone:
     res_number_bedrooms: int = 0
     res_number_dwellings: int = 0
     specific_heat_capacity: SpecificHeatCapacityType = SpecificHeatCapacityType.LIGHTWEIGHT
-    specific_heat_capacity_wh_m2k: int = 60
+    specific_heat_capacity_wh_m2k: float = 60
 
     # -- Neeed for WUFI's Attached Zones
     zone_type: ZoneType = ZoneType.SIMULATED
@@ -120,6 +123,7 @@ class PhxZone:
 
     # -- Last, so the positional constructor arguments before it keep their order
     non_res_occupant_quantity: Optional[float] = None
+    merged_ventilation_patterns: list[ventilation.PhxScheduleVentilation] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.ZONES, self.__class__)
@@ -169,12 +173,13 @@ class PhxZone:
         """Return a Space's share (0-1) of the total weighted floor area (iCFA/TFA) of the Zone's Spaces.
 
         WUFI-Passive and METr apply each lighting row's installed power to this fraction of
-        the Zone's floor area. Returns 1.0 when none of the Spaces has a weighted floor area.
+        the Zone's floor area. Each Space counts as often as its quantity (see
+        'PhxSpace.load_row_quantity'). Returns 1.0 when none of the Spaces has a weighted floor area.
         """
-        zone_area = sum(sp.weighted_floor_area for sp in self.spaces)
+        zone_area = sum(sp.load_row_quantity * sp.weighted_floor_area for sp in self.spaces)
         if not zone_area:
             return 1.0
-        return _space.weighted_floor_area / zone_area
+        return _space.load_row_quantity * _space.weighted_floor_area / zone_area
 
     @property
     def ventilated_spaces(self) -> list[spaces.PhxSpace]:
@@ -183,15 +188,16 @@ class PhxZone:
 
     @property
     def ventilated_spaces_grouped_by_erv(self) -> list[list[spaces.PhxSpace]]:
-        """Return a dictionary of spaces grouped by their ERV ID."""
+        """Return the ventilated spaces as one list per ERV ID, without those of quantity 0 (they stand for no room)."""
         # -- Get all the spaces, sorted by ERV-id-number
         grouped_spaces = defaultdict(list)
         for s in self.ventilated_spaces:
-            grouped_spaces[s.vent_unit_id_num].append(s)
+            if s.quantity:
+                grouped_spaces[s.vent_unit_id_num].append(s)
 
         # -- Return the spaces as a list of lists, sorted by the ERV-id-number
         spaces_ = []
-        for k in sorted(grouped_spaces.keys()):
+        for k in sorted(grouped_spaces.keys(), key=lambda id_num: (id_num is not None, id_num or 0)):
             spaces_.append(grouped_spaces[k])
         return spaces_
 

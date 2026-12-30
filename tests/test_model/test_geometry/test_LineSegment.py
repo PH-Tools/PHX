@@ -1,3 +1,5 @@
+import pytest
+
 from PHX.model import geometry
 
 
@@ -27,7 +29,7 @@ def test_simple_line_length_z(reset_class_counters):
 
 def test_simple_line_length_xyz(reset_class_counters):
     l1 = geometry.PhxLineSegment(geometry.PhxVertix(0, 0, 0), geometry.PhxVertix(1, 1, 1))
-    assert l1.length - 1.73205 < 0.00001
+    assert l1.length == pytest.approx(3**0.5)
 
     l2 = geometry.PhxLineSegment(geometry.PhxVertix(-12, 46.7, -4.3), geometry.PhxVertix(123, 8.4, 12.658))
-    assert l2.length - 141.35 < 0.001
+    assert l2.length == pytest.approx(141.349, abs=0.001)

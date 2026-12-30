@@ -1325,8 +1325,11 @@ class PHPPConnection:
         )
         return balanced
 
-    def write_project_summer_ventilation(self, phx_project: project.PhxProject) -> None:
-        """Write each Variant's summer heat-recovery mode to the PHPP 'SummVent' worksheet."""
+    def write_project_summer_ventilation(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
+        """Write each Variant's summer heat-recovery mode and window ventilation to the PHPP 'SummVent' worksheet.
+
+        PHX writes window ventilation to PHPP 10 only.
+        """
         if self.easyPh:
             return None
 
@@ -1346,6 +1349,16 @@ class PHPPConnection:
             self.summ_vent.write_summer_hrv_mode(
                 summ_vent_data.SummerHrvMode(self.shape.SUMM_VENT, summer_ventilation.summer_bypass_mode)
             )
+
+            columns = self.shape.SUMM_VENT.columns
+            for input_shape, ach in (
+                (columns.window_ach_day, summer_ventilation.daytime_window_ach),
+                (columns.window_ach_night, summer_ventilation.nighttime_window_ach),
+            ):
+                if input_shape:
+                    self.summ_vent.write_window_air_change(
+                        summ_vent_data.WindowAirChange(input_shape, ach), clear_stale=clear_stale
+                    )
         return None
 
     def write_project_volume(self, phx_project: project.PhxProject) -> None:
@@ -1434,7 +1447,7 @@ class PHPPConnection:
                         i,
                     )
                 )
-            self.hot_water.write_tanks(tank_inputs)
+            self.hot_water.write_tanks(tank_inputs, clear_stale=clear_stale)
 
             # -- Branch Piping
             branch_piping_inputs = []

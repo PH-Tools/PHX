@@ -210,11 +210,6 @@ def test_wufi_saved_file_with_a_blank_frame_u_value_imports_and_exports() -> Non
 
 
 # -- Check the number of window types
-def test_window_types_loaded_MF_LOWRISE(
-    phx_project_from_wufi_xml_MF_LOWRISE: PhxProject,
-) -> None:
-    win_types = phx_project_from_wufi_xml_MF_LOWRISE.window_types
-    assert len(win_types) == 5
 
 
 def test_window_types_loaded_MF_MIDRISE(

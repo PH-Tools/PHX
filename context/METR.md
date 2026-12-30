@@ -128,6 +128,17 @@ comment "default". Both writers treat exactly that string as blank, so those row
 example "Kitchen dishwasher"). The rule is `PhxElectricalDevice.comment_or_display_name`; the model keeps the
 comment as it was read.
 
+### Ventilation Room quantity (`lRoom[].quantity`)
+
+METr multiplies the airflow of a row (`dVFrSup`, `dVFrEx`) by its `quantity`: one row of 3 × 90 m³/h, three rows of
+1 × 90 and one row of 1 × 270 gave the same results, and 1 × 90 gave others. The `area` of the row changed no result
+(30 or 90 m²). Checked 2026-12-29 on a synthetic one-Case model. A row describes one room, so PHX writes the area of one
+room too, and a row merged by ventilator has the sum of quantity × area
+([#511](https://github.com/PH-Tools/PHX/issues/511)). From an HBJSON, the Zone's floor area (`flAreaZ`) is
+the sum of quantity × area and its net volume (`netVolZ`) the sum of quantity × volume. The lighting rows (`lLight[]`)
+and the person rows (`lPersZ[]`) have no quantity, so they have the share, area and occupants of all the rooms
+([#512](https://github.com/PH-Tools/PHX/issues/512)). How METr calculates with these rows was not checked.
+
 ### Certification program (`certCri`)
 
 `def.certCri` (METr v1.98/2.75, read 2026-12-16,
@@ -216,6 +227,23 @@ A layer with exchange materials carries three extra keys. Shape taken from Ed's 
 - On load METr adds `tAss`, `inh`, `U`, `U6946` and `partRes`
   (`{tRes, tRes6946, U, U6946, inh}`). `tRes` is the homogeneous value and `tRes6946` is
   ISO 6946 with the mix. Our `tRes` is ignored and recomputed.
+
+### Specific heat capacity (`shCapZ`)
+
+METr calculates with `val[iV]` and does not use `sel`, which is only the option it shows. `iV` is the position of the
+option in `def.shCapZ.psel.sel`, and picking an option in the Zone form changes `sel` and `iV` but no value. Checked
+2026-12-29 on a synthetic one-Case model (front end v1.98, [#524](https://github.com/PH-Tools/PHX/issues/524)):
+
+| Option | `sel` | `iV` | Active value (Wh/m²K) | Cooling demand (kWh/m²yr) |
+|---|---|---|---|---|
+| Lightweight | 1 | 0 | 60 | 556.15 |
+| Mixed | 2 | 1 | 132 | 552.26 |
+| Massive | 3 | 2 | 204 | 548.64 |
+| User defined | 6 | 3 | 150 | 551.33 |
+
+`sel` 3 with `iV` 0 gave the Lightweight result, so PHX exports before this fix calculate every Zone with 60. `sel` 3
+with 150 in `val[2]` gave the User defined result: METr takes a value that is not the standard one of its option. PHX
+writes the Zone's own value in the active slot, as the WUFI writer does.
 
 ### Assembly Assignment (`tAss`)
 
@@ -566,7 +594,7 @@ correctly.
 | `_component_surface_defaults` | `tAbsC -2`, `absEC 0.4`, `emisEC 0.9` | `assembly.exterior_solar_absorptance` / `exterior_thermal_emissivity` (WUFI writes them when not the PHPP defaults 0.6 / 0.9) | **Fixed 2026-10-24.** METr's own defaults are 0.4 / 0.9 (`def.absEC` help text), so the writer keeps them at the PHPP defaults and overrides only when the assembly differs, the same rule as the WUFI writer. Reference case (§5): 4 components now at 0.7 |
 | `_PhxZone` / `_zone_design_conditions` | `tAttZ 0`, `TRedUD 1.0` | `attached_zone_type`, `attached_zone_reduction_factor` | **Fixed 2026-12-27** ([#332](https://github.com/PH-Tools/PHX/issues/332)) for attached Zones. A heated Zone keeps 0 and 1.0. See "Attached Zones" in §2 |
 | `_PhxZone` | `grossVolZ.sel 7`, `netVolZ.sel 6`, `flAreaZ.sel 6` | `volume_gross_mode`, `volume_net_mode`, `weighted_floor_area_mode` | Gap. Matches the reference case's modes by luck |
-| `_PhxZone` | `shCapZ.iV 0` (always `val[0]` = 60 Wh/m²K) with `sel` from the model | `specific_heat_capacity`, `specific_heat_capacity_wh_m2k` | Suspect for mixed/heavy or user-defined capacity; not tested |
+| `_PhxZone` | `shCapZ.iV 0` (always `val[0]` = 60 Wh/m²K) with `sel` from the model | `specific_heat_capacity`, `specific_heat_capacity_wh_m2k` | **Fixed 2026-12-29** ([#524](https://github.com/PH-Tools/PHX/issues/524)). See "Specific heat capacity" in §2 |
 | `_PhxElectricalDevice` | `refED` 7 / 6 (dishwasher / washer) | `reference_energy_norm` | OK in the Phius scope (§2); the dryer `refED`/`rDamp` follow `dryer_type` |
 | `_PhxElectricalDevice`, device overlays | `<value> or NaN` | a `float | None` field | **Audited 2026-12-24** ([#165](https://github.com/PH-Tools/PHX/issues/165)); see "Zero or blank" below. It started with the gas dryer's `GasCon`: 0.0 became `NaN`, and METr's data check reported "Gas consumption: No data or invalid format" (fixed 2026-10-24, [#160](https://github.com/PH-Tools/PHX/issues/160) stage 5) |
 | Components | `inclC 90`, `azimN 180`, `orient 1` | polygon geometry | Probably recomputed from `lPoly` (METr fills polygon `azimN`); not verified |

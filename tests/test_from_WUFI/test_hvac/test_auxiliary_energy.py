@@ -7,7 +7,7 @@ from lxml import etree
 
 from PHX.from_WUFI_XML import phx_schemas
 from PHX.from_WUFI_XML.read_WUFI_XML_file import xml_to_dict
-from PHX.from_WUFI_XML.wufi_file_schema import WufiDevice
+from PHX.from_WUFI_XML.wufi_file_schema import WufiDevice, WufiSupportiveDevice
 from PHX.model.hvac.heat_pumps import PhxHeatPumpAnnual, PhxHeatPumpCombined, PhxHeatPumpHotWater, PhxHeatPumpMonthly
 from PHX.model.hvac.heating import PhxHeaterBoilerFossil, PhxHeaterElectric
 from PHX.model.hvac.water import PhxHotWaterTank
@@ -59,3 +59,25 @@ def test_an_electric_heater_without_ph_parameters_keeps_its_name_and_the_default
     heater = phx_schemas._PhxMechanicalDevice(WufiDevice.model_validate(device))
     assert heater.display_name == "Heater A"
     assert heater.params == PhxHeaterElectric().params
+
+
+@pytest.mark.parametrize("schema_name", ["_PhxDevice_Ventilation", "_PhxDevice_UserDefined"])
+@pytest.mark.parametrize("in_conditioned_space, expected", [(None, True), (False, False)])
+def test_a_blank_in_conditioned_space_keeps_the_default(schema_name, in_conditioned_space, expected):
+    device = {
+        "Name": "Device A",
+        "IdentNr": 1,
+        "SystemType": 2,
+        "TypeDevice": 2,
+        "PH_Parameters": {"InConditionedSpace": in_conditioned_space},
+    }
+    used_for = ("Heating", "DHW", "Cooling", "Ventilation", "Humidification", "Dehumidification")
+    device.update({f"UsedFor_{use}": False for use in used_for})
+    read = getattr(phx_schemas, schema_name)(WufiDevice.model_validate(device))
+    assert read.params.in_conditioned_space is expected
+
+
+@pytest.mark.parametrize("in_conditioned_space, expected", [(None, True), (False, False)])
+def test_a_supportive_device_with_a_blank_in_conditioned_space_keeps_the_default(in_conditioned_space, expected):
+    data = WufiSupportiveDevice(Name="Pump", Type=10, Quantity=1, InConditionedSpace=in_conditioned_space)
+    assert phx_schemas._PhxSupportiveDevice(data).params.in_conditioned_space is expected

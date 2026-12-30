@@ -2,7 +2,9 @@
 
 """Functions to create a new PhxBuilding from Honeybee-Rooms"""
 
+import logging
 import math
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from copy import copy
 from functools import partial
@@ -45,6 +47,8 @@ from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Occupancy,
     UtilizationPatternCollection_Ventilation,
 )
+
+logger = logging.getLogger(__name__)
 
 # -- The factor honeybee-ph gives an Aperture for both seasons when none is authored.
 HBPH_DEFAULT_SHADING_FACTOR = 0.75
@@ -427,13 +431,25 @@ def set_zone_occupancy(_hb_room: room.Room, zone: building.PhxZone) -> building.
     return zone
 
 
-def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, int]:
-    """Return the specific heat capacity type and value (Wh/m2K) from PH room properties."""
+def get_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float | None]:
+    """Return the specific heat capacity type and value (Wh/m2K). The value is None if a user-defined one is missing."""
     spec_heat_type = SpecificHeatCapacityType(_room_prop_ph.specific_heat_capacity.number)
     try:
-        value = SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
+        return spec_heat_type, SpecificHeatCapacityValueWhM2K[spec_heat_type.name].value
     except KeyError:
-        value = getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", 60)
+        return spec_heat_type, getattr(_room_prop_ph, "specific_heat_capacity_wh_m2k", None)
+
+
+def create_specific_heat_capacity(_room_prop_ph: RoomPhProperties) -> tuple[SpecificHeatCapacityType, float]:
+    """Return the specific heat capacity type and value (Wh/m2K) of a Zone from its merged Room's PH properties."""
+    spec_heat_type, value = get_specific_heat_capacity(_room_prop_ph)
+    if value is None:
+        value = building.PhxZone.specific_heat_capacity_wh_m2k
+        logger.warning(
+            "Zone '%s': the specific heat capacity is user-defined, but it has no value. %s Wh/m2K is used.",
+            getattr(getattr(_room_prop_ph, "host", None), "display_name", None),
+            value,
+        )
     return spec_heat_type, value
 
 
@@ -554,6 +570,7 @@ def create_zone_from_hb_room(
     _dwelling_occupancy: DwellingOccupancyIndex | None = None,
     _source_hb_rooms: Sequence[room.Room] = (),
     _vent_unit_id_nums: Mapping[str, int] | None = None,
+    _vent_pattern_ids: Mapping[str, str | uuid.UUID] | None = None,
 ) -> building.PhxZone:
     """Create a new PHX-Zone based on a honeybee-Room.
 
@@ -565,6 +582,8 @@ def create_zone_from_hb_room(
         * _dwelling_occupancy (DwellingOccupancyIndex | None): Explicit PH occupancy totals for
             the pre-merge Honeybee Rooms, grouped by dwelling. If omitted, the index is derived
             from the Rooms hosting this zone's Spaces for backwards compatibility.
+        * _vent_pattern_ids (Mapping[str, str | uuid.UUID] | None): The key of each HB Room's ventilation pattern in the
+            collection, by the Room's identifier. A host that is not in it gets the pattern of its schedule.
 
     Returns:
     --------
@@ -592,13 +611,14 @@ def create_zone_from_hb_room(
         _lighting_sched_collection=_lighting_sched_collection,
         _dwelling_occupancy=_dwelling_occupancy,
         _vent_unit_id_nums=_vent_unit_id_nums,
+        _vent_pattern_ids=_vent_pattern_ids,
     )
     new_zone.spaces = [_create_space(sp) for sp in sorted_spaces]
 
     # -- Set Zone properties
     new_zone.volume_gross = _hb_room.volume
-    new_zone.weighted_net_floor_area = sum(rm.weighted_floor_area for rm in new_zone.spaces)
-    new_zone.volume_net = sum(rm.net_volume for rm in new_zone.spaces)
+    new_zone.weighted_net_floor_area = sum(rm.quantity * rm.weighted_floor_area for rm in new_zone.spaces)
+    new_zone.volume_net = sum(rm.quantity * rm.net_volume for rm in new_zone.spaces)
     new_zone.merge_spaces_by_erv = _merge_spaces_by_erv
 
     # -- Set the Zone's Specific Heat Capacity
