@@ -57,6 +57,37 @@ def test_pipe_groups_without_length_take_no_column():
         assert [item.input_column for item in inputs] == ["J", "K", "L", "M", "N"]
 
 
+@pytest.mark.parametrize("n_too_many", (0, 1, 2))
+def test_tanks_and_pipes_that_do_not_fit_are_named_in_one_warning_per_kind(n_too_many):
+    connection = object.__new__(PHPPConnection)
+    connection.shape = load_shape(SHAPE_FILENAME)
+    connection.easyPh = False
+    connection.hot_water = Mock()
+    connection.xl = Mock()
+    mech_collection = SimpleNamespace(
+        dhw_tank_devices=[SimpleNamespace(display_name=f"Tank {i}") for i in range(1, 3 + n_too_many)],
+        dhw_distribution_piping_segments_by_diam=_pipe_groups(0, *range(11, 16 + n_too_many)),
+        dhw_recirc_piping_segments_by_diam=_pipe_groups(0, *range(21, 26 + n_too_many)),
+        _distribution_num_hw_tap_points=1,
+    )
+
+    connection.write_project_hot_water(
+        SimpleNamespace(variants=[SimpleNamespace(default_mech_collection=mech_collection)])
+    )
+
+    warnings = [call.args[0] for call in connection.xl.warn.call_args_list]
+    left_out = (
+        [f"'Tank {i}'" for i in range(3, 3 + n_too_many)],
+        [f"20.0 mm ({length}.0 m long)" for length in range(16, 16 + n_too_many)],
+        [f"20.0 mm ({length}.0 m long)" for length in range(26, 26 + n_too_many)],
+    )
+    kinds = ("hot water tanks", "branch pipe diameters", "circulation pipe diameters")
+    assert len(warnings) == (3 if n_too_many else 0)
+    for warning, kind, names in zip(warnings, kinds, left_out, strict=False):
+        assert kind in warning
+        assert warning.strip().endswith(f"are missing: {', '.join(names)}.")
+
+
 def test_a_circulation_pipe_without_length_has_no_cells():
     [pipe_group] = _pipe_groups(0)
     assert RecircPipingInput(load_shape(SHAPE_FILENAME).DHW, pipe_group, 0).create_xl_items("DHW", 20) == []
