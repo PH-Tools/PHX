@@ -10,7 +10,7 @@ from PHX.PHPP.sheet_io.io_variants import Variants
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import col_offset
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 
 
 class Sheet:
@@ -50,11 +50,14 @@ class Sheet:
     def type_name(self, _letter: str, _name: str | None) -> None:
         self.cells.range(f"{self.name_col}{self.row(_letter)}").value = _name
 
-    def export(self, *_names: str) -> list[str]:
-        """Write the names with a new connection, as a new export does. Return the PHPP IDs."""
-        self.warnings = []
-        xl = XLConnection(xl_framework=self.xl, output=lambda _: None, warn=self.warnings.append)
-        variants = Variants(xl, self.shape)
+    def connect(self) -> Variants:
+        xl = XLConnection(xl_framework=self.xl, output=lambda _: None, warn=lambda text: self.warnings.append(text))
+        return Variants(xl, self.shape)
+
+    def export(self, *_names: str, connection: Variants | None = None) -> list[str]:
+        """Write the names, with a new connection as a new export does. Return the PHPP IDs."""
+        self.warnings.clear()
+        variants = connection or self.connect()
         if self.section == "assemblies":
             return [item.phpp_id for item in variants.write_assembly_layers(_names)]
         return [item.phpp_id for item in variants.write_window_types(_names).values()]
@@ -104,22 +107,33 @@ def test_an_unused_name_with_no_typed_values_makes_room(sheet: Sheet) -> None:
     assert sheet.warnings == []
 
 
-def test_a_zero_and_a_cell_that_excel_leaves_out_count_as_typed_values(sheet: Sheet, monkeypatch) -> None:
+def test_a_zero_and_a_formula_with_an_error_count_as_typed_values(sheet: Sheet) -> None:
     sheet.export("Old 1", "Old 2")
     sheet.type_value("a", 0)
-    read = XLConnection.get_data
-
-    def without_error_cells(self, _sheet_name: str, _range: str):
-        # -- xlwings on macOS drops a cell that holds an error, which makes its row shorter.
-        data = read(self, _sheet_name, _range)
-        if ":" in _range:
-            data[sheet.rows_per_slot].pop()
-        return data
-
-    monkeypatch.setattr(XLConnection, "get_data", without_error_cells)
+    # -- On macOS the value of a cell with an error reads as None. Its formula can still be read.
+    column = col_offset(sheet.shape.active_value_column, 2)
+    sheet.cells.formulas[parse_cell(f"{column}{sheet.row('b')}")] = "=NA()"
 
     assert sheet.export("New") == ["c-New"]
     assert "'Old 1' (slot a), 'Old 2' (slot b)" in sheet.warnings[0]
+
+
+def test_removing_every_name_still_gives_the_warning(sheet: Sheet) -> None:
+    sheet.export("Old")
+    sheet.type_value("a")
+
+    assert sheet.export() == []
+    assert sheet.names() == {"a": "Old"} and "'Old' (slot a)" in sheet.warnings[0]
+
+
+def test_a_name_that_the_user_changed_is_read_again_on_the_same_connection(sheet: Sheet) -> None:
+    connection = sheet.connect()
+    assert sheet.export("Old", connection=connection) == ["a-Old"]
+    assert sheet.export("Old", connection=connection) == ["a-Old"]
+    sheet.type_name("a", "Mine")
+    sheet.type_value("a")
+
+    assert sheet.export("Old", connection=connection) == ["b-Old"]
 
 
 def test_a_name_that_goes_to_a_slot_with_values_and_no_name_is_reported(sheet: Sheet) -> None:
@@ -152,8 +166,11 @@ def test_assemblies_that_share_a_name_keep_a_slot_each(shape_filename: str) -> N
     assert sheet.export("Attic", "Roof", "Wall", "Wall") == ["a-Roof", "b-Wall", "c-Wall", "d-Attic"]
     assert sheet.warnings == []
 
+    # -- Nothing on the worksheet tells them apart, so the user has to check when their number changes.
     assert sheet.export("Attic", "Roof", "Wall") == ["a-Roof", "b-Wall", "d-Attic"]
     assert "'Wall' (slot c)" in sheet.warnings[0]
+    assert "e-Wall" in sheet.export("Attic", "Roof", "Wall", "Wall", "Wall")
+    assert "SameName" in sheet.warnings[0] and "'Wall' (slot e)" in sheet.warnings[0]
 
 
 def test_assembly_names_are_stored_as_text(shape_filename: str) -> None:

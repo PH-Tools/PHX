@@ -223,6 +223,7 @@ class Variants:
             return []
 
         first_row, last_row = _prefixes[0][1], _prefixes[-1][1] + _rows - 1
+        self.xl.forget_column_reads(self.shape.name)  # -- a user can change a name between two calls
         names = _read_column_with_integrity_guard(self.xl, self.shape.name, _name_column, first_row, last_row)
         filled_rows = self._rows_with_typed_values(first_row, last_row)
         return [
@@ -241,17 +242,14 @@ class Variants:
         first_column = col_offset(self.shape.active_value_column, 2)
         last_column = col_offset(self.shape.active_value_column, 1 + self.VARIANT_COLUMNS)
 
-        def read(_row_start: int, _row_end: int) -> list:
-            return self.xl.get_data(self.shape.name, f"{first_column}{_row_start}:{last_column}{_row_end}")  # type: ignore
-
-        rows = read(_first_row, _last_row)
-        if len(rows) != _last_row - _first_row + 1:
-            rows = [read(row, row) for row in range(_first_row, _last_row + 1)]
-        # -- xlwings on macOS can leave out cells that hold an error. A row that is too short is not an empty row.
+        # -- What was typed, not the values: on macOS a cell with an error reads as an empty one.
+        typed = (
+            self.xl.get_sheet_by_name(self.shape.name)
+            .range(f"{first_column}{_first_row}:{last_column}{_last_row}")
+            .formula
+        )
         return {
-            row
-            for row, values in enumerate(rows, start=_first_row)
-            if len(values) != self.VARIANT_COLUMNS or any(_cell_has_value(value) for value in values)
+            row for row, cells in enumerate(typed, start=_first_row) if any(_cell_has_value(cell) for cell in cells)
         }
 
     def _assign_names(
@@ -302,6 +300,12 @@ class Variants:
             self.xl.warn(
                 f"\nPHPPVariantsValuesWarning: worksheet '{self.shape.name}' already held values, with no name, in "
                 f"the slots that these {_kind} now use: {self._list_slots(filled)}. Check these values.\n"
+            )
+        if same_name := [slot for slot in new_slots if slot.name in {kept.name for kept in used if kept.has_values}]:
+            self.xl.warn(
+                f"\nPHPPVariantsSameNameWarning: this model has more {_kind} with the same name than worksheet "
+                f"'{self.shape.name}' had, and PHX cannot tell them apart. New: {self._list_slots(same_name)}. Check "
+                "that the values in each slot with this name are for the right one.\n"
             )
         return sorted(used + new_slots, key=lambda slot: slot.row), new_names[len(new_slots) :]
 
@@ -396,11 +400,8 @@ class Variants:
                 ie: {'Casement': VariantWindowTypeName('a', 'Casement'), ...}
         """
         names = {name for name in _window_type_names if name}
-        if not names:
-            return {}
-
         prefixes = self.get_window_type_slots()
-        rows_per_slot = prefixes[1][1] - prefixes[0][1] if len(prefixes) > 1 else 1
+        rows_per_slot = prefixes[1][1] - prefixes[0][1] if len(prefixes) > 1 else 2
         name_column = self.shape.windows.input_col
         slots = self._read_slots(name_column, prefixes, rows_per_slot)
         used, not_written = self._assign_names(names, slots, name_column, "window types")

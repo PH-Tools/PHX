@@ -270,12 +270,19 @@ class FakeRange:
     def _read_cell(self, col: int, row: int) -> Any:
         return self.sheet.cells.get((col, row))
 
+    def _read_formula(self, col: int, row: int) -> str:
+        value = self._read_cell(col, row)
+        return self.sheet.formulas.get((col, row), "" if value is None else str(value))
+
     def __getattr__(self, name):
         if name == "value":
             return self._compose_value()
-        if name == "formula":  # -- of a single cell
-            value = self._read_cell(*self.span[:2])
-            return self.sheet.formulas.get(self.span[:2], "" if value is None else str(value))
+        if name == "formula":  # -- one text, or a list of rows
+            col_1, row_1, col_2, row_2 = self.span
+            rows = [
+                [self._read_formula(col, row) for col in range(col_1, col_2 + 1)] for row in range(row_1, row_2 + 1)
+            ]
+            return rows[0][0] if (col_1, row_1) == (col_2, row_2) else rows
         if name == "font":
             return FakeFont(self)
         raise AttributeError(name)
