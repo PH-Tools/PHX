@@ -12,6 +12,9 @@ from PHX.model import components, window_reveal
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.xl import xl_data
 
+# -- Published in this module before it moved to the model, so its old name stays.
+installation_reveal = window_reveal.installation_reveal
+
 
 @dataclass(slots=True)
 class ShadingRow:

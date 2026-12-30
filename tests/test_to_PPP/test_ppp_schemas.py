@@ -3,9 +3,11 @@
 """Tests for PPP schema functions."""
 
 import logging
+import pathlib
 
 import pytest
 
+from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.building import PhxZone
 from PHX.model.components import (
     PhxApertureElement,
@@ -28,6 +30,8 @@ from PHX.to_PPP.ppp_schemas import (
     ventilation_sections,
     window_sections,
 )
+
+APERTURE_HBJSON_FILE = pathlib.Path("tests", "test_xl_replay", "fixtures", "Multi_Room_Apertures.hbjson")
 
 
 def test_pad_text():
@@ -239,3 +243,19 @@ def test_the_install_depth_is_the_reveal_as_in_the_phpp_export(reset_class_count
     values = _first_values(variant)
 
     assert (values["Tiefe_Laibung"], values["Abstand_Laibung"]) == reveal
+
+
+def test_the_ppp_of_an_hbjson_file_has_the_shading_of_each_window_in_its_row():
+    hb_json_dict = read_HBJSON_file.read_hb_json_from_file(APERTURE_HBJSON_FILE)
+    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
+    lines = build_ppp_file(create_project.convert_hb_model_to_PhxProject(hb_model)).to_lines()
+
+    def first_five(_name: str) -> list[str]:
+        header = lines.index(f'"{_name}",152,1')
+        return lines[header + 1 : header + 6]
+
+    # -- B, C and D have authored factors. B has no authored reveal, so it gets none.
+    assert first_five("Fenster_Bezeichnung_Pos") == ["Win_A", "Win_B", "Win_C", "Win_D", "Win_E"]
+    assert first_five("Verschattung_Tiefe_Laibung") == ["0.101600", "", "0.160000", "0.110000", "0.101600"]
+    assert first_five("Verschattung_Abstand_Laibung") == ["0.100000", "", "0.090000", "0.070000", "0.100000"]
+    assert first_five("Verschattung_Zusaetzlicher_Faktor") == ["", "0.920000", "0.830000", "0.610000", ""]
