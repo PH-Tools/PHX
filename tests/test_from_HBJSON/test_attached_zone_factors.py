@@ -10,8 +10,10 @@ from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.model.building import PhxZone
 from PHX.model.enums.building import ZoneType
 from PHX.model.project import PhxProject
+from PHX.to_METr_JSON import metr_schemas
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_text
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
+from tests.reference_exports import _FixedDatetime
 from tests.test_from_HBJSON.test_attached_zone_identifiers import _attached_zones
 from tests.test_from_HBJSON.test_cleanup.test_merge_faces import _two_touching_walls_to_attached_zones
 
@@ -50,7 +52,8 @@ def test_a_factor_that_is_not_set_is_the_heating_demand_factor():
 
 
 @pytest.mark.parametrize("export", [generate_WUFI_XML_from_object, generate_metr_json_text])
-def test_wufi_and_metr_do_not_change_with_the_other_factors(export, reset_class_counters):
+def test_wufi_and_metr_do_not_change_with_the_other_factors(export, reset_class_counters, monkeypatch):
+    monkeypatch.setattr(metr_schemas, "datetime", _FixedDatetime)  # -- METr JSON holds the current year
     assert export(_convert(0.5, **OTHER_FACTORS)) == export(_convert(0.5))
 
 

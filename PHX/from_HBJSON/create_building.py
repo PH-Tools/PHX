@@ -484,12 +484,12 @@ def check_attached_zone_identifiers(_hb_rooms: Iterable[room.Room]) -> None:
 
 
 def _warn_attached_zone_without_factors(_zone_bc: PhAdditionalZone, _zone: building.PhxZone) -> None:
-    """Warn if an attached Zone has a temperature, but no reduction factor that would put it to use."""
+    """Warn if an attached Zone has a temperature, but only the factor of outdoor air."""
     if _zone_bc.adjacent_zone_temperature_c is None or any(f != 1.0 for f in _zone.attached_zone_factors):
         return
     logger.warning(
-        "Attached Zone '%s' has a temperature (%s C), but no temperature reduction factor. PHX does not calculate the "
-        "factor from the temperature, so the Zone counts as outdoor air (1.0). Please enter the reduction factor.",
+        "Attached Zone '%s' has a temperature (%s C), but its temperature reduction factors are all 1.0, so it counts as "
+        "outdoor air. PHX does not calculate the factors from the temperature. Please enter them if they are not 1.0.",
         _zone.display_name,
         _zone_bc.adjacent_zone_temperature_c,
     )
