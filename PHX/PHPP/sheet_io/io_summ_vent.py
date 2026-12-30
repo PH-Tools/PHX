@@ -50,3 +50,41 @@ class SummVent:
         header_row = self.io_hrv_summer_mode.find_input_row()
         for xl_item in _phpp_model_obj.create_xl_items(self.shape.name, header_row):
             self.xl.write_xl_item(xl_item)
+
+    def write_window_air_change(
+        self, _phpp_model_obj: summ_vent_data.WindowAirChange, *, clear_stale: bool = False
+    ) -> None:
+        """Write a modeled window air change rate. Without one, leave the cell to PHPP.
+
+        PHPP calculates the rate itself from the window openings, through a formula in the same cell. An
+        export replaces that formula, so without a modeled rate a number above zero in place of a formula
+        comes from an earlier export or from the user: warn, and with 'clear_stale' put back what an empty
+        PHPP has.
+        """
+        input_shape = _phpp_model_obj.shape
+        row = self.xl.get_row_num_of_value_in_column(
+            self.shape.name, 1, 150, input_shape.locator_col, input_shape.locator_string
+        )
+        if _phpp_model_obj.is_modeled:
+            if row is None:
+                raise FindSectionMarkerException(input_shape.locator_string, self.shape.name, input_shape.locator_col)
+            self.xl.write_xl_item(_phpp_model_obj.create_xl_item(self.shape.name, row))
+            return
+        if row is None:
+            return
+
+        address = f"{input_shape.input_column}{row}"
+        value = self.xl.get_single_data_item(self.shape.name, address)
+        if not isinstance(value, (int, float)) or value <= 0:
+            return
+        formula = self.xl.get_formula(self.shape.name, address)
+        if formula is None or formula.startswith("="):
+            return
+
+        self.xl.warn(
+            f"Warning: '{self.shape.name}' worksheet cell {address} ('{input_shape.locator_string}') holds "
+            f"{value:g} in place of PHPP's own value, and the model has no window ventilation rate. It is left "
+            "from a previous export or was typed by hand, and should be cleared or verified."
+        )
+        if clear_stale:
+            self.xl.write_xl_item(_phpp_model_obj.create_empty_phpp_xl_item(self.shape.name, row))

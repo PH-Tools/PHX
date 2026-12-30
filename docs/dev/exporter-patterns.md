@@ -439,6 +439,11 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
   It clears the length, diameter and insulation. The other inputs hold a formula or a default.
 - **A row that is written again can keep old cells** if its row class leaves some out. Only
   `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
+- **A single cell where PHPP calculates its own value** (the two window air change rates of `SummVent`): without
+  a modeled value, a formula in the cell is PHPP's or the user's and stays. A number above zero in its place is
+  from an earlier export or the user, so PHX warns, and
+  `clear_stale=True` puts back what an empty PHPP of that version has.
+  `xl.get_formula` tells the two apart; a value alone cannot. If the Excel framework cannot read formulas, the cell stays as it is.
 
 ### Electricity: an authored category replaces the template
 

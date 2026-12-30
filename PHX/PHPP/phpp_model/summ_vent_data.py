@@ -1,6 +1,6 @@
 # -*- Python Version: 3.10 -*-
 
-"""Model class for the PHPP 'SummVent' summer heat-recovery mode."""
+"""Model classes for the PHPP 'SummVent' summer heat-recovery mode and window ventilation."""
 
 from __future__ import annotations
 
@@ -44,3 +44,30 @@ class SummerHrvMode:
             f"{input_shape.input_column}{_header_row + row_offset}" for row_offset in input_shape.option_row_offsets
         ]
         return checkbox_group_items(_sheet_name, addresses, selected_index)
+
+
+@dataclass
+class WindowAirChange:
+    """A window ventilation air change rate for one PHPP 'SummVent' input cell.
+
+    Attributes:
+        shape (shape_model.SummVentWindowInputItem): The localized input cell.
+        ach (float | None): The modeled air change rate (1/h). None or 0 if the model has no window ventilation.
+    """
+
+    shape: shape_model.SummVentWindowInputItem
+    ach: float | None
+
+    @property
+    def is_modeled(self) -> bool:
+        return self.ach is not None and self.ach > 0
+
+    def create_xl_item(self, _sheet_name: str, _row: int) -> xl_data.XlItem:
+        """Return the XlItem with the modeled air change rate."""
+        return xl_data.XlItem(_sheet_name, f"{self.shape.input_column}{_row}", self.ach)
+
+    def create_empty_phpp_xl_item(self, _sheet_name: str, _row: int) -> xl_data.XlItem:
+        """Return the XlItem with what an empty PHPP of this version has: a link to PHPP's own result, or 0."""
+        result = self.shape.phpp_result
+        value = f"={result.column}{_row + result.row_offset}" if result else 0
+        return xl_data.XlItem(_sheet_name, f"{self.shape.input_column}{_row}", value)

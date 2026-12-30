@@ -616,6 +616,18 @@ Worksheet key: `SUMM_VENT`
 - `option_row_offsets`: `1`, `2`, `3`, `4`
 - `options`: `1` → index `0`; `2` → index `1`; `3` → index `2`; `4` → index `3`
 
+### columns.window_ach_day and columns.window_ach_night
+
+PHPP 10 only. PHX writes the modeled window air change rate (1/h), and only when it is above zero.
+
+| Field Key | Label (`locator_string`) | Locator Col | Input Col | PHPP's own result (`phpp_result`) |
+|-----------|-------------------------|-------------|-----------|-----------------------------------|
+| `window_ach_day` | Window ventilation air change rate: | J | L | column AI, 13 rows below |
+| `window_ach_night` | Night ventilation rate | N | O | column AI, 19 rows below |
+
+An empty SI edition links each input to PHPP's own result. An empty IP edition holds 0, so its shape file has no
+`phpp_result`.
+
 ---
 
 ## Cooling units
