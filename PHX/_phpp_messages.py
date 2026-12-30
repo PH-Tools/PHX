@@ -26,8 +26,8 @@ ERROR = "error"
 
 # -- For an export that ended before it could put Excel's settings back. '_hbjson_to_phpp.sh' has the same text.
 CHECK_CALCULATION = (
-    "If Excel no longer recalculates by itself, choose Automatic under Formulas, Calculation Options. "
-    "This setting belongs to Excel, so closing the workbook does not change it."
+    "If Excel no longer recalculates by itself, choose Automatic under Formulas, Calculation Options, or run the "
+    "export again. This setting belongs to Excel, so closing the workbook does not change it."
 )
 
 

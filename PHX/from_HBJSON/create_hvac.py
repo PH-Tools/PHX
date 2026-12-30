@@ -24,6 +24,7 @@ from PHX.model.hvac.heat_pumps import AnyPhxHeatPump
 from PHX.model.hvac.heating import AnyPhxHeater, AnyPhxHeaterBoiler
 from PHX.model.hvac.renewable_devices import AnyRenewableDevice, PhxDevicePhotovoltaic
 from PHX.model.hvac.ventilation import AnyPhxVentilation
+from PHX.model.refusal import ModelRefusedError
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ def check_mechanical_device_keys(_hb_rooms: Iterable[room.Room]) -> None:
         for category, device in _mechanical_devices(hb_room):
             first = first_use.setdefault(device.identifier, (category, device, hb_room))
             if first[0] != category:
-                raise ValueError(
+                raise ModelRefusedError(
                     f"The {first[0]} '{first[1].display_name}' on HB Room '{first[2].display_name}' and the "
                     f"{category} '{device.display_name}' on HB Room '{hb_room.display_name}' share the "
                     f"identifier '{device.identifier}'. PHX keys every mechanical device by its identifier: "
@@ -157,7 +158,7 @@ def check_conditioning_coverage(_hb_rooms: Sequence[room.Room]) -> None:
         for load, category, system, coverage in _conditioning_uses(hb_room):
             is_number = isinstance(coverage, (int, float)) and not isinstance(coverage, bool)
             if not is_number or not 0 <= coverage <= 1 + _COVERAGE_TOLERANCE:
-                raise ValueError(
+                raise ModelRefusedError(
                     f"{category} '{system.display_name}' ({system.identifier}) on HB Room "
                     f"'{hb_room.display_name}' covers {coverage!r} of the building's {load} load. "
                     "Its coverage must be a fraction from 0 to 1 (0.6 for 60%)."
@@ -183,7 +184,7 @@ def installed_exhaust_vent_devices(_ph_hvac: RoomPhHvacProperties) -> list[venti
 def validate_ventilation_system_source(_hbeph_vent_sys: ventilation.PhVentilationSystem) -> None:
     """Raise when a source mechanical ventilation system has no real unit."""
     if not _hbeph_vent_sys.ventilation_unit:
-        raise ValueError(
+        raise ModelRefusedError(
             f"Cannot convert honeybee-ph ventilation system {_hbeph_vent_sys.display_name!r}: ventilation_unit is required "
             "for a mechanical system."
         )
@@ -400,7 +401,7 @@ def _check_boiler_fuel(
 ) -> None:
     """Refuse a fuel the boiler type does not burn: the WUFI writer picks a boiler's parameters by its fuel."""
     if _phx_boiler.params.fuel not in _allowed:
-        raise ValueError(
+        raise ModelRefusedError(
             f"Heating System '{_hbeph_heater.display_name}' ({_hbeph_heater.identifier}) is a "
             f"{_hbeph_heater.heating_type} burning {_phx_boiler.params.fuel.name}. Its fuel must be "
             f"{' or '.join(fuel.name for fuel in _allowed)}."

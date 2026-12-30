@@ -6,14 +6,17 @@ See: https://github.com/PH-Tools/PHX/issues/62
 """
 
 import io
+import json
 import logging
 import os
 import signal
+import subprocess
 import sys
 import threading
 from types import SimpleNamespace
 
 import pytest
+from honeybee_ph.bldg_segment import BldgSegment
 
 from PHX import hbjson_to_phpp, run
 from PHX._phpp_messages import CHECK_CALCULATION, ERROR, WARNING, format_message, parse_messages
@@ -239,6 +242,65 @@ def test_an_unexpected_error_before_the_first_write_keeps_its_traceback(monkeypa
     assert fake_xl.written_state() == {}
 
 
+def _not_certified(_hbjson: dict) -> None:
+    _hbjson["properties"]["ph"]["bldg_segments"][0]["is_certified"] = False
+
+
+def _newer_format(_hbjson: dict) -> None:
+    _hbjson["properties"]["ph"]["format_version"] = 99
+
+
+def _missing_segment(_hbjson: dict) -> None:
+    _hbjson["rooms"][0]["properties"]["ph"]["ph_bldg_segment_id"] = "gone"
+
+
+def _unknown_choice(_hbjson: dict) -> None:
+    _hbjson["properties"]["ph"]["bldg_segments"][0]["wind_exposure_type"]["value"] = "windy"
+
+
+def _space_without_a_face(_hbjson: dict) -> None:
+    # -- Honeybee-PH builds the face when it is scaled to metres.
+    _hbjson["units"] = "Feet"
+    _hbjson["rooms"][0]["properties"]["ph"]["spaces"][0]["volumes"][0]["geometry"][0]["boundary"] = []
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (_not_certified, "no certified Building Segments"),  # -- by PHX
+        (_newer_format, "saved by a newer version of Honeybee-PH"),  # -- by honeybee-ph
+        (_missing_segment, "links to Building Segment 'gone'"),  # -- by honeybee-ph, and passed on by Honeybee
+        (_unknown_choice, "Value: windy not allowed"),  # -- the same, with a class of honeybee-ph
+        (_space_without_a_face, "The geometry of SpaceVolume"),
+    ],
+)
+def test_a_refused_model_gives_one_message_and_no_traceback(monkeypatch, export, change, reason: str) -> None:
+    hbjson = json.loads((REPLAY_DIR / "Multi_Room_Apertures.hbjson").read_text(encoding="utf-8"))
+    change(hbjson)
+    monkeypatch.setattr(hbjson_to_phpp.read_HBJSON_file, "read_hb_json_from_file", lambda _: hbjson)
+
+    exit_code, messages, stderr, fake_xl = export()
+
+    [text] = [text for level, text in messages if level == ERROR]
+    assert exit_code == 1 and stderr == ""
+    assert reason in text and text.endswith("Nothing was written to the workbook.")
+    assert fake_xl.written_state() == {}
+
+
+@pytest.mark.parametrize(
+    ("owner", "step"),
+    [(BldgSegment, "from_dict"), (hbjson_to_phpp.create_project, "get_project_data_from_hb_model")],
+    ids=["reading", "converting"],
+)
+def test_a_bug_that_raises_a_value_error_keeps_its_traceback(monkeypatch, export, owner, step: str) -> None:
+    monkeypatch.setattr(owner, step, lambda _: int("not a number"))
+
+    exit_code, messages, stderr, _ = export()
+
+    assert exit_code == 1 and messages[-1][0] == ERROR
+    assert "Traceback" in stderr and 'int("not a number")' in stderr
+
+
 def test_a_file_that_is_no_model_is_reported_once(monkeypatch, capsys, tmp_path) -> None:
     monkeypatch.setitem(sys.modules, "xlwings", SimpleNamespace())
     (tmp_path / "room.hbjson").write_text('{"type": "Room"}')
@@ -346,6 +408,29 @@ def test_a_signal_before_the_first_write_leaves_the_workbook_alone(monkeypatch, 
     assert exit_code == 1 and stderr == ""
     assert "SIGTERM" in text and text.endswith("Nothing was written to the workbook.")
     assert fake_xl.written_state() == {} and _is_protected(fake_xl) == {True}
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Only Windows has this signal")
+def test_a_break_in_a_windows_console_stops_the_export() -> None:
+    code = """
+import time
+from PHX import hbjson_to_phpp
+try:
+    with hbjson_to_phpp._stop_signals_raise():
+        print("ready", flush=True)
+        for _ in range(600):
+            time.sleep(0.1)
+except hbjson_to_phpp._ExportStopped as e:
+    print(e)
+"""
+    child = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
+    )
+    assert child.stdout.readline().strip() == b"ready"
+
+    child.send_signal(signal.CTRL_BREAK_EVENT)
+
+    assert b"told to stop (SIGBREAK)" in child.communicate(timeout=30)[0]
 
 
 def test_an_export_outside_the_main_thread_still_runs(export) -> None:

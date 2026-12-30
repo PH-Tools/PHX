@@ -41,6 +41,7 @@ from PHX.model import certification, constructions, phx_site, project, shades
 from PHX.model.enums import hvac, phi_certification_phpp_9, phi_certification_phpp_10, phius_certification
 from PHX.model.enums.building import ZoneType
 from PHX.model.hvac.piping import PhxRecirculationParameters
+from PHX.model.refusal import ModelRefusedError
 from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Lighting,
     UtilizationPatternCollection_Occupancy,
@@ -293,7 +294,7 @@ def add_phi_certification_from_hb_room(_variant: project.PhxVariant, _hb_room: r
         msg = (
             "Error: Unknown PHPP Settings Version? Expected 9 | 10, " f"Got: '{hbph_settings.attributes.phpp_version}'"
         )
-        raise Exception(msg)
+        raise ModelRefusedError(msg)
 
     return None
 
@@ -427,7 +428,7 @@ def add_climate_from_hb_room(_variant: project.PhxVariant, _hb_room: room.Room) 
     ud_climate = ud_site.climate
     readiness_issues = _climate_readiness_issues(ud_climate)
     if readiness_issues:
-        raise ValueError(
+        raise ModelRefusedError(
             "Cannot convert Honeybee climate for Room '{}': climate is not ready for PHX conversion:\n- {}".format(
                 _hb_room.display_name,
                 "\n- ".join(readiness_issues),

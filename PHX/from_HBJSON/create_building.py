@@ -42,6 +42,7 @@ from PHX.model.enums.building import (
     ThermalBridgeType,
     ZoneType,
 )
+from PHX.model.refusal import ModelRefusedError
 from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Lighting,
     UtilizationPatternCollection_Occupancy,
@@ -306,7 +307,7 @@ def create_components_from_hb_face(
     hb_face_const = hb_face_prop_energy.construction
     if not hasattr(hb_face_const, "properties"):
         msg = f"Error: Face Construction: '{hb_face_const.display_name}' of type: '{type(hb_face_const)}' is missing a .properties attribute?"
-        raise ValueError(msg)
+        raise ModelRefusedError(msg)
     hb_room_prop_ph: RoomPhProperties = _hb_room.properties.ph
 
     # -- Build the new PHX Opaque Component
@@ -474,7 +475,7 @@ def check_attached_zone_identifiers(_hb_rooms: Iterable[room.Room]) -> None:
             first_fields, first_source = first_use.setdefault(zone_bc.identifier, (fields, source))
             if first_fields != fields:
                 differences = ", ".join(sorted(k for k in fields if first_fields[k] != fields[k]))
-                raise ValueError(
+                raise ModelRefusedError(
                     f"Two different attached Zones share the identifier '{zone_bc.identifier}': "
                     f"'{first_fields['zone_name']}' on {first_source} and '{zone_bc.zone_name}' on {source} "
                     f"(they differ in: {differences}). PHX builds one Zone per identifier: give each attached "

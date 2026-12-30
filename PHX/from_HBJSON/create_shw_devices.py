@@ -22,6 +22,7 @@ from PHX.model.enums.hvac import (
 )
 from PHX.model.geometry import PhxLineSegment, PhxVertix
 from PHX.model.hvac import piping
+from PHX.model.refusal import ModelRefusedError
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +63,7 @@ def _check_equipment_identifiers(_source_name: str, _system: PhHotWaterSystem) -
     for kind, child in _variant_children(_system):
         # -- Honeybee-PH returns the identifier as text, so an unset one reads "None"
         if kind in ("tank", "heater") and child.identifier.strip() in ("", "None"):
-            raise ValueError(
+            raise ModelRefusedError(
                 f"The {kind} '{child.display_name}' of Hot Water System '{_system.display_name}' on {_source_name} "
                 "has a blank identifier. Give each tank and heater its own identifier."
             )
@@ -94,12 +95,12 @@ def check_hot_water_children(_hb_rooms: Sequence[room.Room]) -> None:
             if kind_0 == kind and child_0.to_dict() == child.to_dict():
                 if system_0 is system or kind in ("tank", "heater"):
                     continue
-                raise ValueError(
+                raise ModelRefusedError(
                     f"The {kind} '{child.display_name}' ({child.identifier}) is listed by Hot Water Systems "
                     f"'{system_0.display_name}' and '{system.display_name}'. A pipe belongs to one system, whose "
                     "taps it serves: give each system its own pipes."
                 )
-            raise ValueError(
+            raise ModelRefusedError(
                 f"The {kind_0} '{child_0.display_name}' of Hot Water System '{system_0.display_name}' and the "
                 f"{kind} '{child.display_name}' of Hot Water System '{system.display_name}' differ but share the "
                 f"identifier '{child.identifier}'. PHX keeps one device or pipe per identifier: give each its own."
@@ -208,7 +209,7 @@ def _heater_value(_ph_hvac_heater: hot_water_devices.PhHvacHotWaterHeater, _attr
     try:
         return fuel_type_from_input(value, fuels)
     except ValueError as e:
-        raise ValueError(
+        raise ModelRefusedError(
             f"Hot water heater '{_ph_hvac_heater.display_name}' ({_ph_hvac_heater.identifier}): {e}"
         ) from e
 

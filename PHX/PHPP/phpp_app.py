@@ -1592,25 +1592,19 @@ class PHPPConnection:
     def activate_variant_assemblies(self) -> None:
         """Link the Assemblies to the Variants worksheet, in place of their own layers.
 
-        Warns if there are more Assemblies than slots. Those past the last slot keep their own layers.
+        An Assembly that is already on that worksheet keeps its slot, where the user typed its values. Warns
+        if there are more Assemblies than free slots. Those with no slot keep their own layers.
         """
         if self.easyPh:
             return None
 
-        # -- Collect all the assemblies from the U-Values page
-        # -- and add each one to the Variants assembly-layers section
-        assembly_names = self.u_values.get_used_constructor_names()[: self.variants.ASSEMBLY_LAYER_SLOTS]
-        for i, assembly_name in enumerate(assembly_names):
-            self.variants.write_assembly_layer(assembly_name, i)
-
-        # -- Get all the Variant assembly names with prefix
-        assembly_phpp_ids = self.variants.get_assembly_layer_phpp_ids()
+        assembly_phpp_ids = self.variants.write_assembly_layers(self.u_values.get_used_constructor_names())
 
         # -- Make all Variants--->U-Values links
         if not_linked := self.u_values.activate_variants(assembly_phpp_ids):
             self.xl.warn(
                 f"\nPHPPVariantsCapacityWarning: {len(not_linked)} Assemblies are not linked to worksheet "
-                f"'{self.shape.VARIANTS.name}', which has room for {self.variants.ASSEMBLY_LAYER_SLOTS}. They keep "
+                f"'{self.shape.VARIANTS.name}', which has {self.variants.ASSEMBLY_LAYER_SLOTS} slots. They keep "
                 f"their own layers on '{self.shape.UVALUES.name}': {', '.join(not_linked)}.\n"
             )
 

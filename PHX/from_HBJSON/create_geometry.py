@@ -10,11 +10,12 @@ from ladybug_geometry.geometry3d.plane import Plane
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 
 from PHX.model import geometry
+from PHX.model.refusal import ModelRefusedError
 
 logger = logging.getLogger(__name__)
 
 
-class InvalidRectangularFaceError(Exception):
+class InvalidRectangularFaceError(ModelRefusedError):
     """Raised when a face cannot be converted to a PhxPolygonRectangular.
 
     Occurs when the face has fewer than 4 vertices after removing colinear points.
