@@ -84,7 +84,7 @@ def test_a_second_export_is_refused_until_the_process_of_the_first_has_ended(mon
         assert first.stdout.readline().strip() == b"locked"
 
         with monkeypatch.context() as patch:  # -- Refused at once, and not after the conversion of the model
-            patch.setattr(hbjson_to_phpp.read_HBJSON_file, "read_hb_json_from_file", lambda _: pytest.fail("Read."))
+            patch.setattr(hbjson_to_phpp, "_convert_and_write", lambda *_: pytest.fail("It converts."))
             exit_code, messages, stderr, written = export()
 
         [text] = _texts(messages, ERROR)
