@@ -7,13 +7,16 @@ See: https://github.com/PH-Tools/PHX/issues/62
 
 import io
 import logging
+import os
+import signal
 import sys
+import threading
 from types import SimpleNamespace
 
 import pytest
 
 from PHX import hbjson_to_phpp, run
-from PHX._phpp_messages import ERROR, WARNING, format_message, parse_messages
+from PHX._phpp_messages import CHECK_CALCULATION, ERROR, WARNING, format_message, parse_messages
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_exceptions import UValuesCapacityException, VentilatorCapacityException
 from PHX.xl.xl_app import XLConnection
@@ -88,7 +91,9 @@ def test_text_that_a_windows_console_cannot_print_does_not_fail_the_export(monke
 
 
 def test_an_export_that_dies_without_a_message_raises_the_end_of_stderr() -> None:
-    with pytest.raises(run.PHPPExportError, match=r"exit code 3\. Please check the workbook(.|\n)*disk is full"):
+    with pytest.raises(
+        run.PHPPExportError, match=r"exit code 3\. Please check the workbook(.|\n)*Formulas(.|\n)*disk is full"
+    ):
         _run_child("import sys; print('disk is full', file=sys.stderr); sys.exit(3)")
 
 
@@ -262,6 +267,88 @@ def test_an_export_that_stops_part_way_never_says_that_nothing_was_written(monke
     assert exit_code == 1
     assert text.startswith("The PHPP export stopped part-way")
     assert "Close it without saving" in text and "This project has 11 ventilators" in text
+    assert CHECK_CALCULATION in text  # -- the setting belongs to Excel, so closing the workbook does not change it
     assert "Nothing was written" not in text
     assert "Traceback" in stderr
     assert fake_xl.written_state()
+
+
+# -----------------------------------------------------------------------------
+# -- An export that is told to stop. See: https://github.com/PH-Tools/PHX/issues/419
+
+STOP_SIGNALS = [name for name in ("SIGHUP", "SIGTERM", "SIGINT") if hasattr(signal, name)]
+
+
+def _send(*_names: str):
+    def _sender(*_, **__) -> None:
+        for name in _names:
+            os.kill(os.getpid(), getattr(signal, name))
+
+    return _sender
+
+
+@pytest.fixture
+def signal_handlers() -> dict[str, object]:
+    """The handlers from before the export. A test must not end the test run if the export does not set its own."""
+    handlers = {name: signal.signal(getattr(signal, name), lambda *_: None) for name in STOP_SIGNALS}
+    yield {name: signal.getsignal(getattr(signal, name)) for name in STOP_SIGNALS}
+    for name, handler in handlers.items():
+        signal.signal(getattr(signal, name), handler)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="'os.kill' ends the process on Windows")
+@pytest.mark.parametrize("name", STOP_SIGNALS)
+def test_a_signal_during_the_write_puts_back_excels_settings(monkeypatch, export, signal_handlers, name: str) -> None:
+    monkeypatch.setattr(PHPPConnection, "write_project_ventilators", _send(name))
+
+    exit_code, messages, stderr, fake_xl = export()
+
+    app = fake_xl.books.active.app
+    assert (app.calculation, app.screen_updating, app.display_alerts) == ("automatic", True, True)
+    [text] = [text for level, text in messages if level == ERROR]
+    assert exit_code == 1 and stderr == ""
+    assert text.startswith("The PHPP export stopped part-way") and name in text
+    assert {name: signal.getsignal(getattr(signal, name)) for name in STOP_SIGNALS} == signal_handlers
+
+
+@pytest.mark.skipif(os.name == "nt", reason="'os.kill' ends the process on Windows")
+def test_more_signals_do_not_interrupt_the_restore(monkeypatch, export, signal_handlers) -> None:
+    # -- A closed window can send more than one, and Excel may need seconds to answer.
+    monkeypatch.setattr(PHPPConnection, "write_project_ventilators", _send("SIGHUP"))
+    set_attribute = FakeApp.__setattr__
+
+    def _setattr(self, _name, _value) -> None:
+        if getattr(self, "calculation", "") == "manual":
+            _send("SIGHUP", "SIGTERM")()
+        set_attribute(self, _name, _value)
+
+    monkeypatch.setattr(FakeApp, "__setattr__", _setattr)
+
+    exit_code, _, _, fake_xl = export()
+
+    app = fake_xl.books.active.app
+    assert exit_code == 1
+    assert (app.calculation, app.screen_updating, app.display_alerts) == ("automatic", True, True)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="'os.kill' ends the process on Windows")
+def test_a_signal_before_the_first_write_leaves_the_workbook_alone(monkeypatch, export, signal_handlers) -> None:
+    monkeypatch.setattr(PHPPConnection, "check_project_ventilators", _send("SIGTERM"))
+
+    exit_code, messages, stderr, fake_xl = export()
+
+    [text] = [text for level, text in messages if level == ERROR]
+    assert exit_code == 1 and stderr == ""
+    assert "SIGTERM" in text and text.endswith("Nothing was written to the workbook.")
+    assert fake_xl.written_state() == {} and _is_protected(fake_xl) == {True}
+
+
+def test_an_export_outside_the_main_thread_still_runs(export) -> None:
+    # -- Python sets signal handlers only in the main thread.
+    results = []
+    thread = threading.Thread(target=lambda: results.append(export()))
+    thread.start()
+    thread.join()
+
+    [(exit_code, _, _, _)] = results
+    assert exit_code == 0

@@ -130,7 +130,7 @@ while [ ! -f "$job_dir/exit_code" ]; do
         # -- The job may have written its exit code just before it ended.
         [ -f "$job_dir/exit_code" ] && break
         print_output
-        fail "The PHPP export was stopped before its end, because its Terminal window was closed. The workbook may be incomplete. Close it without saving, then open it again."
+        fail "The PHPP export was stopped before its end, because its Terminal window was closed. The workbook may be incomplete. Close it without saving, then open it again. If Excel no longer recalculates by itself, choose Automatic under Formulas, Calculation Options. This setting belongs to Excel, so closing the workbook does not change it."
     fi
     sleep 0.2
 done

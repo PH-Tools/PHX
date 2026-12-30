@@ -5,7 +5,7 @@
 import os
 import pathlib
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 from PHX.xl import xl_data
@@ -79,6 +79,18 @@ class NoSuchFileError(Exception):
 
     def __init__(self, _file: pathlib.Path):
         self.msg = f"\n\tError: Cannot locate the file \n{_file}?"
+        super().__init__(self.msg)
+
+
+class ExcelSettingsError(Exception):
+    """Raised when Excel does not take back its settings after an export."""
+
+    def __init__(self, _errors: dict[str, Exception]):
+        self.msg = (
+            "PHX could not put back these settings of Excel: "
+            + "; ".join(f"{setting} ({error})" for setting, error in _errors.items())
+            + ". You can set the calculation in Excel under Formulas, Calculation Options."
+        )
         super().__init__(self.msg)
 
 
@@ -640,6 +652,9 @@ class XLConnection:
         screen-refresh back on, puts back the calculation setting it found, and recalculates
         if PHX changed any cells since the last recalculation.
 
+        An error in one of these steps does not skip the others. It is raised after the last one, or is
+        a warning if another error is on its way already.
+
         Note: Excel can recalculate by itself when the setting goes back to automatic. To leave
         a workbook alone, do not enter this at all.
         """
@@ -649,14 +664,34 @@ class XLConnection:
             self.wb.app.display_alerts = False
             self.wb.app.calculation = "manual"
             yield
-        finally:
-            self.wb.app.screen_updating = True
-            self.wb.app.display_alerts = True
-            self.wb.app.calculation = found_calculation
-            # -- Always drop the column-read cache: from here on, the user can change the cells.
-            self._invalidate_column_cache()
-            if self._cells_changed:
-                self.calculate()
+        except BaseException:
+            if errors := self._leave_silent_mode(found_calculation):
+                # -- The output may be gone too, as when the user closes the window of the export.
+                with suppress(Exception):
+                    self.warn(str(ExcelSettingsError(errors)))
+            raise
+        if errors := self._leave_silent_mode(found_calculation):
+            raise ExcelSettingsError(errors)
+
+    def _leave_silent_mode(self, _calculation: str) -> dict[str, Exception]:
+        """Put back Excel's settings, each on its own. Returns the error of each step that failed."""
+        # -- Always drop the column-read cache: from here on, the user can change the cells.
+        self._invalidate_column_cache()
+        steps: dict[str, Callable[[], None]] = {
+            "screen updating": lambda: setattr(self.wb.app, "screen_updating", True),
+            "alerts": lambda: setattr(self.wb.app, "display_alerts", True),
+            f"calculation '{_calculation}'": lambda: setattr(self.wb.app, "calculation", _calculation),
+        }
+        if self._cells_changed:
+            steps["recalculation"] = self.calculate
+
+        errors: dict[str, Exception] = {}
+        for name, step in steps.items():
+            try:
+                step()
+            except Exception as e:
+                errors[name] = e
+        return errors
 
     def output(self, _input):
         """Used to set the output method. Default is None (silent).
@@ -671,7 +706,7 @@ class XLConnection:
         """
         try:
             self._output(str(_input))
-        except:
+        except Exception:  # -- Not a request to stop, such as KeyboardInterrupt
             # If _input=None, ignore...
             pass
 

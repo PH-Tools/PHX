@@ -15,7 +15,7 @@ import time
 import pytest
 
 from PHX import run
-from PHX._phpp_messages import ERROR, WARNING, format_message, parse_messages
+from PHX._phpp_messages import CHECK_CALCULATION, ERROR, WARNING, format_message, parse_messages
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="Windows does not use the launcher")
 
@@ -152,6 +152,7 @@ time.sleep(60)
         launch(f'{window} "$command" >>"$OUT/window" 2>&1 &', code)
 
     assert "Writing: Areas" in error.value.stdout
+    assert CHECK_CALCULATION in str(error.value)
 
 
 def test_a_window_that_never_starts_the_export_ends_the_wait(launch) -> None:

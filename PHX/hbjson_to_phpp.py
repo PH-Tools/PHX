@@ -4,10 +4,12 @@
 
 import logging
 import pathlib
+import signal
 import sys
+import threading
 import traceback
-from collections.abc import Callable
-from contextlib import ExitStack
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 
 from PHX import _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
@@ -16,6 +18,13 @@ from PHX.PHPP import phpp_app, workbook_copy
 from PHX.xl import xl_app
 
 _NOTHING_WRITTEN = "Nothing was written to the workbook."
+
+# -- SIGHUP: the user closed the Terminal window. SIGBREAK: the same for a Windows console. Each platform has some.
+_STOP_SIGNALS = ("SIGHUP", "SIGTERM", "SIGINT", "SIGBREAK")
+
+
+class _ExportStopped(BaseException):
+    """Raised when the export is told to stop. Like KeyboardInterrupt, this is no error that a check may handle."""
 
 
 def write_phx_project_to_phpp(
@@ -118,17 +127,47 @@ class _MessageLogHandler(logging.Handler):
             _print_progress(record.getMessage())
 
 
-def _describe_failure(_error: Exception, _writing: bool) -> str:
+@contextmanager
+def _stop_signals_raise() -> Iterator[Callable[[], None]]:
+    """Turn the first signal to stop into an exception, so that Excel gets its settings back. Ignore any others.
+
+    Gives the function that ignores all of them from then on.
+    """
+    found = {}
+
+    def _ignore() -> None:
+        for number in found:
+            signal.signal(number, signal.SIG_IGN)
+
+    def _stop(_number: int, _frame) -> None:
+        _ignore()  # -- A closed window can send several, and a second one must not interrupt the clean-up
+        raise _ExportStopped(f"The PHPP export was told to stop ({signal.Signals(_number).name}).")
+
+    # -- Python sets signal handlers in the main thread only.
+    if threading.current_thread() is threading.main_thread():
+        for name in _STOP_SIGNALS:
+            number = getattr(signal, name, None)
+            # -- Ignored already, as under 'nohup': that is the choice of whoever started the export.
+            if number is not None and signal.getsignal(number) not in (signal.SIG_IGN, None):
+                found[number] = signal.signal(number, _stop)
+    try:
+        yield _ignore
+    finally:
+        for number, handler in found.items():
+            signal.signal(number, handler)
+
+
+def _describe_failure(_error: BaseException, _writing: bool) -> str:
     """Return what went wrong, and the state it leaves the workbook in, for the user."""
     text = str(_error).strip().removeprefix("Error:").strip()
     name = type(_error).__name__
-    if not _is_phx_exception(_error) and not text.startswith(name):
+    if not isinstance(_error, _ExportStopped) and not _is_phx_exception(_error) and not text.startswith(name):
         text = f"{name}: {text}"
     if _writing:
         text = text.replace(_NOTHING_WRITTEN, "").strip()
         return (
             "The PHPP export stopped part-way, so the workbook may be incomplete. Close it without saving, "
-            f"then open it again.\n{text}"
+            f"then open it again. {_phpp_messages.CHECK_CALCULATION}\n{text}"
         )
     return text if _NOTHING_WRITTEN in text else f"{text}\n{_NOTHING_WRITTEN}"
 
@@ -155,11 +194,11 @@ def _copy_workbook(_xl: xl_app.XLConnection, _unsaved_changes: bool) -> None:
     return None
 
 
-def _is_phx_exception(_error: Exception) -> bool:
+def _is_phx_exception(_error: BaseException) -> bool:
     return type(_error).__module__.split(".")[0] == "PHX"
 
 
-def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
+def _export(_argv: list[str], _on_first_write: Callable[[], None], _ignore_stop_signals: Callable[[], None]) -> None:
     """Convert the HBJSON file named in the command-line arguments and write it to the open PHPP."""
     try:
         import xlwings as xw
@@ -213,6 +252,7 @@ def _export(_argv: list[str], _on_first_write: Callable[[], None]) -> None:
                 _copy_workbook(xl, unsaved_changes)
             # -- Not before the checks: Excel can recalculate when silent mode ends, also if nothing was written.
             silent_mode.enter_context(xl.in_silent_mode())
+            silent_mode.callback(_ignore_stop_signals)  # -- Runs first, so that nothing interrupts the restore
             xl.unprotect_all_sheets()
             _on_first_write()
 
@@ -231,11 +271,12 @@ def main(_argv: list[str]) -> int:
     logging.getLogger().addHandler(handler)
     first_write: list[bool] = []
     try:
-        _export(_argv, lambda: first_write.append(True))
-    except Exception as e:
+        with _stop_signals_raise() as ignore_stop_signals:
+            _export(_argv, lambda: first_write.append(True), ignore_stop_signals)
+    except (Exception, _ExportStopped) as e:
         writing = bool(first_write)
         # -- PHX's own exceptions before the first write are refusals: the message says it all.
-        if writing or not _is_phx_exception(e):
+        if not isinstance(e, _ExportStopped) and (writing or not _is_phx_exception(e)):
             traceback.print_exc()
         _print_message(_phpp_messages.ERROR, _describe_failure(e, writing))
         return 1

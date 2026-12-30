@@ -112,7 +112,10 @@ def _phpp_export_error_text(_stdout, _stderr, _exit_code):
         return "\n".join(errors)
     last_lines = [line for line in _stderr.splitlines() if line.strip()][-5:]
     return "\n".join(
-        ["The PHPP export ended with exit code {}. Please check the workbook before you save it.".format(_exit_code)]
+        [
+            "The PHPP export ended with exit code {}. Please check the workbook before you save it.".format(_exit_code),
+            _phpp_messages.CHECK_CALCULATION,
+        ]
         + last_lines
     )
 
