@@ -100,13 +100,22 @@ def _start_time(_pid: int) -> float:
     return psutil.Process(_pid).create_time()
 
 
+def _record_of(_app: Any) -> tuple[pathlib.Path, int, float] | None:
+    """Return the record file, process number and start time of this Excel, or None if they are not known."""
+    try:
+        pid = int(_app.pid)
+        return _folder() / f"excel-{pid}.json", pid, _start_time(pid)
+    except Exception:  # -- Without them, a record could end up in another Excel, so there will be none
+        return None
+
+
 def _read_record(_path: pathlib.Path, _pid: int, _started: float) -> str | None:
     """Return the recorded setting, or None if there is none for this very Excel. Process numbers are used again."""
     try:
         record = json.loads(_path.read_text(encoding="utf-8"))
         is_this_excel = record["pid"] == _pid and abs(record["started"] - _started) < 1
         setting = record["calculation"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:  # -- None, or damaged. Whatever is in the file, it must not stop the export.
         return None
     return setting if is_this_excel and setting in _CALCULATION_SETTINGS else None
 
@@ -118,29 +127,39 @@ def _write_record(_path: pathlib.Path, _pid: int, _started: float, _setting: str
     new.replace(_path)
 
 
-@contextlib.contextmanager
-def calculation_on_record(_app: Any) -> Iterator[str]:
-    """Give the calculation setting to put back after an export, and keep it on record until Excel has it again.
+def _drop_record(_path: pathlib.Path) -> None:
+    """Delete the record. Empty it if that fails, because a later export must not use it."""
+    try:
+        _path.unlink(missing_ok=True)
+    except OSError:
+        with contextlib.suppress(OSError):
+            _path.write_text("", encoding="utf-8")
 
-    That is the setting Excel has now. But if Excel is in manual mode, and an earlier export in this same Excel
-    never got to put its setting back, it is the one from that export's record. In any other mode, somebody has
-    changed the setting since, and the record no longer counts.
+
+@contextlib.contextmanager
+def calculation_on_record(_app: Any) -> Iterator[tuple[str, str]]:
+    """Keep the calculation setting to put back after an export on record, until Excel has it again.
+
+    Gives the setting that Excel has now, and the one to put back. They differ only if Excel is in manual mode, and
+    an earlier export in this same Excel never got to put its setting back: then it is the one from that export's
+    record. In any other mode, somebody has changed the setting since, and the record no longer counts.
     """
     found = _app.calculation
-    try:
-        pid = int(_app.pid)
-        started = _start_time(pid)
-        path = _folder() / f"excel-{pid}.json"
-    except Exception:  # -- Not known which Excel this is, so a record could end up in another one
-        yield found
+    record = _record_of(_app)
+    if record is None:
+        yield found, found
         return
 
-    setting = (_read_record(path, pid, started) if found == "manual" else None) or found
-    with contextlib.suppress(OSError):
-        _write_record(path, pid, started, setting)
+    left_by_a_killed_export = _read_record(*record) if found == "manual" else None
+    setting = left_by_a_killed_export or found
+    if not left_by_a_killed_export:
+        try:
+            _write_record(*record, found)
+        except OSError:
+            _drop_record(record[0])  # -- An older one may say something else
     try:
-        yield setting
+        yield found, setting
     finally:
         with contextlib.suppress(Exception):  # -- Also what Excel raises. The record then stays for the next export.
             if _app.calculation == setting:
-                path.unlink()
+                _drop_record(record[0])

@@ -408,7 +408,7 @@ Grasshopper component as text on stdout.
   `remark`, if it finds the same Excel (process number and start time) still in manual mode. In any other mode somebody
   changed the setting since, and the record is dropped. PHX cannot tell manual mode that the user chose after the
   export was killed from the manual mode that the export left.
-- **One export at a time.** The command line takes a lock before the checks, and refuses with `ExportRunningError`
+- **One export at a time.** The command line takes a lock before it converts the model, and refuses with `ExportRunningError`
   if another export of the same user holds it. The operating system holds the lock, so it ends with its process.
   Calculation is a setting of all of Excel, so two exports to different workbooks are refused too.
 - **The lock and the record are in one folder per user**: `~/Library/Application Support/PHX` on macOS,

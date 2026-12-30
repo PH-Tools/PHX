@@ -110,7 +110,7 @@ def test_an_export_without_a_place_for_the_lock_goes_on_with_a_warning(export, f
 def test_the_export_can_be_imported_and_used_without_processes_or_locks(tmp_path) -> None:
     # -- As in Pyodide, which has none of these modules.
     code = """
-import pathlib, sys
+import pathlib, subprocess, sys  # -- 'subprocess' needs 'msvcrt' on Windows
 for name in ("fcntl", "msvcrt", "psutil", "win32api", "win32process"):
     sys.modules[name] = None
 from types import SimpleNamespace
@@ -118,12 +118,12 @@ from PHX import _phpp_export_guard as guard, hbjson_to_phpp
 guard._folder = lambda: pathlib.Path(sys.argv[1])
 warnings = []
 with guard.one_export_at_a_time(warnings.append):
-    with guard.calculation_on_record(SimpleNamespace(pid=1, calculation="manual")) as setting:
-        print(len(warnings), setting)
+    with guard.calculation_on_record(SimpleNamespace(pid=1, calculation="manual")) as settings:
+        print(len(warnings), *settings)
 """
     result = subprocess.run([sys.executable, "-c", code, str(tmp_path)], capture_output=True, text=True)
 
-    assert result.stdout.strip().endswith("1 manual"), result.stderr
+    assert result.stdout.strip().endswith("1 manual manual"), result.stderr
 
 
 # -----------------------------------------------------------------------------
@@ -163,11 +163,24 @@ def test_a_setting_that_somebody_changed_since_is_kept(export, excel) -> None:
         json.dumps({"pid": 4711, "started": STARTED, "calculation": "fast"}),
         json.dumps({"pid": 4711, "started": "today", "calculation": "automatic"}),
         json.dumps({"pid": 4711, "started": STARTED, "calculation": ["automatic"]}),
+        json.dumps({"pid": 4711, "started": 10**350, "calculation": "automatic"}),
+        "[" * 2000 + "]" * 2000,
         "[]",
         '{"pid": 47',
         b"\xff\xfe",
     ],
-    ids=["another_start", "another_process", "unknown", "no_time", "no_text", "no_record", "half", "no_utf8"],
+    ids=[
+        "another_start",
+        "another_process",
+        "unknown",
+        "no_time",
+        "no_text",
+        "too_large",
+        "too_deep",
+        "no_record",
+        "half",
+        "no_utf8",
+    ],
 )
 def test_a_record_of_another_excel_or_a_damaged_one_changes_nothing(export, excel, folder, record) -> None:
     folder.mkdir()
@@ -189,7 +202,17 @@ def test_the_record_stays_if_excel_does_not_take_its_setting_back(export, excel,
     assert json.loads((folder / "excel-4711.json").read_text())["calculation"] == "automatic"
 
 
-def test_a_process_has_a_start_time() -> None:
-    pytest.importorskip("psutil", reason="xlwings installs it on macOS only")
+def test_a_finished_export_leaves_no_usable_record(export, excel, folder, monkeypatch) -> None:
+    # -- As when a virus scanner on Windows holds the file.
+    monkeypatch.setattr(_phpp_export_guard.pathlib.Path, "unlink", lambda *_, **__: (_ for _ in ()).throw(OSError()))
+    export()
+    excel.calculation = "manual"
 
+    export()
+
+    assert excel.calculation == "manual"
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux"), reason="xlwings installs nothing to read it with")
+def test_a_process_has_a_start_time() -> None:
     assert _phpp_export_guard._start_time(os.getpid()) == _phpp_export_guard._start_time(os.getpid()) > 0
