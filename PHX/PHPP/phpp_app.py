@@ -13,6 +13,7 @@ from PHX.model.shades import shades_in_use
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.phpp_model import (
+    areas_custom_groups,
     areas_data,
     areas_surface,
     areas_thermal_bridges,
@@ -167,15 +168,6 @@ def _find_host_surface(
 
 class PHPPConnection:
     """Interface for a PHPP Excel Document."""
-
-    # -- Map of custom PHPP group numbers to their temperature zone letter and label.
-    # WHY: Custom groups 12-14 need their temp zone set in the PHPP summary section
-    # so losses are routed to the correct column. "A" = ambient (R112), "B" = ground (R113).
-    _CUSTOM_GROUP_CONFIG: dict[int, tuple[str, str]] = {
-        12: ("A", "Exposed / attached zone (ambient)"),
-        13: ("A", "Floor over uncond. zone"),
-        14: ("B", "Underground roof / ceiling"),
-    }
 
     # -- The windows on 'Windows' before 'write_project_window_surfaces' wrote it, until 'Shading' is written too.
     _earlier_windows: list[io_windows.WindowInRow | None] | None = None
@@ -796,14 +788,41 @@ class PHPPConnection:
             )
         return None
 
-    def write_project_opaque_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
-        """Write all of the opaque surfaces from a PhxProject to the PHPP 'Areas' worksheet."""
+    @property
+    def _has_attached_zone_factors(self) -> bool:
+        """Return True if the 'Areas' worksheet has reduction factors for attached Zones. PHPP 9 has none."""
+        return self.shape.AREAS.summary_rows.temperature_factors is not None
 
+    def _custom_groups_by_component(
+        self, phx_project: project.PhxProject
+    ) -> dict[int, areas_custom_groups.CustomAreaGroup]:
+        """Return the custom area group of each opaque Component that needs one, by Component 'id()'."""
+        groups: dict[int, areas_custom_groups.CustomAreaGroup] = {}
+        for phx_variant in phx_project.variants:
+            zones = phx_variant.building.zones if self._has_attached_zone_factors else []
+            groups |= areas_custom_groups.assign_custom_groups(phx_variant.building.opaque_components, zones)
+        return groups
+
+    def check_project_custom_groups(self, phx_project: project.PhxProject) -> None:
+        """Refuse, before anything is written, a project that needs more custom area groups than PHPP has.
+
+        Raises ModelRefusedError (see areas_custom_groups.assign_custom_groups).
+        """
+        self._custom_groups_by_component(phx_project)
+
+    def write_project_opaque_surfaces(self, phx_project: project.PhxProject, *, clear_stale: bool = False) -> None:
+        """Write all of the opaque surfaces from a PhxProject to the PHPP 'Areas' worksheet.
+
+        Raises ModelRefusedError (see check_project_custom_groups).
+        """
+
+        custom_groups = self._custom_groups_by_component(phx_project)
         surfaces: list[areas_surface.SurfaceRow] = []
         for phx_variant in phx_project.variants:
             for opaque_component in phx_variant.building.opaque_components:
                 if opaque_component.is_inner_partition:
                     continue
+                custom_group = custom_groups.get(id(opaque_component))
                 for phx_polygon in opaque_component.polygons:
                     surfaces.append(
                         areas_surface.SurfaceRow(
@@ -812,34 +831,15 @@ class PHPPConnection:
                             opaque_component,
                             self.u_values.get_constructor_phpp_id(opaque_component.assembly),
                             self.version,
+                            custom_group.number if custom_group else None,
                         )
                     )
 
         phpp_surfaces_rows_sorted = sorted(surfaces, key=lambda x: _worksheet_order(x.phx_polygon.display_name))
         self.areas.write_surfaces(phpp_surfaces_rows_sorted, clear_stale=clear_stale)
-
-        # -- Configure summary rows for any custom groups that were used.
-        # WHY: Custom groups 12-14 need their temperature zone letter set in the
-        # PHPP summary section so losses are routed to the correct column (R112/R113).
-        self.areas.write_custom_group_summaries(self._collect_custom_groups(phpp_surfaces_rows_sorted))
+        self.areas.write_custom_group_summaries(sorted(set(custom_groups.values())), clear_stale=clear_stale)
 
         return None
-
-    @staticmethod
-    def _collect_custom_groups(
-        _surfaces: list[areas_surface.SurfaceRow],
-    ) -> set[tuple[int, str, str]]:
-        """Return {(group_num, temp_zone_letter, description)} for all custom groups in use.
-
-        WHY: Custom groups 12-14 require their summary rows to be configured with
-        the correct temperature zone letter so PHPP routes UA to the right loss column.
-        """
-        used: set[tuple[int, str, str]] = set()
-        for surface in _surfaces:
-            if config := PHPPConnection._CUSTOM_GROUP_CONFIG.get(surface.phpp_group_number_int):
-                letter, desc = config
-                used.add((surface.phpp_group_number_int, letter, desc))
-        return used
 
     def _ground_foundations(
         self, phx_project: project.PhxProject
@@ -1090,6 +1090,7 @@ class PHPPConnection:
 
         if written:
             self._warn_psi_install_unit()
+            self._warn_windows_to_attached_zones(phx_project, windows[: len(written)])
 
         self._earlier_windows = self.windows.get_windows_in_rows() if written else None
         self.windows.write_windows(phpp_windows, clear_stale=clear_stale)
@@ -1121,6 +1122,32 @@ class PHPPConnection:
             f"\nPHPPShadeGeometryWarning: the geometry of {len(shades)} shading objects is not written to PHPP: "
             f"{', '.join(names)}. Please check that the values on worksheet '{self.shape.SHADING.name}' "
             "include their shading.\n"
+        )
+
+    def _warn_windows_to_attached_zones(self, phx_project: project.PhxProject, _windows: list[_HostedWindow]) -> None:
+        """Warn if a window faces an attached Zone: PHPP counts every window towards outdoor air.
+
+        A Honeybee Face with an Aperture is always 'Outdoors' or 'Surface', so these windows come from other sources.
+        """
+        if not self._has_attached_zone_factors:
+            return None
+        to_attached_zone = {
+            id(element)
+            for variant in phx_project.variants
+            for component in variant.building.opaque_components
+            for element in component.hosted_aperture_elements
+            if areas_custom_groups.attached_zones_by_component((component, element.host), variant.building.zones)
+        }
+        names = [f"'{window.polygon.display_name}'" for window in _windows if id(window.element) in to_attached_zone]
+        if not names:
+            return None
+        count = len(names)
+        if count > _MAX_NAMES_IN_WARNING:
+            names = [*names[:_MAX_NAMES_IN_WARNING], f"and {count - _MAX_NAMES_IN_WARNING} more"]
+        self.xl.warn(
+            f"\nPHPPAttachedZoneWindowWarning: {count} windows face an attached Zone: {', '.join(names)}. PHPP counts "
+            "every window as a window to outdoor air, with solar gains and without the reduction factors of the Zone. "
+            f"Please check them on worksheet '{self.shape.WINDOWS.name}'.\n"
         )
 
     def _warn_window_shades(self, phx_project: project.PhxProject, _windows: list[_HostedWindow]) -> None:

@@ -120,6 +120,7 @@ nav:
       - Model:
         - version: api/PHPP/phpp_model/version.md
         - climate_entry: api/PHPP/phpp_model/climate_entry.md
+        - areas_custom_groups: api/PHPP/phpp_model/areas_custom_groups.md
         - areas_data: api/PHPP/phpp_model/areas_data.md
         - areas_surface: api/PHPP/phpp_model/areas_surface.md
         - areas_thermal_bridges: api/PHPP/phpp_model/areas_thermal_bridges.md

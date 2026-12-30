@@ -11,6 +11,7 @@ from PHX import hbjson_to_phpp, run
 from PHX.model import hvac, project
 from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.PHPP import phpp_app
+from tests.test_PHPP.test_sheet_io.conftest import load_shape
 
 
 @pytest.mark.parametrize("clear_stale", (False, True))
@@ -55,7 +56,7 @@ def _project_with_ventilator_and_duct() -> project.PhxProject:
 def _phpp_connection() -> phpp_app.PHPPConnection:
     connection = phpp_app.PHPPConnection.__new__(phpp_app.PHPPConnection)
     connection.easyPh = False
-    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object(), AREAS=object())
+    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object(), AREAS=load_shape().AREAS)
     connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.components = Mock()
     connection.components.frames.row_capacity = 50
@@ -97,6 +98,7 @@ def test_phpp_app_forwards_clear_stale_to_sheet_writers(reset_class_counters, cl
     assert len(connection.addnl_vent.write_vent_ducts.call_args.args[0]) == 1
     connection.addnl_vent.write_spaces.assert_called_once_with([], clear_stale=clear_stale)
     connection.areas.write_surfaces.assert_called_once_with([], clear_stale=clear_stale)
+    connection.areas.write_custom_group_summaries.assert_called_once_with([], clear_stale=clear_stale)
     connection.areas.write_thermal_bridges.assert_called_once_with([], clear_stale=clear_stale)
     connection.windows.write_windows.assert_called_once_with([], clear_stale=clear_stale)
     connection.shading.write_shading.assert_called_once_with([], clear_stale=clear_stale, same_window=[])

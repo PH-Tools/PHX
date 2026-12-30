@@ -36,6 +36,15 @@ FOUNDATION_FIXTURE_FILE = PRIVATE_DIR / "single_zone_slab_on_grade_replay.json"
 FOUNDATION_HBJSON_FILE = FIXTURES_DIR / "Single_Zone_Slab_On_Grade.hbjson"
 APERTURE_FIXTURE_FILE = PRIVATE_DIR / "multi_room_apertures_replay.json"
 APERTURE_HBJSON_FILE = FIXTURES_DIR / "Multi_Room_Apertures.hbjson"
+NAMED_RANGES = {
+    "Climate": {
+        "Klima_Region": "D9",
+        "Klima_Region2": "D10",
+        "Klima_Standort": "D12",
+        "Klimadaten_Muster": "D67",
+        "Klimadaten_Muster_Quelle": "E76",
+    }
+}
 
 
 def _diff_cell_states(result: dict, golden: dict) -> list[str]:
@@ -93,15 +102,7 @@ def _assert_replay_matches_golden(_fixture_file: pathlib.Path, _hbjson_file: pat
         sheet_names=fixture["sheet_names"],
         seed=fixture["seed"],
         epoch_deltas=fixture["epoch_deltas"],
-        named_ranges={
-            "Climate": {
-                "Klima_Region": "D9",
-                "Klima_Region2": "D10",
-                "Klima_Standort": "D12",
-                "Klimadaten_Muster": "D67",
-                "Klimadaten_Muster_Quelle": "E76",
-            }
-        },
+        named_ranges=NAMED_RANGES,
     )
     connection = XLConnection(xl_framework=fake_xl)
     phpp_conn = phpp_app.PHPPConnection(connection)

@@ -61,7 +61,7 @@ def _project_with(*elements: components.PhxApertureElement, shades: tuple[str, .
         opaque_components.append(host_component)
     shading_components = [SimpleNamespace(display_name=name) for name in shades]
     variant = SimpleNamespace(
-        building=SimpleNamespace(opaque_components=opaque_components, shading_components=shading_components)
+        building=SimpleNamespace(opaque_components=opaque_components, shading_components=shading_components, zones=[])
     )
     window_types = {element.host.window_type.identifier: element.host.window_type for element in elements}
     return SimpleNamespace(variants=[variant], window_types=window_types, shade_types={})

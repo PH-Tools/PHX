@@ -377,7 +377,14 @@
             "area_type": "M",
             "group_number": "N",
             "area": "L",
-            "average_u_value": "P"
+            "average_u_value": "P",
+            "temperature_factors": {
+                "heating_demand": "Z",
+                "heating_load": "AA",
+                "cooling_demand": "AC",
+                "cooling_load": "AE",
+                "passive_cooling": "AF"
+            }
         },
         "surface_rows": {
             "locator_col_header": "K",

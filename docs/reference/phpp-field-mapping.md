@@ -224,6 +224,8 @@ Worksheet key: `AREAS`
 - `group_number`: `N`
 - `area`: `L`
 - `average_u_value`: `P`
+- `temperature_factors` (PHPP 10 only): heating demand `Z`, heating load `AA`, cooling demand `AC`, cooling load `AE`,
+  passive cooling `AF`, in the rows of groups 12 to 14
 
 ### surface_rows
 
