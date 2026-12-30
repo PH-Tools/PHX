@@ -24,6 +24,7 @@ nav:
       - constructions: api/model/constructions.md
       - ground: api/model/ground.md
       - shades: api/model/shades.md
+      - window_reveal: api/model/window_reveal.md
       - elec_equip: api/model/elec_equip.md
       - certification: api/model/certification.md
       - phx_site: api/model/phx_site.md

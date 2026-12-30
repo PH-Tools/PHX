@@ -407,7 +407,8 @@ A window with no authored reveal and no factor gets its installation depth as `o
 honeybee-ph's default of 0.1016 m. PHPP has one reveal for both sides of a window, so `d_reveal` is the mean width of
 the left and right frames. A window with authored factors gets no such reveal: PHPP multiplies the two, and the factors
 of honeybee-ph's radiation component already hold the reveal. PHPP takes the reveal above the glazing as an overhang,
-and PHX does not write that one from the installation depth.
+and PHX does not write that one from the installation depth. The PPP export uses the same rule
+(`PHX/model/window_reveal.py`).
 
 PHX does not write `temp_z` and `regulated`. If a window of the model has a movable shade, the export warns and names
 the shade. The `reduction_factor` of a `PhxWindowShade` is not PHPP's `z`: from an HBJSON file it is the solar
