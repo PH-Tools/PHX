@@ -16,6 +16,9 @@ import pathlib
 
 from honeybee import model
 
+from PHX.from_HBJSON._honeybee_ph_refusals import honeybee_ph_refusals
+from PHX.model.refusal import ModelRefusedError
+
 # -- Dev Note: Do not remove ^ ------------------------------------------------
 # -----------------------------------------------------------------------------
 
@@ -23,7 +26,7 @@ from honeybee import model
 logger = logging.getLogger()
 
 
-class HBJSONModelReadError(Exception):
+class HBJSONModelReadError(ModelRefusedError):
     """Raised when an HBJSON file contains a non-Model object type.
 
     Attributes:
@@ -77,8 +80,11 @@ def convert_hbjson_dict_to_hb_model(_data: dict) -> model.Model:
     Returns:
     --------
         model.Model: A Honeybee Model, rebuilt from the HBJSON file.
+
+    Raises ModelRefusedError if honeybee-ph refuses the model.
     """
-    hb_model: model.Model = model.Model.from_dict(_data)
-    logger.info(f"Converting HB-Model from {hb_model.units} to Meters.")
-    hb_model.convert_to_units("Meters")
+    with honeybee_ph_refusals():
+        hb_model: model.Model = model.Model.from_dict(_data)
+        logger.info(f"Converting HB-Model from {hb_model.units} to Meters.")
+        hb_model.convert_to_units("Meters")
     return hb_model

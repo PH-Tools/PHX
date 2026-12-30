@@ -28,6 +28,7 @@ from PHX.from_HBJSON._type_utils import (
     get_face_energy_properties,
 )
 from PHX.model import constructions, project, shades
+from PHX.model.refusal import UnsupportedMaterialError
 
 logger = logging.getLogger(__name__)
 
@@ -355,7 +356,7 @@ def build_layer_from_hb_material(
         new_layer.divisions = div_grid
 
     else:
-        raise TypeError(f"Error: PHX does not support the Material type: '{type(source_material)}'.")
+        raise UnsupportedMaterialError(source_material)
 
     return new_layer
 

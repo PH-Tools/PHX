@@ -34,6 +34,7 @@ from PHX.model.hvac.ventilation import (
 )
 from PHX.model.hvac.water import AnyWaterTank
 from PHX.model.identity import IdentityNamespaces, allocate_identity
+from PHX.model.refusal import ModelRefusedError
 
 # -- Nominal to exterior pipe diameter (1/8 in), for the Simplified Individual Pipes method
 NOMINAL_TO_EXTERIOR_PIPE_DIAMETER_MM = 3.175
@@ -95,7 +96,7 @@ def _key_by_identifier(_devices: Iterable[D]) -> dict[str, D]:
     for device in _devices:
         other = keyed.setdefault(device.identifier, device)
         if other is not device:
-            raise ValueError(
+            raise ModelRefusedError(
                 f"Cannot merge devices: '{other.display_name}' and '{device.display_name}' are different types of "
                 f"device with the same identifier '{device.identifier}'. Give each its own identifier."
             )
@@ -681,7 +682,7 @@ class PhxMechanicalSystemCollection:
         """
         existing = self._devices.get(_key)
         if existing is not None and existing is not _d:
-            raise ValueError(
+            raise ModelRefusedError(
                 f"Two mechanical devices share the key '{_key}': a {type(existing).__name__} "
                 f"('{existing.display_name}') and a {type(_d).__name__} ('{_d.display_name}'). Each "
                 "Honeybee-PH HVAC system needs its own identifier."
@@ -885,7 +886,7 @@ class PhxMechanicalSystemCollection:
                 continue
             for vent_unit_id in _d.assigned_vent_unit_ids:
                 if vent_unit_id in existing.assigned_vent_unit_ids:
-                    raise ValueError(
+                    raise ModelRefusedError(
                         f"Two ventilation ducts on ventilation unit {vent_unit_id} share the identifier "
                         f"'{_d.identifier}' ('{existing.display_name}' and '{_d.display_name}'). Give each Duct "
                         "Element its own identifier."

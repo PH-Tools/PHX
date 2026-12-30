@@ -30,6 +30,7 @@ nav:
       - assembly_pathways: api/model/assembly_pathways.md
       - utilization_patterns: api/model/utilization_patterns.md
       - transforms: api/model/transforms.md
+      - refusal: api/model/refusal.md
       - Enums:
         - building: api/model/enums/building.md
         - hvac: api/model/enums/hvac.md

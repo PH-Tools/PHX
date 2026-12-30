@@ -13,6 +13,9 @@ from honeybee.face import Face
 from honeybee.room import Room
 from honeybee_ph.bldg_segment import group_hb_rooms_by_bldg_segment
 
+from PHX.from_HBJSON._honeybee_ph_refusals import honeybee_ph_refusals
+from PHX.model.refusal import ModelRefusedError
+
 
 def normalize_is_certified(_value: bool | None) -> bool:
     """Normalize a Building Segment ``is_certified`` flag, treating missing or ``None`` as ``True``."""
@@ -59,7 +62,9 @@ def resolve_room_certification_map(_hb_rooms: Sequence[Room]) -> dict[str, bool]
     resolved: dict[str, bool] = {}
     for seg_id, flags in flags_by_segment.items():
         if len(flags) > 1:
-            raise ValueError(f"Conflicting is_certified flags {sorted(flags, key=str)} on Building Segment '{seg_id}'")
+            raise ModelRefusedError(
+                f"Conflicting is_certified flags {sorted(flags, key=str)} on Building Segment '{seg_id}'"
+            )
         resolved[seg_id] = next(iter(flags))
 
     return {
@@ -97,7 +102,7 @@ def check_unique_room_identifiers(_hb_rooms: Sequence[Room]) -> None:
     """
     repeated = sorted(room_id for room_id, count in Counter(rm.identifier for rm in _hb_rooms).items() if count > 1)
     if repeated:
-        raise ValueError(
+        raise ModelRefusedError(
             "HB Room identifiers must be unique, but these are used more than once: {}. Copies of an HB Room "
             "need their own identifier: give each copy a prefix (HB Move or Room.add_prefix), or feed each HB "
             "Room to Bldg Segment only once.".format(", ".join(f"'{rid}'" for rid in repeated))
@@ -177,7 +182,8 @@ class CertificationScope:
         identifier before building the map, so no Room or segment copy silently wins.
         """
         check_unique_room_identifiers(_hb_rooms)
-        segment_groups = group_hb_rooms_by_bldg_segment(_hb_rooms)
+        with honeybee_ph_refusals():
+            segment_groups = group_hb_rooms_by_bldg_segment(_hb_rooms)
         all_room_groups = [rooms for _, rooms in segment_groups]
         room_certification_map = {
             rm.identifier: normalize_is_certified(segment.is_certified)
@@ -190,7 +196,7 @@ class CertificationScope:
             if room_certification_map[room_group[0].identifier]
         ]
         if _hb_rooms and not certified_room_groups:
-            raise ValueError(
+            raise ModelRefusedError(
                 "HBJSON model has no certified Building Segments; at least one Segment with "
                 "is_certified=True is required to create a Variant."
             )

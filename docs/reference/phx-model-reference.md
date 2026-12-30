@@ -217,6 +217,7 @@ PhxProject
 | `model/phx_site.py` | `PhxSite`, `PhxLocation`, `PhxClimate`, `PhxClimatePeakLoad`, `PhxClimateIterOutput`, `PhxGround`, `PhxPEFactor`, `PhxCO2Factor`, `PhxSiteEnergyFactors`, `PhxPHPPCodes` | Location and climate data |
 | `model/shades.py` | `PhxWindowShade` | Window shading devices |
 | `model/utilization_patterns.py` | `UtilizationPatternCollection_Ventilation`, `UtilizationPatternCollection_Occupancy`, `UtilizationPatternCollection_Lighting` | Schedule collections |
+| `model/refusal.py` | `ModelRefusedError`, `UnsupportedMaterialError` | A source model that must be changed before PHX can convert it. The PHPP export shows only the message |
 | `model/enums/` | Various enums | `building.py`, `hvac.py`, `elec_equip.py`, `foundations.py`, `phx_site.py`, `phi_certification_phpp_9.py`, `phi_certification_phpp_10.py`, `phius_certification.py` |
 | `model/schedules/` | `PhxScheduleVentilation` (+ `Vent_UtilPeriods`, `Vent_OperatingPeriod`), `PhxScheduleOccupancy`, `PhxScheduleLighting` | Time-based operating patterns |
 | `model/loads/` | `PhxLoadVentilation`, `PhxLoadOccupancy`, `PhxLoadLighting`, `PhxProcessLoad` | Numeric load definitions. `PhxProcessLoad` (on `PhxZone.process_loads`) is a Phius non-res annual-energy line item built from the Honeybee-Energy ElectricEquipment and Process loads |

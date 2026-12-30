@@ -29,6 +29,7 @@ from PHX.from_HBJSON._type_utils import (
 )
 from PHX.from_HBJSON.create_process_loads import annual_full_load_hours
 from PHX.model import project
+from PHX.model.refusal import ModelRefusedError
 from PHX.model.schedules import lighting, occupancy, ventilation
 from PHX.model.ventilation_rooms import average_ventilation_operation
 
@@ -118,7 +119,7 @@ def check_ph_style_ventilation_hours(_hb_rooms: Iterable[room.Room]) -> None:
         total = sum(lower_periods.values())
         if total > 24.0 + PERIOD_HOURS_TOLERANCE:
             parts = ", ".join(f"{name} {value:g} h" for name, value in lower_periods.items())
-            raise ValueError(
+            raise ModelRefusedError(
                 f"The periods of the ventilation schedule '{schedule.display_name}' ({schedule.identifier}) on "
                 f"HB Room '{hb_room.display_name}' add up to {total:g} h/day, without high speed: {parts}. "
                 "A day has 24 h, and high speed gets the hours that are left: reduce the hours of these periods."

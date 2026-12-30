@@ -19,6 +19,7 @@ from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
 from PHX.from_HBJSON._type_utils import get_space_energy_properties
 from PHX.from_HBJSON.create_schedules import DEFAULT_OCC_PATTERN_IDENTIFIER, DEFAULT_VENT_PATTERN_IDENTIFIER
 from PHX.model import spaces
+from PHX.model.refusal import ModelRefusedError
 from PHX.model.utilization_patterns import (
     UtilizationPatternCollection_Lighting,
     UtilizationPatternCollection_Occupancy,
@@ -45,7 +46,7 @@ def calc_space_ventilation_flow_rate(_space: space.Space) -> float:
     # Type Aliases
     host: room.Room | None = _space.host
     if not host:
-        raise ValueError(f"The Honeybee-PH Space {_space.display_name} is missing a host-HB-Room.")
+        raise ModelRefusedError(f"The Honeybee-PH Space {_space.display_name} is missing a host-HB-Room.")
 
     host_room_prop_ph = get_ph_prop_from_room(host)
     (

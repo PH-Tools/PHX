@@ -7,6 +7,8 @@ import re
 from collections.abc import Mapping
 from enum import Enum
 
+from PHX.model.refusal import ModelRefusedError
+
 logger = logging.getLogger(__name__)
 
 
@@ -77,7 +79,7 @@ def fuel_type_from_input(
         return found.pop()
 
     options = ", ".join(f"'{number}-{fuel.name}'" for number, fuel in fuels.items())
-    raise ValueError(f"'{_input}' is not a boiler fuel. Use one of: {options}, or its number or name alone.")
+    raise ModelRefusedError(f"'{_input}' is not a boiler fuel. Use one of: {options}, or its number or name alone.")
 
 
 class PhxDistrictHeatEnergyCarrier(Enum):
