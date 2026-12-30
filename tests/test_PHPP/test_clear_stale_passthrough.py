@@ -99,6 +99,7 @@ def test_phpp_app_forwards_clear_stale_to_sheet_writers(reset_class_counters, cl
     connection.areas.write_thermal_bridges.assert_called_once_with([], clear_stale=clear_stale)
     connection.windows.write_windows.assert_called_once_with([], clear_stale=clear_stale)
     connection.shading.write_shading.assert_called_once_with([], clear_stale=clear_stale)
+    connection.hot_water.write_tanks.assert_called_once_with([], clear_stale=clear_stale)
     connection.hot_water.write_branch_piping.assert_called_once_with([], clear_stale=clear_stale)
     connection.hot_water.write_recirc_piping.assert_called_once_with([], clear_stale=clear_stale)
 

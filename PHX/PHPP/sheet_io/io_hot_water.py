@@ -15,12 +15,14 @@ from PHX.PHPP.phpp_model import hot_water_piping, hot_water_tank
 from PHX.PHPP.sheet_io._stale_rows import _cell_has_value, _read_column_with_integrity_guard, clear_rows
 from PHX.PHPP.sheet_io.io_exceptions import PipeHeaderNotFoundException
 from PHX.xl import xl_app
-from PHX.xl.xl_data import col_offset
+from PHX.xl.xl_data import XlItem, col_offset
 
 # -- PHPP has a column for each of five branch pipes, and for each of five circulation pipes.
 PIPE_COLUMN_COUNT = 5
 # -- The pipe inputs that are blank in an unused column. The others hold a formula or a default of the template.
 _BLANK_PIPE_FIELDS = ("total_length", "diameter", "insul_thickness", "insul_reflective", "insul_conductivity")
+# -- The tank inputs that are blank in an unused column. The type and the location have a default text there.
+_BLANK_TANK_FIELDS = ("standby_losses", "storage_capacity", "standby_fraction", "water_temp")
 
 
 class RecircPiping:
@@ -246,11 +248,56 @@ class HotWater:
         self.tanks = Tanks(self.xl, self.shape)
         self.dhw_piping = DHWPiping(self.xl, self.shape)
 
-    def write_tanks(self, _phpp_hw_tanks: list[hot_water_tank.TankInput]) -> None:
-        """Write the tank data to the spreadsheet."""
+    def write_tanks(self, _phpp_hw_tanks: list[hot_water_tank.TankInput], *, clear_stale: bool = False) -> None:
+        """Write the tank data to the spreadsheet.
+
+        Warns about the tanks that an earlier export left in the other columns, and clears them if 'clear_stale'.
+        """
+        written: set[str] = set()
         for phpp_Tank_input in _phpp_hw_tanks:
             for item in phpp_Tank_input.create_xl_items(self.shape.name, self.tanks.tank_1.entry_row_start):
                 self.xl.write_xl_item(item)
+            written.add(phpp_Tank_input.input_column)
+        self._warn_or_clear_stale_tanks(written, clear_stale)
+
+    def _warn_or_clear_stale_tanks(self, _written: set[str], _clear_stale: bool) -> None:
+        """Warn about the tanks in the columns that were not just written, and clear them if '_clear_stale'."""
+        shape = self.shape.tanks
+        rows = shape.input_rows
+        start_row = self.tanks.tank_1.entry_row_start
+        no_tank = shape.tank_type.options["0"]
+        blank_offsets = sorted(getattr(rows, name).row for name in _BLANK_TANK_FIELDS)
+
+        # -- PHX never writes to the buffer tank column, so a tank there is the user's own.
+        stale: list[str] = []
+        for column in (shape.input_columns.tank_1, shape.input_columns.tank_2):
+            if column in _written:
+                continue
+            values = _read_column_with_integrity_guard(
+                self.xl, self.shape.name, column, start_row, start_row + blank_offsets[-1]
+            )
+            tank_type = values[rows.tank_type.row]
+            if (_cell_has_value(tank_type) and tank_type != no_tank) or any(
+                _cell_has_value(values[offset]) for offset in blank_offsets
+            ):
+                stale.append(column)
+        if not stale:
+            return None
+
+        self.xl.warn(
+            f"Warning: '{self.shape.name}' worksheet storage tanks section contains stale columns "
+            f"{', '.join(stale)}. These are leftover entries from a previous export that should be cleared or "
+            f"verified. PHPP counts the heat losses of a tank unless its type is '{no_tank}'."
+        )
+        if _clear_stale:
+            clear_rows(self.xl, self.shape.name, stale, [start_row + offset for offset in blank_offsets])
+            for column in stale:
+                for row, text in (
+                    (start_row + rows.tank_type.row, no_tank),
+                    (start_row + rows.tank_location.row, shape.tank_location.options["1"]),
+                ):
+                    self.xl.write_xl_item(XlItem(self.shape.name, f"{column}{row}", text))
+        return None
 
     def write_branch_piping(
         self, _phpp_branch_piping: list[hot_water_piping.BranchPipingInput], *, clear_stale: bool = False

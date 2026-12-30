@@ -437,6 +437,9 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
 - **Hot water pipes are in columns, not rows.** `io_hot_water.py` does the same for the columns after the
   pipes it wrote, and always looks, because PHPP goes on counting the heat losses of a pipe left there.
   It clears the length, diameter and insulation. The other inputs hold a formula or a default.
+- **Hot water tanks are in columns too**, and PHPP counts the standby losses of each tank unless its type is
+  "0-No storage tank". An unused column has a default text for the type and the location, so a clear writes
+  those two texts back and empties the other four cells. PHX never writes to or clears the buffer tank column.
 - **A row that is written again can keep old cells** if its row class leaves some out. Only
   `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
 
