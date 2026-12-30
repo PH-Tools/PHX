@@ -487,6 +487,28 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
   version has. `xl.get_formula` tells the two apart; a value alone cannot. If the Excel framework cannot read
   formulas, the cell stays as it is, with a warning.
 
+- **The three custom area groups of `Areas`** (rows 19 to 21) work the same way: PHX warns about a letter, name or factor
+  beside a group that it does not use, and `clear_stale=True` clears it. Old factors beside a group that PHX uses for
+  outdoor air or the ground are always cleared.
+
+### Custom area groups: one for each attached Zone
+
+PHPP 10 has three area groups (12 to 14) for surfaces that need a temperature zone of their own.
+`phpp_model/areas_custom_groups.py` gives them out:
+
+- **Without a surface towards an attached Zone** the groups are fixed: 12 for floors over outdoor air, 13 for floors to
+  any other exposure, 14 for roofs in the ground.
+- **With one**, floors over outdoor air take group 12 and roofs in the ground take group 14, if the model has any. Each
+  attached Zone takes one of the groups that are left, for all its surfaces, whatever their face type. An attached Zone
+  that no surface faces takes none.
+- **The letter belongs to the row**: group 12 is `X`, 13 is `Y`, 14 is `Z`. PHPP finds the factors by the letter, but
+  `Verification` multiplies each group with the factors in its own row.
+- **A model that needs more than three is refused** before the first write. PHX does not merge Zones, also if their
+  factors are the same.
+- PHPP counts sun and sky radiation only on opaque surfaces with temperature zone `A`, so a surface of an attached Zone has none.
+- PHPP counts every window towards outdoor air. PHX warns about a window that faces an attached Zone.
+- PHPP 9 has one user-defined factor, which PHX does not write: its attached Zones count as outdoor air.
+
 ### Electricity: an authored category replaces the template
 
 A PHPP starts with PHI's template appliances switched on. `Electricity.write_equipment`

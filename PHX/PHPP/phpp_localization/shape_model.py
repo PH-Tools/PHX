@@ -324,12 +324,23 @@ class AreasThermalBridgeRows(BaseModel):
     inputs: AreasThermalBridgeInputs
 
 
+class AreasTemperatureFactors(BaseModel):
+    """The columns of the user-defined temperature reduction factors. PHPP 9 has one factor, and no such block."""
+
+    heating_demand: str
+    heating_load: str
+    cooling_demand: str
+    cooling_load: str
+    passive_cooling: str
+
+
 class AreasSummaryRows(BaseModel):
     temp_zones: str
     area_type: str
     group_number: str
     area: str
     average_u_value: str
+    temperature_factors: AreasTemperatureFactors | None = None
 
 
 class AreasSurfaceRows(BaseModel):

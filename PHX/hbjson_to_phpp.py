@@ -67,6 +67,7 @@ def write_phx_project_to_phpp(
     phpp_conn.check_project_variants(phx_project)
     phpp_conn.check_project_ground(phx_project)
     phpp_conn.check_project_constructions(phx_project)
+    phpp_conn.check_project_custom_groups(phx_project)
     phpp_conn.check_project_window_types(phx_project)
     phpp_conn.check_project_ventilators(phx_project)
     if before_first_write:

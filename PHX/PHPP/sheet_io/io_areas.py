@@ -4,14 +4,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Sequence
+from collections.abc import Collection, Generator, Sequence
 
 from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
-from PHX.PHPP.phpp_model import areas_data, areas_surface, areas_thermal_bridges
+from PHX.PHPP.phpp_model import areas_custom_groups, areas_data, areas_surface, areas_thermal_bridges
 from PHX.PHPP.sheet_io._row_capacity import find_last_numbered_row, rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard, input_columns, warn_or_clear_stale_rows
+from PHX.PHPP.sheet_io._stale_rows import (
+    _cell_has_value,
+    _read_column_with_integrity_guard,
+    clear_rows,
+    input_columns,
+    warn_or_clear_stale_rows,
+)
 from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
 from PHX.xl import xl_app, xl_data
 from PHX.xl.xl_data import col_offset
@@ -429,58 +435,83 @@ class Areas:
         self.xl.write_xl_item(xl_item)
 
     def write_custom_group_summaries(
-        self,
-        _groups: set[tuple[int, str, str]],
+        self, _groups: Collection[areas_custom_groups.CustomAreaGroup], *, clear_stale: bool = False
     ) -> None:
-        """Write temp zone letters and descriptions for custom groups in the summary section.
+        """Write the temperature zone, description and reduction factors of the custom area groups (12-14) in use.
 
-        WHY: Custom groups (12-14) are used for non-standard face-type + exposure
-        combinations (e.g., floor over open air, wall adjacent to unconditioned zone).
-        PHPP needs the summary row populated so it routes the group's UA to the correct
-        transmission loss column (R112 for ambient "A", R113 for ground "B").
+        WHY: PHPP needs the summary row of a custom group populated so it routes the group's UA to the correct
+        transmission loss column (R112 for ambient "A", R113 for ground "B"), or gives an attached Zone its
+        reduction factors ("X", "Y", "Z").
 
-        Takes a set of (group_number, temp_zone_letter, description) tuples and writes
-        them all in a single pass over the summary section, avoiding repeated Excel reads.
+        Also warns about what an earlier export or the user left in these rows; pass clear_stale=True to clear it.
         """
-        if not _groups:
+        factor_columns = self.shape.summary_rows.temperature_factors
+        if not _groups and not factor_columns:
             return
 
-        groups_to_write = {group_num: (letter, desc) for group_num, letter, desc in _groups}
-
-        zone_group_numbers = self.xl.get_single_column_data(
-            self.shape.name,
-            self.shape.summary_rows.group_number,
-            1,
-            30,
-        )
-
-        for i, val in enumerate(zone_group_numbers, start=1):
+        group_numbers = self.xl.get_single_column_data(self.shape.name, self.shape.summary_rows.group_number, 1, 30)
+        rows: dict[int, int] = {}
+        for row, value in enumerate(group_numbers, start=1):
             try:
-                num = int(val)
+                rows.setdefault(int(value), row)
             except (TypeError, ValueError):
                 continue
 
-            if num not in groups_to_write:
+        for group in _groups:
+            if not (row := rows.get(group.number)):
+                continue
+            values = {
+                self.shape.summary_rows.temp_zones: group.temp_zone,
+                self.shape.summary_rows.area_type: group.description,
+            }
+            if group.factors and factor_columns:
+                values |= {getattr(factor_columns, name): value for name, value in group.factors._asdict().items()}
+            for column, value in values.items():
+                self.xl.write_xl_item(xl_data.XlItem(self.shape.name, f"{column}{row}", value))
+
+        if factor_columns:
+            self._check_custom_group_leftovers(_groups, rows, factor_columns, clear_stale)
+
+    def _check_custom_group_leftovers(
+        self,
+        _groups: Collection[areas_custom_groups.CustomAreaGroup],
+        _rows: dict[int, int],
+        _factor_columns: shape_model.AreasTemperatureFactors,
+        _clear_stale: bool,
+    ) -> None:
+        """Warn about old entries in the rows of the custom groups, and clear them if '_clear_stale'.
+
+        Old factors beside a group that this export uses for outdoor air or the ground are always cleared:
+        'Verification' multiplies each group with the factors in its row, whatever its temperature zone is.
+        """
+        groups = {group.number: group for group in _groups}
+        factors = list(dict(_factor_columns).values())
+        summary = self.shape.summary_rows
+        for number in areas_custom_groups.ATTACHED_ZONE_LETTERS:
+            group = groups.get(number)
+            if number not in _rows or (group and group.factors):
+                continue
+            row = _rows[number]
+            columns = factors if group else [summary.temp_zones, summary.area_type, *factors]
+            filled = [c for c in columns if _cell_has_value(self.xl.get_data(self.shape.name, f"{c}{row}"))]
+            if not filled:
                 continue
 
-            letter, desc = groups_to_write.pop(num)
-            self.xl.write_xl_item(
-                xl_data.XlItem(
-                    self.shape.name,
-                    f"{self.shape.summary_rows.temp_zones}{i}",
-                    letter,
+            cells = ", ".join(f"{column}{row}" for column in filled)
+            if group:
+                self.xl.warn(
+                    f"\nPHPPAreaGroupWarning: the temperature reduction factors in {cells} on worksheet "
+                    f"'{self.shape.name}' were cleared. They are from an earlier export or typed by hand, and area "
+                    f"group {number} now has temperature zone '{group.temp_zone}', which takes none.\n"
                 )
-            )
-            self.xl.write_xl_item(
-                xl_data.XlItem(
-                    self.shape.name,
-                    f"{self.shape.summary_rows.area_type}{i}",
-                    desc,
+            else:
+                self.xl.warn(
+                    f"\nPHPPAreaGroupWarning: this export does not use area group {number}, but its row on worksheet "
+                    f"'{self.shape.name}' has entries from an earlier export or typed by hand ({cells}). "
+                    f"{'They were cleared.' if _clear_stale else 'They should be cleared or verified.'}\n"
                 )
-            )
-
-            if not groups_to_write:
-                return
+            if group or _clear_stale:
+                clear_rows(self.xl, self.shape.name, filled, [row])
 
     def get_group_type_exposures(self) -> dict[int, str]:
         """Return the group type exposures dictionary from the PHPP Areas worksheet."""

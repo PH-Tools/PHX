@@ -13,16 +13,74 @@ from PHX.PHPP.phpp_model import version
 from PHX.xl import xl_data
 
 
-@dataclass
-class SurfaceRow:
-    """A single Areas/Surface entry row."""
+def phpp_group_number(_component: components.PhxComponentOpaque) -> int:
+    """Return the PHPP area group of a surface, based on its face type, exposure and exterior door flag.
 
-    __slots__ = ("shape", "phx_polygon", "phx_component", "phpp_assembly_id_name", "phpp_version")
+    PHPP groups 1-11 and 18 are built-in with fixed temperature zones.
+    Groups 12-14 are custom groups for non-standard exposure combinations:
+      - 12: ambient-exposed custom (wall over uncond. zone, or floor over open air)
+      - 13: attached-zone custom (floor over unconditioned garage/cellar)
+      - 14: underground custom (buried roof in earth-sheltered design)
+    In PHPP 10, each attached Zone gets a custom group of its own instead: see 'areas_custom_groups'.
+
+    An opaque exterior door to outdoor air is group 7, 'Exterior door'. A door to a zone, the
+    ground or a neighbour keeps the group of its exposure, because PHPP gives group 7 the outdoor
+    temperature.
+
+    WHY: Previously all floors mapped to group 11 (ground-contact) regardless
+    of their actual boundary condition, misallocating ~5 W/K between PHPP R112
+    (ambient losses) and R113 (ground losses) for any model with exposed floors.
+    See PHX_BUG_REPORT_floor_group_type.md for details.
+    """
+    exposure = _component.exposure_exterior
+    face_type = _component.face_type
+
+    if _component.is_inner_partition or exposure == ComponentExposureExterior.SURFACE:
+        return 18
+
+    elif _component.is_exterior_door and exposure == ComponentExposureExterior.EXTERIOR:
+        return 7
+
+    elif face_type == ComponentFaceType.WALL:
+        if exposure == ComponentExposureExterior.EXTERIOR:
+            return 8
+        elif exposure == ComponentExposureExterior.GROUND:
+            return 9
+        else:
+            return 12
+
+    elif face_type == ComponentFaceType.FLOOR:
+        if exposure == ComponentExposureExterior.GROUND:
+            return 11
+        elif exposure == ComponentExposureExterior.EXTERIOR:
+            return 12
+        else:
+            return 13
+
+    elif face_type == ComponentFaceType.ROOF_CEILING:
+        if exposure == ComponentExposureExterior.GROUND:
+            return 14
+        else:
+            return 10
+
+    else:
+        return 12
+
+
+@dataclass(slots=True)
+class SurfaceRow:
+    """A single Areas/Surface entry row.
+
+    'custom_group_number' is the custom group (12-14) that this export gives the surface. If it is None, the
+    surface gets the group of its face type and exposure.
+    """
+
     shape: shape_model.Areas
     phx_polygon: geometry.PhxPolygon
     phx_component: components.PhxComponentOpaque
     phpp_assembly_id_name: str | None
     phpp_version: version.PHPPVersion
+    custom_group_number: int | None = None
 
     @property
     def phpp_group_number_format(self) -> str:
@@ -34,56 +92,8 @@ class SurfaceRow:
 
     @property
     def phpp_group_number_int(self) -> int:
-        """Return the raw PHPP group number as an integer, based on face type, exposure and exterior door flag.
-
-        PHPP groups 1-11 and 18 are built-in with fixed temperature zones.
-        Groups 12-14 are custom groups for non-standard exposure combinations:
-          - 12: ambient-exposed custom (wall/floor over uncond. zone, or floor over open air)
-          - 13: attached-zone custom (floor over unconditioned garage/cellar)
-          - 14: underground custom (buried roof in earth-sheltered design)
-
-        An opaque exterior door to outdoor air is group 7, 'Exterior door'. A door to a zone, the
-        ground or a neighbour keeps the group of its exposure, because PHPP gives group 7 the outdoor
-        temperature.
-
-        WHY: Previously all floors mapped to group 11 (ground-contact) regardless
-        of their actual boundary condition, misallocating ~5 W/K between PHPP R112
-        (ambient losses) and R113 (ground losses) for any model with exposed floors.
-        See PHX_BUG_REPORT_floor_group_type.md for details.
-        """
-        exposure = self.phx_component.exposure_exterior
-        face_type = self.phx_component.face_type
-
-        if self.phx_component.is_inner_partition or exposure == ComponentExposureExterior.SURFACE:
-            return 18
-
-        elif self.phx_component.is_exterior_door and exposure == ComponentExposureExterior.EXTERIOR:
-            return 7
-
-        elif face_type == ComponentFaceType.WALL:
-            if exposure == ComponentExposureExterior.EXTERIOR:
-                return 8
-            elif exposure == ComponentExposureExterior.GROUND:
-                return 9
-            else:
-                return 12
-
-        elif face_type == ComponentFaceType.FLOOR:
-            if exposure == ComponentExposureExterior.GROUND:
-                return 11
-            elif exposure == ComponentExposureExterior.EXTERIOR:
-                return 12
-            else:
-                return 13
-
-        elif face_type == ComponentFaceType.ROOF_CEILING:
-            if exposure == ComponentExposureExterior.GROUND:
-                return 14
-            else:
-                return 10
-
-        else:
-            return 12
+        """Return the raw PHPP group number as an integer."""
+        return self.custom_group_number or phpp_group_number(self.phx_component)
 
     @property
     def phpp_group_number(self) -> str:

@@ -11,8 +11,8 @@ import pytest
 
 from PHX.model import components, geometry
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
-from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.phpp_model import areas_surface, version
+from PHX.PHPP.phpp_model.areas_custom_groups import assign_custom_groups
 
 # ---------------------------------------------------------------------------
 # Helpers — lightweight stubs so we can test phpp_group_number in isolation
@@ -231,7 +231,7 @@ class TestExteriorDoor:
     def test_exterior_door_is_group_7_and_needs_no_custom_group(self, shape, phpp_v10, phpp_v9, face_type):
         row = _door_row(shape, phpp_v10, face_type, ComponentExposureExterior.EXTERIOR)
         assert row.phpp_group_number == "7-"
-        assert PHPPConnection._collect_custom_groups([row]) == set()
+        assert assign_custom_groups([row.phx_component], []) == {}
         assert _door_row(shape, phpp_v9, face_type, ComponentExposureExterior.EXTERIOR).phpp_group_number == "7"
 
     def test_opaque_door_without_the_flag_stays_a_wall(self, shape, phpp_v10):
