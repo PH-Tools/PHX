@@ -287,12 +287,11 @@ def test_a_stepped_day_changes_at_its_own_minute_in_a_ruleset_with_interpolated_
 
     # -- Honeybee starts the year on a Sunday, so the seventh day is a Saturday.
     assert values[6 * 1440 : 7 * 1440] == [1] * 750 + [0] * 690
-    # -- PHX pairs these minutes with a schedule that is on until 12:30 on Saturdays only.
-    saturday = [1.0] * 25 + [0.0] * 23
+    # -- PHX pairs these minutes with a schedule of 1 until 12:30 and then 0.5, on Saturdays only.
+    saturday = [1.0] * 25 + [0.5] * 23
     half_hours = [value for day in range(365) for value in (saturday if day % 7 == 6 else [0.0] * 48)]
     pairs = create_schedules._count_value_pairs(schedule, ScheduleFixedInterval("Saturday", half_hours, timestep=2))
-    assert {value for value, is_on in pairs if is_on} == {1}
-    assert pairs[1, 1] == 52 * 750
+    assert {pair for pair in pairs if pair[1] > 0} == {(1, 1), (0, 0.5)}
 
 
 def test_the_placeholder_does_not_change_the_values_at_the_ends_of_an_interpolated_schedule():
