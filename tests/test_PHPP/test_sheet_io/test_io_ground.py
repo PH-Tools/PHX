@@ -23,7 +23,7 @@ from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 from tests.test_PHPP.test_sheet_io.test_io_u_values_capacity import _single_zone_export
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
-MAPPED_SHAPES = ("EN_10_3.json", "EN_10_4A.json", "EN_10_6.json")
+MAPPED_SHAPES = ("EN_10_3.json", "EN_10_4A.json", "EN_10_4IP.json", "EN_10_6.json", "EN_10_6IP.json")
 
 
 def _connect(_shape_filename: str = "EN_10_6.json", _header_cell: str | None = "C22"):
@@ -46,7 +46,7 @@ def _written(_fake_xl: FakeXLFramework) -> dict:
 
 
 @pytest.mark.parametrize("filename", SHAPE_FILENAMES)
-def test_ground_layout_is_mapped_for_the_10x_si_shapes_only(filename):
+def test_ground_layout_is_mapped_for_every_10x_shape(filename):
     assert (load_shape(filename).GROUND.input_block is not None) == (filename in MAPPED_SHAPES)
 
 
@@ -126,10 +126,37 @@ def test_two_variants_each_with_a_foundation_are_refused():
         phpp_conn.write_project_ground(project)
 
 
+@pytest.mark.parametrize("shape_filename", ["EN_10_4IP.json", "EN_10_6IP.json"])
+def test_the_ip_editions_get_the_foundation(shape_filename):
+    fake_xl, phpp_conn, outputs = _phpp_connection(shape_filename)
+
+    phpp_conn.write_project_ground(_project(_slab()))
+
+    written = _written(fake_xl)
+    assert written["C24"] == "x"
+    assert written["H19"] == pytest.approx(59.05511811)
+    assert not any("not mapped" in _ for _ in outputs)
+
+
+@pytest.mark.parametrize("shape_filename, warns", [("EN_10_4IP.json", True), ("EN_10_6IP.json", False)])
+def test_an_input_in_another_unit_than_its_label_is_a_warning(shape_filename, warns):
+    _, phpp_conn, outputs = _phpp_connection(shape_filename)
+    slab = _slab()
+    slab.perim_insulation_width_or_depth_m = 1.2
+
+    phpp_conn.write_project_ground(_project(slab))
+
+    warnings = [_ for _ in outputs if "PHPPGroundUnitWarning" in _]
+    assert len(warnings) == warns
+    # -- 'H26' is not named: this slab has no insulation thickness.
+    assert all("H25 (IN, labelled FT)" in _ and "H26" not in _ for _ in warnings)
+
+
+@pytest.mark.parametrize("shape_filename", ["EN_9_6A.json", "EN_9_7IP.json"])
 @pytest.mark.parametrize("foundation", [_slab(), ground.PhxHeatedBasement()], ids=["valid", "refused-if-mapped"])
-def test_unmapped_layout_warns_and_writes_nothing(foundation):
+def test_unmapped_layout_warns_and_writes_nothing(foundation, shape_filename):
     fake_xl, phpp_conn, outputs = _phpp_connection("EN_10_6.json")
-    phpp_conn.shape = load_shape("EN_9_6A.json")
+    phpp_conn.shape = load_shape(shape_filename)
 
     phpp_conn.check_project_ground(_project(foundation))
     phpp_conn.write_project_ground(_project(foundation))

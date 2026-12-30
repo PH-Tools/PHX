@@ -18,6 +18,10 @@ from PHX.xl import xl_data
 #: The four floor-slab type selectors, in worksheet order.
 TYPE_SELECTORS = ("slab_on_grade", "heated_basement", "unheated_basement", "crawlspace")
 
+#: The R-value [hr-ft2-F/Btu] of a wall that is not there. PHPP IP multiplies the area by '1 / R', also for an area
+#: of zero, and a blank R-value turns the whole ground calculation into an error.
+R_VALUE_OF_NO_WALL = 100_000.0
+
 ItemBuilder = Callable[..., xl_data.XlItem]
 
 
@@ -28,6 +32,11 @@ class GroundExportError(Exception):
 def _area(_length_m: float | None, _height_m: float | None) -> float:
     """A wall area [m2] from a perimeter length [m] and a height or depth [m]."""
     return (_length_m or 0.0) * (_height_m or 0.0)
+
+
+def _is_r_value(_unit: str | None) -> bool:
+    """True for the inputs that the IP editions take as an R-value, or as an R-value per inch."""
+    return _unit in ("HR-FT2-F/BTU", "HR-FT2-F/BTU-IN")
 
 
 @dataclass
@@ -64,17 +73,20 @@ class GroundFoundationBlock:
         if not (block := self.shape.input_block):
             raise GroundExportError(f"The '{self.shape.name}' worksheet layout is not mapped for this PHPP.")
         self.check()
-        section = block.sections[0]
 
         def address(_name: str) -> str:
-            spec: shape_model.GroundInput = getattr(block.inputs, _name)
-            return f"{getattr(section, spec.column)}{_header_row + spec.row_offset}"
+            return self._address(getattr(block.inputs, _name), _header_row)
 
-        def item(_name: str, _value: xl_data.xl_writable, _input_unit: str | None = None) -> xl_data.XlItem:
+        def item(
+            _name: str, _value: xl_data.xl_writable, _input_unit: str | None = None, *, _no_wall: bool = False
+        ) -> xl_data.XlItem:
+            target_unit = getattr(block.inputs, _name).unit
+            if not _value and _is_r_value(target_unit):
+                # -- Zero has no R-value. PHPP takes a blank as zero, or flags it as missing where it needs one.
+                return xl_data.XlItem(_sheet_name, address(_name), R_VALUE_OF_NO_WALL if _no_wall else "")
             if _value is None:
                 # -- An unset model value leaves the input blank, as the template ships it.
                 return xl_data.XlItem(_sheet_name, address(_name), "")
-            target_unit = getattr(block.inputs, _name).unit
             return xl_data.XlItem(_sheet_name, address(_name), _value, _input_unit, target_unit)
 
         selector, write_type = self._type_writer()
@@ -88,6 +100,22 @@ class GroundFoundationBlock:
             *checkbox_group_items(_sheet_name, [address(_) for _ in TYPE_SELECTORS], TYPE_SELECTORS.index(selector)),
             *write_type(self.phx_foundation, item),
         ]
+
+    def list_mislabelled(self, _xl_items: list[xl_data.XlItem], _header_row: int) -> list[str]:
+        """Return each cell that got a value in another unit than the one PHPP shows beside it."""
+        labels = {
+            self._address(spec, _header_row): spec.label_unit
+            for _, spec in self.shape.input_block.inputs
+            if spec.label_unit
+        }
+        return [
+            f"{item.xl_range} ({item.target_unit}, labelled {labels[item.xl_range]})"
+            for item in _xl_items
+            if item.xl_range in labels and item.write_value
+        ]
+
+    def _address(self, _spec: shape_model.GroundInput, _header_row: int) -> str:
+        return f"{getattr(self.shape.input_block.sections[0], _spec.column)}{_header_row + _spec.row_offset}"
 
     def _type_writer(self) -> tuple[str, Callable[..., list[xl_data.XlItem]]]:
         """Return the selector name and the type-specific XlItem builder for the concrete foundation class.
@@ -159,15 +187,17 @@ class GroundFoundationBlock:
 
     def _unheated_basement(self, _basement: ground.PhxUnHeatedBasement, item: ItemBuilder) -> list[xl_data.XlItem]:
         perimeter = _basement.floor_slab_exposed_perimeter_m
+        # -- PHX: perimeter [m] x wall height above grade [m]; PHPP: wall area above ground 'AW' [m2]
+        wall_above_area = _area(perimeter, _basement.basement_wall_height_above_grade_m)
         return [
             item("perimeter", perimeter, "M"),
-            # -- PHX: perimeter [m] x wall height above grade [m]; PHPP: wall area above ground 'AW' [m2]
+            item("unheated_basement_wall_above_area", wall_above_area, "M2"),
             item(
-                "unheated_basement_wall_above_area",
-                _area(perimeter, _basement.basement_wall_height_above_grade_m),
-                "M2",
+                "unheated_basement_wall_above_u_value",
+                _basement.basement_wall_uValue_above_grade,
+                "W/M2K",
+                _no_wall=wall_above_area == 0,
             ),
-            item("unheated_basement_wall_above_u_value", _basement.basement_wall_uValue_above_grade, "W/M2K"),
             # -- PHX: perimeter [m] x depth below grade [m]; PHPP: wall area below ground 'Awb' [m2]
             item("unheated_basement_wall_below_area", _area(perimeter, _basement.slab_depth_below_grade_m), "M2"),
             item("unheated_basement_wall_below_u_value", _basement.basement_wall_uValue_below_grade, "W/M2K"),
@@ -188,5 +218,11 @@ class GroundFoundationBlock:
             item("crawlspace_wall_u_value", _crawlspace.crawlspace_wall_u_value, "W/M2K"),
             item("crawlspace_wind_shield_factor", _crawlspace.wind_shield_factor),
             item("crawlspace_interior_wall_area", _crawlspace.interior_wall_to_heated_area_m2, "M2"),
-            item("crawlspace_interior_wall_u_value", _crawlspace.interior_wall_to_heated_u_value, "W/M2K"),
+            # -- PHPP needs no interior wall, so it does not flag one without a U-value as missing.
+            item(
+                "crawlspace_interior_wall_u_value",
+                _crawlspace.interior_wall_to_heated_u_value,
+                "W/M2K",
+                _no_wall=True,
+            ),
         ]

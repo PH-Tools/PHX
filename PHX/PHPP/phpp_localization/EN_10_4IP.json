@@ -525,7 +525,197 @@
         }
     },
     "GROUND": {
-        "name": "Ground"
+        "name": "Ground",
+        "input_block": {
+            "locator_col_header": "C",
+            "locator_string_header": "Floor slab type (select only one)",
+            "sections": [
+                {
+                    "selector": "C",
+                    "left": "H",
+                    "right": "P"
+                },
+                {
+                    "selector": "W",
+                    "left": "AB",
+                    "right": "AJ"
+                },
+                {
+                    "selector": "AQ",
+                    "left": "AV",
+                    "right": "BD"
+                }
+            ],
+            "inputs": {
+                "soil_conductivity": {
+                    "column": "left",
+                    "row_offset": -13,
+                    "unit": "HR-FT2-F/BTU-IN"
+                },
+                "soil_heat_capacity": {
+                    "column": "left",
+                    "row_offset": -12,
+                    "unit": "BTU/FT3F"
+                },
+                "perimeter": {
+                    "column": "left",
+                    "row_offset": -3,
+                    "unit": "FT"
+                },
+                "groundwater_depth": {
+                    "column": "left",
+                    "row_offset": 31,
+                    "unit": "FT"
+                },
+                "groundwater_flow_rate": {
+                    "column": "left",
+                    "row_offset": 32,
+                    "unit": "FT/DAY"
+                },
+                "slab_on_grade": {
+                    "column": "selector",
+                    "row_offset": 2
+                },
+                "slab_perim_insulation_width": {
+                    "column": "left",
+                    "row_offset": 3,
+                    "unit": "IN",
+                    "label_unit": "FT"
+                },
+                "slab_perim_insulation_thickness": {
+                    "column": "left",
+                    "row_offset": 4,
+                    "unit": "IN",
+                    "label_unit": "FT"
+                },
+                "slab_perim_insulation_conductivity": {
+                    "column": "left",
+                    "row_offset": 5,
+                    "unit": "HR-FT2-F/BTU-IN"
+                },
+                "slab_perim_insulation_horizontal": {
+                    "column": "right",
+                    "row_offset": 3
+                },
+                "slab_interior_wall_area": {
+                    "column": "left",
+                    "row_offset": 6,
+                    "unit": "FT2"
+                },
+                "slab_interior_wall_u_value": {
+                    "column": "right",
+                    "row_offset": 6,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "heated_basement": {
+                    "column": "selector",
+                    "row_offset": 8
+                },
+                "heated_basement_wall_below_area": {
+                    "column": "left",
+                    "row_offset": 9,
+                    "unit": "FT2"
+                },
+                "heated_basement_wall_below_u_value": {
+                    "column": "right",
+                    "row_offset": 9,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "unheated_basement": {
+                    "column": "selector",
+                    "row_offset": 11
+                },
+                "unheated_basement_wall_above_area": {
+                    "column": "left",
+                    "row_offset": 12,
+                    "unit": "FT2"
+                },
+                "unheated_basement_wall_above_u_value": {
+                    "column": "right",
+                    "row_offset": 12,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "unheated_basement_wall_below_area": {
+                    "column": "left",
+                    "row_offset": 13,
+                    "unit": "FT2"
+                },
+                "unheated_basement_wall_below_u_value": {
+                    "column": "right",
+                    "row_offset": 13,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "unheated_basement_interior_wall_area": {
+                    "column": "left",
+                    "row_offset": 14,
+                    "unit": "FT2"
+                },
+                "unheated_basement_interior_wall_u_value": {
+                    "column": "right",
+                    "row_offset": 14,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "unheated_basement_air_change_rate": {
+                    "column": "left",
+                    "row_offset": 15
+                },
+                "unheated_basement_floor_u_value": {
+                    "column": "right",
+                    "row_offset": 15,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "unheated_basement_volume": {
+                    "column": "left",
+                    "row_offset": 16,
+                    "unit": "FT3"
+                },
+                "crawlspace": {
+                    "column": "selector",
+                    "row_offset": 18
+                },
+                "crawlspace_floor_u_value": {
+                    "column": "left",
+                    "row_offset": 19,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "crawlspace_vent_opening_area": {
+                    "column": "right",
+                    "row_offset": 19,
+                    "unit": "FT2"
+                },
+                "crawlspace_wall_height": {
+                    "column": "left",
+                    "row_offset": 20,
+                    "unit": "FT",
+                    "label_unit": "M"
+                },
+                "crawlspace_wind_velocity": {
+                    "column": "right",
+                    "row_offset": 20,
+                    "unit": "MPH"
+                },
+                "crawlspace_wall_u_value": {
+                    "column": "left",
+                    "row_offset": 21,
+                    "unit": "HR-FT2-F/BTU"
+                },
+                "crawlspace_wind_shield_factor": {
+                    "column": "right",
+                    "row_offset": 21
+                },
+                "crawlspace_interior_wall_area": {
+                    "column": "left",
+                    "row_offset": 22,
+                    "unit": "FT2",
+                    "label_unit": "M2"
+                },
+                "crawlspace_interior_wall_u_value": {
+                    "column": "right",
+                    "row_offset": 22,
+                    "unit": "HR-FT2-F/BTU"
+                }
+            }
+        }
     },
     "COMPONENTS": {
         "name": "Components",
