@@ -24,6 +24,12 @@ REMARK = "remark"
 WARNING = "warning"
 ERROR = "error"
 
+# -- For an export that ended before it could put Excel's settings back. '_hbjson_to_phpp.sh' has the same text.
+CHECK_CALCULATION = (
+    "If Excel no longer recalculates by itself, choose Automatic under Formulas, Calculation Options. "
+    "This setting belongs to Excel, so closing the workbook does not change it."
+)
+
 
 def format_message(_level, _text):
     # type: (str, str) -> str

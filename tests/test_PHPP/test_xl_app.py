@@ -122,6 +122,44 @@ def test_silent_mode_recalculates_after_any_change_to_the_cells(change_cells):
     assert app.log[-1] == "calculate"
 
 
+@pytest.mark.parametrize("failing", ["screen_updating", "display_alerts", "calculation"])
+def test_an_error_in_one_restore_step_does_not_skip_the_others(monkeypatch, failing):
+    connection, app = _connection_in_mode("automatic")
+    warnings: list[str] = []
+    connection._warn = warnings.append
+    found = {"screen_updating": True, "display_alerts": True, "calculation": "automatic"}
+
+    def _setattr(self, _name, _value):
+        if _name == failing and _value == found[failing]:
+            raise OSError("Excel is busy.")
+        object.__setattr__(self, _name, _value)
+
+    monkeypatch.setattr(_RecordingApp, "__setattr__", _setattr)
+    error = pytest.raises(xl_app.ExcelSettingsError, match="Excel is busy.*Calculation Options")
+    with error, connection.in_silent_mode():
+        pass
+
+    assert {name for name, value in found.items() if getattr(app, name) != value} == {failing}
+    assert warnings == []
+
+    # -- An error in the export itself is the one to raise. The settings are then a warning.
+    object.__setattr__(app, failing, found[failing])
+    with pytest.raises(ValueError, match="Stop."), connection.in_silent_mode():
+        raise ValueError("Stop.")
+    assert len(warnings) == 1 and "Excel is busy" in warnings[0]
+
+
+def test_a_request_to_stop_is_not_lost_in_the_output():
+    def _output(_text):
+        if _text == "Writing":
+            raise KeyboardInterrupt
+
+    connection = xl_app.XLConnection(xl_framework=Mock_XL_Framework(), output=_output)
+
+    with pytest.raises(KeyboardInterrupt):
+        connection.output("Writing")
+
+
 def test_a_nested_silent_mode_does_not_lose_the_recalculation():
     connection, app = _connection_in_mode("manual")
 
