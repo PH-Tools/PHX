@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
-from PHX.model import building, certification, components, constructions, geometry, ground, hvac, project
+from PHX.model import building, certification, components, constructions, geometry, ground, hvac, phx_site, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
 from PHX.PHPP import phpp_localization, sheet_io
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
@@ -436,32 +436,60 @@ class PHPPConnection:
         return None
 
     def write_climate_data(self, phx_project: project.PhxProject) -> None:
-        """Write the variant's weather-station data to the PHPP 'Climate' worksheet."""
+        """Select the variant's climate on the PHPP 'Climate' worksheet.
+
+        That is the PHPP library climate its codes name. If they are blank or not found, it is the model's own
+        climate, in the user-defined block. If the model has none, the workbook keeps the climate it has.
+        """
         if self.easyPh:
             return None
 
         for phx_variant in phx_project.variants:
-            active_climate_data = climate_entry.ClimateSettings(shape=self.shape.CLIMATE, phx_site=phx_variant.site)
-            library_codes_valid = self.climate.try_library_codes(active_climate_data)
+            site = phx_variant.site
+            active_climate_data = climate_entry.ClimateSettings(shape=self.shape.CLIMATE, phx_site=site)
+            library_codes_valid = (
+                False if site.phpp_codes.is_blank else self.climate.try_library_codes(active_climate_data)
+            )
             if library_codes_valid:
                 continue
 
-            if library_codes_valid is False and not phx_variant.site.climate.has_custom_data:
-                self.xl.warn(
-                    "No climate library codes and no custom climate data: "
-                    "leaving the PHPP climate selection unchanged."
-                )
+            has_own_climate = site.climate.has_monthly_data
+            if has_own_climate:
+                self.climate.write_climate_block(climate_entry.ClimateDataBlock(self.shape.CLIMATE, site))
+
+            if library_codes_valid is None:  # -- This shape has no lists to check the codes against.
+                self.climate.write_active_climate(active_climate_data)
                 continue
 
-            # -- Write model weather data when the library selection is invalid,
-            # -- or unconditionally for an older shape that has no validation gate.
-            weather_station_data = climate_entry.ClimateDataBlock(shape=self.shape.CLIMATE, phx_site=phx_variant.site)
-            self.climate.write_climate_block(weather_station_data)
-
-            if library_codes_valid is False:
+            self._warn_climate_not_in_library(site)
+            if has_own_climate:
                 self.climate.write_user_defined_active_climate(active_climate_data)
             else:
-                self.climate.write_active_climate(active_climate_data)
+                self.climate.write_site_elevation(active_climate_data)
+        return None
+
+    def _warn_climate_not_in_library(self, _site: phx_site.PhxSite) -> None:
+        """Say which climate the PHPP uses, when the codes are not found or there is no climate at all."""
+        codes = _site.phpp_codes
+        has_own_climate = _site.climate.has_monthly_data
+        if codes.is_blank and has_own_climate:
+            return None  # -- The model's own climate is the one that was asked for.
+
+        if codes.is_blank:
+            reason = "the model has no climate library codes"
+        else:
+            reason = (
+                f"the climate library codes '{codes.country_code}', '{codes.region_code}', '{codes.dataset_name}' "
+                f"are not in the lists of worksheet '{self.shape.CLIMATE.name}'"
+            )
+        if has_own_climate:
+            result = f". The model's own climate '{_site.climate_name}' is used in their place."
+        else:
+            result = (
+                " and the model has no monthly climate data. The climate selected in the PHPP was not changed: "
+                "select the right one there, or correct the model."
+            )
+        self.xl.warn(f"\nPHPPClimateWarning: {reason}{result}\n")
         return None
 
     @staticmethod

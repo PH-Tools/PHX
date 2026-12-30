@@ -312,7 +312,7 @@ class PhxClimate:
         peak_cooling_2 (PhxClimatePeakLoad): Second peak cooling design-day conditions.
             Default: PhxClimatePeakLoad().
         display_name (str): Name of the climate dataset or weather station. A label only: not
-            part of the equality check, and not the Site name PHPP uses. Default: "" (no name).
+            part of the equality check. Default: "" (no name).
     """
 
     station_elevation: float = 3.0
@@ -364,24 +364,24 @@ class PhxClimate:
         )
 
     @property
-    def has_custom_data(self) -> bool:
-        """True if any monthly or peak-load value is non-zero (i.e. real user data)."""
-        monthly = (
-            self.temperature_air
-            + self.temperature_dewpoint
-            + self.temperature_sky
-            + self.radiation_north
-            + self.radiation_east
-            + self.radiation_south
-            + self.radiation_west
-            + self.radiation_global
+    def has_monthly_data(self) -> bool:
+        """True if any monthly value is not zero. A honeybee-ph Climate that nobody filled in has only zeros.
+
+        Peak loads alone do not count: an annual balance with zero for every month means nothing.
+        """
+        return any(
+            any(monthly_values)
+            for monthly_values in (
+                self.temperature_air,
+                self.temperature_dewpoint,
+                self.temperature_sky,
+                self.radiation_north,
+                self.radiation_east,
+                self.radiation_south,
+                self.radiation_west,
+                self.radiation_global,
+            )
         )
-        peak_values = [
-            value
-            for peak in (self.peak_heating_1, self.peak_heating_2, self.peak_cooling_1, self.peak_cooling_2)
-            for value in vars(peak).values()
-        ]
-        return any(monthly) or any(peak_values)
 
     @property
     def max_temperature_air(self) -> float:
@@ -462,6 +462,11 @@ class PhxPHPPCodes:
     region_code: str = "New York"
     dataset_name: str = "US0055b-New York"
 
+    @property
+    def is_blank(self) -> bool:
+        """True if the model names no PHPP library climate at all."""
+        return not any((code or "").strip() for code in (self.country_code, self.region_code, self.dataset_name))
+
     def __eq__(self, other) -> bool:
         return (
             self.country_code == other.country_code
@@ -502,6 +507,11 @@ class PhxSite:
     ground: PhxGround = field(default_factory=PhxGround)
 
     energy_factors: PhxSiteEnergyFactors = field(default_factory=PhxSiteEnergyFactors)
+
+    @property
+    def climate_name(self) -> str:
+        """The name of the Climate, or of the Site if the Climate has none."""
+        return (self.climate.display_name or "").strip() or self.display_name
 
     def __eq__(self, other) -> bool:
         return (

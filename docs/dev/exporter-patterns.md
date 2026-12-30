@@ -487,12 +487,22 @@ tries the model's `PhxPHPPCodes`: write the country, recalculate, check it again
 its validation list; then the region; then check the data-set name. Each list is
 recomputed from the selectors above it, so every check needs the recalculation
 before it. A valid triple selects the library data set and writes no user-defined
-block. Any miss writes the block, names it through the `Klimadaten_Muster` /
+block. Any miss puts back the selection the workbook had, and warns with the codes.
+
+If the codes are blank or not found, and the model has monthly climate data, the
+export writes the block, names it through the `Klimadaten_Muster` /
 `Klimadaten_Muster_Quelle` defined names, and selects it with the shape's
-`user_defined_selectors` literals and `ud---00-<display_name>`. Validation ranges
-and selector literals are per-shape data (`library_validation_ranges`,
-`user_defined_selectors`), not Python constants. A blank Site `display_name` fails
-PHPP export readiness, because `ud---00-` selects nothing.
+`user_defined_selectors` literals and `ud---00-<name>`. The name is
+`PhxSite.climate_name`: the climate's name, or the Site's if the climate has none.
+PHPP looks up only the first seven characters of the selector, so any name works.
+A blank Site `display_name` still fails PHPP export readiness.
+
+If the model has no monthly climate data (honeybee-ph's default is zero for every
+month), the export selects nothing and warns. It still writes the site elevation if
+the model has one, because that belongs to the building and corrects any climate.
+
+Validation ranges and selector literals are per-shape data
+(`library_validation_ranges`, `user_defined_selectors`), not Python constants.
 
 Rule 2 matters because the failure is silent end-to-end. PHPP reports `#N/A` on
 a sheet most users never open, the dependent result cell shows a clean `0`, and
