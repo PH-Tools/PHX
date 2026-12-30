@@ -124,7 +124,7 @@ def test_a_block_with_cells_left_out_makes_no_slot_free(sheet: Sheet, monkeypatc
 
     def without_a_cell(self, name: str):
         data = compose(self, name)
-        if name in ("formula", "value") and isinstance(data, list) and isinstance(data[0], list):
+        if name == "formula":
             data[-1].pop()
         return data
 
