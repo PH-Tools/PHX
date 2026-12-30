@@ -291,13 +291,33 @@ metr_json_to_file.write_metr_json_file(target_path, metr_text)
 
    PHX carries version-specific PHI certification enums because the PHPP 9 and 10 drop-down keys differ. The PHPP 10 builder `set_phx_phpp10_settings` deliberately leaves building category, occupancy type, and EnerPHit type on their PHPP 9 enum members; the PHPP 10 localization options accept those retained keys.
 
-5. **`PHPPConnection` exposes 22 `write_*` methods** — 19 functional write operations plus 3 non-residential stubs (`write_non_res_utilization_profiles`, `write_non_res_space_lighting`, `write_non_res_IHG`). The canonical write sequence writes ventilation units first, then ducts, then rooms; duct assignments use the same project order as the ventilation-unit rows.
+5. **`PHPPConnection` exposes 22 `write_*` methods** — 19 functional write operations plus 3 non-residential stubs (`write_non_res_utilization_profiles`, `write_non_res_space_lighting`, `write_non_res_IHG`). The canonical write sequence writes ventilation units first, then ducts, then rooms; duct assignments use the same project order as the ventilation-unit rows. Exhaust devices follow the ventilators in all three.
 
 6. **Unmapped worksheets skip, loudly.** A shape file may leave a worksheet's layout unmapped (`GROUND.input_block` is `None` for PHPP 9.x). The writer then writes nothing to that sheet and reports it through `xl.output`, rather than guessing at a layout or at units no workbook has confirmed.
 
 ### Mutually exclusive `x` cells
 
 PHPP selects among options with groups of `x` cells validated by `PHPP_Daten_Ankreuzen` (`["", "x"]`). Its formulas resolve to whichever cell they test first, so a stale `x` left on a populated workbook silently wins. Write a group with `phpp_model/xl_checkbox_group.checkbox_group_items`, which sets the chosen cell to `"x"` and every sibling to `""` (never `None`, which is not a member of the validation list). The `Ground` floor-slab type selectors (`C24`/`C30`/`C33`/`C40`) are the first user; the `SummVent` "HRV/ERV in summer" group is the second (`R15:R18` in PHPP 10, `R21:R24` in PHPP 9, so it is located by its column-`Q` header, never by row). Its four boxes map ordinally to `PhxSummerBypassMode` 1-4, the same order WUFI-Passive shows for "Summer HRV/ERV recovery mode".
+
+### Exhaust devices are ventilation units
+
+PHPP has no input for a kitchen hood, dryer or user-defined exhaust device. `phpp_model/exhaust_vent.py` turns each
+distinct device (one type, airflow and run time) into a ventilation unit with 0 % heat recovery, as PHI does for a
+kitchen hood (PHPP 10 manual, 21.1.6 and table 14). The unit rows follow those of the ventilators, so a ventilator keeps
+its unit number and its duct columns. PHPP 9 and easyPH get no units, only a warning. Four things on `Addl vent`
+decide whether PHPP counts such a unit, checked in Excel with PHPP 10.6:
+
+- **The airflow is supply and extract air.** With extract air only, PHPP calculates nothing for the unit, and its heat
+  loss is 0.
+- **Each unit needs two duct rows.** With fewer, PHPP has no result for the unit, and leaves out the heat recovery of the
+  whole building. `ExhaustDuctRow` marks every unit after the ventilators in the last two duct rows, with a quantity of 0
+  and no duct. An exhaust unit that an earlier export left on the worksheet so keeps its marks.
+- **The unit needs an average airflow.** A device with no run time has the same effect as missing duct rows, so it is
+  left out, with a warning. Grasshopper asks for the run time of user-defined devices only.
+- **The unit needs a limit temperature** for frost protection, or its row shows an error message.
+
+`SummVent` takes the average airflow and heat recovery from `Ventilation`, so it includes these units. Do not add them
+to its extract air input too.
 
 ### Section locators and component-ID lookups
 

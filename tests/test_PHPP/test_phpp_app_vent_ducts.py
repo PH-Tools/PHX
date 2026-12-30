@@ -17,7 +17,11 @@ from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
 def _variant(*collections, serving_ids=None):
     """A Variant stand-in. By default every ventilator serves a Space, so PHPP writes it."""
     ids = {v.id_num for c in collections for v in c.ventilation_devices} if serving_ids is None else serving_ids
-    return SimpleNamespace(mech_collections=list(collections), ventilation_device_ids_serving_spaces=lambda: set(ids))
+    return SimpleNamespace(
+        mech_collections=list(collections),
+        ventilation_device_ids_serving_spaces=lambda: set(ids),
+        building=SimpleNamespace(zones=[]),
+    )
 
 
 def _project(*collections):

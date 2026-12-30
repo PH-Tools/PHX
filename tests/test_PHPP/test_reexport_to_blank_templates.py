@@ -255,11 +255,12 @@ def test_more_window_types_than_frame_rows_is_refused_before_the_first_write(sha
 
 
 def _project_with_ventilators(_count: int) -> PhxProject:
-    """Each ventilator serves one Space of its own."""
+    """Each ventilator serves one Space of its own. There are no exhaust devices, which PHPP gets as units too."""
     phx_project = _project()
     [variant] = phx_project.variants
     [collection] = variant.mech_collections
     [zone] = variant.building.zones
+    zone.exhaust_ventilator_collection.clear_all_devices()
     [first_ventilator] = collection.ventilation_devices
     space = zone.spaces[0]
     space.display_name, space.vent_unit_id_num = "Space 01", first_ventilator.id_num

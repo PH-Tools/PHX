@@ -8,6 +8,7 @@ from functools import partial
 from PHX.model import spaces
 from PHX.model.schedules import ventilation as phx_vent_sched
 from PHX.PHPP.phpp_localization import shape_model
+from PHX.PHPP.phpp_model.exhaust_vent import ExhaustVentUnit
 from PHX.xl import xl_data
 from PHX.xl.xl_data import xl_writable
 
@@ -148,3 +149,49 @@ class VentSpaceRow:
         ]
 
         return items
+
+
+@dataclass(slots=True)
+class ExhaustVentRow:
+    """The Room row of an exhaust unit. PHPP takes the airflow of a unit from its Room rows only.
+
+    The airflow is supply air too, because outdoor air takes the place of the air that is exhausted. PHPP
+    calculates a unit only if it has both, and counts the heat loss by the supply air.
+    """
+
+    shape: shape_model.AddnlVent
+    unit: ExhaustVentUnit
+    phpp_row_ventilator: xl_writable
+
+    def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[xl_data.XlItem]:
+        """Return the XL Items of the row. It fills the same columns as a Space, so nothing of an earlier one is left."""
+        inputs = self.shape.rooms.inputs
+        values: list[tuple[str, xl_writable, str | None]] = [
+            ("quantity", self.unit.quantity, None),
+            ("display_name", f"'{self.unit.display_name}", None),
+            ("vent_unit_assigned", self.phpp_row_ventilator, None),
+            ("weighted_floor_area", AREA_IN_PLACE_OF_ZERO, "M2"),
+            ("clear_height", 2.5, "M"),
+            ("V_sup", self.unit.flow_m3h, "M3/HR"),
+            ("V_eta", self.unit.flow_m3h, "M3/HR"),
+            ("V_trans", 0.0, "M3/HR"),
+            ("operating_hours", self.unit.hours_per_day, None),
+            ("operating_days", 7.0, None),
+            ("holiday_days", 0.0, None),
+            ("period_high_speed", 1.0, None),
+            ("period_high_time", 1.0, None),
+            ("period_standard_speed", 0.0, None),
+            ("period_standard_time", 0.0, None),
+            ("period_minimum_speed", 0.0, None),
+            ("period_minimum_time", 0.0, None),
+        ]
+        return [
+            xl_data.XlItem(
+                _sheet_name,
+                f"{getattr(inputs, name).column}{_row_num}",
+                value,
+                unit,
+                getattr(inputs, name).unit if unit else None,
+            )
+            for name, value, unit in values
+        ]

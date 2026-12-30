@@ -100,6 +100,19 @@ class VentilatorCapacityException(Exception):
         super().__init__(self.msg)
 
 
+class ExhaustUnitCapacityException(Exception):
+    """Raised when the exhaust devices of a project do not fit on 'Additional Vent' with their duct rows."""
+
+    def __init__(self, _sheet_name: str, _reason: str):
+        """Raised before anything is written."""
+        self.msg = (
+            f"\n\tError: Each exhaust device is a ventilation unit on the PHPP '{_sheet_name}' worksheet, and PHPP "
+            f"needs two duct rows for each unit. {_reason} Nothing was written to the workbook. Please combine "
+            "ventilators, exhaust devices or ducts in the model, then export again."
+        )
+        super().__init__(self.msg)
+
+
 class WindowTypeCapacityException(Exception):
     """Raised when windows would be written without a frame or glazing, because the PHPP list is too short."""
 

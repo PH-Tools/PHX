@@ -7,6 +7,7 @@ from functools import partial
 
 from PHX.model import hvac
 from PHX.PHPP.phpp_localization import shape_model
+from PHX.PHPP.phpp_model.exhaust_vent import ExhaustVentUnit
 from PHX.xl import xl_data
 
 
@@ -19,7 +20,7 @@ class VentilatorRow:
         "phx_vent_sys",
     )
     shape: shape_model.Components
-    phx_vent_sys: hvac.AnyPhxVentilation
+    phx_vent_sys: hvac.AnyPhxVentilation | ExhaustVentUnit
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the XL Range ("P12",...) for the specific field name."""

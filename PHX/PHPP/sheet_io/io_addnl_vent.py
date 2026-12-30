@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
-from PHX.PHPP.phpp_model import vent_ducts, vent_space, vent_units
+from PHX.PHPP.phpp_model import exhaust_vent, vent_ducts, vent_space, vent_units
 from PHX.PHPP.sheet_io._row_capacity import ROW_SEARCH_LIMIT, rows_that_fit
 from PHX.PHPP.sheet_io._stale_rows import (
     _cell_has_value,
@@ -446,6 +446,13 @@ class VentDucts:
         self.section_first_entry_row = self.find_section_first_entry_row()
         self.section_last_entry_row = self.find_section_last_entry_row()
 
+    def count_entry_rows(self) -> int:
+        """Return the number of duct rows on the worksheet, including rows the user added."""
+        self.xl.forget_column_reads(self.shape.name)
+        self.find_section_shape()
+        assert self.section_first_entry_row and self.section_last_entry_row
+        return self.section_last_entry_row - self.section_first_entry_row + 1
+
 
 class AddnlVent:
     """IO Controller for the PHPP Additional Vent worksheet."""
@@ -456,10 +463,14 @@ class AddnlVent:
         self.spaces = Spaces(self.xl, self.shape)
         self.vent_units = VentUnits(self.xl, self.shape)
         self.vent_ducts = VentDucts(self.xl, self.shape)
+        # -- The unit rows 'write_vent_units' wrote, and if each is for exhaust devices. None if it did not run.
+        self._written_unit_rows: dict[int, bool] | None = None
 
     def _write_section_rows(
         self,
-        _rows: Sequence[vent_space.VentSpaceRow | vent_units.VentUnitRow | vent_ducts.VentDuctRow],
+        _rows: Sequence[
+            vent_space.VentSpaceRow | vent_space.ExhaustVentRow | vent_units.VentUnitRow | vent_ducts.VentDuctRow
+        ],
         _section: Spaces | VentUnits | VentDucts,
         _section_name: str,
         _input_block: (
@@ -469,9 +480,13 @@ class AddnlVent:
         ),
         *,
         _clear_stale: bool,
+        _rows_at_end: Sequence[exhaust_vent.ExhaustDuctRow] = (),
     ) -> int:
-        """Locate a section's capacity, then write only rows that fit within it. Return the number of rows written."""
-        if not _rows and not _clear_stale:
+        """Locate a section's capacity, then write only rows that fit within it. Return the number of rows written.
+
+        '_rows_at_end' go in the last rows of the section, and are not counted.
+        """
+        if not _rows and not _rows_at_end and not _clear_stale:
             return 0
 
         _section.find_section_shape()
@@ -479,6 +494,7 @@ class AddnlVent:
         last_entry_row = _section.section_last_entry_row
         if first_entry_row is None or last_entry_row is None:
             raise ValueError(f"Unable to locate the {_section_name} entry rows on worksheet '{self.shape.name}'.")
+        last_entry_row -= len(_rows_at_end)
 
         rows = rows_that_fit(
             self.xl,
@@ -494,10 +510,18 @@ class AddnlVent:
             # -- A duct row leaves out the cells that do not apply to it (the other units, the other air
             # -- direction, the other duct shape), so an earlier duct in the same row would show through.
             clear_rows(self.xl, self.shape.name, clear_columns, list(range(first_entry_row, first_row_below)))
+        elif _rows_at_end:
+            # -- An exhaust unit can have the number of an earlier ventilator, whose marks a duct row leaves
+            marks = _rows_at_end[0].mark_columns_of_units
+            clear_rows(self.xl, self.shape.name, marks, list(range(first_entry_row, first_row_below)))
+            self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
+        elif _section is self.vent_ducts:
+            self._clear_earlier_marks(first_entry_row, first_row_below - 1)
 
-        row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(rows, first_entry_row)]
-        for item in xl_data.merge_xl_item_rows(row_items):
-            self.xl.write_xl_item(item)
+        for start_row, block in ((first_entry_row, rows), (last_entry_row + 1, _rows_at_end)):
+            row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(block, start_row)]
+            for item in xl_data.merge_xl_item_rows(row_items):
+                self.xl.write_xl_item(item)
         warn_or_clear_stale_rows(
             self.xl,
             _sheet_name=self.shape.name,
@@ -510,8 +534,45 @@ class AddnlVent:
         )
         return len(rows)
 
-    def write_spaces(self, _spaces: list[vent_space.VentSpaceRow], *, clear_stale: bool = False) -> None:
-        """Write VentSpaceRow objects to the PHPP Additional Vent worksheet.
+    def _read_duct_quantities_and_lengths(self, _row_start: int, _row_end: int) -> dict[int, tuple[object, object]]:
+        """Return the quantity and the length in each of the duct rows, by row number."""
+        inputs = self.shape.ducts.inputs
+        quantities, lengths = (
+            _read_column_with_integrity_guard(self.xl, self.shape.name, str(column), _row_start, _row_end)
+            for column in (inputs.quantity.column, inputs.duct_length.column)
+        )
+        return dict(enumerate(zip(quantities, lengths, strict=True), start=_row_start))
+
+    def _clear_earlier_marks(self, _first_entry_row: int, _last_row: int) -> None:
+        """Clear the marks of the units of this export in each earlier ExhaustDuctRow that a duct is about to replace.
+
+        A duct row leaves the marks of other units, so the duct would be theirs too. The marks of a unit that an
+        earlier export left stay, because it needs them.
+        """
+        # -- An earlier ExhaustDuctRow was in the last rows of the section, so never above this one
+        row_start = _first_entry_row + exhaust_vent.MIN_DUCT_ROWS - exhaust_vent.DUCT_ROWS_PER_UNIT
+        if row_start > _last_row or not self._written_unit_rows:
+            return None
+        cells = self._read_duct_quantities_and_lengths(row_start, _last_row)
+        rows = [row for row, (quantity, length) in cells.items() if quantity == 0 and not _cell_has_value(length)]
+        unit_count = min(len(self._written_unit_rows), exhaust_vent.MAX_UNITS_WITH_DUCTS)
+        inputs = self.shape.ducts.inputs
+        columns = [getattr(inputs, f"duct_assign_{number}").column for number in range(1, unit_count + 1)]
+        clear_rows(self.xl, self.shape.name, columns, rows)
+
+    def _warn_replaced_ducts(self, _row_start: int, _row_end: int) -> None:
+        """Warn if there is a duct in the rows that an ExhaustDuctRow is about to replace."""
+        cells = self._read_duct_quantities_and_lengths(_row_start, _row_end)
+        if rows := [str(row) for row, (quantity, length) in cells.items() if quantity or _cell_has_value(length)]:
+            self.xl.warn(
+                f"\nPHPPExhaustVentWarning: PHX replaced the ducts in rows {', '.join(rows)} of worksheet "
+                f"'{self.shape.name}'. It needs the last two duct rows for the marks of the exhaust devices.\n"
+            )
+
+    def write_spaces(
+        self, _spaces: Sequence[vent_space.VentSpaceRow | vent_space.ExhaustVentRow], *, clear_stale: bool = False
+    ) -> int:
+        """Write VentSpaceRow and ExhaustVentRow objects to the Additional Vent worksheet. Return how many fit.
 
         Warns if filled rows remain below the written block in the Rooms section;
         pass clear_stale=True to blank those rows' non-default input columns as well.
@@ -524,13 +585,18 @@ class AddnlVent:
             self.shape.rooms,
             _clear_stale=clear_stale,
         )
-        if names := [row.phx_room_vent.display_name for row in _spaces[:row_count] if row.has_area_in_place_of_zero]:
+        if names := [
+            row.phx_room_vent.display_name
+            for row in _spaces[:row_count]
+            if not isinstance(row, vent_space.ExhaustVentRow) and row.has_area_in_place_of_zero
+        ]:
             self.xl.warn(
                 f"\nPHPPAddlVentAreaWarning: these Spaces have an airflow but no floor area (TFA): {', '.join(names)}. "
                 "PHPP cannot calculate the air change rate of a room with an area of 0, so their area on worksheet "
                 f"'{self.shape.name}' is {vent_space.AREA_IN_PLACE_OF_ZERO} m2. Their airflow is not changed. "
                 "Ignore the air change rates in these rows.\n"
             )
+        return row_count
 
     def write_vent_units(self, _vent_units: list[vent_units.VentUnitRow], *, clear_stale: bool = False) -> None:
         """Write VentUnitRow objects to the PHPP Additional Vent worksheet.
@@ -545,27 +611,33 @@ class AddnlVent:
             self.shape.units,
             _clear_stale=clear_stale,
         )
+        first_row = self.vent_units.section_first_entry_row if _vent_units else 0
+        self._written_unit_rows = {row: unit.is_exhaust for row, unit in enumerate(_vent_units, first_row)}
 
-    def write_vent_ducts(self, _vent_ducts: list[vent_ducts.VentDuctRow], *, clear_stale: bool = False) -> None:
-        """Write VentDuctRow objects to the PHPP Additional Vent worksheet.
+    def write_vent_ducts(
+        self, _vent_ducts: Sequence[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow], *, clear_stale: bool = False
+    ) -> None:
+        """Write VentDuctRow objects to the PHPP Additional Vent worksheet, and any ExhaustDuctRow in the last rows.
 
         Warns if filled rows remain below the written block in the Ducts section. Pass
         clear_stale=True to blank those rows' input columns as well, and the input columns
         of the rows that are written again.
         """
         self._write_section_rows(
-            _vent_ducts,
+            [row for row in _vent_ducts if not isinstance(row, exhaust_vent.ExhaustDuctRow)],
             self.vent_ducts,
             "Ducts",
             self.shape.ducts,
             _clear_stale=clear_stale,
+            _rows_at_end=[row for row in _vent_ducts if isinstance(row, exhaust_vent.ExhaustDuctRow)],
         )
 
     def activate_variants(self, variants_worksheet_name: str, vent_unit_range: str) -> None:
         """Link the ventilation unit to the Variants worksheet, if there is only one unit.
 
         Variants has one ventilator selection for the whole project. Several units each keep their own
-        ventilator, with a warning. Rows with no unit are not linked.
+        ventilator, with a warning. Rows with no unit are not linked, and neither are the exhaust devices
+        that 'write_vent_units' wrote: they are not ventilators to choose from.
         """
         self.vent_units.find_section_shape()
         inputs = self.shape.units.inputs
@@ -574,7 +646,12 @@ class AddnlVent:
             self.xl, self.shape.name, str(inputs.quantity.column), first_row, self.vent_units.section_last_entry_row
         )
         # -- PHX writes a quantity on every unit row, and it can be 0
-        unit_rows = [row for row, quantity in enumerate(quantities, start=first_row) if _cell_has_value(quantity)]
+        written_rows = self._written_unit_rows or {}
+        unit_rows = [
+            row
+            for row, quantity in enumerate(quantities, start=first_row)
+            if _cell_has_value(quantity) and not written_rows.get(row)
+        ]
         if len(unit_rows) > 1:
             self.xl.warn(
                 f"\nPHPPVariantsWarning: PHX did not link the {len(unit_rows)} ventilation units to worksheet "
@@ -584,6 +661,8 @@ class AddnlVent:
             return None
 
         for row in unit_rows:
+            if self._written_unit_rows is not None and row not in written_rows:
+                continue  # -- Left by an earlier export, so it can be for an exhaust device
             self.xl.write_xl_item(
                 xl_data.XlItem(
                     self.shape.name,
