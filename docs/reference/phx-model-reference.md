@@ -560,7 +560,10 @@ one with no element equals the ceiling area.
 
 **Attached zones:** each Variant gets one attached `PhxZone` per distinct `PhAdditionalZone` identifier on the Faces of its
 HB Rooms. Two different definitions under one identifier, on any HB Room of the model, are refused before conversion
-(`create_building.check_attached_zone_identifiers`). `zone_id_num` may differ.
+(`create_building.check_attached_zone_identifiers`). `zone_id_num` may differ. The Zone carries the five reduction factors
+that honeybee-ph resolves (`PhxZone.attached_zone_factors`). WUFI and METr get only the heating demand factor,
+`attached_zone_reduction_factor`. A Zone read from WUFI has no other, so all five have its value. PHX does not turn
+`adjacent_zone_temperature_c` into factors: the conversion warns if a Zone has a temperature and every factor is 1.0.
 
 **Program composition:** HB stores loads and schedules separately. PHX pairs them: `PhxProgramVentilation` = `PhxLoadVentilation` + `PhxScheduleVentilation`.
 
