@@ -27,6 +27,7 @@ from PHX.from_HBJSON._certification_scope import (
     sort_hb_rooms_by_bldg_segment,
 )
 from PHX.from_HBJSON._dwelling_occupancy import DwellingOccupancyIndex
+from PHX.from_HBJSON._honeybee_ph_refusals import honeybee_ph_refusals
 from PHX.from_HBJSON._items_in_several_variants import warn_of_items_in_several_variants, warn_of_repeated_spaces
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
 from PHX.model.project import PhxProject, PhxProjectData, ProjectData_Agent
@@ -175,15 +176,16 @@ def _convert_hb_model_to_PhxProject(
     # -- Pump System, PV array, Supportive Device, Exhaust Ventilator and attached Zone on every HB Room,
     # -- certified or not, must be one consistent definition, as in HBJSON. Each certified Variant
     # -- counts each of them once.
-    _hb_model.properties.ph.thermal_bridges
-    _hb_model.properties.ph.foundations
-    _hb_model.properties.ph_hvac.ventilation_systems
-    _hb_model.properties.ph_hvac.hot_water_systems
-    _hb_model.properties.ph_hvac.renewable_devices
-    _hb_model.properties.ph_hvac.supportive_devices
-    _hb_model.properties.ph_hvac.exhaust_vent_devices
-    _hb_model.properties.ph_hvac.heating_systems
-    _hb_model.properties.ph_hvac.heat_pump_systems
+    with honeybee_ph_refusals():
+        _hb_model.properties.ph.thermal_bridges
+        _hb_model.properties.ph.foundations
+        _hb_model.properties.ph_hvac.ventilation_systems
+        _hb_model.properties.ph_hvac.hot_water_systems
+        _hb_model.properties.ph_hvac.renewable_devices
+        _hb_model.properties.ph_hvac.supportive_devices
+        _hb_model.properties.ph_hvac.exhaust_vent_devices
+        _hb_model.properties.ph_hvac.heating_systems
+        _hb_model.properties.ph_hvac.heat_pump_systems
     create_building.check_attached_zone_identifiers(_hb_model.rooms)
     create_schedules.check_ph_style_ventilation_hours(scope.certified_rooms)
     for room_group in certified_groups:

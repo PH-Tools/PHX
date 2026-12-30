@@ -6,6 +6,7 @@ See: https://github.com/PH-Tools/PHX/issues/62
 """
 
 import io
+import json
 import logging
 import os
 import signal
@@ -15,6 +16,7 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+from honeybee_ph.bldg_segment import BldgSegment
 
 from PHX import hbjson_to_phpp, run
 from PHX._phpp_messages import CHECK_CALCULATION, ERROR, WARNING, format_message, parse_messages
@@ -238,6 +240,53 @@ def test_an_unexpected_error_before_the_first_write_keeps_its_traceback(monkeypa
     assert (exit_code, messages) == (1, [(ERROR, "KeyError: 'rooms'\nNothing was written to the workbook.")])
     assert "Traceback" in stderr
     assert fake_xl.written_state() == {}
+
+
+def _not_certified(_hbjson: dict) -> None:
+    _hbjson["properties"]["ph"]["bldg_segments"][0]["is_certified"] = False
+
+
+def _newer_format(_hbjson: dict) -> None:
+    _hbjson["properties"]["ph"]["format_version"] = 99
+
+
+def _missing_segment(_hbjson: dict) -> None:
+    _hbjson["rooms"][0]["properties"]["ph"]["ph_bldg_segment_id"] = "gone"
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (_not_certified, "no certified Building Segments"),  # -- by PHX
+        (_newer_format, "saved by a newer version of Honeybee-PH"),  # -- by honeybee-ph
+        (_missing_segment, "links to Building Segment 'gone'"),  # -- by honeybee-ph, and passed on by Honeybee
+    ],
+)
+def test_a_refused_model_gives_one_message_and_no_traceback(monkeypatch, export, change, reason: str) -> None:
+    hbjson = json.loads((REPLAY_DIR / "Single_Zone.hbjson").read_text(encoding="utf-8"))
+    change(hbjson)
+    monkeypatch.setattr(hbjson_to_phpp.read_HBJSON_file, "read_hb_json_from_file", lambda _: hbjson)
+
+    exit_code, messages, stderr, fake_xl = export()
+
+    [text] = [text for level, text in messages if level == ERROR]
+    assert exit_code == 1 and stderr == ""
+    assert reason in text and text.endswith("Nothing was written to the workbook.")
+    assert fake_xl.written_state() == {}
+
+
+@pytest.mark.parametrize(
+    ("owner", "step"),
+    [(BldgSegment, "from_dict"), (hbjson_to_phpp.create_project, "get_project_data_from_hb_model")],
+    ids=["reading", "converting"],
+)
+def test_a_bug_that_raises_a_value_error_keeps_its_traceback(monkeypatch, export, owner, step: str) -> None:
+    monkeypatch.setattr(owner, step, lambda _: int("not a number"))
+
+    exit_code, messages, stderr, _ = export()
+
+    assert exit_code == 1 and messages[-1][0] == ERROR
+    assert "Traceback" in stderr and 'int("not a number")' in stderr
 
 
 def test_a_file_that_is_no_model_is_reported_once(monkeypatch, capsys, tmp_path) -> None:

@@ -396,7 +396,11 @@ Grasshopper component as text on stdout.
   `run.read_phpp_messages(stdout)` returns them as (level, text) for the component.
 - **A failed export exits with 1 and prints one `error` message.** It says that nothing was
   written, or that the export stopped part-way and the workbook should be closed
-  without saving. A traceback goes to stderr, except for PHX's own refusals.
+  without saving. A traceback goes to stderr, except for a refusal: an exception class of PHX, before the first write.
+- **A model that has to be changed is refused with `ModelRefusedError`** (`PHX/model/refusal.py`), a `ValueError`.
+  The conversion raises it itself. Honeybee-PH raises a plain `ValueError`, which a real bug can raise too, so
+  `honeybee_ph_refusals()` turns only those from a `raise` statement of honeybee-ph into it. Put that around a call
+  that reads or checks a model, and not around a whole conversion: any other error must keep its traceback.
 - **An export that is told to stop puts Excel's settings back first.** The calculation setting belongs to Excel
   and not to the workbook, so a workbook that is closed and opened again keeps manual calculation. The command line
   turns the first SIGHUP (the user closed the Terminal window), SIGTERM or SIGINT into an exception, so that silent

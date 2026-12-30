@@ -34,6 +34,7 @@ from PHX.from_HBJSON._type_utils import get_aperture_energy_properties, get_face
 from PHX.model import building, components, constructions, project
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceOpacity, ComponentFaceType
 from PHX.model.identity import build_project_with_identities, identity_owner_scope
+from PHX.model.refusal import UnsupportedMaterialError
 
 # -- The same placeholder Layer the full converter gives an AirBoundary construction.
 AIR_BOUNDARY_MATERIAL = EnergyMaterial(
@@ -107,7 +108,7 @@ def _build_layer(_hb_material: EnergyMaterial | EnergyMaterialNoMass) -> constru
         new_material.density = _hb_material.mass_area_density
         new_material.heat_capacity = _hb_material.area_heat_capacity
     else:
-        raise TypeError(f"Error: PHX does not support the Material type: '{type(_hb_material)}'.")
+        raise UnsupportedMaterialError(_hb_material)
 
     new_layer.set_material(new_material)
     return new_layer

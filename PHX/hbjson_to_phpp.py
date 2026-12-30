@@ -2,6 +2,7 @@
 
 """Export an HBJSON file to a PHPP excel document."""
 
+import io
 import logging
 import pathlib
 import signal
@@ -9,11 +10,12 @@ import sys
 import threading
 import traceback
 from collections.abc import Callable, Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, redirect_stderr
 
 from PHX import _phpp_export_guard, _phpp_messages
 from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model.identity_validation import IdentityValidationTarget, validate_project_export_readiness
+from PHX.model.refusal import ModelRefusedError
 from PHX.PHPP import phpp_app, workbook_copy
 from PHX.xl import xl_app
 
@@ -161,6 +163,23 @@ def _stop_signals_raise() -> Iterator[Callable[[], None]]:
             signal.signal(number, handler)
 
 
+@contextmanager
+def _no_traceback_of_a_refusal() -> Iterator[None]:
+    """Hold back what is printed to stderr, and drop it if the model is refused.
+
+    Honeybee prints the traceback of each error that honeybee-ph raises while it reads a model.
+    """
+    held_back = io.StringIO()
+    try:
+        with redirect_stderr(held_back):
+            yield
+    except ModelRefusedError:
+        held_back.truncate(0)
+        raise
+    finally:
+        sys.stderr.write(held_back.getvalue())
+
+
 def _describe_failure(_error: BaseException, _writing: bool) -> str:
     """Return what went wrong, and the state it leaves the workbook in, for the user."""
     text = str(_error).strip().removeprefix("Error:").strip()
@@ -238,7 +257,8 @@ def _convert_and_write(
     # --- Read in an existing HB_JSON and re-build the HB Objects
     # -------------------------------------------------------------------------
     hb_json_dict = read_HBJSON_file.read_hb_json_from_file(source_file)
-    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
+    with _no_traceback_of_a_refusal():
+        hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
 
     # --- Generate the PhxProject file.
     # -------------------------------------------------------------------------
