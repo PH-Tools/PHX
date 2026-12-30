@@ -240,13 +240,20 @@ def test_codes_that_are_not_found_keep_the_formula_of_a_selector() -> None:
     assert fake_xl.written_state()["Climate"]["D9"] == "=B1"
 
 
-def test_a_dataset_code_of_none_does_not_match_an_empty_list_cell() -> None:
-    selection, _, [warning] = _export_over_selection(
-        _set_codes(_site_without_climate(), "US-United States of America", "New York", None)
-    )
+@pytest.mark.parametrize(
+    "codes",
+    (
+        (None, "New York", "US0055b-New York"),
+        ("US-United States of America", "New York", None),
+        (123, "New York", "US0055b-New York"),
+    ),
+)
+def test_a_code_that_is_missing_or_not_text_is_not_found(codes: tuple) -> None:
+    """An empty cell of a PHPP list must not match a missing code."""
+    selection, _, [warning] = _export_over_selection(_set_codes(_site_without_climate(), *codes))
 
-    assert selection["D12"] == "DE-0000-Synthetic"
-    assert "PHPPClimateWarning" in warning
+    assert selection == {"D9": "DE-Germany", "D10": "All", "D12": "DE-0000-Synthetic", "D18": 12.0}
+    assert all(f"'{code}'" in warning for code in codes)
 
 
 def test_without_a_climate_the_site_elevation_is_still_written() -> None:
