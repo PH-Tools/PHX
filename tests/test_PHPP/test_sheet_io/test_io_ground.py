@@ -23,7 +23,7 @@ from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 from tests.test_PHPP.test_sheet_io.test_io_u_values_capacity import _single_zone_export
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
-MAPPED_SHAPES = ("EN_10_3.json", "EN_10_4A.json", "EN_10_6.json")
+MAPPED_SHAPES = ("EN_10_3.json", "EN_10_4A.json", "EN_10_4IP.json", "EN_10_6.json", "EN_10_6IP.json")
 
 
 def _connect(_shape_filename: str = "EN_10_6.json", _header_cell: str | None = "C22"):
@@ -46,7 +46,7 @@ def _written(_fake_xl: FakeXLFramework) -> dict:
 
 
 @pytest.mark.parametrize("filename", SHAPE_FILENAMES)
-def test_ground_layout_is_mapped_for_the_10x_si_shapes_only(filename):
+def test_ground_layout_is_mapped_for_every_10x_shape(filename):
     assert (load_shape(filename).GROUND.input_block is not None) == (filename in MAPPED_SHAPES)
 
 
@@ -126,10 +126,59 @@ def test_two_variants_each_with_a_foundation_are_refused():
         phpp_conn.write_project_ground(project)
 
 
+@pytest.mark.parametrize("shape_filename", ["EN_10_4IP.json", "EN_10_6IP.json"])
+def test_the_ip_editions_get_the_foundation(shape_filename):
+    fake_xl, phpp_conn, outputs = _phpp_connection(shape_filename)
+
+    phpp_conn.write_project_ground(_project(_slab()))
+
+    written = _written(fake_xl)
+    assert written["C24"] == "x"
+    assert written["H19"] == pytest.approx(59.05511811)
+    assert not any("not mapped" in _ for _ in outputs)
+
+
+def _insulated_slab(_thickness_m: float) -> ground.PhxSlabOnGrade:
+    slab = _slab()
+    slab.perim_insulation_width_or_depth_m = 1.2
+    slab.perim_insulation_thickness_m = _thickness_m
+    return slab
+
+
+def _crawlspace_with_an_interior_wall() -> ground.PhxVentedCrawlspace:
+    crawlspace = ground.PhxVentedCrawlspace()
+    crawlspace.crawlspace_wall_height_above_grade_m = 0.4
+    crawlspace.interior_wall_to_heated_area_m2 = 3.0
+    return crawlspace
+
+
+@pytest.mark.parametrize(
+    "foundation, cells",
+    [
+        (_insulated_slab(0.1), "H25 (IN, labelled FT), H26 (IN, labelled FT)"),
+        (_insulated_slab(0.0), "H25 (IN, labelled FT)"),
+        (_crawlspace_with_an_interior_wall(), "H42 (FT, labelled M), H44 (FT2, labelled M2)"),
+    ],
+    ids=["slab", "slab-without-thickness", "crawlspace"],
+)
+def test_a_value_in_another_unit_than_its_label_is_a_warning(foundation, cells):
+    _, phpp_10_4, outputs_10_4 = _phpp_connection("EN_10_4IP.json")
+    _, phpp_10_6, outputs_10_6 = _phpp_connection("EN_10_6IP.json")
+
+    phpp_10_4.write_project_ground(_project(foundation))
+    phpp_10_6.write_project_ground(_project(foundation))
+
+    warnings = [_ for _ in outputs_10_4 if "PHPPGroundUnitWarning" in _]
+    assert len(warnings) == 1
+    assert f"labels say: {cells}. This" in warnings[0]
+    assert not any("PHPPGroundUnitWarning" in _ for _ in outputs_10_6)
+
+
+@pytest.mark.parametrize("shape_filename", ["EN_9_6A.json", "EN_9_7IP.json"])
 @pytest.mark.parametrize("foundation", [_slab(), ground.PhxHeatedBasement()], ids=["valid", "refused-if-mapped"])
-def test_unmapped_layout_warns_and_writes_nothing(foundation):
+def test_unmapped_layout_warns_and_writes_nothing(foundation, shape_filename):
     fake_xl, phpp_conn, outputs = _phpp_connection("EN_10_6.json")
-    phpp_conn.shape = load_shape("EN_9_6A.json")
+    phpp_conn.shape = load_shape(shape_filename)
 
     phpp_conn.check_project_ground(_project(foundation))
     phpp_conn.write_project_ground(_project(foundation))

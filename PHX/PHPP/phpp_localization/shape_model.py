@@ -375,11 +375,17 @@ class GroundSection(BaseModel):
 
 
 class GroundInput(BaseModel):
-    """One 'Ground' input: its column role within a section, and its row offset from the located header."""
+    """One 'Ground' input: its column role within a section, and its row offset from the located header.
+
+    'unit' is the unit PHPP calculates with. The IP editions take R-values where the names below say U-value or
+    conductivity. 'label_unit' is the unit PHPP shows beside the cell, if that is another one. PHPP 10.4 IP has
+    four of these: its hidden 'Ground SI' worksheet converts them from other units.
+    """
 
     column: Literal["selector", "left", "right"]
     row_offset: int
     unit: str | None = None
+    label_unit: str | None = None
 
 
 class GroundInputs(BaseModel):
@@ -432,8 +438,7 @@ class GroundInputBlock(BaseModel):
 
 class Ground(BaseModel):
     name: str
-    #: None where the worksheet layout is not mapped (PHPP 9.x, and the 10.x IP editions,
-    #: whose units have not been checked against a workbook). The writer skips those.
+    #: None where the worksheet layout is not mapped (PHPP 9.x). The writer skips those.
     input_block: GroundInputBlock | None = None
 
 

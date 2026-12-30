@@ -535,6 +535,11 @@ the project's one foundation into `Ground` building section 1, dispatching on th
 | crawlspace: floor U, wall height, wall U | `H41`, `H42`, `H43` |
 | crawlspace: vent opening area, wind velocity, wind shield factor | `P41`, `P42`, `P43` |
 
+PHPP 10.4 IP and 10.6 IP have the same cells, in IP units, with an R-value in place of each U-value and a
+resistance per inch in place of each conductivity. A U-value or conductivity of zero has no R-value, so its cell
+stays blank. A blank breaks the IP calculation in two places: `P44` of a crawlspace, and `P34` of an unheated basement
+with no wall above grade. PHX writes R-100,000 there, for a wall that is not there.
+
 The floor area and U-value (`H18`/`P18`) are formulas reading `Areas`, so the foundation's own
 `floor_slab_area_m2`, ceiling U-values and slab U-value on slab/heated types are WUFI-only. The
 writer refuses a heated basement whose below-grade wall area or U-value is not above zero (PHPP

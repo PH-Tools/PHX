@@ -39,5 +39,13 @@ class Ground:
 
     def write_foundation(self, _foundation_block: ground_data.GroundFoundationBlock) -> None:
         """Write one foundation into building section 1."""
-        for xl_item in _foundation_block.create_xl_items(self.shape.name, self.find_section_header_row()):
+        header_row = self.find_section_header_row()
+        xl_items = _foundation_block.create_xl_items(self.shape.name, header_row)
+        for xl_item in xl_items:
             self.xl.write_xl_item(xl_item)
+        if mislabelled := _foundation_block.list_mislabelled(xl_items, header_row):
+            self.xl.warn(
+                f"\nPHPPGroundUnitWarning: worksheet '{self.shape.name}' holds values in another unit than its labels "
+                f"say: {', '.join(mislabelled)}. This PHPP version calculates with these units, so a value you type "
+                "there must be in them too.\n"
+            )
