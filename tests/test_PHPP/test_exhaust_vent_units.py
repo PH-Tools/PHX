@@ -354,10 +354,21 @@ def test_a_hood_does_not_get_the_ducts_of_an_earlier_ventilator_with_its_number(
     assert [_row(cells["Addl vent"], "Q R S", row) for row in (95, 96)] == [[1, None, 1], [1, None, 1]]
 
 
+def test_a_duct_in_the_row_of_earlier_marks_belongs_to_its_own_ventilator_only(reset_class_counters):
+    book = _workbook()
+    _export(book, _project(_hood()))
+
+    cells, _ = _export(book, _project(ventilators=3, ducts=20))
+
+    assert [_row(cells["Addl vent"], "Q R S", row) for row in (112, 113, 114)] == [[1, None, None]] * 3
+
+
 def test_ducts_that_the_marks_replace_are_named(reset_class_counters):
     book = _workbook()
     _export(book, _project(ducts=20))
-    book.books.active.sheets["Addl vent"].range("D114").value = 0
+    sheet = book.books.active.sheets["Addl vent"]
+    sheet.range("L113").value = None  # -- Only partly filled in
+    sheet.range("D114").value = 0
 
     _, messages = _export(book, _project(_hood()))
 
