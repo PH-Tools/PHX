@@ -253,6 +253,8 @@ def test_an_interpolated_schedule_is_interpolated_at_a_finer_timestep():
     assert _interpolated_periods(half_hourly, people) == pytest.approx(periods)
     # -- The value is above 5/6 for 5 hours a day, above 1/2 for 9 more, above 1/6 for 6 2/3 more.
     assert periods[::2] == pytest.approx([5, 9, 20 / 3, 10 / 3], abs=0.2)
+    # -- The mean values there are 11/12, 0.6796, 1/3 and 1/12. Half of the peak airflow is for the people.
+    assert periods[1::2] == pytest.approx([0.9583, 0.8398, 0.6667, 0.5417], abs=0.005)
 
 
 @pytest.mark.parametrize("on_saturday", [False, True], ids=["unused rule", "Saturday rule"])
@@ -271,6 +273,17 @@ def test_a_day_without_interpolation_does_not_move_the_interpolated_days(on_satu
     people, fan = schedules
 
     assert _interpolated_periods(fan, people) == pytest.approx([24, 0.5, 0, 0, 0, 0, 0, 0])
+
+
+def test_a_stepped_day_changes_at_its_own_minute_in_a_ruleset_with_interpolated_days():
+    rule = ScheduleRule(ScheduleDay("Stepped", [1, 0], [Time(0, 0), Time(12, 30)]))
+    rule.apply_saturday = True
+    ramp = ScheduleDay("Ramp", [0, 1], [Time(0, 0), Time(8, 0)], interpolate=True)
+
+    values = create_schedules._annual_values(ScheduleRuleset("Mixed", ramp, [rule]), 60)
+
+    # -- Honeybee starts the year on a Sunday, so the seventh day is a Saturday.
+    assert values[6 * 1440 : 7 * 1440] == [1] * 750 + [0] * 690
 
 
 def test_the_placeholder_does_not_change_the_values_at_the_ends_of_an_interpolated_schedule():
