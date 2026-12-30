@@ -12,7 +12,7 @@ import copy
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -24,7 +24,7 @@ from PHX.PHPP.sheet_io.io_windows import Windows
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_phpp_app_window_shading import _aperture_element, _project_with
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 WINDOWS_ROW, SHADING_ROW = 12, 32
 Window = components.PhxApertureElement
@@ -170,16 +170,16 @@ def test_with_a_new_number_of_the_host_surface_the_size_must_match(workbook: Wor
     assert workbook.cell("r_other_winter", 0).value == (0.9 if stays else None)
 
 
-def test_a_formula_without_a_result_does_not_stay_beside_another_window(workbook: Workbook) -> None:
-    # -- Excel reads it back as an empty text. The fake workbook has no formulas, so the text is seeded.
+def test_sun_protection_cells_that_look_empty_are_cleared_beside_another_window(workbook: Workbook) -> None:
+    # -- A formula with an empty result reads back as None, so PHX cannot see it.
     workbook.export(_window("W-5"))
-    cells = workbook.book.books.active.sheets[workbook.shape.SHADING.name].cells
-    cell = parse_cell(f"{workbook.shape.SHADING.shading_rows.inputs.temp_z.column}{SHADING_ROW}")
-    cells[cell] = ""
-
-    [warning] = workbook.export(_window("W-1"))
-
-    assert cell not in cells and "PHPPShadingEmptiedWarning" in warning
+    sheet, inputs = workbook.shape.SHADING.name, workbook.shape.SHADING.shading_rows.inputs
+    clear = Mock()
+    with patch.object(XLConnection, "clear_range_data", clear):
+        workbook.export(_window("W-5"))
+        clear.assert_not_called()
+        workbook.export(_window("W-1"))
+    clear.assert_called_once_with(sheet, f"{inputs.temp_z.column}{SHADING_ROW}:{inputs.regulated.column}{SHADING_ROW}")
 
 
 def _remove_the_overhang(_window: Window) -> None:

@@ -176,6 +176,7 @@ class Shading:
         """Write the rows, and tell the user what happened to the values that the model does not have."""
         emptied: list[int] = []
         kept: list[int] = []
+        not_kept: list[int] = []
         without_data: list[int] = []
         without_reveal: list[int] = []
         for i, (shading_row, found) in enumerate(zip(_rows, self._read_inputs(len(_rows)), strict=True)):
@@ -188,6 +189,8 @@ class Shading:
             for item in shading_row.create_xl_items(self.shape.name, row_num, leave):
                 self.xl.write_xl_item(item)
 
+            if not keep:
+                not_kept.append(row_num)
             if own:
                 without_reveal.append(row_num)
             if not_in_model and not keep:
@@ -197,9 +200,10 @@ class Shading:
             if _uses_phpp_default({**values, **not_in_model} if keep else values):
                 without_data.append(row_num)
 
-        # -- Temporary sun protection, which PHX does not write. The loop above emptied the other inputs.
+        # -- Temporary sun protection, which PHX does not write. The loop above emptied the other inputs. Not only
+        # -- the filled cells: a formula with an empty result reads back as None, like an empty cell.
         inputs = self.shape.shading_rows.inputs
-        clear_rows(self.xl, self.shape.name, [str(inputs.temp_z.column), str(inputs.regulated.column)], emptied)
+        clear_rows(self.xl, self.shape.name, [str(inputs.temp_z.column), str(inputs.regulated.column)], not_kept)
         self._warn_values_not_in_model(emptied, kept, _clear_stale)
         if without_reveal:
             self.xl.warn(
@@ -215,10 +219,7 @@ class Shading:
             )
 
     def _read_inputs(self, _row_count: int) -> list[dict[str, object]]:
-        """Return the inputs of the first entry rows that are not empty, by field name, as they are before the export.
-
-        A formula without a result counts too: it reads back as an empty text, and an empty cell as None.
-        """
+        """Return the filled inputs of the first entry rows, by field name, as they are before the export."""
         if not _row_count:
             return []
         inputs = self.shape.shading_rows.inputs
@@ -231,7 +232,7 @@ class Shading:
             for name in names
         ]
         return [
-            {name: value for name, value in zip(names, values, strict=True) if value is not None}
+            {name: value for name, value in zip(names, values, strict=True) if _cell_has_value(value)}
             for values in zip(*columns, strict=True)
         ]
 
