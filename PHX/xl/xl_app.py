@@ -564,6 +564,15 @@ class XLConnection:
         self.output(f"Reading: {_sheet_name}:{_range}")
         return self.get_sheet_by_name(_sheet_name).range(_range).value  # type: ignore
 
+    def get_formula(self, _sheet_name: str, _range: str) -> str | None:
+        """Return the content of a single cell as typed: "=..." for a formula, or the text of a constant.
+
+        Returns None if the Excel framework cannot read formulas.
+        """
+        self.output(f"Reading formula: {_sheet_name}:{_range}")
+        formula = getattr(self.get_sheet_by_name(_sheet_name).range(_range), "formula", None)
+        return None if formula is None else str(formula)
+
     def get_data_by_columns(self, _sheet_name: str, _range_address: str) -> list[list[xl_data.xl_range_single_value]]:
         """Returns a List of column data, each column in a list.
         ie: "A1:D12" -> [[A1, A2, ... A12], [B1, B2, ... B12], ... [D1, D2, ... D12]]

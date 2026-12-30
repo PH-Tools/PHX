@@ -273,6 +273,9 @@ class FakeRange:
     def __getattr__(self, name):
         if name == "value":
             return self._compose_value()
+        if name == "formula":  # -- of a single cell
+            value = self._read_cell(*self.span[:2])
+            return self.sheet.formulas.get(self.span[:2], "" if value is None else str(value))
         if name == "font":
             return FakeFont(self)
         raise AttributeError(name)
@@ -283,6 +286,7 @@ class FakeRange:
                 # -- Excel clears the whole range. 'written' logs only the anchor cell, like the recorder.
                 for key in self.iter_cells():
                     self.sheet.cells.pop(key, None)
+                    self.sheet.formulas.pop(key, None)
                     self.sheet.cleared.add(key)
             written = decompose_write(self.span, value, self.transpose)
             self.sheet.write_cells(written)
@@ -365,6 +369,8 @@ class FakeSheet:
         self.named_ranges = {range_name.upper(): address for range_name, address in (named_ranges or {}).items()}
         # -- {(col, row): value} - the current cell state
         self.cells: dict[tuple[int, int], Any] = {}
+        # -- {(col, row): "=..."} - the cells whose value is a formula's result. Set it in a test that needs it.
+        self.formulas: dict[tuple[int, int], str] = {}
         # -- {(col, row): value} - only the cells written DURING the run
         self.written: dict[tuple[int, int], Any] = {}
         # -- every cell of a range cleared during the run: 'written' has only its anchor
@@ -382,6 +388,7 @@ class FakeSheet:
     def write_cells(self, _cells: dict[tuple[int, int], Any]) -> None:
         for key, value in _cells.items():
             self.written[key] = value
+            self.formulas.pop(key, None)
             if value is None:
                 self.cells.pop(key, None)
             else:
@@ -400,6 +407,7 @@ class FakeSheet:
 
     def clear_contents(self) -> None:
         self.cells.clear()
+        self.formulas.clear()
 
     def clear_formats(self) -> None:
         self.cell_colors.clear()

@@ -35,6 +35,7 @@ class xl_Range_Protocol:
 
     def __init__(self):
         self.value: xl_data.xl_range_value
+        self.formula: str
         self.color: tuple[int, ...] | None
         self.font: xl_Range_Font = xl_Range_Font()
         self.columns: xl_RangeColumns_Protocol = xl_RangeColumns_Protocol()
