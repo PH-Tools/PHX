@@ -465,7 +465,7 @@ class PhxPHPPCodes:
     @property
     def is_blank(self) -> bool:
         """True if the model names no PHPP library climate at all."""
-        return not any((code or "").strip() for code in (self.country_code, self.region_code, self.dataset_name))
+        return not any(str(code or "").strip() for code in (self.country_code, self.region_code, self.dataset_name))
 
     def __eq__(self, other) -> bool:
         return (

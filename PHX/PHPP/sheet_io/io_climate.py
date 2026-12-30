@@ -60,7 +60,7 @@ class Climate:
     def _read_selector(self, _range: str) -> str:
         """Return a selector cell as typed, so that writing it back keeps a formula."""
         formula = self.xl.get_formula(self.shape.name, _range)
-        if formula is None:
+        if formula is None:  # -- This Excel framework cannot read formulas.
             return str(self.xl.get_single_data_item(self.shape.name, _range) or "")
         return formula
 
@@ -107,6 +107,9 @@ class Climate:
     ) -> bool:
         """Write the codes one by one. Stop and return False at the first one that is not in its list."""
         codes = _active_climate.phx_site.phpp_codes
+        if not codes.country_code or not codes.dataset_name:
+            return False  # -- The lists have empty cells, which would match an empty code.
+
         self._write_selector(self.shape.named_ranges.country, codes.country_code)
         self.xl.calculate()
         if not self._validation_range_contains(codes.country_code, validation_ranges.country):

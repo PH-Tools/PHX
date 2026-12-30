@@ -12,7 +12,7 @@ from PHX.PHPP.phpp_model import climate_entry
 from PHX.PHPP.sheet_io.io_climate import Climate
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
 
 SHAPE_CLIMATE_LAYOUTS = (
     ("EN_9_6A.json", 61, "L", "P", "Klimadaten_Muster", "ud-User Data", ("AE", 63, 162)),
@@ -217,6 +217,7 @@ def _export_over_selection(_site: phx_site.PhxSite) -> tuple[dict[str, object], 
         ("Not a country", "New York", "US0055b-New York"),
         ("US-United States of America", "Not a region", "US0055b-New York"),
         ("US-United States of America", "New York", "Not a data set"),
+        ("US-United States of America", "New York", ""),
     ),
 )
 def test_without_a_climate_the_workbook_keeps_its_selection(codes: tuple[str, str, str]) -> None:
@@ -227,6 +228,25 @@ def test_without_a_climate_the_workbook_keeps_its_selection(codes: tuple[str, st
     assert "PHPPClimateWarning" in warning
     assert "was not changed" in warning
     assert all(code in warning for code in codes)
+
+
+def test_codes_that_are_not_found_keep_the_formula_of_a_selector() -> None:
+    fake_xl, phpp = _connection(_seed={"D9": "DE-Germany"})
+    sheet = fake_xl.books.active.sheets["Climate"]
+    sheet.formulas[parse_cell("D9")] = "=B1"
+
+    phpp.climate.try_library_codes(climate_entry.ClimateSettings(phpp.shape.CLIMATE, _site_without_climate()))
+
+    assert fake_xl.written_state()["Climate"]["D9"] == "=B1"
+
+
+def test_a_dataset_code_of_none_does_not_match_an_empty_list_cell() -> None:
+    selection, _, [warning] = _export_over_selection(
+        _set_codes(_site_without_climate(), "US-United States of America", "New York", None)
+    )
+
+    assert selection["D12"] == "DE-0000-Synthetic"
+    assert "PHPPClimateWarning" in warning
 
 
 def test_without_a_climate_the_site_elevation_is_still_written() -> None:
