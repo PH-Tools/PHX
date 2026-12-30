@@ -2,11 +2,13 @@
 
 """Tests for PHPPConnection window-shading row construction and name matching."""
 
+import pathlib
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.model import components, geometry
 from PHX.PHPP.phpp_app import PHPPConnection, get_ap_element_from_dict
 from PHX.PHPP.phpp_model.windows_rows import WindowRow
@@ -15,6 +17,8 @@ from PHX.PHPP.sheet_io.io_windows import Windows
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+
+APERTURE_HBJSON_FILE = pathlib.Path("tests", "test_xl_replay", "fixtures", "Multi_Room_Apertures.hbjson")
 
 
 def _rect_polygon(_display_name: str = "") -> geometry.PhxPolygonRectangular:
@@ -166,6 +170,66 @@ def test_only_the_windows_that_fit_on_the_windows_worksheet_get_a_shading_row() 
 
 
 # -----------------------------------------------------------------------------
+# -- The reveal of a window with an installation depth
+
+
+def _reveal_written(_element: components.PhxApertureElement) -> tuple[float | None, float | None]:
+    window_type = _element.host.window_type
+    for frame, width in zip(window_type.frames, (0.2, 0.08, 0.3, 0.06), strict=True):  # -- top, right, bottom, left
+        frame.width = width
+    connection = _connection()
+    connection.write_project_window_shading(_project_with(_element))
+    ((row,),) = connection.shading.write_shading.call_args.args
+    return row.shading_dims.o_reveal, row.shading_dims.d_reveal
+
+
+def test_a_window_with_only_an_install_depth_gets_a_reveal_with_the_mean_width_of_its_side_frames() -> None:
+    element = _aperture_element(_polygon_name="W-1")
+    element.host.install_depth = 0.21
+    element.shading_dimensions.o_over = 0.9
+
+    assert _reveal_written(element) == (0.21, pytest.approx(0.07))
+    # -- The WUFI and METr exports read these too.
+    assert element.shading_dimensions.o_reveal is None and element.shading_dimensions.d_reveal is None
+
+
+@pytest.mark.parametrize("reveal", [(0.3, 0.05), (0.3, None), (None, 0.05), (0.0, 0.0)])
+def test_an_authored_reveal_wins_over_the_install_depth(reveal) -> None:
+    element = _aperture_element(_polygon_name="W-1")
+    element.shading_dimensions.o_reveal, element.shading_dimensions.d_reveal = reveal
+    assert _reveal_written(element) == reveal
+
+
+@pytest.mark.parametrize("factors", [(0.6, 0.5), (0.6, None), (None, 0.5)])
+def test_a_window_with_authored_factors_gets_no_reveal_from_its_install_depth(factors) -> None:
+    # -- The factors of the honeybee-ph radiation component already hold the reveal, and PHPP multiplies the two.
+    element = _aperture_element(_polygon_name="W-1")
+    element.winter_shading_factor, element.summer_shading_factor = factors
+    assert _reveal_written(element) == (None, None)
+
+
+def test_a_window_flush_with_the_wall_gets_no_reveal() -> None:
+    # -- A depth of 0 would count as 'shading entered', and PHPP would drop its winter default of 0.75.
+    element = _aperture_element(_polygon_name="W-1")
+    element.host.install_depth = 0.0
+    assert _reveal_written(element) == (None, None)
+
+
+def test_the_install_depth_of_an_hbjson_aperture_is_written_as_its_reveal() -> None:
+    hb_json_dict = read_HBJSON_file.read_hb_json_from_file(APERTURE_HBJSON_FILE)
+    hb_model = read_HBJSON_file.convert_hbjson_dict_to_hb_model(hb_json_dict)
+    apertures = {a.display_name: a.properties.ph for room in hb_model.rooms for f in room.faces for a in f.apertures}
+    apertures["Win_A"].install_depth = 0.21
+
+    connection = _connection()
+    connection.write_project_window_shading(create_project.convert_hb_model_to_PhxProject(hb_model))
+
+    (rows,) = connection.shading.write_shading.call_args.args
+    depths = [row.shading_dims.o_reveal for row in rows]  # -- Win_A to Win_E: B, C and D have authored shading
+    assert depths == [0.21, None, 0.16, 0.11, 0.1016]
+
+
+# -----------------------------------------------------------------------------
 # -- Final cells of the 'Shading' worksheet
 
 FEET, INCHES = 3.280839895, 39.37007874
@@ -242,7 +306,8 @@ def test_shading_cells_hold_the_values_of_the_window_beside_them(shape_filename:
     expected = {
         12: ("W-1", 4.5 * horizon, 21.0 * horizon, 0.11 * edge, 0.07 * edge, 0.95 * edge, 0.31 * edge, 0.61, 0.42),
         # -- An empty factor is PHPP's own 'not set': 0.75 in winter and 1.0 in summer.
-        13: ("W-2", None, None, None, None, None, None, None, None),
+        # -- With no reveal of its own, a window gets the installation depth and the frame width.
+        13: ("W-2", None, None, 0.1016 * edge, 0.1 * edge, None, None, None, None),
         14: ("W-3", None, None, 0.16 * edge, 0.09 * edge, None, None, 0.83, 0.56),
         15: ("W-4", None, None, 0.13 * edge, 0.08 * edge, None, None, None, None),
     }

@@ -401,6 +401,12 @@ Worksheet key: `SHADING`
 no dimensions either, it uses 0.75 in winter and 1.0 in summer. HBJSON cannot show whether 0.75 for both seasons was
 authored, because it is honeybee-ph's default, so PHX reads that pair as "no factor".
 
+A window with no authored reveal and no factor gets its installation depth as `o_reveal`, also when that is
+honeybee-ph's default of 0.1016 m. PHPP has one reveal for both sides of a window, so `d_reveal` is the mean width of
+the left and right frames. A window with authored factors gets no such reveal: PHPP multiplies the two, and the factors
+of honeybee-ph's radiation component already hold the reveal. PHPP takes the reveal above the glazing as an overhang,
+and PHX does not write that one from the installation depth.
+
 ### shading_rows_end
 
 - Header locator: col `T`, string `"Shading"`
