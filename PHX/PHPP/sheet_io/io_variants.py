@@ -242,15 +242,19 @@ class Variants:
         first_column = col_offset(self.shape.active_value_column, 2)
         last_column = col_offset(self.shape.active_value_column, 1 + self.VARIANT_COLUMNS)
 
-        # -- What was typed, not the values: on macOS a cell with an error reads as an empty one.
-        typed = (
-            self.xl.get_sheet_by_name(self.shape.name)
-            .range(f"{first_column}{_first_row}:{last_column}{_last_row}")
-            .formula
-        )
-        return {
-            row for row, cells in enumerate(typed, start=_first_row) if any(_cell_has_value(cell) for cell in cells)
-        }
+        cells = self.xl.get_sheet_by_name(self.shape.name).range(f"{first_column}{_first_row}:{last_column}{_last_row}")
+        all_rows = range(_first_row, _last_row + 1)
+
+        # -- What was typed comes first: on macOS a cell with an error has no value, and reads as an empty one.
+        for block in ("formula", "value"):
+            rows = getattr(cells, block)
+            if (
+                isinstance(rows, (list, tuple))
+                and len(rows) == len(all_rows)
+                and all(len(row) == self.VARIANT_COLUMNS for row in rows)
+            ):
+                return {row for row, typed in zip(all_rows, rows, strict=True) if any(map(_cell_has_value, typed))}
+        return set(all_rows)  # -- Excel left cells out: take no slot for an empty one
 
     def _assign_names(
         self, _names: Iterable[str], _slots: list[VariantSlot], _name_column: str, _kind: str

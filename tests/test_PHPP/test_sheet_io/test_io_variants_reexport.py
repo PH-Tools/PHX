@@ -10,7 +10,7 @@ from PHX.PHPP.sheet_io.io_variants import Variants
 from PHX.xl.xl_app import XLConnection
 from PHX.xl.xl_data import col_offset
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework, parse_cell
+from tests.test_xl_replay.fake_xl_framework import FakeRange, FakeXLFramework, parse_cell
 
 
 class Sheet:
@@ -116,6 +116,22 @@ def test_a_zero_and_a_formula_with_an_error_count_as_typed_values(sheet: Sheet) 
 
     assert sheet.export("New") == ["c-New"]
     assert "'Old 1' (slot a), 'Old 2' (slot b)" in sheet.warnings[0]
+
+
+def test_a_block_with_cells_left_out_makes_no_slot_free(sheet: Sheet, monkeypatch) -> None:
+    sheet.export("Old")
+    compose = FakeRange.__getattr__
+
+    def without_a_cell(self, name: str):
+        data = compose(self, name)
+        if name in ("formula", "value") and isinstance(data, list) and isinstance(data[0], list):
+            data[-1].pop()
+        return data
+
+    monkeypatch.setattr(FakeRange, "__getattr__", without_a_cell)
+
+    assert sheet.export("New") == ["b-New"]
+    assert "'Old' (slot a)" in sheet.warnings[0]
 
 
 def test_removing_every_name_still_gives_the_warning(sheet: Sheet) -> None:
