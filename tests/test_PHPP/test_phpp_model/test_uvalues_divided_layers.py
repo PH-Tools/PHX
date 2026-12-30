@@ -153,6 +153,36 @@ def test_a_layer_with_more_materials_than_sections_becomes_one_material() -> Non
     assert _phpp_u_value(cells, 0.13, 0.04) == pytest.approx(expected, rel=1e-5)
 
 
+def test_a_material_with_no_conductivity_gets_the_one_of_the_layer() -> None:
+    hb_materials = [_divided(0.2, (("Unknown", 0.0), 0.4)), _divided(0.1, (STUD, 0.1))]
+
+    cells = _written(ConstructorBlock(load_shape().UVALUES, _assembly(hb_materials)))
+
+    expected = 1 / get_r_value_mean_of_limits(hb_materials, 0.13, 0.04)
+    assert _phpp_u_value(cells, 0.13, 0.04) == pytest.approx(expected, rel=1e-5)
+
+
+def test_thin_layers_of_metal_get_a_conductivity_between_those_of_their_materials() -> None:
+    hb_materials = [
+        _solid(1.000004, "Other", 1.0),
+        _divided(0.0002, (("Steel", 200.0), 0.1)),
+        _divided(0.0002, (("Copper", 400.0), 0.2)),
+    ]
+
+    cells = _written(ConstructorBlock(load_shape().UVALUES, _assembly(hb_materials)))
+
+    assert 0.0398 < cells["M14"] < 200 and 0.0398 < cells["M15"] < 400
+
+
+def test_a_grid_with_too_many_paths_gets_the_lower_limit() -> None:
+    framing = [((f"Material {i}", 0.05 + 0.00137 * i**2), 0.05) for i in range(9)]
+    hb_materials = [_divided(0.05 + 0.0071 * i, *framing) for i in range(6)]
+
+    cells = _written(ConstructorBlock(load_shape().UVALUES, _assembly(hb_materials)))
+
+    assert cells["M13"] == pytest.approx(hb_materials[0].properties.ph.divisions.get_equivalent_conductivity())
+
+
 def test_the_user_is_told_which_assemblies_were_combined() -> None:
     phx_project = PhxProject()
     for name, hb_materials in (("Framed floor", FLOOR), ("Stud wall", [_divided(0.2, (STUD, 0.1))])):

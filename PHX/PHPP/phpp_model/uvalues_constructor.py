@@ -19,17 +19,23 @@ R_SI = {ComponentFaceType.ROOF_CEILING: 0.10, ComponentFaceType.FLOOR: 0.17}
 R_SI_WALL = 0.13
 R_SE_EXTERIOR = 0.04
 
+# -- More heat-flow paths than any real Assembly has. Past this, only the lower limit is used.
+MAX_PATHS = 10_000
+
 
 def _layer_paths(_layer: PhxLayer) -> list[tuple[float, float]]:
-    """Return the (share of the area, conductivity) of each material in a layer, the base material first."""
+    """Return the (share of the area, conductivity) of each material in a layer, the base material first.
+
+    A material with no conductivity gets the one of the base material, as in honeybee-ph.
+    """
     base, *others = _layer.materials
-    paths = [(material.percentage_of_assembly, material.conductivity) for material in others]
-    return [(1 - sum(share for share, _ in paths), base.conductivity), *paths]
-
-
-def _mean_conductivity(_layer: PhxLayer) -> float:
-    """Return the average conductivity of a layer, weighted by area."""
-    return sum(share * conductivity for share, conductivity in _layer_paths(_layer))
+    fallback = next((m.conductivity for m in (base, *others) if m.conductivity > 0), 0.0)
+    base_share = 1 - sum(material.percentage_of_assembly for material in others)
+    shares = [base_share, *(material.percentage_of_assembly for material in others)]
+    return [
+        (share, material.conductivity if material.conductivity > 0 else fallback)
+        for share, material in zip(shares, (base, *others), strict=True)
+    ]
 
 
 @dataclass
@@ -123,31 +129,39 @@ class ConstructorBlock:
         selectors = self.shape.constructor.inputs.r_se_selectors
         r_se = {selectors.ground: 0.0, selectors.ventilated: r_si}.get(self.r_se_selector, R_SE_EXTERIOR)
 
-        divided = [layer for layer in self._layers if len(layer.materials) > 1 and _mean_conductivity(layer) > 0]
-        r_other_layers = sum(
-            layer.thickness_m / layer.material.conductivity
-            for layer in self._layers
-            if len(layer.materials) == 1 and layer.material.conductivity > 0
-        )
-        r_divided = sum(layer.thickness_m / _mean_conductivity(layer) for layer in divided)
+        r_continuous = r_si + r_se
+        divided: list[tuple[PhxLayer, list[tuple[float, float]], float]] = []
+        for layer in self._layers:
+            layer_paths = _layer_paths(layer)
+            mean_conductivity = sum(share * conductivity for share, conductivity in layer_paths)
+            if mean_conductivity <= 0:
+                continue
+            if len(layer_paths) == 1:
+                r_continuous += layer.thickness_m / mean_conductivity
+            else:
+                divided.append((layer, layer_paths, mean_conductivity))
+
+        r_divided = sum(layer.thickness_m / mean for layer, _, mean in divided)
         if not r_divided:
             return {}
+        r_lower = r_continuous + r_divided
 
         # -- {resistance of a path: its share of the area}
-        paths: dict[float, float] = {r_si + r_se + r_other_layers: 1.0}
-        for layer in divided:
+        paths: dict[float, float] = {r_continuous: 1.0}
+        for layer, layer_paths, _ in divided:
             longer_paths: dict[float, float] = defaultdict(float)
             for r_path, path_share in paths.items():
-                for share, conductivity in _layer_paths(layer):
-                    if conductivity > 0:  # -- no heat passes through a material with none
-                        # -- Rounded, so that paths with the same resistance become one.
-                        longer_paths[round(r_path + layer.thickness_m / conductivity, 5)] += path_share * share
+                for share, conductivity in layer_paths:
+                    # -- Rounded far below any effect, so that paths with the same resistance become one.
+                    longer_paths[round(r_path + layer.thickness_m / conductivity, 12)] += path_share * share
             paths = longer_paths
-        r_upper = 1 / sum(share / r_path for r_path, share in paths.items())
-        r_lower = r_si + r_se + r_other_layers + r_divided
+            if len(paths) > MAX_PATHS:
+                paths = {r_lower: 1.0}
+                break
+        r_upper = max(r_lower, 1 / sum(share / r_path for r_path, share in paths.items()))
 
         factor = 1 + (r_upper - r_lower) / 2 / r_divided
-        return {id(layer): _mean_conductivity(layer) / factor for layer in divided}
+        return {id(layer): mean / factor for layer, _, mean in divided}
 
     def _layer_sections(self, _layer: PhxLayer, _equivalent: dict[int, float]) -> list[tuple[str, float, float]]:
         """Return the (name, conductivity, share of the area) for each PHPP section of a layer."""
