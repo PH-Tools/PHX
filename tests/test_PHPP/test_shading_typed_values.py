@@ -179,7 +179,7 @@ def test_a_formula_without_a_result_does_not_stay_beside_another_window(workbook
 
     [warning] = workbook.export(_window("W-1"))
 
-    assert cells[cell] is None and "PHPPShadingEmptiedWarning" in warning
+    assert cell not in cells and "PHPPShadingEmptiedWarning" in warning
 
 
 def _remove_the_overhang(_window: Window) -> None:
