@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType, WindExposureType
+from PHX.model.window_reveal import dimensions_with_reveal
 from PHX.to_PPP.ppp_sections import PppSection
 
 if TYPE_CHECKING:
@@ -546,7 +547,7 @@ def shading_sections(_variant: PhxVariant) -> list[PppSection]:
     summer_factors: list[str] = []
 
     for elem, _ in elements:
-        sd = elem.shading_dimensions
+        sd, _ = dimensions_with_reveal(elem)
         d_horis.append(_fmt(sd.d_hori))
         h_horis.append(_fmt(sd.h_hori))
         d_reveals.append(_fmt(sd.d_reveal))
@@ -560,8 +561,8 @@ def shading_sections(_variant: PhxVariant) -> list[PppSection]:
     return [
         PppSection("Verschattung_Entfernung_Hori", W, 1, _pad_num(d_horis, W)),
         PppSection("Verschattung_Hoehe_Hori", W, 1, _pad_num(h_horis, W)),
-        PppSection("Verschattung_Tiefe_Laibung", W, 1, _pad_num(d_reveals, W)),
-        PppSection("Verschattung_Abstand_Laibung", W, 1, _pad_num(o_reveals, W)),
+        PppSection("Verschattung_Tiefe_Laibung", W, 1, _pad_num(o_reveals, W)),
+        PppSection("Verschattung_Abstand_Laibung", W, 1, _pad_num(d_reveals, W)),
         PppSection("Verschattung_Abstand_Ueberstand", W, 1, _pad_num(d_overs, W)),
         PppSection("Verschattung_Tiefe_Ueberstand", W, 1, _pad_num(o_overs, W)),
         PppSection("Verschattung_Zusaetzlicher_Faktor", W, 1, _pad_num(winter_factors, W)),

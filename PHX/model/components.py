@@ -375,10 +375,10 @@ class PhxApertureShadingDimensions(PhxComponentBase):
     shading factor calculation. All distances are in meters.
 
     Attributes:
-        d_hori (float | None): Vertical distance from the glass bottom edge to the
-            top of the horizon shading object. Default: None.
-        h_hori (float | None): Horizontal distance from the glass to the horizon
+        d_hori (float | None): Horizontal distance from the glass to the horizon
             shading object. Default: None.
+        h_hori (float | None): Vertical distance from the glass bottom edge to the
+            top of the horizon shading object. Default: None.
         d_reveal (float | None): Lateral reveal distance from the glass edge.
             Default: None.
         o_reveal (float | None): Reveal depth (perpendicular to the glass plane).
@@ -393,8 +393,8 @@ class PhxApertureShadingDimensions(PhxComponentBase):
         super().__init__()
 
         # -- Horizon Objects
-        self.d_hori: float | None = None  # Vertical distance to the shading top
-        self.h_hori: float | None = None  # Horizontal distance to the shading
+        self.d_hori: float | None = None  # Horizontal distance to the shading
+        self.h_hori: float | None = None  # Vertical distance to the shading top
 
         # -- Shading to the sides (reveal)
         self.d_reveal: float | None = None  # Reveal distance 'over' from glass

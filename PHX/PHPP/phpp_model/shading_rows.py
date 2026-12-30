@@ -4,28 +4,13 @@
 
 from __future__ import annotations
 
-import copy
 import math
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
-from PHX.model import components
+from PHX.model import components, window_reveal
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.xl import xl_data
-
-
-def installation_reveal(_element: components.PhxApertureElement) -> tuple[float, float] | None:
-    """Return the reveal of a window that its installation depth gives, as (depth, distance from the glazing edge).
-
-    PHPP has one pair of reveal cells for the two sides of a window, so the distance is the mean width of the
-    side frames. The reveal above the glazing is not part of it. None if the window is not behind the wall
-    surface: PHPP would take a depth of 0 for entered shading.
-    """
-    depth = _element.host.install_depth or 0.0
-    if depth <= 0:
-        return None
-    window_type = _element.host.window_type
-    return depth, (window_type.frame_left.width + window_type.frame_right.width) / 2
 
 
 @dataclass(slots=True)
@@ -46,19 +31,14 @@ class ShadingRow:
     @classmethod
     def from_aperture_element(cls, _shape: shape_model.Shading, _element: components.PhxApertureElement) -> ShadingRow:
         """Create the row of a window. Its installation depth is the reveal, if none is authored."""
-        dimensions = _element.shading_dimensions
-        factors = (_element.winter_shading_factor, _element.summer_shading_factor)
-        is_authored = dimensions.o_reveal is not None or dimensions.d_reveal is not None
-        reveal = None if is_authored else installation_reveal(_element)
-        if reveal is None:
-            return cls(_shape, dimensions, *factors)
-        # -- PHPP multiplies the reveal and the factors. Authored factors can already hold the reveal: those from
-        # -- the honeybee-ph radiation component do.
-        if factors != (None, None):
-            return cls(_shape, dimensions, *factors, left_out_reveal=reveal)
-        with_reveal = copy.copy(dimensions)  # -- The WUFI and METr exports read the original
-        with_reveal.o_reveal, with_reveal.d_reveal = reveal
-        return cls(_shape, with_reveal, *factors)
+        dimensions, left_out_reveal = window_reveal.dimensions_with_reveal(_element)
+        return cls(
+            _shape,
+            dimensions,
+            _element.winter_shading_factor,
+            _element.summer_shading_factor,
+            left_out_reveal=left_out_reveal,
+        )
 
     def _create_range(self, _field_name: str, _row_num: int) -> str:
         """Return the XL Range ("P12",...) for the specific field name."""

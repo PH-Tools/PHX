@@ -22,6 +22,7 @@ from PHX.to_PPP.ppp_schemas import (
     _pad_num_offset,
     _pad_text,
     overbuilt_sections,
+    shading_sections,
     thermal_bridge_sections,
     user_component_sections,
     ventilation_sections,
@@ -187,3 +188,54 @@ def test_ventilation_sections_warn_on_exposure_the_ppp_cannot_hold(exposure, exp
 
     assert sections["Lueftung_Infiltration_Windschutzkoeffizient"].values == [expected, ""]
     assert exposure.name in caplog.text and expected in caplog.text
+
+
+# -- Shading -------------------------------------------------------------------
+
+
+def _shading(**_dimensions: float) -> tuple[PhxVariant, PhxApertureElement]:
+    """A variant with one window, 0.21 m behind the wall surface, with side frames of 0.05 and 0.09 m."""
+    window_type = PhxConstructionWindow()
+    window_type.frame_left.width, window_type.frame_right.width = 0.05, 0.09
+    variant, wall = PhxVariant(), PhxComponentOpaque()
+    aperture = PhxComponentAperture(wall)
+    aperture.set_window_type(window_type)
+    aperture.install_depth = 0.21
+    element = PhxApertureElement(aperture)
+    for name, value in _dimensions.items():
+        setattr(element.shading_dimensions, name, value)
+    aperture.add_element(element)
+    wall.apertures.append(aperture)
+    variant.building.add_component(wall)
+    return variant, element
+
+
+def _first_values(_variant: PhxVariant) -> dict[str, str]:
+    return {section.name.removeprefix("Verschattung_"): section.values[0] for section in shading_sections(_variant)}
+
+
+def test_each_shading_dimension_is_in_its_own_range(reset_class_counters):
+    variant, _ = _shading(h_hori=4.5, d_hori=21.0, o_reveal=0.11, d_reveal=0.07, o_over=0.95, d_over=0.31)
+
+    # -- 'Hoehe' is a height, 'Entfernung' and 'Abstand' are distances, and 'Tiefe' is a depth
+    assert _first_values(variant) == {
+        "Hoehe_Hori": "4.500000",
+        "Entfernung_Hori": "21.000000",
+        "Tiefe_Laibung": "0.110000",
+        "Abstand_Laibung": "0.070000",
+        "Tiefe_Ueberstand": "0.950000",
+        "Abstand_Ueberstand": "0.310000",
+        "Zusaetzlicher_Faktor": "",
+        "S_Zusaetzlicher_Faktor": "",
+    }
+
+
+@pytest.mark.parametrize("factor, reveal", [(None, ("0.210000", "0.070000")), (0.8, ("", ""))])
+def test_the_install_depth_is_the_reveal_as_in_the_phpp_export(reset_class_counters, factor, reveal):
+    # -- Authored factors can already hold the reveal
+    variant, element = _shading()
+    element.winter_shading_factor = factor
+
+    values = _first_values(variant)
+
+    assert (values["Tiefe_Laibung"], values["Abstand_Laibung"]) == reveal
