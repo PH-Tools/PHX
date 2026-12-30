@@ -427,7 +427,9 @@ def test_a_second_export_keeps_each_assembly_and_window_type_linked_to_the_same_
         links = sheets[shape.UVALUES.name].range(f"{link_column}1:{link_column}1730").value
         first_row = phpp.windows.first_entry_row
         types = sheets[shape.WINDOWS.name].range(f"{type_column}{first_row}:{type_column}{first_row + 4}").value
-        return [link for link in links if isinstance(link, str) and link[1:2] == "-" and link[0].isalpha()], sorted(types)
+        return [link for link in links if isinstance(link, str) and link[1:2] == "-" and link[0].isalpha()], sorted(
+            types
+        )
 
     links, types = export(["M wall"], ["Fixed", "Fixed", "Casement", "Casement", "Casement"])
     links_after, types_after = export(["A wall", "M wall"], ["Fixed", "Fixed", "Casement", "Casement", "Awning"])
