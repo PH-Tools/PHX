@@ -28,6 +28,19 @@ from PHX.model.programs import occupancy
 from PHX.model.schedules import ventilation
 
 
+class AttachedZoneFactors(NamedTuple):
+    """The temperature reduction factors of an attached Zone, one for each heat balance of PHPP 10.
+
+    1.0 is outdoor air, and 0.0 is no heat loss. A factor can be below 0.0 or above 1.0.
+    """
+
+    heating_demand: float
+    heating_load: float
+    cooling_demand: float
+    cooling_load: float
+    passive_cooling: float
+
+
 @dataclass
 class PhxZone:
     """A single thermal zone within a PHX building model.
@@ -60,7 +73,8 @@ class PhxZone:
             Default: LIGHTWEIGHT.
         specific_heat_capacity_wh_m2k (float): Specific heat capacity in Wh/m2K. Default: 60.
         zone_type (ZoneType): Whether the zone is simulated or non-simulated. Default: SIMULATED.
-        attached_zone_reduction_factor (float): Temperature reduction factor for attached zones. Default: 1.0.
+        attached_zone_reduction_factor (float): Temperature reduction factor for attached zones. For PHPP it is the
+            heating demand factor. WUFI and METr have no other. Default: 1.0.
         spaces (list[PhxSpace]): The collection of spaces within the zone.
         occupancy (Optional[PhxProgramOccupancy]): Occupancy program data, if any.
         lighting (Any): Lighting data, if any.
@@ -72,6 +86,11 @@ class PhxZone:
         merge_spaces_by_erv (bool): If True, spaces are merged by ERV assignment during XML export. Default: False.
         merged_ventilation_patterns (list[PhxScheduleVentilation]): The average patterns of ventilators whose
             merged Spaces have different patterns. Registered on the Project. Default: none.
+        attached_zone_heating_load_factor (Optional[float]): PHPP heating load factor of an attached zone. For this
+            and the three below, None is the same as the heating demand factor. Default: None.
+        attached_zone_cooling_demand_factor (Optional[float]): PHPP cooling demand factor. Default: None.
+        attached_zone_cooling_load_factor (Optional[float]): PHPP cooling load factor. Default: None.
+        attached_zone_passive_cooling_factor (Optional[float]): PHPP passive cooling factor. Default: None.
     """
 
     _count: ClassVar[int] = 0
@@ -124,9 +143,25 @@ class PhxZone:
     # -- Last, so the positional constructor arguments before it keep their order
     non_res_occupant_quantity: Optional[float] = None
     merged_ventilation_patterns: list[ventilation.PhxScheduleVentilation] = field(default_factory=list)
+    attached_zone_heating_load_factor: Optional[float] = None
+    attached_zone_cooling_demand_factor: Optional[float] = None
+    attached_zone_cooling_load_factor: Optional[float] = None
+    attached_zone_passive_cooling_factor: Optional[float] = None
 
     def __post_init__(self) -> None:
         self.id_num = allocate_identity(IdentityNamespaces.ZONES, self.__class__)
+
+    @property
+    def attached_zone_factors(self) -> AttachedZoneFactors:
+        """The five temperature reduction factors of an attached zone, with none left out."""
+        heating_demand = self.attached_zone_reduction_factor
+        others = (
+            self.attached_zone_heating_load_factor,
+            self.attached_zone_cooling_demand_factor,
+            self.attached_zone_cooling_load_factor,
+            self.attached_zone_passive_cooling_factor,
+        )
+        return AttachedZoneFactors(heating_demand, *(heating_demand if f is None else f for f in others))
 
     @property
     def occupant_quantity(self) -> int:

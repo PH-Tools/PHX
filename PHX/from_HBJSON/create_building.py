@@ -483,6 +483,18 @@ def check_attached_zone_identifiers(_hb_rooms: Iterable[room.Room]) -> None:
                 )
 
 
+def _warn_attached_zone_without_factors(_zone_bc: PhAdditionalZone, _zone: building.PhxZone) -> None:
+    """Warn if an attached Zone has a temperature, but only the factor of outdoor air."""
+    if _zone_bc.adjacent_zone_temperature_c is None or any(f != 1.0 for f in _zone.attached_zone_factors):
+        return
+    logger.warning(
+        "Attached Zone '%s' has a temperature (%s C), but its temperature reduction factors are all 1.0, so it counts as "
+        "outdoor air. PHX does not calculate the factors from the temperature. Please enter them if they are not 1.0.",
+        _zone.display_name,
+        _zone_bc.adjacent_zone_temperature_c,
+    )
+
+
 def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.PhxZone]:
     """Create PHX zones for any PhAdditionalZone boundary conditions on the HB Room's faces.
 
@@ -519,7 +531,12 @@ def create_attached_zones_from_hb_room(_hb_room: room.Room) -> list[building.Phx
         new_zone.display_name = attached_zone_bc.zone_name
         new_zone.zone_type = ZoneType.ATTACHED
         new_zone.attached_zone_type = AttachedZoneType.UNHEATED_SPACE
-        new_zone.attached_zone_reduction_factor = attached_zone_bc.temperature_reduction_factor
+        new_zone.attached_zone_reduction_factor = attached_zone_bc.heating_demand_factor
+        new_zone.attached_zone_heating_load_factor = attached_zone_bc.heating_load_factor
+        new_zone.attached_zone_cooling_demand_factor = attached_zone_bc.cooling_demand_factor
+        new_zone.attached_zone_cooling_load_factor = attached_zone_bc.cooling_load_factor
+        new_zone.attached_zone_passive_cooling_factor = attached_zone_bc.passive_cooling_factor
+        _warn_attached_zone_without_factors(attached_zone_bc, new_zone)
         attached_zones.append(new_zone)
 
         # -- Set the face BC's Id-Num. to match the new Zone-Id. On a copy: a duplicated Honeybee Face
