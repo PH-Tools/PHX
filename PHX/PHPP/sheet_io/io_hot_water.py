@@ -268,6 +268,7 @@ class HotWater:
         no_tank = shape.tank_type.options["0"]
         blank_offsets = sorted(getattr(rows, name).row for name in _BLANK_TANK_FIELDS)
 
+        self.xl.forget_column_reads(self.shape.name)  # -- The user can have typed a tank since the last export
         # -- PHX never writes to the buffer tank column, so a tank there is the user's own.
         stale: list[str] = []
         for column in (shape.input_columns.tank_1, shape.input_columns.tank_2):

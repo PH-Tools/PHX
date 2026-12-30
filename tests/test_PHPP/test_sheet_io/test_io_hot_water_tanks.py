@@ -140,9 +140,14 @@ def test_a_cleared_tank_column_is_as_in_the_blank_workbook(shape_filename: str) 
     if not path.exists():
         pytest.skip(f"licensed workbook absent: {path}")
 
-    _assert_a_shorter_export_can_be_cleared(
-        load_fake_workbook(path, {load_shape(shape_filename).DHW.name}), shape_filename
-    )
+    name = load_shape(shape_filename).DHW.name
+    book = load_fake_workbook(path, {name})
+    _assert_a_shorter_export_can_be_cleared(book, shape_filename)
+
+    # -- The comparison above does not see a formula with no saved value, so check the addresses too
+    _export(book, shape_filename, 2)
+    _export(book, shape_filename, 0, clear_stale=True)
+    assert set(book.written_state()[name]).isdisjoint(load_formulas(path, name))
 
 
 def test_only_a_filled_tank_column_is_stale() -> None:
@@ -160,3 +165,15 @@ def test_only_a_filled_tank_column_is_stale() -> None:
         sheet.range(cell).value = value
         (warning,) = _export(book, "EN_10_6.json", 0, clear_stale=True)
         assert f"stale columns {cell[0]}." in warning
+
+
+def test_a_tank_typed_in_between_two_exports_on_one_connection_is_found() -> None:
+    book, warnings = _book_without_tanks("EN_10_6.json"), []
+    shape = load_shape("EN_10_6.json").DHW
+    hot_water = HotWater(XLConnection(xl_framework=book, output=lambda _: None, warn=warnings.append), shape)
+    hot_water.write_tanks([])
+    assert warnings == []
+
+    book.books.active.sheets[shape.name].range("M191").value = "2-DHW only"
+    hot_water.write_tanks([])
+    assert "stale columns M." in warnings[0]
