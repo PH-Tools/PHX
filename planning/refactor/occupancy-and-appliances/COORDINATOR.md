@@ -1,6 +1,6 @@
 ---
 DATE: 2026-12-31
-STATUS: Scoped
+STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
@@ -9,9 +9,15 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 Use this prompt in a new coordinator session after the maintainer authorizes the stated phase.
 
-> Coordinate PH-Tools/PHX#589. Start in PHX at `planning/refactor/occupancy-and-appliances/README.md`. Read the packet and live issue bodies, including local decisions and linked plans. Reconcile the ledger with current branches, PRs, releases and installed packages. Report any contradictions before assigning dependent work. Follow the next open decision in STATUS.md. Work only within the authorized phase. Do not treat this brief as release authorization.
+> Coordinate PH-Tools/PHX#589. Start in PHX at `planning/refactor/occupancy-and-appliances/README.md`. Read the packet and live issue bodies, including local decisions and linked plans. Reconcile the ledger with current branches, PRs, releases and installed packages. Report any contradictions before assigning dependent work. Read REVIEW.md and check Q1–Q3 against DECISIONS.md. Treat unanswered recommendations as provisional. Follow the phase ledger in STATUS.md. Work only within the authorized phase. Do not treat this brief as release authorization.
 >
 > Own the integration ledger, cross-repository contracts, dependency order and final verification. Delegate bounded work to repository owners using the template below. Require independent checks at the real handoff between repositories. Never allow two writers to own the same files, shared host or release. Stop a dependent assignment when evidence changes its premise. Leave a restartable record before handing back.
+
+## First assignment after authorization
+
+Begin with phase 00 only. The coordinator refreshes [the issue map](STATUS.md#issue-map), checks pending releases and pins the exact producer and consumer stacks. Assign one GH PH worker the synthetic A2 and A9b baseline in #242. Require both component orders, individual Room loads, integrated kWh and a reloadable fixture. Have PHX independently read that fixture, report model totals and inspect both writers. Compare the result with A5 and A11 before choosing field names. Track Composer equivalents and the private #591 replay separately. Keep the checks on current behavior distinct from proposed expectations.
+
+Record each return in [the ledger](STATUS.md#handoffs-and-verification). Pin the tested revision, include the units and the expected and actual results, and identify the next consumer. Keep phase 00 open until its [exit evidence](PLAN.md) is complete. A successful baseline can reproduce a failure.
 
 ## Responsibility for validation
 

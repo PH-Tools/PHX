@@ -1,13 +1,13 @@
 ---
 DATE: 2026-12-31
-STATUS: Scoped
+STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7h](DECISIONS.md#open-decisions-in-order), the Honeybee Energy representation of residential MEL in Grasshopper. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**In review · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Review [three recommendations](REVIEW.md#three-questions-for-review) and record answers in [Decisions](DECISIONS.md). Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -18,14 +18,14 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
 | [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8, A8c, A9c–A9d, A11 and A12 · membership, explicit helpers and compatibility |
 | [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | A11, D5c–D5d · schema and runtime coverage |
-| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b–A2f, A5, A5b, A5c, A7b, A7f, A8c, A9b–A9d, A12 · order, ratings, Room participation, activity and integrated energy |
+| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b–A2f, A5, A5b–A5d, A7b, A7f, A8c, A9b–A9f, A12 · order, ratings, Room participation, activity and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
 | [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
 | [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import and A7f · preserve counts, activity and row presence before writer changes |
-| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9, A9b–A9d, A11 and A12 · Programs export and bundled stack |
+| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9 including A5d, A9b–A9d, A9f, A11 and A12 · Programs export and bundled stack |
 | [ph-composer-skp #785](https://github.com/ph-composer/ph-composer-skp/issues/785) | 01, 04, 06 | A9 · existing MF01–MF06 native checks |
-| [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
-| [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A2f, A9b, A9d, A10 · annual baseline, outage population, replacement and ventilation |
+| [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10, A10b · Process metadata, annual copy and ADORB |
+| [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A2f, A9b, A9d, A10, A10b · annual baseline, outage population, replacement and ventilation |
 | [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7, A7b–A7f · Case selection, Room participation, schedules, building count, design groups and activity |
 | [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8 · target reference multipliers and shared service within one Segment |
 | [PHX #165](https://github.com/PH-Tools/PHX/issues/165) | 01, 05 | A4 · native explicit-zero validation |
@@ -46,10 +46,16 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6a–D6f and D7a–D7g accepted. D7h, native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6f and D7a–D7h accepted. Native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · Planning checks on PHX 2415db4 plus this packet. 576 focused tests passed covering repo rules, equipment, Zone, HBJSON creation and cleanup, Space exports, METr schema and WUFI import. Checked packet links, issue count and public files. These checks establish a baseline only. They include no new implementation or native acceptance.
+
+2026-12-31 · Planning review. Surveyed 30 open PHX and 27 open GH PH issues. Confirmed the umbrella and all 19 items above are open across seven repositories. Composer #785 reports implementation in #838, #840 and #842. Keep MF01–MF06 as verification work. No duplicate feature, issue closure or implementation assignment. D7h accepted. D3b deferred. Q1–Q3 proposed.
+
+2026-12-31 · A9f and A10b baselines at GH PH 16754f8, Honeybee-PH f7b38a5, PHX 2415db4, GH REVIVE bde3e8f and REVIVE 075f347. One 40 m² Room. The MF worker emitted exterior and garage Processes of 10 and 5 W for 87.6 and 43.8 kWh/year. Both had PH in_conditioned_space false and IDF lost fraction zero after HBJSON reload. Check zone gains and meters in the solver. In a separate outage check three design people yielded three with zero per-person ventilation without heat recovery. Zero people raised ZeroDivisionError at set_resiliency_program.py line 203. Removing People and the Program raised AttributeError at line 176. CPython with a GH host double, annual IDF inspection and outage worker only. No installed host or solver result.
 
 2026-12-31 · D7g approved. A9d at GH PH 16754f8, Honeybee-PH f7b38a5, PHX 9fc0702, GH REVIVE bde3e8f and REVIVE 075f347. A single active PH-tagged Process scheduled 876 kWh/year and both PH writers listed 876. Native ElectricEquipment alone scheduled 876 but yielded no residential home-device row. Both active scheduled 1,752. Native plus a zero-watt tagged Process scheduled 876 and both writers listed 876. All four REVIVE copies had zero Processes and 33 W design equipment on the refrigerator schedule. The annual inputs retained their original watts and Process counts. Synthetic CPython workers with host double, HBJSON reload and IDF checks only. No solver, ADORB or installed host run.
 

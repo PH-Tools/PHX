@@ -1,6 +1,6 @@
 ---
 DATE: 2026-12-31
-STATUS: Scoped
+STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
@@ -41,7 +41,7 @@ A classroom can have the same annual person-hours as a space used on more days w
 
 **Accepted by the maintainer · 2026-12-31.** Editing only a presence schedule keeps the Honeybee Energy design density and Dwelling facts fixed. Allow scheduled presence and annual person-hours to change. Do not resize to recover the previous annual mean. Nonresidential target calculations may still depend on the revised schedule under D2b.
 
-Preserve existing sizing behavior when a legacy definition runs until the user explicitly migrates it. In [A5](ACCEPTANCE.md), a downstream schedule edit kept three design people through a Room JSON round trip. Rerunning the legacy Set Res Occupancy component with the half-presence schedule and a mean target of three sized it to six. These are different operations. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5 still needs to establish how to recognize and migrate old definitions. Independent authored loads and REVIVE scenario substitutions remain separate.
+Preserve existing sizing behavior when a legacy definition runs until the user explicitly migrates it. In [A5](ACCEPTANCE.md), a downstream schedule edit kept three design people through a Room JSON round trip. Rerunning the legacy Set Res Occupancy component with the half-presence schedule and a mean target of three sized it to six. These are different operations. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5d sets the compatibility policy. Phase 02 must prove recognition and migration of old definitions. Independent authored loads and REVIVE scenario substitutions remain separate.
 
 ## D3a · Shared appliances within one Building Segment
 
@@ -175,7 +175,7 @@ In [A2c](ACCEPTANCE.md), two refrigerators per unit in three apartments means si
 
 **Accepted by the maintainer · 2026-12-31.** Within a single new appliance assignment, selecting multiple Rooms distributes the assignment’s load across them once. One recipient gets the entire load. Repeating the installation in each Room requires explicit intent and creates separate installations. Preserve existing definitions pending migration. This rule applies after identifying the owner and resolving D7b. It does not combine independent private installations belonging to different Dwellings.
 
-In [A2d](ACCEPTANCE.md), one list and three separate calls produced identical scheduled watts but different PH quantities. Neither Room count nor wattage establishes the number of installations. Verify inventory, scheduled energy and Room destinations independently. This decision leaves the distribution weights open. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
+In [A2d](ACCEPTANCE.md), one list and three separate calls produced identical scheduled watts but different PH quantities. Neither Room count nor wattage establishes the number of installations. Verify inventory, scheduled energy and Room destinations independently. D7d sets the distribution weights. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
 
 ## D7d · Room distribution weights
 
@@ -205,14 +205,17 @@ This sets the scope of earlier decisions about edits and conflicts. Preserve nor
 
 **Add Process Equipment** intentionally supplements the existing loads. It leaves the base assignment intact. D7c still governs distribution of a single assignment. ADD does not imply one installation per recipient. Test SET followed by ADD and the treatment of independent supplements when SET is reapplied.
 
-[A9b](ACCEPTANCE.md) exposed overlapping allowances. [A9c](ACCEPTANCE.md) showed that a native load alone does not guarantee a residential PH export. This decision establishes component behavior. It leaves MEL representation, ambiguous user overrides and legacy migration separate. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+[A9b](ACCEPTANCE.md) exposed overlapping allowances. [A9c](ACCEPTANCE.md) showed that a native load alone does not guarantee a residential PH export. This decision establishes component behavior. D7h settles MEL representation. Q2 covers ambiguous user overrides. D5d governs compatibility. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
 
-## Open decisions in order
+## D7h · Residential MEL in Grasshopper
 
-| ID | Choice to settle | Recommendation to test | Blocks |
-| --- | --- | --- | --- |
-| D7h | Which Honeybee Energy load should carry a complete residential MEL assignment in Grasshopper? | Keep MEL on a PH-tagged Process and suppress the matching inherited ElectricEquipment allowance on the selected Rooms, as in Set Residential Program. Compare with a native ElectricEquipment mapping before adding new storage. | A9d, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) |
-| Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
+**Accepted by the maintainer · 2026-12-31.** Use the single-family MEL approach for both Set Residential Program and Set Phius MF Residential Room Loads. Each generated residential MEL share uses one active Honeybee Energy Process with PH attributes. For a complete allowance, locally zero the corresponding inherited ElectricEquipment on the selected Rooms. Clearing the override would restore the inherited load. Leave unrelated equipment, the shared Program and other Rooms intact. Keep interior lighting separate and retain intentional ADD supplements under D7g.
+
+In [A9d](ACCEPTANCE.md), native equipment alone gave the intended scheduled energy and no residential PH row. Activating both loads doubled scheduled energy. Using a zero-watt Process merely to carry a second description adds an unnecessary dependency. Verify the annual model before outage replacement under [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5). This decision applies to [GH PH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). It does not change saved definitions, nonresidential assignments or Composer's implementation.
+
+## Review items
+
+[Q1–Q3](REVIEW.md#three-questions-for-review) cover distribution of design people, ambiguous overrides and residential outage population. Record each answer here before enabling the affected behavior. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
 ## Package and file-format decision
 
