@@ -67,6 +67,8 @@ Under [D7d](DECISIONS.md#d7d--room-distribution-weights), weight multiple select
 
 Under [D7e](DECISIONS.md#d7e--annual-electricity-and-design-watts), allocate a generated annual electricity budget in kWh. Size each recipient’s design watts using its own equipment schedule. Report positive demand with zero scheduled hours. Preserve independently authored fixed wattages and outage substitutions.
 
+Under [D7g](DECISIONS.md#d7g--set-and-add-components), both residential SET components replace the loads they supply on the selected Rooms, including matching inherited allowances. Reapplying SET must not accumulate another copy. Add Process Equipment supplements existing loads. Preserve unrelated end uses, the shared Program and unselected Rooms.
+
 An annual budget may include equipment already represented elsewhere. Reconcile the covered end uses, including existing Program loads, before assigning watts. Keep lighting, plug loads, equipment electricity, useful gains and external losses distinct. Check annual energy independently of heat distribution. Neither engine's computed demand is the input contract for the other.
 
 ## Limits

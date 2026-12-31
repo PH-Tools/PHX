@@ -199,11 +199,19 @@ Apply this rule when generating or deliberately regenerating annual loads. Prese
 
 This sets the scope of earlier decisions about edits and conflicts. Preserve normal authoring operations and compatibility checks. An intentional difference between a PH rating and scheduled energy is valid. A9c demonstrates independent values on one object. It does not require detection of every possible later edit. See [A12](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #589](https://github.com/PH-Tools/PHX/issues/589).
 
+## D7g · SET and ADD components
+
+**Accepted by the maintainer · 2026-12-31.** In the new residential workflow, **Set Residential Program** and **Set Phius MF Residential Room Loads** own and replace the residential loads they supply on the selected Rooms. A complete MEL or interior lighting budget replaces the matching inherited allowance. Applying SET again updates the covered loads once. Keep the shared Program, other Rooms and unrelated loads intact.
+
+**Add Process Equipment** intentionally supplements the existing loads. It leaves the base assignment intact. D7c still governs distribution of a single assignment. ADD does not imply one installation per recipient. Test SET followed by ADD and the treatment of independent supplements when SET is reapplied.
+
+[A9b](ACCEPTANCE.md) exposed overlapping allowances. [A9c](ACCEPTANCE.md) showed that a native load alone does not guarantee a residential PH export. This decision establishes component behavior. It leaves MEL representation, ambiguous user overrides and legacy migration separate. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7g | How should a component apply a complete annual plug or interior lighting budget when its Rooms inherit that end use? | Test assigning the native Room load with its PH properties while preserving the shared Program and unrelated uses. Keep supplements explicit and surface conflicts with Room overrides. Replacement policy remains open. | A9b–A9c, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
+| D7h | Which Honeybee Energy load should carry a complete residential MEL assignment in Grasshopper? | Keep MEL on a PH-tagged Process and suppress the matching inherited ElectricEquipment allowance on the selected Rooms, as in Set Residential Program. Compare with a native ElectricEquipment mapping before adding new storage. | A9d, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision
