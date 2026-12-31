@@ -17,7 +17,6 @@ A replaceable People load currently carries household data. Restoring inherited 
 | --- | --- | --- |
 | Dwelling | Identity, represented units, bedroom facts, basis for residents and any intentional override, household installations | Program replacement, Room subdivision, reordering and HBJSON |
 | Building Segment | PH calculation boundary, category, certification scope and shared installations serving that Segment alone | Multiple Cases, an unoccupied equipment room and multiple gain recipients |
-| Cross-Segment service (open under D3b) | Installation identity, service across Cases and destination links | Subset export and an excluded neighboring Segment |
 | Honeybee Energy | People density, occupancy and activity schedules, equipment, Process and Lighting loads, heat fractions and Thermal Zones | Ordinary Honeybee edits and an independent EnergyPlus run |
 | PHX | Resolve in-scope assignments and translate source facts to target-specific inputs | Imported data, repeated exports and explicit overrides |
 | REVIVE | Scenario-specific substitutions on a copy | Original annual model, lifecycle metadata and ventilation behavior |
@@ -47,5 +46,7 @@ Separate the product rating and units from the installation identity, count basi
 An annual budget may include equipment already represented elsewhere. Reconcile the covered end uses, including existing Program loads, before assigning watts. Keep lighting, plug loads, equipment electricity, useful gains and external losses distinct. Check annual energy independently of heat distribution. Neither engine's computed demand is the input contract for the other.
 
 ## Limits
+
+[D3b](DECISIONS.md#d3b--equipment-serving-several-building-segments) defers equipment serving several Segments. Keep independent Cases and within-Segment subset checks in scope.
 
 No replacement for Honeybee Energy, new modeling standard, universal appliance multiplier, inferred kitchen from largest Room, or bulk rewrite of existing files. Keep authoring in Grasshopper and SketchUp independent. No new runtime dependency on the other authoring tool. Expand to another consumer only with a concrete failing contract or a pin that blocks delivery.

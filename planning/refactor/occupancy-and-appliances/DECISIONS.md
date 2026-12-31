@@ -49,12 +49,19 @@ Preserve existing sizing behavior when a legacy definition runs until the user e
 
 This avoids inferring ownership from the first Room or a copy of a Process load. See [A2, A6 and A8](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D3b covers installations serving several Segments. D5 covers storage.
 
+## D3b · Equipment serving several Building Segments
+
+**Deferred by the maintainer · 2026-12-31.** No project reviewed so far needs one appliance installation to serve several PH Cases. Keep D3a local to one Segment. Do not add cross-Segment service fields, allocation logic or authoring controls in this batch. Matching equipment identifiers alone cannot establish shared service. Segments can represent independent design alternatives.
+
+Keep A6 and A8 in scope for independent Cases and partial exports within a Segment. Revisit cross-Segment service when a real project needs it. The deferred A8b probe placed five washers in A and compared attaching the Process to A alone or both A and B. See [Status](STATUS.md) for the writer results. Before choosing an allocation, verify energy, DHW and gains in the target tools for both Cases together and individually.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D3b | How should service and gains be allocated across Segments and partial exports? | Keep one host Segment and explicit links to the Segments served. Resolve service before filtering. Preserve gain destinations and independent alternative Cases. Flag missing context or unsupported target allocations. | A6, A8, A8b |
-| D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |
+| D4a | What does a newly entered equipment quantity of zero mean? | Omitted quantity defaults to one for an assigned item. Explicit numeric or text zero disables that assignment across engines. Retain unmarked legacy behavior. | A4, GH #240, PHX #588 |
+| D4b | How do zero residents differ from an absent declaration? | Preserve explicit zero independently of missing household data. | Residential fallback |
+| D4c | How should conflicting old and new representations be handled? | Flag conflicting values without summing them or silently overwriting authored data. | Serialization, legacy adapters |
 | D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 

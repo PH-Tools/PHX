@@ -9,7 +9,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates one change across seven repositories. A single household should survive an edit to an energy load. Moving a component or splitting a Room should never multiply a shared installation. EnergyPlus and PH calculations can use different methods.
 
-**Design review.** The maintainer approved the planning and coordination approach, [D1](DECISIONS.md#d1--aggregate-dwellings), [D2a](DECISIONS.md#d2a--generated-residential-people), [D2b](DECISIONS.md#d2b--nonresidential-occupancy), [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing) and [D3a](DECISIONS.md#d3a--shared-appliances-within-one-building-segment). Continue with the next open decision in [Status](STATUS.md). Implementation, releases and schema changes remain on hold.
+**Design review.** The maintainer approved the planning and coordination approach, [D1](DECISIONS.md#d1--aggregate-dwellings), [D2a](DECISIONS.md#d2a--generated-residential-people), [D2b](DECISIONS.md#d2b--nonresidential-occupancy), [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing) and [D3a](DECISIONS.md#d3a--shared-appliances-within-one-building-segment). Equipment serving several Segments is [deferred](DECISIONS.md#d3b--equipment-serving-several-building-segments). Continue with the next open decision in [Status](STATUS.md). Implementation, releases and schema changes remain on hold.
 
 ## Read in order
 
