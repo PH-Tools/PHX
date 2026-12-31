@@ -165,11 +165,17 @@ Verify group membership, design totals, pattern references and native gains sepa
 
 [A2b](ACCEPTANCE.md) traced a 365-fold error through HBJSON into the IDF. Accept both periods instead of requiring annual data entry. This decision does not convert PHPP inputs, choose an installation count or set a METr or WUFI multiplier. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #542](https://github.com/PH-Tools/PHX/issues/542).
 
+## D7b · Installed appliance counts
+
+**Accepted by the maintainer · 2026-12-31.** Give each new appliance assignment a visible count basis. **Per Dwelling Unit** multiplies the entered quantity once by the final number of dwelling units covered by the assignment. **Fixed Total** keeps the quantity unchanged as unit counts change. Keep the basis with the assignment so the same product can be used both ways. D4a still governs omission and zero.
+
+In [A2c](ACCEPTANCE.md), two refrigerators per unit in three apartments means six. Two total means two. Resolve generated EnergyPlus loads and PH inventory against the same final installation count. Neither the chosen component, the number of receiving Rooms nor a target reference code determines the count basis. Preserve legacy behavior pending explicit migration. This does not prescribe how a target calculates demand from a physical count. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #549](https://github.com/PH-Tools/PHX/issues/549).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7b | How should an author say whether an appliance count means per dwelling unit or a fixed total? | Make the basis visible on the assignment. Keep fixed totals fixed and expand per-unit quantities once using the final unit count. Keep the product rating, Room recipients and target reference codes independent of that choice. | A2c, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [PHX #549](https://github.com/PH-Tools/PHX/issues/549) |
+| D7c | Within one Dwelling or one shared Segment assignment, what does selecting several Rooms mean? | By default, distribute one assignment’s load across the selected Rooms once. Require an explicit repeat operation for separate installations in each Room. Preserve existing definitions. Decide the split method separately. | A2d, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision
