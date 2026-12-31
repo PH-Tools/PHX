@@ -108,7 +108,9 @@ def test_each_polygon_has_the_factor_of_its_own_face(west, east, reverse, group,
     assert parts[A]["idAssC"] == parts[B]["idAssC"]
 
 
-@pytest.mark.parametrize(("west", "east"), [(UNSET, UNSET), (0.4, 0.4), (0.0, 0.0), (UNSET, 1.0), (1.0, UNSET)])
+@pytest.mark.parametrize(
+    ("west", "east"), [(UNSET, UNSET), (0.4, 0.4), (0.0, 0.0), (0.0, -0.0), (UNSET, 1.0), (1.0, UNSET)]
+)
 def test_faces_with_one_effective_factor_still_merge(west, east):
     data = _hbjson(west, east)
     expected = 1.0 if west is UNSET else west
@@ -124,9 +126,10 @@ def test_faces_with_one_effective_factor_still_merge(west, east):
 
 @BOTH_MERGES
 @BOTH_GROUPS
-def test_only_the_shading_and_the_split_change(group, merge_faces):
+@pytest.mark.parametrize(("west", "east", "shaded_part"), [(UNSET, 0.0, B), (0.4, UNSET, A)])
+def test_only_the_shading_and_the_split_change(west, east, shaded_part, group, merge_faces):
     options = {"_group_components": group, "_merge_faces": merge_faces}
-    plain, shaded = (_metr(_hbjson(UNSET, east), **options) for east in (UNSET, 0.0))
+    plain, shaded = _metr(_hbjson(UNSET, UNSET), **options), _metr(_hbjson(west, east), **options)
 
     def areas(_case: dict) -> dict[tuple, float]:
         """Return the net area for each construction, zone, boundary and kind of Component."""
@@ -140,6 +143,7 @@ def test_only_the_shading_and_the_split_change(group, merge_faces):
     parts = _south_parts(shaded)
     assert parts[WINDOW]["dCorShadeMC"] == 0.7
     assert parts[WINDOW]["areaC"] == 2.0
+    assert [parts[WINDOW][key] for key in ("shadeC", "otherShadeC", "shadeSumC")] == [1.0, 1.0, 1.0]
     # -- The door is a Component of its own, without the factor of its wall.
     assert (parts[DOOR]["areaC"], parts[DOOR]["shadeC"]) == (2.0, 1.0)
     # -- The window is still in its own wall.
@@ -147,8 +151,8 @@ def test_only_the_shading_and_the_split_change(group, merge_faces):
     (window_id,) = parts[WINDOW]["idPolyC"]
     (host,) = [p["id"] for p in polygons if window_id in p["idPolyI"]]
     assert host in parts[A]["idPolyC"]
-    # -- Nothing else on the B wall is shaded.
-    assert [c["id"] for c in _components(shaded) if c["shadeC"] != 1.0] == [parts[B]["id"]]
+    # -- Nothing but the wall itself is shaded.
+    assert [c["id"] for c in _components(shaded) if c["shadeC"] != 1.0] == [parts[shaded_part]["id"]]
 
 
 def test_a_model_without_the_property_exports_as_before():
@@ -166,13 +170,43 @@ def test_a_live_model_keeps_zero():
     assert _south_parts(case)[B]["shadeC"] == 0.0
 
 
+def _face(_data: dict, _identifier: str) -> dict:
+    (face,) = [f for room in _data["rooms"] for f in room["faces"] if f["identifier"] == _identifier]
+    return face
+
+
 @pytest.mark.parametrize("value", [-0.1, 1.1, float("nan"), float("inf"), "0.4", True])
 def test_a_value_that_is_not_a_factor_is_refused_with_the_name_of_the_face(value):
     data = _hbjson(UNSET, 0.0)
-    (face,) = [f for room in data["rooms"] for f in room["faces"] if f["identifier"] == "B_South"]
-    face["properties"]["ph"]["opaque_shading_factor"] = value
+    _face(data, "B_South")["properties"]["ph"]["opaque_shading_factor"] = value
 
     with pytest.raises(ModelRefusedError, match="'B_South'.*opaque_shading_factor.*0 to 1") as refusal:
         convert_hbjson_dict_to_hb_model(data)
 
     assert repr(value) in str(refusal.value)
+
+
+def test_an_orphaned_face_with_an_invalid_factor_is_named():
+    data = _hbjson(UNSET, UNSET)
+    ph = {"type": "FacePhPropertiesAbridged", "id_num": 0, "opaque_shading_factor": -0.2}
+    data["orphaned_faces"] = [{**_face(data, "B_North"), "identifier": "orphan", "properties": {"ph": ph}}]
+
+    with pytest.raises(ModelRefusedError, match="'orphan' has the value -0.2"):
+        convert_hbjson_dict_to_hb_model(data)
+
+
+def test_a_factor_is_refused_if_the_model_has_no_ph_properties():
+    """Honeybee would read the Model without any PH data, and the Face would get full sun."""
+    data = _hbjson(UNSET, 0.0)
+    del data["properties"]["ph"]
+
+    with pytest.raises(ModelRefusedError, match="'B_South' has an opaque_shading_factor, but the Model has no 'ph'"):
+        convert_hbjson_dict_to_hb_model(data)
+
+
+def test_honeybee_still_reports_a_malformed_face():
+    data = _hbjson(UNSET, UNSET)
+    _face(data, "B_South")["properties"] = "text"
+
+    with pytest.raises(ValueError, match="B_South"):
+        convert_hbjson_dict_to_hb_model(data)

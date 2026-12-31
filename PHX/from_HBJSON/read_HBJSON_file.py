@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import pathlib
+from typing import Any
 
 from honeybee import model
 
@@ -70,23 +71,39 @@ def read_hb_json_from_file(_file_address: pathlib.Path) -> dict:
         return data
 
 
-def _check_opaque_shading_factors(_data: dict) -> None:
-    """Refuse an opaque shading factor that honeybee-ph would refuse, with the name of its Face.
+def _child(_parent: Any, _key: str, _type: type) -> Any:
+    """Return an item of a dictionary, or an empty one if it is missing or malformed. Honeybee reports the latter."""
+    child = _parent.get(_key) if isinstance(_parent, dict) else None
+    return child if isinstance(child, _type) else _type()
 
-    The message of honeybee-ph does not say which Face it is.
+
+def _check_opaque_shading_factors(_data: dict) -> None:
+    """Refuse an opaque shading factor that would be refused or lost when the Model is read, and name its Face.
+
+    The message of honeybee-ph does not say which Face it is. Honeybee reads no PH data at all, without a message,
+    if the Model has no 'ph' properties of its own.
     """
     try:
         from honeybee_ph.properties.face import FacePhProperties
     except ImportError:
         return  # -- Without honeybee-ph, PHX ignores its data
 
-    faces = [hb_face for hb_room in _data.get("rooms") or () for hb_face in hb_room.get("faces") or ()]
-    for hb_face in [*faces, *(_data.get("orphaned_faces") or ())]:
-        value = ((hb_face.get("properties") or {}).get("ph") or {}).get("opaque_shading_factor")
+    model_has_ph = "ph" in _child(_data, "properties", dict)
+    faces = [hb_face for hb_room in _child(_data, "rooms", list) for hb_face in _child(hb_room, "faces", list)]
+    for hb_face in faces + _child(_data, "orphaned_faces", list):
+        value = _child(_child(hb_face, "properties", dict), "ph", dict).get("opaque_shading_factor")
+        if value is None:
+            continue
+        name = f"Face '{hb_face.get('identifier')}'"
         try:
             FacePhProperties(None).opaque_shading_factor = value
         except ValueError as e:
-            raise ModelRefusedError(f"Face '{hb_face.get('identifier')}' has the value {value!r}: {e}") from e
+            raise ModelRefusedError(f"{name} has the value {value!r}: {e}") from e
+        if not model_has_ph:
+            raise ModelRefusedError(
+                f"{name} has an opaque_shading_factor, but the Model has no 'ph' properties, so it would be lost. "
+                "Write the HBJSON again with honeybee-ph installed."
+            )
 
 
 def convert_hbjson_dict_to_hb_model(_data: dict) -> model.Model:

@@ -280,7 +280,7 @@ def create_component_from_hb_aperture(
 def get_opaque_shading_factor(_hb_face: face.Face) -> float:
     """Return the opaque shading factor of a Honeybee Face. One without a factor has no reduction, which is 1.0."""
     factor = getattr(_hb_face.properties.ph, "opaque_shading_factor", None)
-    return 1.0 if factor is None else factor
+    return 1.0 if factor is None else factor + 0.0  # -- Turns -0.0 into 0.0
 
 
 def create_components_from_hb_face(

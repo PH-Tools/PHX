@@ -459,7 +459,7 @@ Classes that may be grouped by construction or type expose a `unique_key` proper
 ### Opaque shading factor
 `Face.properties.ph.opaque_shading_factor` (honeybee-ph 2.0.24) is the share of the incident solar radiation that reaches the opaque part of a Face. The modeler sets it. PHX does not calculate it from shades.
 
-- **Values:** 0.0 is fully shaded, 0.4 keeps 40%, and 1.0 is no reduction. A Face without a value gets 1.0. When PHX reads an HBJSON, it refuses any other value and names the Face.
+- **Values:** any number from 0.0 (fully shaded) to 1.0 (no reduction). For example, 0.4 keeps 40%. A Face without a value gets 1.0. When PHX reads an HBJSON, it refuses a value outside this range, or one it would lose because the Model has no `ph` properties, and names the Face.
 - **Grouping:** Faces and Components with different factors are never merged, whatever `merge_faces` and `group_components` are. They keep one shared assembly. An unset factor and 1.0 count as equal.
 - **Scope:** the factor is for the Face's own surface. Its windows and opaque doors do not get it. The Bare PHX Model ignores it.
 - **Exports:** METr gets it as `shadeC`. WUFI, PHPP and PPP do not get it, but they can have more rows for the same total area, because the Components are split before any export.

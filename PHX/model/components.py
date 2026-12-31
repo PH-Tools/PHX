@@ -145,11 +145,11 @@ class PhxComponentOpaque(PhxComponentBase):
     @property
     def unique_key(self) -> str:
         """Returns a unique text key,. Useful for sorting / grouping / merging components."""
-        return (
+        key = (
             f"{self.face_type.value}-{self.face_opacity.value}-{self.exposure_interior}-{self.interior_attachment_id}-"
-            f"{self.exposure_exterior.value}-{self.assembly_type_id_num}-{self.is_exterior_door}-"
-            f"{self.opaque_shading_factor}"
+            f"{self.exposure_exterior.value}-{self.assembly_type_id_num}-{self.is_exterior_door}"
         )
+        return key if self.opaque_shading_factor == 1.0 else f"{key}-{self.opaque_shading_factor}"
 
     @property
     def is_shade(self) -> bool:

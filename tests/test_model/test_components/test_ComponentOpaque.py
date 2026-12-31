@@ -41,6 +41,7 @@ def test_add_polygons(reset_class_counters, polygon_1x1x0, polygon_2x2x0):
 
 def test_components_with_different_opaque_shading_factors_are_kept_apart(reset_class_counters):
     c1, c2 = components.PhxComponentOpaque(), components.PhxComponentOpaque()
+    assert c1.unique_key == "1-1-1--1--1--1-False"  # -- As it was before there was a factor
     c1.opaque_shading_factor = c2.opaque_shading_factor = 0.0
     assert c1 == c2
     assert c1.unique_key == c2.unique_key
