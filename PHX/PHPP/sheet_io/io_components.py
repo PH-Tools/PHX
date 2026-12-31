@@ -14,7 +14,7 @@ from PHX.PHPP.phpp_model.component_frame import FrameRow
 from PHX.PHPP.phpp_model.component_glazing import GlazingRow
 from PHX.PHPP.phpp_model.component_vent import VentilatorRow
 from PHX.PHPP.sheet_io._row_capacity import find_last_user_defined_row, rows_that_fit
-from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard, warn_or_clear_stale_rows
+from PHX.PHPP.sheet_io._stale_rows import _read_column_with_integrity_guard, input_columns, warn_or_clear_stale_rows
 from PHX.PHPP.sheet_io.io_exceptions import ResolveComponentIDException
 from PHX.xl import xl_app
 from PHX.xl.xl_data import col_offset, merge_xl_item_rows
@@ -582,6 +582,44 @@ class Components:
             _clear_stale=_clear_stale,
             _stop_at_empty_row=True,
         )
+
+    def selected_window_entries(self, _choices: set[str]) -> dict[tuple[str, str], tuple[object, ...]]:
+        """Snapshot user-defined frame and glazing inputs for selected PHPP IDs."""
+        selections = {}
+        if not _choices:
+            return selections
+
+        self.xl.forget_column_reads(self.shape.name)
+        for name, block, inputs in (
+            ("frame", self.frames, self.shape.frames.inputs),
+            ("glazing", self.glazings, self.shape.glazings.inputs),
+        ):
+            start = block.section_first_entry_row
+            end = start + block.row_capacity - 1
+            if end < start:
+                continue
+
+            prefixes = _read_column_with_integrity_guard(self.xl, self.shape.name, str(inputs.id.column), start, end)
+            labels = _read_column_with_integrity_guard(
+                self.xl, self.shape.name, str(inputs.description.column), start, end
+            )
+            entries = {
+                row: f"{prefix}-{label}"
+                for row, (prefix, label) in enumerate(zip(prefixes, labels, strict=True), start=start)
+                if prefix and label
+            }
+            selected_rows = {row: choice for row, choice in entries.items() if choice in _choices}
+            if not selected_rows:
+                continue
+
+            first, last = min(selected_rows), max(selected_rows)
+            columns = dict.fromkeys(input_columns(inputs, ("id", "description")))
+            values_by_column = [
+                _read_column_with_integrity_guard(self.xl, self.shape.name, column, first, last) for column in columns
+            ]
+            for row, choice in selected_rows.items():
+                selections[name, choice] = tuple(values[row - first] for values in values_by_column)
+        return selections
 
     def get_phpp_ids_in_row_order(self, _block: Glazings | Frames | Ventilators, _names: Sequence[str]) -> list[str]:
         """Return the PHPP ID ("01ud-MyFrame", etc..) of each entry, from the first entry row down.

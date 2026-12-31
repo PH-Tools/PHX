@@ -13,11 +13,12 @@ from PHX.model.geometry import PhxVertix, PolygonEdgeError
 from PHX.PHPP.phpp_app import PHPPConnection
 from PHX.PHPP.sheet_io.io_components import Components
 from PHX.PHPP.sheet_io.io_exceptions import WindowTypeCapacityException
-from PHX.PHPP.sheet_io.io_variants import VariantWindowTypeName
+from PHX.PHPP.sheet_io.io_variants import Variants, VariantWindowTypeName
 from PHX.xl.xl_app import XLConnection
+from PHX.xl.xl_data import col_offset
 from tests.test_PHPP.test_phpp_app_window_shading import _aperture_element, _project_with
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
-from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
+from tests.test_xl_replay.fake_xl_framework import FakeRange, FakeXLFramework
 
 
 def _components(_frame_rows: int, _glazing_rows: int) -> Components:
@@ -38,7 +39,8 @@ def _connection(
     connection = object.__new__(PHPPConnection)
     connection.shape = load_shape("EN_10_6.json")
     connection.variants = SimpleNamespace(
-        write_window_types=Mock(return_value={"Casement": VariantWindowTypeName("a", "Casement")})
+        write_window_types=Mock(return_value={"Casement": VariantWindowTypeName("a", "Casement")}),
+        read_window_component_choices=set,
     )
     connection.areas = SimpleNamespace(
         surfaces=SimpleNamespace(
@@ -179,6 +181,128 @@ def test_two_types_that_share_a_name_keep_their_own_values(second_type: dict[str
 
     assert ids == [("01ud-Same", "01ud-Same"), ("02ud-Same", "02ud-Same")]
     connection.xl.warn.assert_not_called()
+
+
+def _with_variant_choices(_connection: PHPPConnection, _choice: str) -> tuple[FakeXLFramework, str]:
+    """Seed one typed, synthetic window type slot, plus a choice outside its block."""
+    shape = _connection.shape.VARIANTS
+    name_column = shape.windows.input_col
+    choice_column = col_offset(shape.active_value_column, 2)
+    id_column = col_offset(name_column, -1)
+    choice_address = f"{choice_column}22"
+    seed = {
+        f"{shape.input_header.locator_col_header}5": shape.input_header.locator_string_header,
+        f"{shape.assemblies.locator_col_header}10": shape.assemblies.locator_string_header,
+        f"{shape.windows.locator_col_header}20": shape.windows.locator_string_header,
+        f"{id_column}21": "a",
+        f"{name_column}21": "Casement",
+        choice_address: _choice,
+        f"{choice_column}11": "01ud-First",
+    }
+    book = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
+    _connection.variants = Variants(XLConnection(xl_framework=book), shape)
+    return book, choice_address
+
+
+@pytest.mark.parametrize(
+    "second_name, u_frame, u_glass, affected",
+    (
+        ("Second", 9.9, 9.9, ("frame", "glazing")),
+        ("First", 9.9, 1.0, ("frame",)),
+        ("First", 1.0, 9.9, ("glazing",)),
+    ),
+)
+def test_reassigning_a_component_chosen_on_variants_warns(
+    second_name: str, u_frame: float, u_glass: float, affected: tuple[str, ...]
+) -> None:
+    connection = _connection()
+    book, address = _with_variant_choices(connection, "01ud-First")
+    first = _window_with_type("W1", "First")
+    second = _window_with_type("W2", second_name, u_frame=u_frame, u_glass=u_glass)
+    original = _project_with(first, second)
+
+    connection.write_project_window_components(original)
+    connection.write_project_window_components(original)
+    connection.xl.warn.assert_not_called()
+
+    connection.write_project_window_components(_project_with(second, first))
+
+    connection.xl.warn.assert_called_once()
+    (warning,) = connection.xl.warn.call_args.args
+    assert "PHPPVariantsComponentsWarning" in warning
+    assert tuple(kind for kind in ("frame", "glazing") if f"{kind} '01ud-First'" in warning) == affected
+    assert book.books.active.sheets["Variants"].range(address).value == "01ud-First"
+
+
+def test_clearing_a_component_chosen_on_variants_warns() -> None:
+    connection = _connection()
+    _with_variant_choices(connection, "02ud-Second")
+    first = _window_with_type("W1", "First")
+    second = _window_with_type("W2", "Second")
+    connection.write_project_window_components(_project_with(first, second))
+
+    connection.write_project_window_components(_project_with(first), clear_stale=True)
+
+    connection.xl.warn.assert_called_once()
+    (warning,) = connection.xl.warn.call_args.args
+    assert "PHPPVariantsComponentsWarning" in warning
+    assert "frame '02ud-Second'" in warning
+    assert "glazing '02ud-Second'" in warning
+
+
+def test_reassigning_components_that_a_variant_does_not_choose_does_not_warn() -> None:
+    connection = _connection()
+    _with_variant_choices(connection, "02ud-Second")
+    first = _window_with_type("W1", "First")
+    second = _window_with_type("W2", "Second")
+    third = _window_with_type("W3", "Third")
+    connection.write_project_window_components(_project_with(first, second, third))
+
+    connection.write_project_window_components(_project_with(third, second, first))
+
+    connection.xl.warn.assert_not_called()
+
+
+@pytest.mark.parametrize("locator, row", (("input_header", 5), ("assemblies", 10), ("windows", 20)))
+def test_standalone_component_write_allows_missing_variant_markers(locator: str, row: int) -> None:
+    connection = _connection()
+    book, _ = _with_variant_choices(connection, "01ud-First")
+    column = getattr(connection.shape.VARIANTS, locator).locator_col_header
+    book.books.active.sheets["Variants"].range(f"{column}{row}").value = None
+
+    connection.write_project_window_components(_project_with(_window_with_type("W1", "First")))
+
+    assert connection.components.frames.get_frame_phpp_id_by_row_num(13) == "01ud-First"
+    connection.xl.warn.assert_not_called()
+
+
+@pytest.mark.parametrize("formula_rows, warns", ((None, False), ([None, ["01ud-First"], []], True)))
+def test_a_partial_read_of_typed_variants_still_allows_export(monkeypatch, formula_rows, warns: bool) -> None:
+    connection = _connection()
+    _with_variant_choices(connection, "01ud-First")
+    first = _window_with_type("W1", "First")
+    second = _window_with_type("W2", "Second")
+    connection.write_project_window_components(_project_with(first, second))
+
+    read = FakeRange.__getattr__
+
+    def read_partial(self, name: str):
+        return formula_rows if name == "formula" else read(self, name)
+
+    monkeypatch.setattr(FakeRange, "__getattr__", read_partial)
+    connection.write_project_window_components(_project_with(second, first))
+
+    assert connection.components.frames.get_frame_phpp_id_by_row_num(13) == "01ud-Second"
+    assert connection.xl.warn.call_count == int(warns)
+
+
+def test_variant_sheet_read_errors_still_propagate() -> None:
+    connection = _connection()
+    _with_variant_choices(connection, "01ud-First")
+    connection.variants.get_window_type_slots = Mock(side_effect=OSError("worksheet read failed"))
+
+    with pytest.raises(OSError, match="worksheet read failed"):
+        connection.write_project_window_components(_project_with(_window_with_type("W1", "First")))
 
 
 def test_two_types_with_the_same_identifier_keep_their_own_rows() -> None:

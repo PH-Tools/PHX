@@ -61,6 +61,7 @@ def _phpp_connection() -> phpp_app.PHPPConnection:
     connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.components = Mock()
     connection.components.frames.row_capacity = 50
+    connection.components.selected_window_entries.return_value = {}
     connection.components.get_phpp_ids_in_row_order = lambda _block, names: [f"01ud-{name}" for name in names]
     connection.addnl_vent = Mock()
     connection.addnl_vent.write_vent_ducts.side_effect = lambda rows, **_: len(rows)
@@ -68,7 +69,7 @@ def _phpp_connection() -> phpp_app.PHPPConnection:
     connection.areas = Mock()
     connection.windows = Mock()
     connection.shading = Mock()
-    connection.variants = Mock()
+    connection.variants = Mock(read_window_component_choices=Mock(return_value=set()))
     connection.hot_water = Mock()
     return connection
 
