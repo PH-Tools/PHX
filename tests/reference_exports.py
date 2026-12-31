@@ -45,6 +45,11 @@ METR_JSON_CASES = [
         HBJSON / "Non_Residential_Office.hbjson",
         REFERENCE_FILES / "from_grasshopper_tests" / "metr_json" / "Non_Residential_Office.json",
     ),
+    # -- Three walls on one plane, with one construction and a different opaque shading factor each (unset, 0.0, 0.4).
+    (
+        HBJSON / "Opaque_Shading.hbjson",
+        REFERENCE_FILES / "from_hb_json_tests" / "metr_json" / "Opaque_Shading.json",
+    ),
 ]
 
 # -- A decimal number as the WUFI XML holds it. Whole numbers, ids and counts compare exactly.

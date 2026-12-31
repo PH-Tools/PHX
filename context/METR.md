@@ -245,6 +245,24 @@ option in `def.shCapZ.psel.sel`, and picking an option in the Zone form changes 
 with 150 in `val[2]` gave the User defined result: METr takes a value that is not the standard one of its option. PHX
 writes the Zone's own value in the active slot, as the WUFI writer does.
 
+### Opaque shading (`shadeC`)
+
+`def.shadeC` is "Shading reduction factor" (0 to 1), on the Surface tab of an opaque component: "An additional, constant,
+average shading factor on the surface. For vented attics, use the absorption, emissivity, and shading factors of the roof
+above." 0 is fully shaded. `otherShadeC` and `shadeSumC` are other fields, for windows, and typing a value in the Surface
+tab does not change them. The writer sends `PhxComponentOpaque.opaque_shading_factor`
+([#590](https://github.com/PH-Tools/PHX/issues/590)).
+
+Checked 2026-12-31 (METr v1.98/2.75) on a synthetic one-Case model with a made-up climate and three walls on one plane:
+
+| Factors of the three walls | Heating demand (kWh/m²yr) | Cooling demand (kWh/m²yr) | Cooling load (W/m²) |
+|---|---|---|---|
+| 1, 1, 1 | 42.55 | 24.06 | 3.39 |
+| 1, 0, 0.4, typed in METr | 43.76 | 22.83 | 3.09 |
+| 1, 0, 0.4, from the PHX export | 43.76 | 22.83 | 3.09 |
+
+The three values were still on the right walls after a save and a reopen.
+
 ### Assembly Assignment (`tAss`)
 
 `tAss` is the Assignment dropdown on Shared objects > Building elements > Assemblies (METr
@@ -592,6 +610,7 @@ correctly.
 | Where | Literal | Model has | Status |
 |---|---|---|---|
 | `_component_surface_defaults` | `tAbsC -2`, `absEC 0.4`, `emisEC 0.9` | `assembly.exterior_solar_absorptance` / `exterior_thermal_emissivity` (WUFI writes them when not the PHPP defaults 0.6 / 0.9) | **Fixed 2026-10-24.** METr's own defaults are 0.4 / 0.9 (`def.absEC` help text), so the writer keeps them at the PHPP defaults and overrides only when the assembly differs, the same rule as the WUFI writer. Reference case (§5): 4 components now at 0.7 |
+| `_component_surface_defaults` | `shadeC 1.0` | `opaque_shading_factor` | **Fixed 2026-12-31** ([#590](https://github.com/PH-Tools/PHX/issues/590)) for opaque components. Windows keep 1.0. See "Opaque shading" in §2 |
 | `_PhxZone` / `_zone_design_conditions` | `tAttZ 0`, `TRedUD 1.0` | `attached_zone_type`, `attached_zone_reduction_factor` | **Fixed 2026-12-27** ([#332](https://github.com/PH-Tools/PHX/issues/332)) for attached Zones. A heated Zone keeps 0 and 1.0. See "Attached Zones" in §2 |
 | `_PhxZone` | `grossVolZ.sel 7`, `netVolZ.sel 6`, `flAreaZ.sel 6` | `volume_gross_mode`, `volume_net_mode`, `weighted_floor_area_mode` | Gap. Matches the reference case's modes by luck |
 | `_PhxZone` | `shCapZ.iV 0` (always `val[0]` = 60 Wh/m²K) with `sel` from the model | `specific_heat_capacity`, `specific_heat_capacity_wh_m2k` | **Fixed 2026-12-29** ([#524](https://github.com/PH-Tools/PHX/issues/524)). See "Specific heat capacity" in §2 |

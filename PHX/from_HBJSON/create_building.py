@@ -277,6 +277,12 @@ def create_component_from_hb_aperture(
     return phx_ap
 
 
+def get_opaque_shading_factor(_hb_face: face.Face) -> float:
+    """Return the opaque shading factor of a Honeybee Face. One without a factor has no reduction, which is 1.0."""
+    factor = getattr(_hb_face.properties.ph, "opaque_shading_factor", None)
+    return 1.0 if factor is None else factor
+
+
 def create_components_from_hb_face(
     _hb_face: face.Face,
     _hb_room: room.Room,
@@ -325,6 +331,7 @@ def create_components_from_hb_face(
     opaque_compo.exposure_interior = hb_room_prop_ph.id_num
     opaque_compo.color_interior = _hb_int_color_to_phx_enum(_hb_face)
     opaque_compo.color_exterior = _hb_ext_color_to_phx_enum(_hb_face)
+    opaque_compo.opaque_shading_factor = get_opaque_shading_factor(_hb_face)
 
     # -- Create Polygon
     phx_polygon = create_geometry.create_PhxPolygon_from_hb_Face(_hb_face)
@@ -351,7 +358,7 @@ def create_component_from_hb_door(
     Arguments:
     ----------
         * _host_compo (components.PhxComponentOpaque): The Component of the Door's parent Face. The
-            Door takes its face type, exposures and colors.
+            Door takes its face type, exposures and colors, but not its opaque shading factor.
         * _hb_door (door.Door): The Honeybee-Door to use as the source.
         * _assembly_dict (Dict[str, constructions.PhxConstructionOpaque]): The Assembly Type dict.
 
