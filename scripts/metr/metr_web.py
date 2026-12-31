@@ -9,10 +9,10 @@
     uv run scripts/metr/metr_web.py model.json                # load, calculate, save
     uv run scripts/metr/metr_web.py model.json --no-calc      # only check that the file loads
     uv run scripts/metr/metr_web.py a.json b.json --out DIR
+    uv run scripts/metr/metr_web.py model.json --headed       # manual sign-in or live review
 
-Opens a visible Chromium window with its own METr sign-in. A person signs in by hand when the
-window asks; this script never reads or types credentials. The sign-in is kept in the profile
-folder, so it is needed only when METr's session expires.
+Runs headlessly with a persistent METr profile. If the session expires, only --headed opens a
+window for manual sign-in. This script never reads or types credentials.
 
 Exit codes: 0 every file passed, 1 a file failed, 2 bad arguments, 3 nobody signed in.
 See 'context/METR.md' section 1 for why this is not done in an agent's own browser.
@@ -27,6 +27,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from typing import Any, Optional, Sequence
 
 URL = "https://metr.c3rro.com"
@@ -57,6 +58,10 @@ class MetrError(Exception):
 
 class MetrServerError(MetrError):
     """METr's server did not answer properly. Loading the file again may work."""
+
+
+class MetrSignInError(MetrError):
+    """The profile needs a manual sign-in."""
 
 
 # -- Pure helpers (tested in 'tests/test_scripts_metr')
@@ -137,12 +142,14 @@ def status_text(_page: Any) -> str:
     return panel_text(_page.inner_text("body"))
 
 
-def wait_for_sign_in(_page: Any, _seconds: int) -> bool:
+def wait_for_sign_in(_page: Any, _seconds: int = 0) -> bool:
     log_out = _page.get_by_text(re.compile(r"^\s*log\s*out\s*$", re.I)).first
     try:
         log_out.wait_for(state="visible", timeout=15_000)
         return True
     except Exception:
+        if _seconds <= 0:
+            return False
         log(f"SIGN IN NEEDED: sign in to METr in the Chromium window that just opened ({_seconds} s).")
     try:
         log_out.wait_for(state="visible", timeout=_seconds * 1000)
@@ -300,7 +307,10 @@ def parse_args(_argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser.add_argument("files", nargs="+", type=pathlib.Path, help="METr JSON files")
     parser.add_argument("--out", type=pathlib.Path, default=HOME / "results", help="folder for the results")
     parser.add_argument("--no-calc", action="store_true", help="only check that each file loads")
-    parser.add_argument("--sign-in-wait", type=int, default=300, metavar="S", help="seconds to wait for a sign-in")
+    parser.add_argument("--headed", action="store_true", help="show Chromium for manual sign-in or live review")
+    parser.add_argument(
+        "--sign-in-wait", type=int, default=300, metavar="S", help="seconds for manual sign-in with --headed"
+    )
     args = parser.parse_args(_argv)
 
     args.files = [f.expanduser().resolve() for f in args.files]
@@ -321,34 +331,48 @@ def parse_args(_argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return args
 
 
-def main(_argv: Optional[Sequence[str]] = None) -> int:
-    args = parse_args(_argv)
+@contextlib.contextmanager
+def browser_session(*, headed: bool = False, sign_in_wait: int = 300) -> Iterator[Any]:
+    """Yield a signed-in Playwright context with exclusive use of the METr profile."""
     import fcntl  # -- not on Windows, where the tests still import this module
 
     from playwright.sync_api import sync_playwright
 
+    if would_be_committed(HOME.resolve()):
+        raise MetrError("Point PHX_METR_HOME outside the checkout to protect the signed-in browser profile.")
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
     with open(HOME / "lock", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            log("Another METr run is using this browser profile. Try again when it has finished.")
-            return 1
+            raise MetrError("Another METr run is using this browser profile. Try again when it has finished.")
         with sync_playwright() as pw:
             context = pw.chromium.launch_persistent_context(
                 str(HOME / "browser-profile"),
-                headless=False,
+                headless=not headed,
                 executable_path=find_chromium(pw.chromium.executable_path),
                 viewport={"width": 1500, "height": 950},
             )
             try:
                 context.pages[0].goto(URL)
-                if not wait_for_sign_in(context.pages[0], args.sign_in_wait):
-                    log("Nobody signed in. Run the command again when someone can sign in to METr.")
-                    return 3
-                passed = [run_with_retries(context, f, args.out, not args.no_calc) for f in args.files]
+                if not wait_for_sign_in(context.pages[0], sign_in_wait if headed else 0):
+                    raise MetrSignInError("SIGN IN NEEDED: confirm with the user before opening --headed for sign-in.")
+                yield context
             finally:
                 context.close()
+
+
+def main(_argv: Optional[Sequence[str]] = None) -> int:
+    args = parse_args(_argv)
+    try:
+        with browser_session(headed=args.headed, sign_in_wait=args.sign_in_wait) as context:
+            passed = [run_with_retries(context, f, args.out, not args.no_calc) for f in args.files]
+    except MetrSignInError as e:
+        log(e)
+        return 3
+    except MetrError as e:
+        log(e)
+        return 1
     return 0 if all(passed) else 1
 
 
