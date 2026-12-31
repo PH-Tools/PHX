@@ -153,12 +153,18 @@ In [A7e](ACCEPTANCE.md), 20 people for eight hours plus five for four hours rema
 
 Verify group membership, design totals, pattern references and native gains separately under [#596](https://github.com/PH-Tools/PHX/issues/596). D6f covers how activity is supplied. Numerical code mappings and implementation remain open.
 
+## D6f · Nonresidential activity categories
+
+**Accepted by the maintainer · 2026-12-31.** Allow an explicit PH activity category on a nonresidential Room alongside its PH occupancy participation setting. Preserve the Honeybee Energy activity schedule in W/person independently. An activity rate alone cannot identify age or posture. Keep groups with different PH activities separate even when they share one utilization pattern. Preserve imported activity choices.
+
+[A7f](ACCEPTANCE.md) reproduced the loss of a seated activity on WUFI re-export even when both headcounts survived. Verify category codes and labels independently in each target. Make unresolved choices visible. This decision selects no new default and does not settle multiple activities within one Room. See [#596](https://github.com/PH-Tools/PHX/issues/596) and [#105](https://github.com/PH-Tools/PHX/issues/105).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D6f | How should generated nonresidential groups get their PH activity category? | Allow an explicit PH category independent of the EnergyPlus W/person schedule. Preserve imported choices. Surface unresolved choices and avoid guessing from watts alone. Verify each target’s category mapping. | A7f, [#596](https://github.com/PH-Tools/PHX/issues/596), [#105](https://github.com/PH-Tools/PHX/issues/105) |
-| D6 remaining | Which other target-specific changes are justified? | Review WUFI people rows, nonresidential calculations, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
+| D7a | How should a new custom refrigeration rating specify its period? | Attach a visible kWh/day or kWh/year unit to the rating. Require an unambiguous unit before sizing or exporting. Keep known preset units and preserve legacy data. Never infer the unit from magnitude. | A2b, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [#542](https://github.com/PH-Tools/PHX/issues/542) |
+| Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision
 
