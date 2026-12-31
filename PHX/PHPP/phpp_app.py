@@ -2,8 +2,9 @@
 
 """Controller for managing the PHPP Connection."""
 
-from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator, Sequence
+from itertools import islice
 from typing import NamedTuple
 
 from PHX.model import building, certification, components, constructions, geometry, ground, hvac, phx_site, project
@@ -1430,16 +1431,51 @@ class PHPPConnection:
         if self.easyPh:
             return None
 
-        rows: list[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow] = []
-        rows += self._vent_duct_rows(phx_project, _warn=self.xl.warn)
+        duct_rows = self._vent_duct_rows(phx_project, _warn=self.xl.warn)
+        rows: list[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow] = [*duct_rows]
         if exhaust_units := self._exhaust_units(phx_project):
             first_number = sum(1 for _ in self._iter_project_ventilators(phx_project)) + 1
             marks = exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, first_number, len(exhaust_units))
             rows += [marks] * exhaust_vent.DUCT_ROWS_PER_UNIT
-        if not rows and not clear_stale:
+
+        rows_written = self.addnl_vent.write_vent_ducts(rows, clear_stale=clear_stale) if rows or clear_stale else 0
+        self._warn_ventilators_with_too_few_ducts(phx_project, duct_rows[:rows_written])
+        return None
+
+    def _warn_ventilators_with_too_few_ducts(
+        self, phx_project: project.PhxProject, _rows_written: Sequence[vent_ducts.VentDuctRow]
+    ) -> None:
+        """Warn once about the ventilators with too few duct rows: PHPP then ignores the heat recovery of all of them.
+
+        PHPP shows an error too, but not which unit it is or that it has no ducts. PHX adds no rows for them, because
+        the result of PHPP depends on the ducts. Any units after the tenth have no columns to assign a duct to.
+        """
+        row_counts = Counter(number for row in _rows_written for number in row.phpp_vent_unit_numbers)
+        ventilators = islice(self._iter_project_ventilators(phx_project), exhaust_vent.MAX_UNITS_WITH_DUCTS)
+        too_few = [
+            f"unit {number} '{ventilator.display_name}' ({row_counts[number]})"
+            for number, ventilator in enumerate(ventilators, start=1)
+            if row_counts[number] < exhaust_vent.DUCT_ROWS_PER_UNIT
+        ]
+        if not too_few:
             return None
 
-        self.addnl_vent.write_vent_ducts(rows, clear_stale=clear_stale)
+        # -- PHPP calculates no heat recovery for the other types (extract air, windows), with or without ducts
+        balanced = (self.shape.VENTILATION.vent_type.options or {})["1"]
+        if self._ventilation_type_option(phx_project, _warn=lambda _message: None) != balanced:
+            return None
+
+        result = (
+            "with a default heat recovery of 75 %, and not with the values of the ventilators"
+            if self.version.number_major == "9"
+            else "without any heat recovery, so the ventilation heat loss is far too high"
+        )
+        self.xl.warn(
+            f"\nPHPPVentDuctWarning: PHPP needs at least {exhaust_vent.DUCT_ROWS_PER_UNIT} duct rows for each ventilator "
+            f"on worksheet '{self.shape.ADDNL_VENT.name}'. The model has fewer for (number of rows): {', '.join(too_few)}. "
+            f"Without them, PHPP calculates the whole building {result}. Please add the ducts between each ventilator and "
+            "the thermal envelope to the model, or check that they are on the worksheet.\n"
+        )
         return None
 
     def _vent_duct_rows(
@@ -1571,7 +1607,7 @@ class PHPPConnection:
 
         self.ventilation.write_ventilation_type(
             ventilation_data.VentilationInputItem.vent_type(
-                self.shape.VENTILATION, self._ventilation_type_option(phx_project)
+                self.shape.VENTILATION, self._ventilation_type_option(phx_project, _warn=self.xl.warn)
             )
         )
         self.ventilation.write_multi_vent_worksheet_on(
@@ -1579,7 +1615,7 @@ class PHPPConnection:
         )
         return None
 
-    def _ventilation_type_option(self, phx_project: project.PhxProject) -> str:
+    def _ventilation_type_option(self, phx_project: project.PhxProject, *, _warn: Callable[[str], object]) -> str:
         """Return the PHPP option for the system type of the ventilators that serve a Space.
 
         PHPP has one ventilation type for the whole workbook. Returns the balanced option if no ventilator
@@ -1600,7 +1636,7 @@ class PHPPConnection:
         found = "; ".join(
             f"{options.get(key, f'unknown type {key}')}: {', '.join(names_by_type[key])}" for key in names_by_type
         )
-        self.xl.warn(
+        _warn(
             f"\nPHPPVentilationTypeWarning: worksheet '{self.shape.VENTILATION.name}' has one ventilation type for "
             f"the whole building, but the model has {found}. '{balanced}' is written. Please check it. If Variants "
             f"are activated, the type selected on worksheet '{self.shape.VARIANTS.name}' is used instead.\n"
