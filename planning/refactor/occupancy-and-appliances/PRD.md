@@ -16,8 +16,8 @@ A replaceable People load currently carries household data. Restoring inherited 
 | Owner | Facts or behavior | Must survive |
 | --- | --- | --- |
 | Dwelling | Identity, represented units, bedroom facts, basis for residents and any intentional override, household installations | Program replacement, Room subdivision, reordering and HBJSON |
-| Building or shared service | Shared installations, population served, explicit annual budgets and destinations | An unoccupied equipment room, multiple recipients, subset export |
-| Building Segment | PH calculation boundary, category and certification scope | Multiple Cases in one file and an excluded neighboring Segment |
+| Building Segment | PH calculation boundary, category, certification scope and shared installations serving that Segment alone | Multiple Cases, an unoccupied equipment room and multiple gain recipients |
+| Cross-Segment service (open under D3b) | Installation identity, service across Cases and destination links | Subset export and an excluded neighboring Segment |
 | Honeybee Energy | People density, occupancy and activity schedules, equipment, Process and Lighting loads, heat fractions and Thermal Zones | Ordinary Honeybee edits and an independent EnergyPlus run |
 | PHX | Resolve in-scope assignments and translate source facts to target-specific inputs | Imported data, repeated exports and explicit overrides |
 | REVIVE | Scenario-specific substitutions on a copy | Original annual model, lifecycle metadata and ventilation behavior |
@@ -39,6 +39,8 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 - EnergyPlus sizing must be correct before PHX runs. Recompute only generated loads whose inputs can be recovered. Report unresolved order or conflicts before overwriting user work. Distinguish peak people, annual person-hours, PH residents and outage design occupants.
 
 ### Equipment
+
+Under [D3a](DECISIONS.md#d3a--shared-appliances-within-one-building-segment), assign private equipment to the Dwelling and local shared equipment to the Building Segment. Keep an explicit annual budget and its destinations distinct from the physical inventory.
 
 Separate the product rating and units from the installation identity, count basis, use or service population, energy calculation and gain destinations. One appliance may serve several Dwellings. Two independent installations may use the same product. A per-unit count expands once. A total distributed across Rooms remains one total. Preserve disabled, missing and legacy values according to [Decisions](DECISIONS.md).
 

@@ -43,12 +43,17 @@ A classroom can have the same annual person-hours as a space used on more days w
 
 Preserve existing sizing behavior when a legacy definition runs until the user explicitly migrates it. In [A5](ACCEPTANCE.md), a downstream schedule edit kept three design people through a Room JSON round trip. Rerunning the legacy Set Res Occupancy component with the half-presence schedule and a mean target of three sized it to six. These are different operations. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5 still needs to establish how to recognize and migrate old definitions. Independent authored loads and REVIVE scenario substitutions remain separate.
 
+## D3a · Shared appliances within one Building Segment
+
+**Accepted by the maintainer · 2026-12-31.** The Dwelling owns private household installations. The existing Building Segment owns each shared installation serving households within that Segment. Record the installed quantity once. Identify whom the equipment serves and which Rooms receive energy loads and gains separately. Moving a gain destination or editing local People must not change the physical inventory. Preserve independent per-Room installations even when they reuse a product.
+
+This avoids inferring ownership from the first Room or a copy of a Process load. See [A2, A6 and A8](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D3b covers installations serving several Segments. D5 covers storage.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D3a | Who owns an installation shared within one Building Segment? | Assign it once to that Segment. Separate installed quantity, households served and Room gain destinations. Preserve deliberate per-Room assignments in Add Process Equipment. | A2, A6, A8 |
-| D3b | How should service and gains be allocated across Segments and partial exports? | Declare service and gain allocations separately. Diagnose unresolved partial membership. | A6, A8 |
+| D3b | How should service and gains be allocated across Segments and partial exports? | Keep one host Segment and explicit links to the Segments served. Resolve service before filtering. Preserve gain destinations and independent alternative Cases. Flag missing context or unsupported target allocations. | A6, A8, A8b |
 | D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |
 | D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |

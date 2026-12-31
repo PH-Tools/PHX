@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D3a](DECISIONS.md#open-decisions-in-order), ownership of shared appliances within a Building Segment. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D3b](DECISIONS.md#open-decisions-in-order), shared service across Building Segments and partial exports. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -16,7 +16,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Owner and issue | Phase | Required evidence |
 | --- | --- | --- |
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
-| [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8 · membership, assignment resolver and compatibility |
+| [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8b · membership, assignment resolver and compatibility |
 | [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | D5 · schema and runtime coverage |
 | [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A5 · component order and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
@@ -27,7 +27,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
 | [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A10 · outage population, replacement and ventilation |
 | [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7 · generated residential rows and nonresidential regression |
-| [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8 · target reference multipliers |
+| [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8, A8b · target reference multipliers and shared service |
 | [PHX #165](https://github.com/PH-Tools/PHX/issues/165) | 01, 05 | A4 · native explicit-zero validation |
 | [PHX #542](https://github.com/PH-Tools/PHX/issues/542) | 05 | A2, A9 · rating basis and PHPP warnings |
 | [PHX #580](https://github.com/PH-Tools/PHX/issues/580) | 05 | A4, A9 · PHPP repeat and removal |
@@ -42,7 +42,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1 and D2a–D2c accepted. D3a, D3b, D4 and target probes remain open. |
+| 01 | Requested | Unassigned | D1, D2a–D2c and D3a accepted. D3b, D4 and target probes remain open. |
 | 02 | Requested | Unassigned | D5 compatibility results and release decision |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
@@ -50,6 +50,8 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D3a approved. D3b probe at PHX 8afa306 used a synthetic five-washer Process, two Segments, three certification scopes and both Room orders. After HBJSON reload, METr and WUFI wrote reference 1 and quantity 5 in every included Case carrying the Process, with no row elsewhere. All 12 writer comparisons agreed. No solver run. Verify energy, DHW and gains separately under #549 before choosing a target mapping.
 
 2026-12-31 · D2c approved. A5 schedule edit and legacy rerun reproduced in CPython with GH PH 16754f8 using the repository's host stubs and a synthetic Room JSON round trip. The design count held on edit and doubled on legacy rerun at half presence. No native canvas solve or simulation. Review single-Segment ownership before cross-Segment allocations. Implementation remains on hold.
 
