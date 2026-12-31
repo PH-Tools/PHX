@@ -29,11 +29,18 @@ This settles the meaning of the input for [Honeybee-PH #305](https://github.com/
 
 This is a generation default. Preserve saved definitions and independently authored loads pending explicit migration. Do not infer that every certification field means peak, or apply this decision to nonresidential or outage loads.
 
+## D2b · Nonresidential occupancy
+
+**Accepted by the maintainer · 2026-12-31.** For finished nonresidential Cases, use Honeybee Energy People and its schedule from the Room override or inherited ProgramType. PHX derives the values each target needs. Keep group design people, average presence per utilization day, annual person-hours and the target's whole-building count distinct. Do not maintain a second editable population or schedule.
+
+A classroom can have the same annual person-hours as a space used on more days with fewer people present each day. Annual totals alone cannot determine daily use. When the source is ambiguous, identify the missing utilization assumptions or accept an explicit result where the target supports one. Flag conflicts and avoid counting the same users again in ancillary spaces.
+
+[A7](ACCEPTANCE.md) and [PHX #596](https://github.com/PH-Tools/PHX/issues/596) still need to verify grouping, calendar, absence and rounding for each target. Agreement on design people did not guarantee agreement on the building count in the classroom probe. Verify PHPP independently.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D2b | How should we map nonresidential occupancy when only an hourly schedule is available? | Keep People as the design source. Separate occupied-group design, daily utilization, annual presence and the target-specific building count. Verify the calendar, grouping, absence and rounding before deriving each output. Surface insufficient inputs. | A7, PHX #596 |
 | D2c | What happens on schedule edits and migration? | Preserve household facts and authored loads. Keep design density on a schedule-only edit. Decide how to identify stale generated loads and migrate existing mean-based definitions. | GH order, Composer, REVIVE |
 | D3 | How are shared installations, recipients and partial exports related? | Start with Segment ownership for local shared items. Declare service and gain allocations across Segments. Diagnose unresolved partial membership. Preserve deliberate per-Room assignments in Add Process Equipment. | Inventory and allocation |
 | D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |
