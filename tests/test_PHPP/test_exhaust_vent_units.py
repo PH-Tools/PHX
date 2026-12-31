@@ -11,6 +11,7 @@ import pytest
 from PHX.model import hvac, project
 from PHX.model.building import PhxZone
 from PHX.model.enums.building import ZoneType
+from PHX.model.enums.hvac import PhxVentDuctType
 from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.model.spaces import PhxSpace
 from PHX.PHPP.phpp_app import PHPPConnection
@@ -382,6 +383,22 @@ def test_a_duct_does_not_get_the_mark_of_the_ventilator_that_had_its_row(reset_c
     # -- One more duct for the first ventilator moves the ducts of the others down
     marks = [_row(cells["Addl vent"], "Q R S", row) for row in range(95, 102)]
     assert marks == [[1, None, None]] * 3 + [[None, 1, None]] * 2 + [[None, None, 1]] * 2
+
+
+def test_a_duct_that_moves_down_a_row_keeps_only_its_own_air_direction(reset_class_counters):
+    def supply_and_exhaust(_ducts_of_first: int) -> project.PhxProject:
+        phx_project = _two_ducts_for_each_ventilator(2, _ducts_of_first)
+        [collection] = phx_project.variants[0].mech_collections
+        for i, duct in enumerate(collection.vent_ducting, start=_ducts_of_first % 2):
+            duct.duct_type = (PhxVentDuctType.SUPPLY, PhxVentDuctType.EXHAUST)[i % 2]
+        return phx_project
+
+    book = _workbook()
+    _export(book, supply_and_exhaust(2))
+
+    cells, _ = _export(book, supply_and_exhaust(3))
+
+    assert cells == _export(_workbook(), supply_and_exhaust(3))[0]
 
 
 def test_ducts_written_through_a_connection_of_their_own_belong_to_their_ventilator_only(reset_class_counters):

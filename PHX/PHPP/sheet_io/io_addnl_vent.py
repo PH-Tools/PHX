@@ -512,14 +512,16 @@ class AddnlVent:
         )
         first_row_below = first_entry_row + len(rows)
         clear_columns = input_columns(_input_block.inputs, _TEMPLATE_DEFAULT_FIELDS_BY_SECTION[_section_name])
-        if _clear_stale and _section is self.vent_ducts:
+        if _section is self.vent_ducts:
             # -- A duct row leaves out the cells that do not apply to it (the other units, the other air
             # -- direction, the other duct shape), so an earlier duct in the same row would show through.
-            clear_rows(self.xl, self.shape.name, clear_columns, list(range(first_entry_row, first_row_below)))
-        elif _section is self.vent_ducts:
-            self._clear_marks_of_other_units(rows, first_entry_row, _unit_count)
-            if _rows_at_end:
-                self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
+            marks = [name for name in type(_input_block.inputs).model_fields if name.startswith("duct_assign_")]
+            columns = clear_columns if _clear_stale else input_columns(_input_block.inputs, marks)
+            clear_rows(self.xl, self.shape.name, columns, list(range(first_entry_row, first_row_below)))
+            if not _clear_stale:
+                self._clear_marks_of_other_units(rows, first_entry_row, _unit_count)
+                if _rows_at_end:
+                    self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
 
         for start_row, block in ((first_entry_row, rows), (last_entry_row + 1, _rows_at_end)):
             row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(block, start_row)]
@@ -627,11 +629,12 @@ class AddnlVent:
 
         Return how many VentDuctRow objects fit.
 
-        Warns if filled rows remain below the written block in the Ducts section. Pass
-        clear_stale=True to blank those rows' input columns as well, and the input columns
-        of the rows that are written again. Without it, only the marks of the first
-        'unit_count' units, those of this export, are cleared in the rows that are written again.
-        Default is the number of units that 'write_vent_units' wrote.
+        Always clears the inputs of the rows it writes, except the marks that assign a duct to a unit. Of
+        those, it clears the ones of the first 'unit_count' units, those of this export, and with
+        clear_stale=True all of them. Default is the number of units that 'write_vent_units' wrote.
+
+        Warns if filled rows remain below the written block in the Ducts section; pass
+        clear_stale=True to blank those rows' input columns as well.
         """
         if unit_count is None:
             unit_count = len(self._written_unit_rows or ())

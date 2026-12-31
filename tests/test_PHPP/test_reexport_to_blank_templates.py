@@ -19,6 +19,7 @@ from PHX.from_HBJSON import create_project, read_HBJSON_file
 from PHX.hbjson_to_phpp import write_phx_project_to_phpp
 from PHX.model.components import PhxComponentAperture, PhxComponentOpaque
 from PHX.model.constructions import PhxConstructionOpaque, PhxConstructionWindow, PhxWindowFrameElement
+from PHX.model.enums.hvac import PhxVentDuctType
 from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.project import PhxProject
 from PHX.PHPP.phpp_app import PHPPConnection
@@ -179,6 +180,30 @@ def test_a_shorter_export_with_clear_stale_leaves_what_a_first_export_would(shap
             for cell in after.keys() | expected.keys()
             if after.get(cell) != expected.get(cell) and not _is_known_difference(shape, cell, after, expected)
         } == {}
+
+
+@pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
+def test_ducts_that_change_direction_and_shape_leave_what_a_first_export_would(shape_filename: str) -> None:
+    path = template_path(shape_filename)
+    if not path.exists():
+        pytest.skip(f"licensed workbook absent: {path}")
+
+    phx_project = _project()
+    for duct in phx_project.variants[0].mech_collections[0].vent_ducting:
+        duct.duct_type = {
+            PhxVentDuctType.SUPPLY: PhxVentDuctType.EXHAUST,
+            PhxVentDuctType.EXHAUST: PhxVentDuctType.SUPPLY,
+        }[duct.duct_type]
+        for segment in duct.segments:
+            segment.height_m, segment.width_m = 0.2, 0.3
+    reused, new = copy.deepcopy(_blank(shape_filename)), copy.deepcopy(_blank(shape_filename))
+
+    _export(reused, _project(), clear_stale=False)
+    _export(reused, phx_project, clear_stale=False)
+    _export(new, phx_project, clear_stale=False)
+
+    name = load_shape(shape_filename).ADDNL_VENT.name
+    assert reused.books.active.sheets[name].cells == new.books.active.sheets[name].cells
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
