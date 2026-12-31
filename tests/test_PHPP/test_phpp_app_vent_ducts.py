@@ -157,7 +157,7 @@ def test_duct_free_project_with_clear_stale_still_checks_the_section():
 
     connection.write_project_vent_ducting(_project(_collection((1,), ())), clear_stale=True)
 
-    connection.addnl_vent.write_vent_ducts.assert_called_once_with([], clear_stale=True)
+    connection.addnl_vent.write_vent_ducts.assert_called_once_with([], clear_stale=True, unit_count=1)
 
 
 def test_duct_rows_are_passed_to_shared_capacity_guard(reset_class_counters):

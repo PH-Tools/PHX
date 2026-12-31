@@ -96,7 +96,7 @@ def test_phpp_app_forwards_clear_stale_to_sheet_writers(reset_class_counters, cl
     assert len(connection.components.write_ventilators.call_args.args[0]) == 1
     assert connection.addnl_vent.write_vent_units.call_args.kwargs == {"clear_stale": clear_stale}
     assert len(connection.addnl_vent.write_vent_units.call_args.args[0]) == 1
-    assert connection.addnl_vent.write_vent_ducts.call_args.kwargs == {"clear_stale": clear_stale}
+    assert connection.addnl_vent.write_vent_ducts.call_args.kwargs == {"clear_stale": clear_stale, "unit_count": 1}
     assert len(connection.addnl_vent.write_vent_ducts.call_args.args[0]) == 1
     connection.addnl_vent.write_spaces.assert_called_once_with([], clear_stale=clear_stale)
     connection.areas.write_surfaces.assert_called_once_with([], clear_stale=clear_stale)

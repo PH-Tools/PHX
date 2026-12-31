@@ -486,6 +486,7 @@ class AddnlVent:
         *,
         _clear_stale: bool,
         _rows_at_end: Sequence[exhaust_vent.ExhaustDuctRow] = (),
+        _unit_count: int = 0,
     ) -> int:
         """Locate a section's capacity, then write only rows that fit within it. Return the number of rows written.
 
@@ -516,7 +517,7 @@ class AddnlVent:
             # -- direction, the other duct shape), so an earlier duct in the same row would show through.
             clear_rows(self.xl, self.shape.name, clear_columns, list(range(first_entry_row, first_row_below)))
         elif _section is self.vent_ducts:
-            self._clear_marks_of_other_units(rows, first_entry_row)
+            self._clear_marks_of_other_units(rows, first_entry_row, _unit_count)
             if _rows_at_end:
                 self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
 
@@ -536,19 +537,20 @@ class AddnlVent:
         )
         return len(rows)
 
-    def _clear_marks_of_other_units(self, _duct_rows: Sequence[vent_ducts.VentDuctRow], _first_row: int) -> None:
+    def _clear_marks_of_other_units(
+        self, _duct_rows: Sequence[vent_ducts.VentDuctRow], _first_row: int, _unit_count: int
+    ) -> None:
         """Clear the marks of the other units of this export in the rows that the ducts are about to be written to.
 
         A duct row writes only the marks of its own units, so with an earlier mark the duct would be theirs too. The
         marks of a unit that an earlier export left below the units of this one stay: without two of them, PHPP leaves
         out the heat recovery of the whole building.
         """
-        if not self._written_unit_rows:
+        if not _unit_count:
             return None
-        unit_count = min(len(self._written_unit_rows), exhaust_vent.MAX_UNITS_WITH_DUCTS)
         columns = {
             number: getattr(self.shape.ducts.inputs, f"duct_assign_{number}").column
-            for number in range(1, unit_count + 1)
+            for number in range(1, min(_unit_count, exhaust_vent.MAX_UNITS_WITH_DUCTS) + 1)
         }
         numbered_rows = enumerate(_duct_rows, start=_first_row)
         for own_numbers, group in groupby(numbered_rows, key=lambda item: set(item[1].phpp_vent_unit_numbers)):
@@ -615,7 +617,11 @@ class AddnlVent:
         self._written_unit_rows = {row: unit.is_exhaust for row, unit in enumerate(_vent_units, first_row)}
 
     def write_vent_ducts(
-        self, _vent_ducts: Sequence[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow], *, clear_stale: bool = False
+        self,
+        _vent_ducts: Sequence[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow],
+        *,
+        clear_stale: bool = False,
+        unit_count: int = 0,
     ) -> int:
         """Write VentDuctRow objects to the PHPP Additional Vent worksheet, and any ExhaustDuctRow in the last rows.
 
@@ -623,7 +629,8 @@ class AddnlVent:
 
         Warns if filled rows remain below the written block in the Ducts section. Pass
         clear_stale=True to blank those rows' input columns as well, and the input columns
-        of the rows that are written again.
+        of the rows that are written again. Without it, only the marks of the first
+        'unit_count' units, those of this export, are cleared in the rows that are written again.
         """
         return self._write_section_rows(
             [row for row in _vent_ducts if not isinstance(row, exhaust_vent.ExhaustDuctRow)],
@@ -632,6 +639,7 @@ class AddnlVent:
             self.shape.ducts,
             _clear_stale=clear_stale,
             _rows_at_end=[row for row in _vent_ducts if isinstance(row, exhaust_vent.ExhaustDuctRow)],
+            _unit_count=unit_count,
         )
 
     def activate_variants(self, variants_worksheet_name: str, vent_unit_range: str) -> None:

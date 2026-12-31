@@ -384,6 +384,16 @@ def test_a_duct_does_not_get_the_mark_of_the_ventilator_that_had_its_row(reset_c
     assert marks == [[1, None, None]] * 3 + [[None, 1, None]] * 2 + [[None, None, 1]] * 2
 
 
+def test_ducts_written_through_a_connection_of_their_own_belong_to_their_ventilator_only(reset_class_counters):
+    book = _workbook()
+    _export(book, _two_ducts_for_each_ventilator(2))
+
+    phpp = PHPPConnection(XLConnection(xl_framework=book))
+    phpp.write_project_vent_ducting(_two_ducts_for_each_ventilator(2, _ducts_of_first=4))
+
+    assert [_row(_cells(book)["Addl vent"], "Q R", row) for row in (97, 98)] == [[1, None]] * 2
+
+
 def test_marks_of_an_earlier_device_do_not_count_for_a_later_ventilator(reset_class_counters):
     book = _workbook()
     _export(book, _project(_hood()))
