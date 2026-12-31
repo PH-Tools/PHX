@@ -21,7 +21,7 @@ A replaceable People load currently carries household data. Restoring inherited 
 | PHX | Resolve in-scope assignments and translate source facts to target-specific inputs | Imported data, repeated exports and explicit overrides |
 | REVIVE | Scenario-specific substitutions on a copy | Original annual model, lifecycle metadata and ventilation behavior |
 
-Keep the existing Dwelling identity and grouping API where possible. Test the smallest durable membership link that works on standalone Rooms before Model assembly. Shared records may follow the existing read-only Model registry pattern. Storage remains open. Keep one editable source per fact. Derive compatibility fields from that source. Under [D4c](DECISIONS.md#d4c--conflicting-ph-declarations), keep inconsistent data available for correction and block the affected calculation or export. Identify both sources and values. Keep independent PH and EnergyPlus inputs distinct.
+Under [D5a](DECISIONS.md#d5a--room-membership-in-a-dwelling), link participating Rooms to a shared read-only Dwelling through `Room.properties.ph`. Reuse `PhDwellings` identity. Membership must work before Model assembly and survive People replacement. Leave thermal zoning independent. File representation remains open. Keep one editable source per fact. Derive compatibility fields from that source. Under [D4c](DECISIONS.md#d4c--conflicting-ph-declarations), keep inconsistent data available for correction and block the affected calculation or export. Identify both sources and values. Keep independent PH and EnergyPlus inputs distinct.
 
 ### Aggregate Dwellings
 

@@ -79,12 +79,19 @@ Count matching copies once. Aggregate legacy Room contributions before comparing
 
 In [A5c](ACCEPTANCE.md), the first unit count determined scheduled energy while the largest count determined the per-unit equipment quantity at export. See [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5 must establish how to recognize derived copies and later edits safely.
 
+## D5a · Room membership in a Dwelling
+
+**Accepted by the maintainer · 2026-12-31.** A participating Honeybee Room holds an optional link on `Room.properties.ph` to a shared, read-only Dwelling using the existing `PhDwellings` identity. Member Rooms can resolve the household before Model assembly. Rooms outside a Dwelling need no link. Keep one source for household facts and assignments. Honeybee Energy retains People density, schedules and activity. Reserve `Room.zone` for thermal zoning.
+
+[A1](ACCEPTANCE.md) demonstrated that replacing a People load can remove membership even when the energy inputs are equivalent. A Model-only lookup would leave standalone Grasshopper Rooms without their household inputs. Follow the existing Building Segment pattern for runtime access. Preserve the identity and zoning principles in [Honeybee-PH decision 0002](https://github.com/PH-Tools/honeybee_ph/blob/main/context/decisions/0002-dwelling-identity-not-room-zone.md). Its current lookup through People must be addressed in the compatibility work.
+
+This settles runtime ownership for [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D5b covers copies and edits. D5c covers public accessors, on-disk fields, migration and versioning. No writer change is approved.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D5a | Where does a Room keep its Dwelling membership before a Model exists? | Link the Room's PH properties to one shared, read-only Dwelling. Reuse PhDwellings identity. Leave loads, schedules and thermal zoning independent. | A1, GH and Composer |
-| D5b | What should copying and editing a Room or a whole Dwelling do? | Keep membership through ordinary Room edits. Make creating an independent household explicit. Check incomplete groups and editing an assembled Model copy. | A1, A8, authoring APIs |
+| D5b | What should copying and editing a Room or a whole Dwelling do? | Keep membership when copying a Room. Reconcile generated shares when the copy joins the original. Require an explicit new household for new private installations. Isolate Model edits. | A1, A8, A8c, authoring APIs |
 | D5c | How should standalone Rooms and complete Models be saved and migrated? | Test self-contained Room data and one record per Dwelling with Room links in a Model. Check legacy compatibility, edit detection and the release gates below before deciding the format or versions. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
