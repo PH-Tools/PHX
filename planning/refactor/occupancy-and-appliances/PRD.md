@@ -23,6 +23,10 @@ A replaceable People load currently carries household data. Restoring inherited 
 
 Under [D5a](DECISIONS.md#d5a--room-membership-in-a-dwelling), link participating Rooms to a shared read-only Dwelling through `Room.properties.ph`. Reuse `PhDwellings` identity. Membership must work before Model assembly and survive People replacement. Leave thermal zoning independent. File representation remains open. Keep one editable source per fact. Derive compatibility fields from that source. Under [D4c](DECISIONS.md#d4c--conflicting-ph-declarations), keep inconsistent data available for correction and block the affected calculation or export. Identify both sources and values. Keep independent PH and EnergyPlus inputs distinct.
 
+### Copies and edits
+
+Under [D5b](DECISIONS.md#d5b--copying-rooms-and-dwellings), keep ordinary Room copies in their Dwelling. Preserve household totals and reconcile generated shares when adding or subdividing Rooms. Creating an independent apartment requires a new Dwelling and independent private assignments. Preserve the shared Segment inventory. Editing a Model copy must leave the original unchanged.
+
 ### Aggregate Dwellings
 
 One Dwelling record may represent unlike units in one HB Room. Accept aggregate counts and retain any known breakdown. Keep installed quantities independent of represented units. See [D1](DECISIONS.md#d1--aggregate-dwellings) and [A3](ACCEPTANCE.md).

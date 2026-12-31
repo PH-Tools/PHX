@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D5b](DECISIONS.md#open-decisions-in-order), copying a Room versus creating another household. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D5c](DECISIONS.md#open-decisions-in-order), Dwelling records in full Models and standalone Rooms. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -16,13 +16,13 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Owner and issue | Phase | Required evidence |
 | --- | --- | --- |
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
-| [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8 and A8c · membership, assignment resolver and compatibility |
-| [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | D5 · schema and runtime coverage |
+| [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8, A8c and A11 · membership, assignment resolver and compatibility |
+| [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | A11, D5c–D5d · schema and runtime coverage |
 | [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A5, A5b, A5c, A8c · component order and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
 | [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
 | [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import · count and row preservation before writer changes |
-| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9 · Programs export and bundled stack |
+| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9 and A11 · Programs export and bundled stack |
 | [ph-composer-skp #785](https://github.com/ph-composer/ph-composer-skp/issues/785) | 01, 04, 06 | A9 · existing MF01–MF06 native checks |
 | [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
 | [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A10 · outage population, replacement and ventilation |
@@ -43,13 +43,15 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
 | 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a–D4c accepted. D3b deferred. In-scope target probes remain open. |
-| 02 | Requested | Unassigned | D5a runtime link accepted. D5b copies and D5c compatibility and release decisions remain open. |
+| 02 | Requested | Unassigned | D5a and D5b accepted. D5c file layout and D5d compatibility and release decisions remain open. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
 | 05 | Requested | Unassigned | D6 by target and imported-row regressions |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D5b approved. A11 baseline with synthetic fields in fresh Python processes. Honeybee-PH 2.0.24, Composer's 2.0.3 pin and local f7b38a5 kept the legacy count and dropped the unknown fields on a name edit and save. A synthetic future version marker stopped Model loading but did not protect a standalone Room. Schema 37178d7 accepted the v2 example even with an unresolved synthetic link. Existing readers only. No proposed writer or packaged host tested. D5c and D5d remain open.
 
 2026-12-31 · D5a approved. A8c at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX a7e96a5. Adding a copy of either member Room after sizing raised annual dishwasher energy from 269 to 403.5 kWh in Honeybee schedules. Both writers retained one dishwasher. Copying the Room carrying the household totals doubled residents from three to six. Replacing a Room with its duplicate preserved totals. Tested both orders with CPython host stubs and HBJSON reload. No native solve or simulation. D5b remains open.
 
