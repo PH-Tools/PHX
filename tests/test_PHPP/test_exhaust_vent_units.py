@@ -364,6 +364,58 @@ def test_a_duct_in_the_row_of_earlier_marks_belongs_to_its_own_ventilator_only(r
     assert [_row(cells["Addl vent"], "Q R S", row) for row in (112, 113, 114)] == [[1, None, None]] * 3
 
 
+def _two_ducts_for_each_ventilator(_ventilators: int, _ducts_of_first: int = 2) -> project.PhxProject:
+    phx_project = _project(ventilators=_ventilators, ducts=_ducts_of_first)
+    [collection] = phx_project.variants[0].mech_collections
+    for ventilator in collection.ventilation_devices[1:]:
+        for i in range(2):
+            collection.add_vent_ducting(PhxDuctElement(f"{ventilator.id_num}-{i}", "Duct", ventilator.id_num))
+    return phx_project
+
+
+def test_a_duct_does_not_get_the_mark_of_the_ventilator_that_had_its_row(reset_class_counters):
+    book = _workbook()
+    _export(book, _two_ducts_for_each_ventilator(3))
+
+    cells, _ = _export(book, _two_ducts_for_each_ventilator(3, _ducts_of_first=3))
+
+    # -- One more duct for the first ventilator moves the ducts of the others down
+    marks = [_row(cells["Addl vent"], "Q R S", row) for row in range(95, 102)]
+    assert marks == [[1, None, None]] * 3 + [[None, 1, None]] * 2 + [[None, None, 1]] * 2
+
+
+def test_ducts_written_through_a_connection_of_their_own_belong_to_their_ventilator_only(reset_class_counters):
+    book = _workbook()
+    _export(book, _two_ducts_for_each_ventilator(2))
+
+    phpp = PHPPConnection(XLConnection(xl_framework=book))
+    phpp.write_project_vent_ducting(_two_ducts_for_each_ventilator(2, _ducts_of_first=4))
+
+    assert [_row(_cells(book)["Addl vent"], "Q R", row) for row in (97, 98)] == [[1, None]] * 2
+
+
+def test_marks_of_an_earlier_device_do_not_count_for_a_later_ventilator(reset_class_counters):
+    book = _workbook()
+    _export(book, _project(_hood()))
+    _export(book, _project(ducts=20))  # -- the rows of the marks have ducts now
+
+    cells, _ = _export(book, _project(ventilators=3, ducts=20))
+
+    assert [_row(cells["Addl vent"], "Q R S", row) for row in (113, 114)] == [[1, None, None]] * 2
+
+
+def test_marks_above_rows_that_the_user_added_do_not_count_for_a_ventilator(reset_class_counters):
+    book = _workbook()
+    _export(book, _project(_hood()))
+    sheet = book.books.active.sheets["Addl vent"]
+    sheet.range("D115").value, sheet.range("D125").value = None, "Additional rows"
+
+    cells, _ = _export(book, _project(_hood(), ventilators=3, ducts=22))
+
+    assert [_row(cells["Addl vent"], "Q R S T", row) for row in (113, 114)] == [[1, None, None, None]] * 2
+    assert [_row(cells["Addl vent"], "D Q T", row) for row in (123, 124)] == [[0, None, 1]] * 2
+
+
 _CASES = list(itertools.product((1, 3), ((), (_hood,), (_hood, _dryer)), (2, 20)))
 
 

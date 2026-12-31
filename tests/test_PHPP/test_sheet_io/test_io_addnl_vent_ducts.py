@@ -9,6 +9,8 @@ import pytest
 
 from PHX.PHPP.phpp_localization.shape_model import PhppShape
 from PHX.PHPP.sheet_io.io_addnl_vent import VentDucts
+from PHX.xl.xl_app import XLConnection
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 SHAPE_DIR = Path("PHX", "PHPP", "phpp_localization")
 SHAPE_FILENAMES = (
@@ -67,6 +69,16 @@ def test_duct_header_search_continues_after_inserted_room_rows():
             _row_end=600,
         ),
     ]
+
+
+@pytest.mark.parametrize("name_row", [31, 70, 420], ids=["Space", "unit", "added Space row"])
+def test_a_space_or_unit_named_like_the_duct_header_is_not_the_header(name_row):
+    shape = _load_addnl_vent_shape("EN_10_6.json")
+    header_row = max(86, name_row + 50)
+    seed = {f"C{name_row}": 1.0, f"E{name_row}": "Round", f"E{header_row}": "Round"}
+    fake_xl = FakeXLFramework(sheet_names=[shape.name], seed={shape.name: seed})
+
+    assert VentDucts(XLConnection(xl_framework=fake_xl), shape).find_section_header_row() == header_row
 
 
 @pytest.mark.parametrize("shape_filename", SHAPE_FILENAMES)
