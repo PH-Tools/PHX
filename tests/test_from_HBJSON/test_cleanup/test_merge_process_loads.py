@@ -28,7 +28,7 @@ from honeybee_energy_ph.load.ph_equipment import (
 )
 from honeybee_energy_ph.properties.load.people import PhDwellings
 
-from PHX.from_HBJSON.cleanup import IS_DWELLING_TOTAL, merge_process_loads
+from PHX.from_HBJSON.cleanup import QUANTITY_PER_UNIT, merge_process_loads
 from PHX.from_HBJSON.create_elec_equip import build_phx_elec_device
 
 
@@ -123,14 +123,35 @@ def test_the_rooms_of_a_dwelling_share_one_process_load(num_units, num_rooms, qu
     assert _quantity(_rooms(*[(dwelling, [process])] * num_rooms)) == expected
 
 
+def _multi_family_process(_identifier: str, _per_unit: int, _quantity: int, _type=PhDishwasher) -> Process:
+    """The Process load of the multi-family component, which stores the quantity for one dwelling unit."""
+    process = _process(_identifier, _quantity, _type)
+    process.properties.ph.ph_equipment.user_data = {QUANTITY_PER_UNIT: _per_unit}
+    return process
+
+
 @pytest.mark.parametrize("equipment_type", [PhDishwasher, PhCustomAnnualElectric])
 @pytest.mark.parametrize("num_rooms", [1, 3])
-def test_a_quantity_for_the_whole_dwelling_counts_once(num_rooms, equipment_type):
-    """The multi-family component puts the quantity of all the units on each Room, so any one Room has it."""
-    process = _process("one_component", 8, equipment_type)
-    process.properties.ph.ph_equipment.user_data = {IS_DWELLING_TOTAL: True}
+@pytest.mark.parametrize("stored", [8, 2], ids=["dwelling set before", "dwelling set after"])
+def test_a_quantity_for_one_unit_counts_for_each_unit_of_the_dwelling(stored, num_rooms, equipment_type):
+    process = _multi_family_process("one_component", 2, stored, equipment_type)
 
     assert _quantity(_rooms(*[(PhDwellings(4), [process])] * num_rooms)) == 8
+
+
+def test_each_dwelling_uses_its_own_rule_for_the_same_appliance():
+    """One dwelling from the multi-family component and one from Add Process Equipment, in both Room orders."""
+    first, second = PhDwellings(3), PhDwellings(3)
+    rooms = _rooms(
+        *[(first, [_multi_family_process("multi_family", 1, 3)])] * 3, *[(second, [_process("add_process")])] * 3
+    )
+
+    assert _quantity(rooms) == _quantity(rooms[::-1]) == 6
+
+
+@pytest.mark.parametrize("stored, expected", [("2", 2), ("2.0", 2), ("0", 1), (" ", 1), ("None", 1), (None, 1)])
+def test_a_legacy_quantity_stored_as_text_is_a_number(stored, expected):
+    assert _quantity(_rooms((None, [_process("one_component", stored)]))) == expected
 
 
 @pytest.mark.parametrize("dwelling", [None, PhDwellings(1)], ids=["no dwelling", "a dwelling"])
