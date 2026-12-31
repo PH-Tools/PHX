@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D2c](DECISIONS.md#open-decisions-in-order), schedule edits and legacy sizing. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D3a](DECISIONS.md#open-decisions-in-order), ownership of shared appliances within a Building Segment. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -42,7 +42,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a and D2b accepted. D2c, D3, D4 and target probes remain open. |
+| 01 | Requested | Unassigned | D1 and D2a–D2c accepted. D3a, D3b, D4 and target probes remain open. |
 | 02 | Requested | Unassigned | D5 compatibility results and release decision |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
@@ -50,6 +50,8 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D2c approved. A5 schedule edit and legacy rerun reproduced in CPython with GH PH 16754f8 using the repository's host stubs and a synthetic Room JSON round trip. The design count held on edit and doubled on legacy rerun at half presence. No native canvas solve or simulation. Review single-Segment ownership before cross-Segment allocations. Implementation remains on hold.
 
 2026-12-31 · D2b keeps nonresidential People and schedules in Honeybee Energy. PHX derives each target's inputs. A7 adds an equal person-hours test with different calendars. The target calculations in #596 remain open. Next review schedule edits separately from rerunning a legacy sizing component under D2c.
 

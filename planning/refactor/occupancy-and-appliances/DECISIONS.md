@@ -37,12 +37,18 @@ A classroom can have the same annual person-hours as a space used on more days w
 
 [A7](ACCEPTANCE.md) and [PHX #596](https://github.com/PH-Tools/PHX/issues/596) still need to verify grouping, calendar, absence and rounding for each target. Agreement on design people did not guarantee agreement on the building count in the classroom probe. Verify PHPP independently.
 
+## D2c · Schedule edits and legacy sizing
+
+**Accepted by the maintainer · 2026-12-31.** Editing only a presence schedule keeps the Honeybee Energy design density and Dwelling facts fixed. Allow scheduled presence and annual person-hours to change. Do not resize to recover the previous annual mean. Nonresidential target calculations may still depend on the revised schedule under D2b.
+
+Preserve existing sizing behavior when a legacy definition runs until the user explicitly migrates it. In [A5](ACCEPTANCE.md), a downstream schedule edit kept three design people through a Room JSON round trip. Rerunning the legacy Set Res Occupancy component with the half-presence schedule and a mean target of three sized it to six. These are different operations. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5 still needs to establish how to recognize and migrate old definitions. Independent authored loads and REVIVE scenario substitutions remain separate.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D2c | What happens on schedule edits and migration? | Preserve household facts and authored loads. Keep design density on a schedule-only edit. Decide how to identify stale generated loads and migrate existing mean-based definitions. | GH order, Composer, REVIVE |
-| D3 | How are shared installations, recipients and partial exports related? | Start with Segment ownership for local shared items. Declare service and gain allocations across Segments. Diagnose unresolved partial membership. Preserve deliberate per-Room assignments in Add Process Equipment. | Inventory and allocation |
+| D3a | Who owns an installation shared within one Building Segment? | Assign it once to that Segment. Separate installed quantity, households served and Room gain destinations. Preserve deliberate per-Room assignments in Add Process Equipment. | A2, A6, A8 |
+| D3b | How should service and gains be allocated across Segments and partial exports? | Declare service and gain allocations separately. Diagnose unresolved partial membership. | A6, A8 |
 | D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |
 | D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |

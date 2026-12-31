@@ -32,6 +32,7 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 
 - Keep a resident-serving gym or corridor in its residential Segment without requiring a Dwelling. Keep its EnergyPlus loads. Calculate residential PH headcount once from the household facts. Test omission of generated Space people rows per target before changing exports.
 - Generate new residential Honeybee Energy People using the resident count at full presence. Preserve the distinction between that design input, scheduled presence and each target's certification count.
+- On a schedule-only edit, keep design density and household facts fixed. Allow annual presence to change. Keep legacy sizing calculations until explicit migration. See [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing).
 - Give independent retail its own nonresidential Segment when included. Do not infer building use from a Program name or an absent Dwelling.
 - For finished nonresidential Cases, use the Room's own or inherited Honeybee Energy People and schedule. Preserve design people, space distribution and utilization patterns. PHX derives each target's building count. Where the schedule is insufficient, request missing assumptions or a supported explicit result. Flag conflicting legacy headcounts. See [D2b](DECISIONS.md#d2b--nonresidential-occupancy).
 - Preserve source occupancy and lighting rows on import. A generated residential omission must never erase evidence from a file being round-tripped. Keep Room ventilation independent.
