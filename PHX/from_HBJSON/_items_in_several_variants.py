@@ -16,6 +16,7 @@ from honeybee_ph.properties.room import get_ph_prop_from_room
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 
 from PHX.from_HBJSON.create_hvac import installed_exhaust_vent_devices
+from PHX.model.refusal import ModelRefusedError
 
 logger = logging.getLogger(__name__)
 
@@ -109,13 +110,14 @@ def warn_of_repeated_spaces(_certified_room_groups: Sequence[Sequence[room.Room]
         * _certified_room_groups (Sequence[Sequence[room.Room]]): The HB Rooms of each
             certified Building Segment.
     """
-    repeated = [
-        f"'{space.full_name}' ({space.quantity})"
-        for room_group in _certified_room_groups
-        for hb_room in room_group
-        for space in get_ph_prop_from_room(hb_room).spaces
-        if space.quantity > 1
-    ]
+    repeated = []
+    for room_group in _certified_room_groups:
+        for hb_room in room_group:
+            for space in get_ph_prop_from_room(hb_room).spaces:
+                if not isinstance(space.quantity, (int, float)):
+                    raise ModelRefusedError(f"Space '{space.full_name}' needs a number for its quantity.")
+                if space.quantity > 1:
+                    repeated.append(f"'{space.full_name}' ({space.quantity})")
     if repeated:
         logger.warning(
             "Some PH-Spaces have a quantity over 1, which means more rooms than the model has drawn: "
