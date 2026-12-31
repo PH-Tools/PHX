@@ -101,14 +101,22 @@ Creating another apartment is an explicit action. Give it a new Dwelling identit
 
 When assembling Rooms, consolidate matching records once and apply D4c to conflicting records. Check unresolved membership and gain recipients separately. Loading one Room does not establish that all members are present. Preserve independently authored EnergyPlus loads. The household record remains the single authority for household facts.
 
-See [A11](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2). This approves the layout. Field names, compatibility exports, migration, file and package versions and enabling a writer remain open under D5d.
+See [A11](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2). This approves the layout. D5d sets the compatibility policy. The prototype must still establish field names, migration and version requirements.
+
+## D5d · Compatibility with older readers
+
+**Accepted by the maintainer · 2026-12-31.** New software must read existing files. Continue writing format 2 where older readers preserve the meaning of the data through edits and saves. If a file needs information an older reader would lose, require a versioned representation that stops that reader on open and explains the need to upgrade. If safe refusal cannot be demonstrated for a particular output, keep that output disabled.
+
+Test complete Models and standalone Rooms independently. In [A11](ACCEPTANCE.md), three residents may be calculated or explicitly entered. The distinction must survive a rename and save so a later bedroom edit updates only the calculated count. A Model version check does not protect an isolated Room.
+
+This approves the compatibility policy only. The prototype must establish migration, rollback, public API compatibility and which readers need updates. Decide file and package versions separately using the [release criteria](#package-and-file-format-decision). No writer switch is authorized.
 
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D5d | When can an older reader safely open a new file? | Keep old files readable. Permit format 2 output only where household intent survives a round trip. Otherwise require a versioned representation that unsupported readers refuse. Hold unsafe writes. Prove standalone Room protection separately. | A11, writer and dependency releases |
-| D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
+| D6a | Should PHX omit generated per-Space people rows in residential METr Cases? | For verified programs, write the Dwelling-derived Zone count and omit only generated rows. Write `loadsZ.lPersZ` as an empty list if none remain. Preserve EnergyPlus People, lighting, shared patterns and ventilation. Keep nonresidential, imported, explicit and unverified rows intact. Test WUFI separately. | A6, [#596](https://github.com/PH-Tools/PHX/issues/596) |
+| D6 remaining | Which other target-specific changes are justified? | Review WUFI people rows, nonresidential calculations, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision
 

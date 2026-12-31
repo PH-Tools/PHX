@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D5d](DECISIONS.md#open-decisions-in-order), safe exchange with older readers. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D6a](DECISIONS.md#open-decisions-in-order), generated per-Space people rows in residential METr Cases. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -43,13 +43,15 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
 | 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a–D4c accepted. D3b deferred. In-scope target probes remain open. |
-| 02 | Requested | Unassigned | D5a–D5c accepted. D5d compatibility policy and release evidence remain open. |
+| 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
 | 05 | Requested | Unassigned | D6 by target and imported-row regressions |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D5d approved. Require safe legacy reads and lossless exchange or clear refusal with upgrade guidance. No release numbers selected. For D6a at 3c8d00c, a synthetic Zone with three residents, a 40 m² gym at 0.25 people/m² and an empty corridor emitted two people rows and two lighting rows using the same pattern IDs. Changing gym density to zero changed only `lPersZ` in the Zone loads and still emitted both people rows. Writer check only. A6 needs independent target tests under #596.
 
 2026-12-31 · D5c layout approved. A11 control in PHX 90771b8 with Honeybee-PH 2.0.24 and Composer's PHX 2.1.3 with Honeybee-PH 2.0.3. Synthetic automatic and explicit counts both exported as three after a rename and save. Unrecognized override information was lost. Each Model version marker independently caused refusal when raised. A Room marker alone was ignored. Changing the Room PH type failed to protect the data under optimized Python. These were reader probes, with no proposed writer or native host tested.
 
