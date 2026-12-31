@@ -71,12 +71,21 @@ Keep the meanings of zero distinct. Under a bedrooms-plus-units rule a studio wi
 
 [A5b](ACCEPTANCE.md) showed that the current program fallback can treat an explicit zero as missing after a People edit. See [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D5 covers storage. D6 covers each target's restrictions.
 
+## D4c · Conflicting PH declarations
+
+**Accepted by the maintainer · 2026-12-31.** When two declarations of the same PH fact for the same identity, scope and basis disagree, keep the source readable and editable. Stop the affected calculation or export until resolved. Name the object, sources, conflicting values and corrective action. Apply this before load generation as well as at conversion. Room order, addition and choosing the largest value cannot resolve a contradiction.
+
+Count matching copies once. Aggregate legacy Room contributions before comparing them with a whole-Dwelling total. Read legacy-only records under their original rules. Regenerate known, unedited compatibility copies from the authoritative source. Preserve independent Honeybee Energy inputs. A difference between scheduled presence and a PH resident count is permissible.
+
+In [A5c](ACCEPTANCE.md), the first unit count determined scheduled energy while the largest count determined the per-unit equipment quantity at export. See [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5 must establish how to recognize derived copies and later edits safely.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D4c | What if two sources disagree about the same PH fact? | Keep the file readable. Identify both values and their sources. Pause the affected calculation or export until the author resolves the conflict. Distinguish known generated copies and independent EnergyPlus loads. | A5c, serialization, legacy adapters |
-| D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
+| D5a | Where does a Room keep its Dwelling membership before a Model exists? | Link the Room's PH properties to one shared, read-only Dwelling. Reuse PhDwellings identity. Leave loads, schedules and thermal zoning independent. | A1, GH and Composer |
+| D5b | What should copying and editing a Room or a whole Dwelling do? | Keep membership through ordinary Room edits. Make creating an independent household explicit. Check incomplete groups and editing an assembled Model copy. | A1, A8, authoring APIs |
+| D5c | How should standalone Rooms and complete Models be saved and migrated? | Test self-contained Room data and one record per Dwelling with Room links in a Model. Check legacy compatibility, edit detection and the release gates below before deciding the format or versions. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision

@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D4c](DECISIONS.md#open-decisions-in-order), conflicting declarations of the same PH fact. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D5a](DECISIONS.md#open-decisions-in-order), where a standalone Room keeps its Dwelling membership. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -42,14 +42,16 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a–D4b accepted. D3b deferred. D4c and in-scope target probes remain open. |
-| 02 | Requested | Unassigned | D5 compatibility results and release decision |
+| 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a–D4c accepted. D3b deferred. In-scope target probes remain open. |
+| 02 | Requested | Unassigned | D5a–D5c membership, copy behavior, compatibility results and release decision |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
 | 05 | Requested | Unassigned | D6 by target and imported-row regressions |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D4c approved. A1 baseline with Honeybee-PH 2.0.24 and local f7b38a5 in fresh processes. An equivalent replacement People load lost Dwelling membership after save and reload in both a standalone Room and a two-Room Model. The Building Segment link survived. A display-name edit alone retained existing links but both readers discarded synthetic unknown PH fields on save. No candidate writer or migration tested. Decide D5a before file format or version changes.
 
 2026-12-31 · D4b approved. A5c reproduced on PHX 954a316 with Honeybee-PH 2.0.24 and local f7b38a5. Two Rooms declared one and two units under the same Dwelling ID. Reversing only the HBJSON Room order changed both METr nUnits and WUFI NumberUnits from one to two. Equal copies stayed at one. Distinct IDs totaled three. In a separate GH PH 16754f8 MF worker probe with host stubs, reversing the conflicting input Rooms changed scheduled electricity from 100 to 200 kWh/year. Both writers kept equipment quantity two in both orders. No solver run. The future storage format and conflict response remain open.
 
