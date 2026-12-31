@@ -9,7 +9,8 @@ facts are confirmed. Open bugs and their status belong in `planning/STATUS.md`, 
 
 ## 1. Test loop: `scripts/metr/metr_web.py`
 
-One command loads METr JSON files into METr, calculates every case, and saves what METr reports:
+The PHX launcher runs METr in headless Chromium. It loads local files, calculates every case
+and saves the results and screenshots without putting a window on the desktop.
 
 ```bash
 uv run scripts/metr/metr_web.py model.json            # load, calculate, save
@@ -26,9 +27,11 @@ Nothing is overwritten or deleted, so clear old folders by hand:
 | `projectJSON.json` | METr's in-memory model after the last case (§2), ready to diff against our file |
 | `failed_status.txt`, `failed.png` | The page when a file failed |
 
-- **Sign-in.** The command opens a visible Chromium window with its own METr sign-in, kept in
-  `~/.phx-metr/browser-profile/` (`PHX_METR_HOME` moves the folder). When METr's session has expired it
-  prints `SIGN IN NEEDED` and waits. A person signs in; the script never handles credentials.
+- **Sign-in.** Both modes use `~/.phx-metr/browser-profile/` (`PHX_METR_HOME` moves the folder).
+  If the session is unavailable, a background run prints `SIGN IN NEEDED` and exits with code 3.
+  Tell the user before opening a window and wait for their go-ahead. For manual sign-in or a
+  requested live review, add `--headed`. That run waits up to 300 seconds for sign-in
+  (`--sign-in-wait S`) and continues with the files. Subsequent runs default to headless again.
 - **Never commit the profile or a client's results.** The script refuses a folder that git would track.
 - **One run at a time.** A second run stops with a message, because both would use the same profile.
 - **Exit codes:** 0 passed, 1 a file failed, 2 bad arguments, 3 nobody signed in.
@@ -43,6 +46,21 @@ METr re-centers on the origin only the case that is open when a file loads: case
 case that was open when METr saved the file. Position changes the results slightly, so identical cases can
 differ (155.39 and 155.67 cooling demand on one test model), and so can the same case after a save and
 reload (487.29 and 485.08 on another; checked 2026-12-22). That is METr, not the exporter.
+
+### Custom METr checks
+
+For a UI check beyond the command's options, import `metr_web` from `scripts/metr/` with the
+same Playwright version as the launcher. Reuse its profile lock, sign-in check and headless
+browser. Use Playwright page actions and screenshots for inspection, including on retries.
+
+```python
+import metr_web
+
+with metr_web.browser_session() as context:
+    page = context.new_page()
+    metr_web.open_file(page, model_path, [])  # model_path is a pathlib.Path
+    # Inspect the loaded model here. The context closes on exit.
+```
 
 ### Why not an agent's own browser
 

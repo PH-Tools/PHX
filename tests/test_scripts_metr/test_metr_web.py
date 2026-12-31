@@ -3,11 +3,66 @@
 """Tests for the METr loader's browser-free parts (no METr, no Playwright)."""
 
 import subprocess
+import sys
+from unittest.mock import MagicMock
 
 import metr_web
 import pytest
 
 LOAD_QUESTION = "''Store & Sync in the cloud'' is not checked. Last changes could not have been saved. Continue?"
+
+
+@pytest.fixture
+def browser(tmp_path, monkeypatch):
+    """Record real CLI launch options without installing Playwright or opening a window."""
+    monkeypatch.setattr(metr_web, "HOME", tmp_path / "home")
+    api = MagicMock()
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", api)
+    monkeypatch.setitem(sys.modules, "fcntl", MagicMock())
+    chromium = api.sync_playwright.return_value.__enter__.return_value.chromium
+    chromium.executable_path = sys.executable
+    return chromium.launch_persistent_context
+
+
+@pytest.mark.parametrize("flags, headless", [([], True), (["--headed"], False)])
+def test_browser_is_hidden_unless_requested(browser, tmp_path, monkeypatch, flags, headless):
+    model = tmp_path / "model.json"
+    model.write_text('{"lVariant": []}')
+    run = MagicMock(return_value=True)
+    monkeypatch.setattr(metr_web, "run_with_retries", run)
+    assert metr_web.main([str(model), *flags]) == 0
+    assert browser.call_args.kwargs["headless"] is headless, "Keep METr headless unless --headed was requested."
+    run.assert_called_once_with(browser.return_value, model.resolve(), metr_web.HOME / "results", True)
+    browser.return_value.close.assert_called_once()
+
+
+def test_expired_session_never_opens_a_window_or_waits_for_manual_input(browser, tmp_path, capsys):
+    model = tmp_path / "model.json"
+    model.write_text('{"lVariant": []}')
+    wait = browser.return_value.pages[0].get_by_text.return_value.first.wait_for
+    wait.side_effect = TimeoutError
+    assert metr_web.main([str(model)]) == 3
+    browser.assert_called_once()
+    assert browser.call_args.kwargs["headless"] is True
+    wait.assert_called_once()
+    assert "--headed" in capsys.readouterr().out
+    browser.return_value.close.assert_called_once()
+
+
+def test_custom_check_defaults_to_headless_and_releases_profile_on_error(browser):
+    with pytest.raises(metr_web.MetrError, match="check failed"), metr_web.browser_session() as context:
+        assert context is browser.return_value
+        raise metr_web.MetrError("check failed")
+    assert browser.call_args.kwargs["headless"] is True, "Custom checks must also default to headless Chromium."
+    browser.return_value.close.assert_called_once()
+
+
+def test_explicit_visible_run_can_wait_for_manual_sign_in(browser):
+    wait = browser.return_value.pages[0].get_by_text.return_value.first.wait_for
+    wait.side_effect = [TimeoutError, None]
+    with metr_web.browser_session(headed=True, sign_in_wait=45):
+        assert wait.call_count == 2
+        assert wait.call_args.kwargs["timeout"] == 45_000
 
 
 @pytest.mark.parametrize(
