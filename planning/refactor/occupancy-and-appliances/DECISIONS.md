@@ -171,11 +171,17 @@ Verify group membership, design totals, pattern references and native gains sepa
 
 In [A2c](ACCEPTANCE.md), two refrigerators per unit in three apartments means six. Two total means two. Resolve generated EnergyPlus loads and PH inventory against the same final installation count. Neither the chosen component, the number of receiving Rooms nor a target reference code determines the count basis. Preserve legacy behavior pending explicit migration. This does not prescribe how a target calculates demand from a physical count. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #549](https://github.com/PH-Tools/PHX/issues/549).
 
+## D7c · Selecting several Rooms
+
+**Accepted by the maintainer · 2026-12-31.** Within a single new appliance assignment, selecting multiple Rooms distributes the assignment’s load across them once. One recipient gets the entire load. Repeating the installation in each Room requires explicit intent and creates separate installations. Preserve existing definitions pending migration. This rule applies after identifying the owner and resolving D7b. It does not combine independent private installations belonging to different Dwellings.
+
+In [A2d](ACCEPTANCE.md), one list and three separate calls produced identical scheduled watts but different PH quantities. Neither Room count nor wattage establishes the number of installations. Verify inventory, scheduled energy and Room destinations independently. This decision leaves the distribution weights open. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7c | Within one Dwelling or one shared Segment assignment, what does selecting several Rooms mean? | By default, distribute one assignment’s load across the selected Rooms once. Require an explicit repeat operation for separate installations in each Room. Preserve existing definitions. Decide the split method separately. | A2d, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
+| D7d | How should a new assignment divide its load among multiple selected Rooms? | Default to each recipient’s share of their combined Honeybee floor area. Allow explicit shares totaling 100% to override that default. Keep known locations explicit. | A2e, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision

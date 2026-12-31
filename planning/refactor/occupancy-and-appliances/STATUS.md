@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7c](DECISIONS.md#open-decisions-in-order), the meaning of selecting several Rooms for one appliance assignment. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7d](DECISIONS.md#open-decisions-in-order), how to divide an assignment’s load among selected Rooms. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -18,7 +18,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
 | [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8, A8c and A11 · membership, assignment resolver and compatibility |
 | [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | A11, D5c–D5d · schema and runtime coverage |
-| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b, A2c, A2d, A5, A5b, A5c, A7b, A7f, A8c · order, ratings, Room participation, activity and integrated energy |
+| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b–A2e, A5, A5b, A5c, A7b, A7f, A8c · order, ratings, Room participation, activity and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
 | [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
 | [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import and A7f · preserve counts, activity and row presence before writer changes |
@@ -46,10 +46,12 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6a–D6f and D7a–D7b accepted. D7c, native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6f and D7a–D7c accepted. D7d, native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D7c approved. A2e at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX 5bcc682. The MF worker divided a constant 50 W equally. Splitting the upper floor into two Rooms shifted 8⅓ W from the unchanged lower floor to the upper floor. Area and explicit weights were simulated by editing only Process watts in synthetic in-memory HBJSON before reload. The lower-only control used Add Process Equipment. All 16 combinations of layout, order and assignment preserved 438 scheduled kWh/year in the full IDF and quantity one in both PH writers. CPython with a host double. No native host or solver test. The alternative weights are proposals only.
 
 2026-12-31 · D7b approved. A2d at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX 53d996c. One list passed to Add Process Equipment produced a 50 W refrigerator in each of three Rooms under one Process identifier. The full IDF scheduled 1,314 kWh/year in total while METr and WUFI each listed one appliance. Three separate calls gave the same watts with three Process identifiers and quantity three in both writers. The MF worker split 50 W equally across the three Rooms. Targeting the kitchen alone kept 50 W there in either order. Selecting the first Room moved that load on reorder. With the same Rooms assigned to three separate single-unit Dwellings, both list paths correctly gave three private refrigerators and 1,314 kWh/year. Sixteen CPython worker cases with a host double, HBJSON reload, full Honeybee IDF and both PH writers. Native hosts and solver demand remain untested for A2d.
 

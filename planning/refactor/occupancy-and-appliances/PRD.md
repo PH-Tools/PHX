@@ -57,6 +57,8 @@ Under [D7a](DECISIONS.md#d7a--refrigeration-rating-period), require a visible da
 
 Separate the product rating and units from the installation identity, count basis, use or service population, energy calculation and gain destinations. One appliance may serve several Dwellings. Two independent installations may use the same product. Under [D7b](DECISIONS.md#d7b--installed-appliance-counts), expose Per Dwelling Unit and Fixed Total on the assignment. Expand the former once against the final unit count. Preserve the latter when the unit count changes. Distributing loads across Rooms leaves both counts intact. For new assignments, omitted count means one. An explicit zero disables only that assignment across calculations. Keep legacy behavior for ambiguous stored zeros. See [D4a](DECISIONS.md#d4a--explicit-equipment-quantity-zero).
 
+Under [D7c](DECISIONS.md#d7c--selecting-several-rooms), selecting multiple Rooms within one new assignment distributes its load once. Repeating the installation in each Room requires an explicit choice. Preserve separate installations across households and retain legacy behavior until migration.
+
 An annual budget may include equipment already represented elsewhere. Reconcile the covered end uses, including existing Program loads, before assigning watts. Keep lighting, plug loads, equipment electricity, useful gains and external losses distinct. Check annual energy independently of heat distribution. Neither engine's computed demand is the input contract for the other.
 
 ## Limits
