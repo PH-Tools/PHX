@@ -41,7 +41,7 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 
 Under [D3a](DECISIONS.md#d3a--shared-appliances-within-one-building-segment), assign private equipment to the Dwelling and local shared equipment to the Building Segment. Keep an explicit annual budget and its destinations distinct from the physical inventory.
 
-Separate the product rating and units from the installation identity, count basis, use or service population, energy calculation and gain destinations. One appliance may serve several Dwellings. Two independent installations may use the same product. A per-unit count expands once. A total distributed across Rooms remains one total. Preserve disabled, missing and legacy values according to [Decisions](DECISIONS.md).
+Separate the product rating and units from the installation identity, count basis, use or service population, energy calculation and gain destinations. One appliance may serve several Dwellings. Two independent installations may use the same product. A per-unit count expands once. A total distributed across Rooms remains one total. For new assignments, omitted count means one. An explicit zero disables only that assignment across calculations. Keep legacy behavior for ambiguous stored zeros. See [D4a](DECISIONS.md#d4a--explicit-equipment-quantity-zero).
 
 An annual budget may include equipment already represented elsewhere. Reconcile the covered end uses, including existing Program loads, before assigning watts. Keep lighting, plug loads, equipment electricity, useful gains and external losses distinct. Check annual energy independently of heat distribution. Neither engine's computed demand is the input contract for the other.
 

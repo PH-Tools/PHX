@@ -55,12 +55,19 @@ This avoids inferring ownership from the first Room or a copy of a Process load.
 
 Keep A6 and A8 in scope for independent Cases and partial exports within a Segment. Revisit cross-Segment service when a real project needs it. The deferred A8b probe placed five washers in A and compared attaching the Process to A alone or both A and B. See [Status](STATUS.md) for the writer results. Before choosing an allocation, verify energy, DHW and gains in the target tools for both Cases together and individually.
 
+## D4a · Explicit equipment quantity zero
+
+**Accepted by the maintainer · 2026-12-31.** For a newly assigned item, an omitted count defaults to one on the declared count basis. Entering zero, including text zero, disables that assignment. Positive integers count the installed items. Reject negative or fractional installed counts. Preserve the product specification and independent assignments that use it. Keep allocation fractions, usage factors and annual budgets distinct from installed counts.
+
+Capture the difference between omitted and off where the author enters the quantity. Off contributes no electricity, fuel, DHW or internal gains in any applicable calculation. Disabling the last item must not restore the default set. Preserve historical behavior for unmarked legacy data. Old zeros can mean an unwired input, so a reader cannot reliably infer intent. D5 decides how to persist intent and migrate safely. Verify each target's handling of disabled items under D6.
+
+The [A4](ACCEPTANCE.md) custom annual example produced zero scheduled electricity and a positive equipment total from the same assignment. [GH #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) covers authoring and [PHX #588](https://github.com/PH-Tools/PHX/issues/588) covers numeric interpretation. [PHX #165](https://github.com/PH-Tools/PHX/issues/165) concerns other zero-valued inputs.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D4a | What does a newly entered equipment quantity of zero mean? | Omitted quantity defaults to one for an assigned item. Explicit numeric or text zero disables that assignment across engines. Retain unmarked legacy behavior. | A4, GH #240, PHX #588 |
-| D4b | How do zero residents differ from an absent declaration? | Preserve explicit zero independently of missing household data. | Residential fallback |
+| D4b | How do zero residents differ from an absent declaration? | Preserve explicit Dwelling zero. Use an applicable household rule when the override is absent. Keep individual Room contributions and scheduled presence separate. | A5b, residential fallback |
 | D4c | How should conflicting old and new representations be handled? | Flag conflicting values without summing them or silently overwriting authored data. | Serialization, legacy adapters |
 | D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |

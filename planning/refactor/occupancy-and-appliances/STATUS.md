@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D4a](DECISIONS.md#open-decisions-in-order), an explicitly entered appliance quantity of zero. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D4b](DECISIONS.md#open-decisions-in-order), a zero Dwelling resident count versus an omitted override. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -18,7 +18,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
 | [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8 · membership, assignment resolver and compatibility |
 | [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | D5 · schema and runtime coverage |
-| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A5 · component order and integrated energy |
+| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A5, A5b · component order and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
 | [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
 | [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import · count and row preservation before writer changes |
@@ -42,7 +42,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2c and D3a accepted. D3b deferred. D4a–D4c and in-scope target probes remain open. |
+| 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a accepted. D3b deferred. D4b, D4c and in-scope target probes remain open. |
 | 02 | Requested | Unassigned | D5 compatibility results and release decision |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
@@ -50,6 +50,8 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D4a approved. A5b probe at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX ee6607c used host stubs, HBJSON reload and both writers. With a two-person Honeybee load, Set Residential Program resolved both an omitted and an explicitly zero PH count to two with a warning. Both written residential Zone counts remained zero. A positive override of three survived. A studio with one resident and three equal Rooms with household contributions of 0, 3, 0 retained the correct totals in both Room orders. No native solve or simulation. D4b remains open.
 
 2026-12-31 · A4 reproduced at GH PH 16754f8 using the MF worker with host stubs and HBJSON reload. Three units, one 100 kWh/year custom electric load per unit. With numeric or text zero, the schedule integrated to 0 kWh/year while the attached equipment recalculated to 300 kWh/year. Omission gave 300 and quantity two gave 600 on both paths. No native host or solver run. See GH #240.
 
