@@ -12,7 +12,7 @@ The coordinator appends decisions with date, decision maker, alternatives, evide
 ## Working direction · 2026-12-31
 
 - Household facts belong to the Dwelling. Shared installations need an owner outside individual households. Honeybee Energy retains Room schedules, densities and loads. Calculate each target independently.
-- Use existing Building Segments to separate residential and independent nonresidential Cases. Resident-serving amenities may have no Dwelling. The Segment determines the Case category. Room participation within a nonresidential Case is a separate question.
+- Use existing Building Segments to separate residential and independent nonresidential Cases. Resident-serving amenities may have no Dwelling. The Segment determines the Case category. D6b governs Room participation within a finished nonresidential Case.
 - Preserve independent Thermal Zones. See [Honeybee-PH decision 0002](https://github.com/PH-Tools/honeybee_ph/blob/main/context/decisions/0002-dwelling-identity-not-room-zone.md).
 
 ## D1 · Aggregate Dwellings
@@ -121,11 +121,19 @@ This approves the compatibility policy only. The prototype must establish migrat
 
 See [A6 and A7](ACCEPTANCE.md) and [#596](https://github.com/PH-Tools/PHX/issues/596). D6b covers people who use more than one Room. This decision authorizes no writer changes.
 
+## D6b · Nonresidential Room participation
+
+**Accepted by the maintainer · 2026-12-31.** For a finished nonresidential Case, allow an optional Room setting that controls participation in generated PH occupancy. Use the effective Honeybee Energy People density and Room floor area for design people. Check the assumed density and area basis. Use the utilization inputs for presence. A utilization pattern alone supplies no headcount. PHX derives the separate building count under D2b.
+
+A meeting room used only by staff already counted in the office can be excluded. It adds neither a generated PH people row nor a second contribution to the PH building count. Keep its EnergyPlus People and schedules, lighting, equipment, ventilation, area and Case membership. Include independently occupied rooms when appropriate. Preserve explicit and imported data. Never infer participation from a Room name.
+
+Use a Room setting without links between Rooms, another editable population or a new occupancy group object. A modeler should be able to replace People without losing this choice. Test copying, HBJSON, multiple Rooms sharing a schedule and legacy inputs with no setting. The primary group's PH utilization must still represent its intended use. [A7b](ACCEPTANCE.md) shows why simply deleting a Room from the current schedule sum can undercount staff. D6c covers the source of that utilization. See [#596](https://github.com/PH-Tools/PHX/issues/596).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D6b | How should a finished nonresidential Case distinguish people moving between Rooms from additional occupants? | Allow an explicit link to an existing occupancy group for shared users. Keep Room loads intact. Check design counts and scheduled presence separately. Flag ambiguous overlaps and never infer shared users from names alone. | A7b, [#596](https://github.com/PH-Tools/PHX/issues/596) |
+| D6c | Which utilization inputs should PHX use for an included nonresidential Room? | Prefer explicit PH operating hours, days and presence during use when supplied. Otherwise derive them from the Honeybee schedule if unambiguous. Report missing or ambiguous inputs before export. Preserve the EnergyPlus schedule. | A7, A7b, A7c, [#596](https://github.com/PH-Tools/PHX/issues/596) |
 | D6 remaining | Which other target-specific changes are justified? | Review WUFI people rows, nonresidential calculations, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision
