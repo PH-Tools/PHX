@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D2](DECISIONS.md#open-decisions-in-order), starting with the meaning of generated People. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D2b](DECISIONS.md#open-decisions-in-order), nonresidential occupancy mapping. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -42,7 +42,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1 accepted. D2–D4 and target probes remain open. |
+| 01 | Requested | Unassigned | D1 and D2a accepted. D2b, D2c, D3, D4 and target probes remain open. |
 | 02 | Requested | Unassigned | D5 compatibility results and release decision |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
@@ -50,6 +50,8 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D2a sets the new residential generation default. For A7 a synthetic classroom matched design counts across PHX and an independent estimator but differed on whole-building counts. Confirmed at HBJSON reload, both export writers and native spreadsheet calculation. Check the operating calendar and rounding separately in #596. No new solver run or behavior change.
 
 2026-12-31 · The maintainer approved the planning and coordination approach and aggregate counts under D1. A3 now specifies both aggregate-only and known-mix round trips. These are planned tests. Finish architecture review before implementation.
 

@@ -23,11 +23,18 @@ For [A3](ACCEPTANCE.md), a studio, a one-bedroom and a two-bedroom apartment hav
 
 This settles the meaning of the input for [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D3 covers shared service. D5 covers storage and compatibility. Neither is decided by D1.
 
+## D2a · Generated residential People
+
+**Accepted by the maintainer · 2026-12-31.** Use the Dwelling resident count as design occupancy when generating new residential Honeybee Energy People. The fraction schedule determines presence at each timestep. The design value is reached only at full presence. Dividing by the annual mean instead would inflate the design count for a partially occupied home. See [A5](ACCEPTANCE.md) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+
+This is a generation default. Preserve saved definitions and independently authored loads pending explicit migration. Do not infer that every certification field means peak, or apply this decision to nonresidential or outage loads.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D2 | Which count drives generated People? What happens on schedule edits? | Distinguish annual-mean and design-peak inputs. Keep authored PH totals stable. Respect ordinary schedule edits, offer explicit resizing and preserve user loads. Decide how stale generated loads are identified. | GH order, Composer, REVIVE |
+| D2b | How should we map nonresidential occupancy when only an hourly schedule is available? | Keep People as the design source. Separate occupied-group design, daily utilization, annual presence and the target-specific building count. Verify the calendar, grouping, absence and rounding before deriving each output. Surface insufficient inputs. | A7, PHX #596 |
+| D2c | What happens on schedule edits and migration? | Preserve household facts and authored loads. Keep design density on a schedule-only edit. Decide how to identify stale generated loads and migrate existing mean-based definitions. | GH order, Composer, REVIVE |
 | D3 | How are shared installations, recipients and partial exports related? | Start with Segment ownership for local shared items. Declare service and gain allocations across Segments. Diagnose unresolved partial membership. Preserve deliberate per-Room assignments in Add Process Equipment. | Inventory and allocation |
 | D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |
 | D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
