@@ -129,11 +129,19 @@ A meeting room used only by staff already counted in the office can be excluded.
 
 Use a Room setting without links between Rooms, another editable population or a new occupancy group object. A modeler should be able to replace People without losing this choice. Test copying, HBJSON, multiple Rooms sharing a schedule and legacy inputs with no setting. The primary group's PH utilization must still represent its intended use. [A7b](ACCEPTANCE.md) shows why simply deleting a Room from the current schedule sum can undercount staff. D6c covers the source of that utilization. See [#596](https://github.com/PH-Tools/PHX/issues/596).
 
+## D6c · Nonresidential utilization inputs
+
+**Accepted by the maintainer · 2026-12-31.** For an included Room in a finished nonresidential Case, use an explicitly supplied PH utilization pattern for PH calculations, including a pattern the modeler selects from a supported library. Keep the original hourly Honeybee Energy People schedule for EnergyPlus. Preserve the design count from D6b. The pattern supplies timing and presence. The design headcount still comes from Honeybee People.
+
+Without an explicit PH pattern, derive hours, days and presence from the Honeybee schedule only when they can be determined unambiguously. If required assumptions are missing, identify the affected Rooms and ask for the missing inputs. Do not invent a year-round pattern from an annual total. An auxiliary Room excluded under D6b does not automatically transfer hours to a primary Room. Check that the primary pattern represents the intended occupancy.
+
+Apply absence within the operating period. [A7c](ACCEPTANCE.md) demonstrates why a 24-hour mean cannot stand in for presence during operating hours. Verify PH pattern precedence with deliberately different schedules and with matching schedules. Test each writer independently under [#596](https://github.com/PH-Tools/PHX/issues/596). D6d covers the separate building count. No implementation or new schedule object is approved.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D6c | Which utilization inputs should PHX use for an included nonresidential Room? | Prefer explicit PH operating hours, days and presence during use when supplied. Otherwise derive them from the Honeybee schedule if unambiguous. Report missing or ambiguous inputs before export. Preserve the EnergyPlus schedule. | A7, A7b, A7c, [#596](https://github.com/PH-Tools/PHX/issues/596) |
+| D6d | How should PHX derive the finished Phius nonresidential building count for METr and WUFI? | Match the [official estimator](https://www.phius.org/non-residential-occupancy-estimator-v2510) for supported inputs. Respect each pattern’s utilization days, sum unrounded contributions, then round the positive total up once. Keep the annual mean separate. | A7, A7d, [#596](https://github.com/PH-Tools/PHX/issues/596) |
 | D6 remaining | Which other target-specific changes are justified? | Review WUFI people rows, nonresidential calculations, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision
