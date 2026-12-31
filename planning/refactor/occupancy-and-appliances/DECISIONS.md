@@ -177,11 +177,17 @@ In [A2c](ACCEPTANCE.md), two refrigerators per unit in three apartments means si
 
 In [A2d](ACCEPTANCE.md), one list and three separate calls produced identical scheduled watts but different PH quantities. Neither Room count nor wattage establishes the number of installations. Verify inventory, scheduled energy and Room destinations independently. This decision leaves the distribution weights open. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
 
+## D7d · Room distribution weights
+
+**Accepted by the maintainer · 2026-12-31.** For a new assignment with several recipients, default to each selected Honeybee Room’s floor area divided by the sum of those selected areas. Allow explicit shares totaling 100% to override this distribution. A sole recipient takes the entire load. Keep known destinations explicit. The shares apply to generated EnergyPlus loads and leave physical quantities and PH rating inputs unchanged. Preserve legacy definitions pending migration.
+
+In [A2e](ACCEPTANCE.md), equal shares moved load between floors when one floor was subdivided. Area weighting kept the floor totals stable. This choice does not change the area used to calculate a budget. Check missing areas, changed recipients, multipliers and invalid shares separately. D7e addresses unequal schedule hours. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7d | How should a new assignment divide its load among multiple selected Rooms? | Default to each recipient’s share of their combined Honeybee floor area. Allow explicit shares totaling 100% to override that default. Keep known locations explicit. | A2e, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
+| D7e | When generating loads from an annual electricity budget, do Room shares specify annual kWh or design watts? | Allocate annual kWh first. Size each generated Process from its own equipment schedule’s equivalent full-load hours. Flag a positive target with no operating hours. Preserve independently authored wattages. | A2f, A9, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision
