@@ -504,6 +504,23 @@ def test_walls_to_one_attached_zone_still_merge():
     assert _attached_walls(project) == [("g1", 0.5, pytest.approx(30.0))]
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_faces_with_different_constructions_of_one_name_do_not_merge(reverse: bool):
+    """The first construction would otherwise replace the other one, and change the U-value (#594)."""
+    segment, thin, thick = BldgSegment(), _wall_construction("thin"), _wall_construction("thick")
+    thick.unlock()
+    thick.materials = [*thick.materials, *thick.materials]
+    thin.display_name = thick.display_name = "Wall"
+    rooms = [_box_room("West", 0, 4, 0, 4, 0, 3, segment, thin), _box_room("East", 4, 10, 0, 4, 0, 3, segment, thick)]
+    model = Model("Test", rooms=rooms[::-1] if reverse else rooms)
+
+    project = convert_hb_model_to_PhxProject(model, _group_components=False, _merge_faces=True)
+
+    roofs = [c for c in project.variants[0].building.opaque_components if c.is_roof]
+    areas = sorted((c.assembly.r_value, c.get_total_gross_component_area()) for c in roofs)
+    assert areas == [pytest.approx((5.0, 16.0)), pytest.approx((10.0, 24.0))]
+
+
 def test_shared_walls_with_apertures_convert_and_keep_every_area():
     """Honeybee does not add an Aperture to a Face paired with another, so such a Face is not merged (#252)."""
     construction = _wall_construction()

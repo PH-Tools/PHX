@@ -749,12 +749,16 @@ def merge_rooms(
     # -- Keep certified-boundary Surface faces separate from non-certified / other
     # -- faces, and faces to different attached Zones apart, so coplanar faces with
     # -- differing resolved outer exposures never merge. The same goes for faces with
-    # -- different opaque shading factors.
+    # -- different opaque shading factors, or different constructions: 'group_hb_faces'
+    # -- compares only the display names of those.
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
         own_certified = resolve_room_is_certified(reference_room, _room_certification_map)
         merged_faces: list[face.Face] = []
-        buckets: dict[tuple[bool, str | None, float], list[face.Face]] = {}
+        buckets: dict[tuple[bool, str | None, float, int], list[face.Face]] = {}
+        # -- The identifiers of the constructions with each display name. The key has the position in this list, and
+        # -- not the identifier, so that the order of the faces changes only if constructions share a name.
+        same_name: dict[str, list[str]] = {}
         for hb_face in exposed_faces:
             bc = hb_face.boundary_condition
             if isinstance(bc, Surface) and hb_face.sub_faces:
@@ -762,10 +766,15 @@ def merge_rooms(
                 merged_faces.append(hb_face)
                 continue
             attached_zone = bc.identifier if isinstance(bc, PhAdditionalZone) else None
+            construction = hb_face.properties.energy.construction
+            identifiers = same_name.setdefault(construction.display_name, [])
+            if construction.identifier not in identifiers:
+                identifiers.append(construction.identifier)
             key = (
                 face_is_certified_boundary(hb_face, own_certified, _room_certification_map),
                 attached_zone,
                 get_opaque_shading_factor(hb_face),
+                identifiers.index(construction.identifier),
             )
             buckets.setdefault(key, []).append(hb_face)
         for bucket in buckets.values():
