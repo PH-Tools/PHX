@@ -28,7 +28,7 @@ from honeybee_energy_ph.load.ph_equipment import (
 )
 from honeybee_energy_ph.properties.load.people import PhDwellings
 
-from PHX.from_HBJSON.cleanup import merge_process_loads
+from PHX.from_HBJSON.cleanup import IS_DWELLING_TOTAL, merge_process_loads
 from PHX.from_HBJSON.create_elec_equip import build_phx_elec_device
 
 
@@ -113,14 +113,31 @@ def _quantity(_rooms: list[Room]) -> int:
         pytest.param(4, 1, 1, 1, id="four units in one Room"),
         pytest.param(4, 4, 1, 4, id="a Room for each unit"),
         pytest.param(4, 6, 1, 4, id="more Rooms than units"),
+        pytest.param(2, 2, 2, 4, id="two appliances in each unit"),
         pytest.param(4, 1, 4, 4, id="the quantity of all units on one Room"),
-        pytest.param(4, 3, 4, 4, id="the quantity of all units on each Room"),
     ],
 )
 def test_the_rooms_of_a_dwelling_share_one_process_load(num_units, num_rooms, quantity, expected):
     dwelling, process = PhDwellings(num_units), _process("one_component", quantity)
 
     assert _quantity(_rooms(*[(dwelling, [process])] * num_rooms)) == expected
+
+
+@pytest.mark.parametrize("equipment_type", [PhDishwasher, PhCustomAnnualElectric])
+@pytest.mark.parametrize("num_rooms", [1, 3])
+def test_a_quantity_for_the_whole_dwelling_counts_once(num_rooms, equipment_type):
+    """The multi-family component puts the quantity of all the units on each Room, so any one Room has it."""
+    process = _process("one_component", 8, equipment_type)
+    process.properties.ph.ph_equipment.user_data = {IS_DWELLING_TOTAL: True}
+
+    assert _quantity(_rooms(*[(PhDwellings(4), [process])] * num_rooms)) == 8
+
+
+@pytest.mark.parametrize("dwelling", [None, PhDwellings(1)], ids=["no dwelling", "a dwelling"])
+def test_one_process_load_twice_on_a_room_is_two_appliances(dwelling):
+    process = _process("one_component")
+
+    assert _quantity(_rooms((dwelling, [process, process]))) == 2
 
 
 def test_different_process_loads_in_one_dwelling_are_different_appliances():
