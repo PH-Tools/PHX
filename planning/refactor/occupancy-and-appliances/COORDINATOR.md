@@ -9,7 +9,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 Use this prompt in a new coordinator session after the maintainer authorizes the stated phase.
 
-> Coordinate PH-Tools/PHX#589. Start in PHX at `planning/refactor/occupancy-and-appliances/README.md`. Read the packet and live issue bodies, including local decisions and linked plans. Reconcile the ledger with current branches, PRs, releases and installed packages. Report any contradictions before assigning dependent work. Work only within the authorized phase. If starting from the planning snapshot, prepare phase 00 and bring D1 to the maintainer. Do not treat this brief as release authorization.
+> Coordinate PH-Tools/PHX#589. Start in PHX at `planning/refactor/occupancy-and-appliances/README.md`. Read the packet and live issue bodies, including local decisions and linked plans. Reconcile the ledger with current branches, PRs, releases and installed packages. Report any contradictions before assigning dependent work. Follow the next open decision in STATUS.md. Work only within the authorized phase. Do not treat this brief as release authorization.
 >
 > Own the integration ledger, cross-repository contracts, dependency order and final verification. Delegate bounded work to repository owners using the template below. Require independent checks at the real handoff between repositories. Never allow two writers to own the same files, shared host or release. Stop a dependent assignment when evidence changes its premise. Leave a restartable record before handing back.
 

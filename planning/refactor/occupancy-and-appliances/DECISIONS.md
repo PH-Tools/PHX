@@ -15,11 +15,18 @@ The coordinator appends decisions with date, decision maker, alternatives, evide
 - Use existing Building Segments to separate residential and independent nonresidential Cases. Resident-serving amenities may have no Dwelling. No additional Room use flag is justified so far.
 - Preserve independent Thermal Zones. See [Honeybee-PH decision 0002](https://github.com/PH-Tools/honeybee_ph/blob/main/context/decisions/0002-dwelling-identity-not-room-zone.md).
 
+## D1 · Aggregate Dwellings
+
+**Accepted by the maintainer · 2026-12-31.** A single Dwelling record may represent several unlike units in one HB Room. Allow totals alone when the mix is unknown. Preserve supplied unit detail. Do not infer an identical unit type from averages or require a separate record for every apartment. Request detail only when a particular calculation or assignment depends on it.
+
+For [A3](ACCEPTANCE.md), a studio, a one-bedroom and a two-bedroom apartment have the same bedroom total as three one-bedroom apartments. Those totals cannot identify the mix. Two installed dishwashers remain two across all three units. If no individual assignments are supplied, the model cannot say which unit lacks one.
+
+This settles the meaning of the input for [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D3 covers shared service. D5 covers storage and compatibility. Neither is decided by D1.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D1 | Can one Room represent a mix of unlike units? | Accept explicit aggregate counts, preserve known detail and never invent identical units. Allow an installed count independent of unit count. Require a breakdown only for calculations that need it. | Membership cardinality, authoring |
 | D2 | Which count drives generated People? What happens on schedule edits? | Distinguish annual-mean and design-peak inputs. Keep authored PH totals stable. Respect ordinary schedule edits, offer explicit resizing and preserve user loads. Decide how stale generated loads are identified. | GH order, Composer, REVIVE |
 | D3 | How are shared installations, recipients and partial exports related? | Start with Segment ownership for local shared items. Declare service and gain allocations across Segments. Diagnose unresolved partial membership. Preserve deliberate per-Room assignments in Add Process Equipment. | Inventory and allocation |
 | D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |

@@ -24,6 +24,10 @@ A replaceable People load currently carries household data. Restoring inherited 
 
 Keep the existing Dwelling identity and grouping API where possible. Test the smallest durable membership link that works on standalone Rooms before Model assembly. Shared records may follow the existing read-only Model registry pattern. Storage remains open. Keep one editable source per fact. Derive any compatibility fields from it and reject conflicting copies with an actionable diagnostic.
 
+### Aggregate Dwellings
+
+One Dwelling record may represent unlike units in one HB Room. Accept aggregate counts and retain any known breakdown. Keep installed quantities independent of represented units. See [D1](DECISIONS.md#d1--aggregate-dwellings) and [A3](ACCEPTANCE.md).
+
 ### Residential and nonresidential cases
 
 - Keep a resident-serving gym or corridor in its residential Segment without requiring a Dwelling. Keep its EnergyPlus loads. Calculate residential PH headcount once from the household facts. Test omission of generated Space people rows per target before changing exports.

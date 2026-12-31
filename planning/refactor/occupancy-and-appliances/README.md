@@ -9,7 +9,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates one change across seven repositories. A single household should survive an edit to an energy load. Moving a component or splitting a Room should never multiply a shared installation. EnergyPlus and PH calculations can use different methods.
 
-**Planning only.** No implementation, release or schema change has been approved. Start with the aggregate household question in [Decisions](DECISIONS.md). A coordinator can prepare acceptance examples while decisions are open.
+**Design review.** The maintainer approved the planning and coordination approach and [D1](DECISIONS.md#d1--aggregate-dwellings). Continue with the next open decision in [Status](STATUS.md). Implementation, releases and schema changes remain on hold.
 
 ## Read in order
 
