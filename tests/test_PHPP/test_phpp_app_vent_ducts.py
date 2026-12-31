@@ -11,8 +11,11 @@ from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.sheet_io.io_addnl_vent import AddnlVent
 from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
+from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.test_sheet_io.conftest import load_shape
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 
 def _variant(*collections, serving_ids=None):
@@ -337,7 +340,9 @@ def test_an_extract_air_system_needs_no_duct_rows(reset_class_counters):
 
 def test_a_duct_row_that_does_not_fit_on_the_worksheet_does_not_count(reset_class_counters):
     connection = _connection()
-    connection.addnl_vent.write_vent_ducts = Mock(return_value=1)
+    seed = {"E86": "Round", "D96": "Additional rows"}  # -- one duct row
+    fake_xl = FakeXLFramework(sheet_names=["Addl vent"], seed={"Addl vent": seed})
+    connection.addnl_vent = AddnlVent(XLConnection(xl_framework=fake_xl), connection.shape.ADDNL_VENT)
 
     connection.write_project_vent_ducting(_project(_collection((1,), (_duct("a", 1), _duct("b", 1)))))
 

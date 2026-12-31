@@ -1448,7 +1448,7 @@ class PHPPConnection:
         """Warn once about the ventilators with too few duct rows: PHPP then ignores the heat recovery of all of them.
 
         PHPP shows an error too, but not which unit it is or that it has no ducts. PHX adds no rows for them, because
-        the result of PHPP depends on the ducts. Any units after the tenth have no columns to assign a duct to.
+        the result of PHPP depends on the ducts. PHPP averages the first ten units only, so a later one has no such effect.
         """
         row_counts = Counter(number for row in _rows_written for number in row.phpp_vent_unit_numbers)
         ventilators = islice(self._iter_project_ventilators(phx_project), exhaust_vent.MAX_UNITS_WITH_DUCTS)
