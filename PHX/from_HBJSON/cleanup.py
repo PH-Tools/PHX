@@ -38,8 +38,16 @@ except ImportError as e:
 
 try:
     from honeybee_energy_ph.boundarycondition import PhAdditionalZone
-    from honeybee_energy_ph.dwellings import total_dwelling_count
-    from honeybee_energy_ph.load.ph_equipment import PhEquipment
+    from honeybee_energy_ph.dwellings import dwelling_key, total_dwelling_count
+    from honeybee_energy_ph.load.ph_equipment import (
+        PhCustomAnnualElectric,
+        PhCustomAnnualLighting,
+        PhCustomAnnualMEL,
+        PhElevatorGearedTraction,
+        PhElevatorGearlessTraction,
+        PhElevatorHydraulic,
+        PhEquipment,
+    )
     from honeybee_energy_ph.properties.load.lighting import LightingPhProperties
     from honeybee_energy_ph.properties.load.people import PeoplePhProperties, PhDwellings
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
@@ -536,8 +544,51 @@ def merge_lighting(_hb_rooms: list[room.Room]) -> Lighting | None:
     return new_lighting
 
 
+# -- Loads whose energy the user or a calculator sets, not appliances that the Rooms of a dwelling share
+USER_DEFINED_EQUIPMENT = (
+    PhCustomAnnualElectric,
+    PhCustomAnnualLighting,
+    PhCustomAnnualMEL,
+    PhElevatorGearedTraction,
+    PhElevatorGearlessTraction,
+    PhElevatorHydraulic,
+)
+
+
+# -- 'user_data' key of a PhEquipment with its quantity for one dwelling unit. Its 'quantity' is the total of the units
+# -- that the dwelling had when 'HBPH - Set Phius Multi-Family Residential Room Loads' (honeybee_grasshopper_ph) set it.
+QUANTITY_PER_UNIT = "quantity_per_dwelling_unit"
+
+
+def _stored_quantity(_equip: PhEquipment) -> int | float:
+    """Return the quantity on a PhEquipment. A 0 is the legacy honeybee-ph default and counts as one unit.
+
+    Older Grasshopper components also stored it as text, such as "2.0" or "None".
+    """
+    text = str(_equip.quantity).strip().lower()
+    quantity = 0.0 if text in ("", "none") else float(text)
+    return (int(quantity) if quantity.is_integer() else quantity) or 1
+
+
+def _dwelling_quantity(_equip: PhEquipment, _room_quantities: list[int | float], _num_units: int) -> int | float:
+    """Return the quantity of one Process load that a Grasshopper component put on several Rooms of a dwelling.
+
+    The Rooms share the appliance, so it counts once, or once for each dwelling unit if there are enough Rooms.
+    User-defined loads add up: the Phius multi-family components give each Room an equal share of the building total.
+    """
+    if quantity_per_unit := (_equip.user_data or {}).get(QUANTITY_PER_UNIT):
+        return quantity_per_unit * _num_units
+    if isinstance(_equip, USER_DEFINED_EQUIPMENT):
+        return sum(_room_quantities)
+    return min(sum(_room_quantities), max(_room_quantities) * _num_units)
+
+
 def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
-    """Returns a new HB-Process-Obj with it's values set from a list of input HB-Rooms.
+    """Returns one HB-Process load for each different piece of PH-Equipment on the input HB-Rooms.
+
+    Its quantity is a total. One Process load on several Rooms of a dwelling is shared by them (see
+    '_dwelling_quantity'). Different Process loads, such as the dishwashers of two kitchens, and the loads of
+    different dwellings and of Rooms without a dwelling add up.
 
     Arguments:
     ----------
@@ -550,9 +601,10 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
     """
     logger.debug(f"Merging Process Loads from {len(_hb_rooms)} Rooms")
 
-    # -- Collect all the unique Process-Load/PH-Equipment in all the rooms.
-    # -- Sum the quantity of each duplicate piece of equipment found
-    ph_equipment: dict[str, Process] = {}
+    merged_loads: dict[str, Process] = {}
+    # -- The equipment and its quantity on each Room, for each (equipment, dwelling, Process load)
+    assignments: dict[tuple[str, str, str], tuple[PhEquipment, list[int | float]]] = {}
+    num_units: dict[str, int] = {}
     for room in _hb_rooms:
         try:
             room_energy_props = get_room_energy_properties(room)
@@ -561,21 +613,31 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
             # Room has no energy properties, skip it
             continue
 
+        dwelling = dwelling_key(room)
+        num_units[dwelling] = max(total_dwelling_count([room]), num_units.get(dwelling, 1))
+
         # -- Get the Equipment from the HB-Process Load (new method > Jan 2025)
+        room_quantities: dict[tuple[str, str, str], int | float] = {}
         for process_load in process_loads:
             process_prop_ph: ProcessPhProperties = process_load.properties.ph
             if equip := getattr(process_prop_ph, "ph_equipment", None):  # type: PhEquipment | None
-                # -- A stored quantity of 0 is the legacy honeybee-ph default and counts as one unit.
-                room_quantity = equip.quantity or 1
-                if merged_load := ph_equipment.get(equip.identifier):
-                    merged_load.properties.ph.ph_equipment.quantity += room_quantity
-                else:
-                    # -- Count on a copy so the merge never changes the source Room's equipment.
-                    merged_load = process_load.duplicate()
-                    merged_load.properties.ph.ph_equipment.quantity = room_quantity
-                    ph_equipment[equip.identifier] = merged_load
+                # -- Count on a copy so the merge never changes the source Room's equipment.
+                if equip.identifier not in merged_loads:
+                    merged_loads[equip.identifier] = process_load.duplicate()
+                key = (equip.identifier, dwelling, process_load.identifier)
+                assignments.setdefault(key, (equip, []))
+                room_quantities[key] = room_quantities.get(key, 0) + _stored_quantity(equip)
 
-    return list(ph_equipment.values())
+        for key, quantity in room_quantities.items():
+            assignments[key][1].append(quantity)
+
+    totals = dict.fromkeys(merged_loads, 0)
+    for (identifier, dwelling, _), (equip, quantities) in assignments.items():
+        totals[identifier] += _dwelling_quantity(equip, quantities, num_units[dwelling])
+    for identifier, merged_load in merged_loads.items():
+        merged_load.properties.ph.ph_equipment.quantity = totals[identifier]
+
+    return list(merged_loads.values())
 
 
 def merge_specific_heat_capacities(_hb_rooms: list[room.Room]) -> tuple[PhSpecificHeatCapacity, float | None]:
