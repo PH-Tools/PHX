@@ -616,14 +616,16 @@ class AddnlVent:
 
     def write_vent_ducts(
         self, _vent_ducts: Sequence[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow], *, clear_stale: bool = False
-    ) -> None:
+    ) -> int:
         """Write VentDuctRow objects to the PHPP Additional Vent worksheet, and any ExhaustDuctRow in the last rows.
+
+        Return how many VentDuctRow objects fit.
 
         Warns if filled rows remain below the written block in the Ducts section. Pass
         clear_stale=True to blank those rows' input columns as well, and the input columns
         of the rows that are written again.
         """
-        self._write_section_rows(
+        return self._write_section_rows(
             [row for row in _vent_ducts if not isinstance(row, exhaust_vent.ExhaustDuctRow)],
             self.vent_ducts,
             "Ducts",

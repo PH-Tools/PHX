@@ -311,7 +311,9 @@ decide whether PHPP counts such a unit, checked in Excel with PHPP 10.6:
   loss is 0.
 - **Each unit needs two duct rows.** With fewer, PHPP has no result for the unit, and leaves out the heat recovery of the
   whole building. `ExhaustDuctRow` marks every unit after the ventilators in the last two duct rows, with a quantity of 0
-  and no duct. An exhaust unit that an earlier export left on the worksheet so keeps its marks.
+  and no duct. An exhaust unit that an earlier export left on the worksheet so keeps its marks. A ventilator has the same
+  rule, but gets no such rows, because the result depends on its ducts: `PHPPVentDuctWarning` names the ventilators with
+  too few rows. PHPP 9.6 has the rule too, and then calculates with a default heat recovery of 75 %.
 - **The unit needs an average airflow.** A device with no run time has the same effect as missing duct rows, so it is
   left out, with a warning. Grasshopper asks for the run time of user-defined devices only.
 - **The unit needs a limit temperature** for frost protection, or its row shows an error message.

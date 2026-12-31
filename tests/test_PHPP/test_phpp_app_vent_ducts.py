@@ -11,7 +11,11 @@ from PHX.model.hvac import PhxDeviceVentilator
 from PHX.model.hvac.collection import PhxMechanicalSystemCollection
 from PHX.model.hvac.ducting import PhxDuctElement
 from PHX.PHPP.phpp_app import PHPPConnection
+from PHX.PHPP.sheet_io.io_addnl_vent import AddnlVent
 from PHX.PHPP.sheet_io.io_exceptions import VentilatorCapacityException
+from PHX.xl.xl_app import XLConnection
+from tests.test_PHPP.test_sheet_io.conftest import load_shape
+from tests.test_xl_replay.fake_xl_framework import FakeXLFramework
 
 
 def _variant(*collections, serving_ids=None):
@@ -46,10 +50,11 @@ def _duct(identifier: str, vent_unit_id: int) -> PhxDuctElement:
 def _connection(first_entry_row=95, last_entry_row=109):
     connection = object.__new__(PHPPConnection)
     connection.easyPh = False
-    connection.shape = SimpleNamespace(ADDNL_VENT=object())
+    connection.shape = load_shape()
+    connection.version = SimpleNamespace(number_major="10")
     connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.addnl_vent = SimpleNamespace(
-        write_vent_ducts=Mock(),
+        write_vent_ducts=Mock(side_effect=lambda rows, **_: len(rows)),
         vent_ducts=SimpleNamespace(
             section_first_entry_row=first_entry_row,
             section_last_entry_row=last_entry_row,
@@ -58,6 +63,17 @@ def _connection(first_entry_row=95, last_entry_row=109):
         ),
     )
     return connection
+
+
+def _too_few_messages(connection) -> list[str]:
+    messages = [call.args[0] for call in connection.xl.warn.call_args_list]
+    return [message for message in messages if "The model has fewer for" in message]
+
+
+def _duct_messages(connection) -> list[str]:
+    """The messages about single ducts and IDs, without the one about ventilators with too few ducts."""
+    messages = [call.args[0] for call in connection.xl.warn.call_args_list]
+    return [message for message in messages if message not in _too_few_messages(connection)]
 
 
 def test_duct_assignments_follow_ventilator_write_order(reset_class_counters):
@@ -85,8 +101,8 @@ def test_a_duct_for_several_ventilators_is_one_row(reset_class_counters):
 
     (row,) = connection.addnl_vent.write_vent_ducts.call_args.args[0]
     assert row.phpp_vent_unit_numbers == (2, 1)
-    connection.xl.warn.assert_called_once()
-    assert "references unknown ventilator ID 99; skipping this assignment" in connection.xl.warn.call_args.args[0]
+    [message] = _duct_messages(connection)
+    assert "references unknown ventilator ID 99; skipping this assignment" in message
 
 
 def test_unknown_and_eleventh_ventilator_assignments_warn_and_skip(reset_class_counters):
@@ -122,7 +138,8 @@ def test_duplicate_ventilator_ids_in_one_collection_warn_and_skip(reset_class_co
     connection.write_project_vent_ducting(_project(collection))
 
     connection.addnl_vent.write_vent_ducts.assert_not_called()
-    assert "occurs more than once" in connection.xl.warn.call_args.args[0]
+    [message] = _duct_messages(connection)
+    assert "occurs more than once" in message
 
 
 def test_duct_free_project_has_zero_sheet_interaction():
@@ -270,3 +287,64 @@ def test_ventilators_that_fit_in_every_blank_workbook_need_no_check_of_the_rows(
     connection = _connection()  # -- has no worksheets to read
 
     connection.check_project_ventilators(_project(_collection(range(1, 11))))
+
+
+# -- Too few ducts -------------------------------------------------------------
+
+
+def test_ventilators_with_fewer_than_two_duct_rows_are_named_in_one_warning(reset_class_counters):
+    # -- One row counts for each ventilator it serves, whatever the quantity of the duct is
+    shared, double = _duct("shared", 1), _duct("double", 3)
+    shared.other_vent_unit_ids = [2]
+    double.quantity = 2
+    connection = _connection()
+
+    connection.write_project_vent_ducting(
+        _project(_collection((1, 2, 3, 4), (shared, _duct("a", 1), double))),
+    )
+
+    [message] = _too_few_messages(connection)
+    assert "unit 2 'Ventilator 001' (1), unit 3 'Ventilator 002' (1), unit 4 'Ventilator 003' (0). Without" in message
+    assert "'Addl vent'" in message and "the whole building without any heat recovery" in message
+
+
+def test_two_duct_rows_for_each_ventilator_give_no_warning(reset_class_counters):
+    connection = _connection()
+
+    connection.write_project_vent_ducting(
+        _project(_collection((1, 2), [_duct(f"d{i}", vent_unit_id) for i, vent_unit_id in enumerate((1, 1, 2, 2))]))
+    )
+
+    connection.xl.warn.assert_not_called()
+
+
+def test_phpp_9_calculates_with_a_default_heat_recovery_instead(reset_class_counters):
+    connection = _connection()
+    connection.version.number_major = "9"
+
+    connection.write_project_vent_ducting(_project(_collection((1,))))
+
+    [message] = _too_few_messages(connection)
+    assert "the whole building with a default heat recovery of 75 %" in message
+
+
+def test_an_extract_air_system_needs_no_duct_rows(reset_class_counters):
+    collection = _collection((1,))
+    collection.ventilation_devices[0].params.sys_type = 2
+    connection = _connection()
+
+    connection.write_project_vent_ducting(_project(collection))
+
+    connection.xl.warn.assert_not_called()
+
+
+def test_a_duct_row_that_does_not_fit_on_the_worksheet_does_not_count(reset_class_counters):
+    connection = _connection()
+    seed = {"E86": "Round", "D96": "Additional rows"}  # -- one duct row
+    fake_xl = FakeXLFramework(sheet_names=["Addl vent"], seed={"Addl vent": seed})
+    connection.addnl_vent = AddnlVent(XLConnection(xl_framework=fake_xl), connection.shape.ADDNL_VENT)
+
+    connection.write_project_vent_ducting(_project(_collection((1,), (_duct("a", 1), _duct("b", 1)))))
+
+    [message] = _too_few_messages(connection)
+    assert "unit 1 'Ventilator 000' (1)" in message

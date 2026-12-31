@@ -56,12 +56,14 @@ def _project_with_ventilator_and_duct() -> project.PhxProject:
 def _phpp_connection() -> phpp_app.PHPPConnection:
     connection = phpp_app.PHPPConnection.__new__(phpp_app.PHPPConnection)
     connection.easyPh = False
-    connection.shape = SimpleNamespace(COMPONENTS=object(), ADDNL_VENT=object(), AREAS=load_shape().AREAS)
+    connection.shape = load_shape()
+    connection.version = SimpleNamespace(number_major="10")
     connection.xl = SimpleNamespace(output=Mock(), warn=Mock())
     connection.components = Mock()
     connection.components.frames.row_capacity = 50
     connection.components.get_phpp_ids_in_row_order = lambda _block, names: [f"01ud-{name}" for name in names]
     connection.addnl_vent = Mock()
+    connection.addnl_vent.write_vent_ducts.side_effect = lambda rows, **_: len(rows)
     connection.addnl_vent.vent_units.get_unit_numbers_in_row_order = lambda count: list(range(1, count + 1))
     connection.areas = Mock()
     connection.windows = Mock()
