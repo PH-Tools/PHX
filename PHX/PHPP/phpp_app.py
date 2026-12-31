@@ -1426,7 +1426,8 @@ class PHPPConnection:
         Arguments:
         ----------
             * phx_project (project.PhxProject): Project containing the ventilation ducting.
-            * clear_stale (bool): Clear earlier duct rows, below the new ones and in them. Default=False.
+            * clear_stale (bool): Clear the duct rows below the new ones, and every earlier mark in the new ones.
+                Default=False.
         """
         if self.easyPh:
             return None

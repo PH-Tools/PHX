@@ -44,12 +44,13 @@ class SectionCase:
     def capacity(self) -> int:
         return self.last_entry_row - self.first_entry_row + 1
 
-    def rewritten_clear_ranges(self, _rows_written: int) -> tuple[str, ...]:
-        """With clear_stale=True, only the duct rows are cleared before they are written again."""
+    def rewritten_clear_ranges(self, _rows_written: int, *, clear_stale: bool = True) -> tuple[str, ...]:
+        """Only the duct rows are cleared before they are written again: with clear_stale=True, also the marks."""
         if self.section_name != "Ducts":
             return ()
         first, last = self.first_entry_row, self.first_entry_row + _rows_written - 1
-        return tuple(f"{start}{first}:{end}{last}" for start, end in (("D", "J"), ("L", "N"), ("Q", "Z")))
+        columns = (("D", "J"), ("L", "N"), ("Q", "Z")) if clear_stale else (("D", "J"), ("L", "N"))
+        return tuple(f"{start}{first}:{end}{last}" for start, end in columns)
 
 
 def _numbered_rows(_start: int, _count: int) -> dict[str, int]:
@@ -152,7 +153,8 @@ def test_addnl_vent_write_warns_on_stale_trailing_rows_by_default(section_case: 
     assert section_case.section_name in warnings[0]
     assert f"rows {', '.join(str(row) for row in section_case.stale_rows)}" in warnings[0]
     assert "should be cleared or verified" in warnings[0]
-    connection.clear_range_data.assert_not_called()
+    rewritten = section_case.rewritten_clear_ranges(section_case.rows_written, clear_stale=False)
+    assert _cleared_ranges(connection) == [("Addl vent", cleared) for cleared in rewritten]
 
 
 @pytest.mark.parametrize("section_case", _section_cases(), ids=lambda section_case: section_case.section_name)
@@ -256,6 +258,21 @@ def test_a_rewritten_duct_row_keeps_nothing_of_the_earlier_duct(reset_class_coun
     assert cells == _export_ducts(new, exhaust, clear_stale=False)
 
 
+@pytest.mark.parametrize("round_first", [True, False])
+def test_a_rewritten_duct_row_keeps_no_flag_or_shape_without_clear_stale(reset_class_counters, round_first) -> None:
+    ducts = [
+        _duct_row(PhxVentDuctType.SUPPLY, (1,), rectangular=False, reflective=True),
+        _duct_row(PhxVentDuctType.EXHAUST, (1,), rectangular=True, reflective=False),
+    ]
+    earlier, later = ducts if round_first else reversed(ducts)
+    formulas = {"K95": "FORMULA", "O95": "FORMULA", "P95": "FORMULA"}
+    reused, new = _connect(_base_seed() | formulas)[0], _connect(_base_seed() | formulas)[0]
+
+    _export_ducts(reused, earlier, clear_stale=False)
+
+    assert _export_ducts(reused, later, clear_stale=False) == _export_ducts(new, later, clear_stale=False)
+
+
 def test_a_rewritten_duct_row_loses_the_marks_of_the_other_units_the_writer_wrote(reset_class_counters) -> None:
     fake_xl, _, addnl_vent, _ = _connect(_base_seed() | {"Q95": 1, "R95": 1, "S95": 1, "T95": 1})
     addnl_vent.write_vent_units(_synthetic_rows(3))  # type: ignore[arg-type]
@@ -266,12 +283,10 @@ def test_a_rewritten_duct_row_loses_the_marks_of_the_other_units_the_writer_wrot
     assert fake_xl._book.sheets["Addl vent"].range("Q95:T95").value == [1.0, None, None, 1.0]
 
 
-def test_a_rewritten_duct_row_is_not_cleared_without_clear_stale(reset_class_counters) -> None:
-    fake_xl, connection, addnl_vent, _ = _connect(_base_seed())
-    connection.clear_range_data = Mock(wraps=connection.clear_range_data)  # type: ignore[method-assign]
+def test_a_rewritten_duct_row_keeps_the_marks_if_the_number_of_units_is_not_known(reset_class_counters) -> None:
+    fake_xl, _, addnl_vent, _ = _connect(_base_seed())
     for units in ((1,), (2,)):
         row = _duct_row(PhxVentDuctType.SUPPLY, units, rectangular=False, reflective=False)
         addnl_vent.write_vent_ducts([row], clear_stale=False)
 
-    connection.clear_range_data.assert_not_called()
     assert fake_xl._book.sheets["Addl vent"].range("Q95:R95").value == [1.0, 1.0]
