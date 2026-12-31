@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D5c](DECISIONS.md#open-decisions-in-order), Dwelling records in full Models and standalone Rooms. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D5d](DECISIONS.md#open-decisions-in-order), safe exchange with older readers. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -43,7 +43,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
 | 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a–D4c accepted. D3b deferred. In-scope target probes remain open. |
-| 02 | Requested | Unassigned | D5a and D5b accepted. D5c file layout and D5d compatibility and release decisions remain open. |
+| 02 | Requested | Unassigned | D5a–D5c accepted. D5d compatibility policy and release evidence remain open. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
 | 05 | Requested | Unassigned | D6 by target and imported-row regressions |
@@ -51,7 +51,9 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 
 ## Handoffs and verification
 
-2026-12-31 · D5b approved. A11 baseline with synthetic fields in fresh Python processes. Honeybee-PH 2.0.24, Composer's 2.0.3 pin and local f7b38a5 kept the legacy count and dropped the unknown fields on a name edit and save. A synthetic future version marker stopped Model loading but did not protect a standalone Room. Schema 37178d7 accepted the v2 example even with an unresolved synthetic link. Existing readers only. No proposed writer or packaged host tested. D5c and D5d remain open.
+2026-12-31 · D5c layout approved. A11 control in PHX 90771b8 with Honeybee-PH 2.0.24 and Composer's PHX 2.1.3 with Honeybee-PH 2.0.3. Synthetic automatic and explicit counts both exported as three after a rename and save. Unrecognized override information was lost. Each Model version marker independently caused refusal when raised. A Room marker alone was ignored. Changing the Room PH type failed to protect the data under optimized Python. These were reader probes, with no proposed writer or native host tested.
+
+2026-12-31 · D5b approved. A11 baseline with synthetic fields in fresh Python processes. Honeybee-PH 2.0.24, Composer's 2.0.3 pin and local f7b38a5 kept the legacy count and dropped the unknown fields on a name edit and save. A synthetic future version marker stopped Model loading but did not protect a standalone Room. Schema 37178d7 accepted the v2 example even with an unresolved synthetic link. Existing readers only. No proposed writer or packaged host tested. This baseline informed D5c and D5d.
 
 2026-12-31 · D5a approved. A8c at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX a7e96a5. Adding a copy of either member Room after sizing raised annual dishwasher energy from 269 to 403.5 kWh in Honeybee schedules. Both writers retained one dishwasher. Copying the Room carrying the household totals doubled residents from three to six. Replacing a Room with its duplicate preserved totals. Tested both orders with CPython host stubs and HBJSON reload. No native solve or simulation. D5b remains open.
 

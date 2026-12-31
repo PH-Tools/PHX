@@ -93,14 +93,21 @@ This settles runtime ownership for [Honeybee-PH #305](https://github.com/PH-Tool
 
 Creating another apartment is an explicit action. Give it a new Dwelling identity and independent private installation assignments. Product specifications may be shared. Leave Segment-owned equipment in place. An entire Model copy must be independently editable without affecting the original.
 
-[A8c](ACCEPTANCE.md) showed why deduplicating exported equipment alone is insufficient. Adding a copy after sizing increased scheduled dishwasher energy and could duplicate residents. Exercise this at [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). The authoring controls and file representation remain open.
+[A8c](ACCEPTANCE.md) showed why deduplicating exported equipment alone is insufficient. Adding a copy after sizing increased scheduled dishwasher energy and could duplicate residents. Exercise this at [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D5c specifies how to store copies. The authoring controls remain open.
+
+## D5c · HBJSON Dwelling records
+
+**Accepted by the maintainer · 2026-12-31.** In a complete HBJSON Model, write one record per Dwelling identity in the Model's PH properties. Each participating Room references its Dwelling by stable identifier. A standalone Room embeds its Dwelling record, with the same identifier, so the Room can be used before Model assembly. Rooms outside a Dwelling remain unassigned.
+
+When assembling Rooms, consolidate matching records once and apply D4c to conflicting records. Check unresolved membership and gain recipients separately. Loading one Room does not establish that all members are present. Preserve independently authored EnergyPlus loads. The household record remains the single authority for household facts.
+
+See [A11](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2). This approves the layout. Field names, compatibility exports, migration, file and package versions and enabling a writer remain open under D5d.
 
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D5c | How should HBJSON represent Dwelling membership? | In a complete Model, write each Dwelling once and link member Rooms by ID. Embed the same record when saving a standalone Room. Reconcile by identity on assembly under D4c. | A1, A11, schema |
-| D5d | How should existing consumers read, edit and migrate these files? | Check legacy accessors, edit detection, lossless conversion and separate standalone Room safeguards against the release gates below before choosing a file or package version. | A11, writer and dependency releases |
+| D5d | When can an older reader safely open a new file? | Keep old files readable. Permit format 2 output only where household intent survives a round trip. Otherwise require a versioned representation that unsupported readers refuse. Hold unsafe writes. Prove standalone Room protection separately. | A11, writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision
