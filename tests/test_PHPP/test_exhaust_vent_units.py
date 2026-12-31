@@ -155,7 +155,7 @@ def _user_defined(_name: str = "Fan", _flow: float = 120.0, **_kwargs):
 
 @pytest.mark.parametrize(
     "device, flow, minutes",
-    [(_hood, 0.0, 60.0), (_hood, 0.0, 0.0), (_dryer, 200.0, 0.0), (_user_defined, 120.0, 0.0)],
+    [(_hood, 0.0, 60.0), (_hood, 0.0, 0.0), (_hood, 450.0, -1.0), (_dryer, 200.0, 0.0), (_user_defined, 120.0, 0.0)],
 )
 def test_a_device_with_no_airflow_or_run_time_is_left_out_with_a_warning(reset_class_counters, device, flow, minutes):
     # -- With a design airflow and no average airflow, PHPP leaves out the heat recovery of the whole building
@@ -163,7 +163,9 @@ def test_a_device_with_no_airflow_or_run_time_is_left_out_with_a_warning(reset_c
 
     assert cells == _export(_workbook(), _project())[0]
     [warning] = messages
-    assert "so PHPP does not count their heat loss: Device. They have no airflow or no yearly" in warning
+    assert (
+        "are not written, so PHPP does not count their heat loss: Device. They have no airflow or no yearly" in warning
+    )
 
 
 def test_a_hood_with_no_run_time_gets_half_an_hour_per_day_and_the_warning_names_it(reset_class_counters):

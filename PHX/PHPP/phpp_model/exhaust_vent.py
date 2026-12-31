@@ -84,16 +84,16 @@ def _flow_of_one_device(_device: hvac.AnyPhxExhaustVent) -> float:
     return _device.params.exhaust_flow_rate_m3h
 
 
-def _has_run_time(_device: hvac.AnyPhxExhaustVent) -> bool:
-    """Return True if the model has a run time for the device."""
-    return _device.params.annual_runtime_minutes > 0
+def _gets_assumed_run_time(_device: hvac.AnyPhxExhaustVent) -> bool:
+    """Return True if the model has no run time for the device (0), and PHX has a value for its type."""
+    return _device.params.annual_runtime_minutes == 0 and _device.params.exhaust_type in ASSUMED_RUN_TIME
 
 
 def _run_time(_device: hvac.AnyPhxExhaustVent) -> float:
-    """Return the run time (minutes per year) of one device, or PHX's assumption if the model has none."""
-    if _has_run_time(_device):
-        return _device.params.annual_runtime_minutes
-    return ASSUMED_RUN_TIME.get(_device.params.exhaust_type, 0.0)
+    """Return the run time (minutes per year) of one device, or the assumed one."""
+    if _gets_assumed_run_time(_device):
+        return ASSUMED_RUN_TIME[_device.params.exhaust_type]
+    return _device.params.annual_runtime_minutes
 
 
 def moves_air(_device: hvac.AnyPhxExhaustVent) -> bool:
@@ -125,7 +125,7 @@ def create_exhaust_units(_devices: Iterable[hvac.AnyPhxExhaustVent]) -> list[Exh
                 hours_per_day=min(_run_time(devices[0]) / 60 / 365, 24.0),
                 params=params,
                 names_with_assumed_run_time=tuple(
-                    dict.fromkeys(device_name(device) for device in devices if not _has_run_time(device))
+                    dict.fromkeys(device_name(device) for device in devices if _gets_assumed_run_time(device))
                 ),
             )
         )
