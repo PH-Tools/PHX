@@ -1,0 +1,23 @@
+---
+DATE: 2026-12-31
+STATUS: Scoped
+AUTHOR: Codex
+ISSUE: https://github.com/PH-Tools/PHX/issues/589
+---
+
+# Residential occupancy and appliances
+
+[PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates one change across seven repositories. A single household should survive an edit to an energy load. Moving a component or splitting a Room should never multiply a shared installation. EnergyPlus and PH calculations can use different methods.
+
+**Planning only.** No implementation, release or schema change has been approved. Start with the aggregate household question in [Decisions](DECISIONS.md). A coordinator can prepare acceptance examples while decisions are open.
+
+## Read in order
+
+1. [Status and issue map](STATUS.md) identifies the next action, work owners and outstanding evidence.
+2. [Behavior contract](PRD.md) defines ownership and the limits of this batch.
+3. [Decisions](DECISIONS.md) separates working direction, open choices and the compatibility test.
+4. [Acceptance cases](ACCEPTANCE.md) gives the shared examples and the checks for each target.
+5. [Delivery order](PLAN.md) names what each phase consumes and produces.
+6. [Coordinator brief](COORDINATOR.md) is the reusable starting prompt and handoff procedure.
+
+The coordinator updates the cross-repository ledger here. Each repository owns its implementation, tests, local issue and release evidence. Link existing local plans, especially the [WUFI import plan](../../bug-fix/wufi-import-space-reconciliation/STATUS.md) and [Dwelling and Thermal Zone work](../dwelling-zone-decoupling.md). Preserve their approved scope. Use synthetic inputs in public records. Keep private checks and restricted material outside the repositories.

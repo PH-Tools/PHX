@@ -20,7 +20,7 @@ file, not a round-trip path for PHX-authored output.
 |------|--------|
 | **1** · Spaces with no person-load record hold an unregistered Occupancy Pattern, so the WUFI/METr writers emit a dangling `IdentNrUtilizationPattern` / `idUPat` | **Implemented** |
 | **2** · The `Name`-matching heuristic that pairs the three lists: five failures — inflated Space counts, double-consumed load records, exact-string joins, discarded `FloorAreaUtilizationZone`, and occupancy silently zeroed by a blank `AreaRoom` | **Implemented** (Option 1) |
-| **3** · Model the ventilation-room and utilization-zone tables separately | **Open** — the structural follow-up |
+| **3** · Preserve counts, lighting fractions and row presence within PhxSpace | **Scoped** · [Dec 24 decision](STATUS.md#next-step) supersedes Option 2 |
 
 Item 1 was surfaced by `_testing_WUFI_to_PHX.py` after the new export-readiness validation
 landed, but predates it — the broken output is visible in fixtures committed at PR #77.

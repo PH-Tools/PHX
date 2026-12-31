@@ -1,0 +1,33 @@
+---
+DATE: 2026-12-31
+STATUS: Scoped
+AUTHOR: Codex
+ISSUE: https://github.com/PH-Tools/PHX/issues/589
+---
+
+# Coordinator brief
+
+Use this prompt in a new coordinator session after the maintainer authorizes the stated phase.
+
+> Coordinate PH-Tools/PHX#589. Start in PHX at `planning/refactor/occupancy-and-appliances/README.md`. Read the packet and live issue bodies, including local decisions and linked plans. Reconcile the ledger with current branches, PRs, releases and installed packages. Report any contradictions before assigning dependent work. Work only within the authorized phase. If starting from the planning snapshot, prepare phase 00 and bring D1 to the maintainer. Do not treat this brief as release authorization.
+>
+> Own the integration ledger, cross-repository contracts, dependency order and final verification. Delegate bounded work to repository owners using the template below. Require independent checks at the real handoff between repositories. Never allow two writers to own the same files, shared host or release. Stop a dependent assignment when evidence changes its premise. Leave a restartable record before handing back.
+
+## Operating procedure
+
+1. Check each repository's local instructions. Read its issue, comments and relevant code on the named base. Claim an unowned stage. For Composer, update the issue's existing plan and progress comment. Record the active phase and the next review date or event.
+2. Assign one bounded task by default. Use two independent workers only where inputs are fixed and writes do not overlap. Use isolated checkouts for independent PRs. Serialize Rhino/Grasshopper, SketchUp, METr, WUFI and Excel sessions. Reserve a host with an explicit owner. Keep one implementation owner for each shared file.
+3. Pin inputs by immutable revision or package version. A producer supplies a synthetic fixture and expectations. A different consumer verifies it without importing the producer's internal helpers. Require evidence of failure before changing a regression expectation. Report incompatible pins and unrun tests explicitly.
+4. Reconcile results at every phase boundary. Inspect diffs, run integrating checks and confirm versions actually loaded. A merged PR is distinct from an available package and a tested installation. Do not close acceptance issues on a partial PR. Use qualified cross-repository references. Never auto-close #589 from a child PR.
+5. Update [Status](STATUS.md) and [Decisions](DECISIONS.md) with the decision, proof and next action. Ask for one unresolved product decision at a time. Keep unrelated findings separate. Follow local review and release rules. On completion, move durable outcomes into tests and repository context, archive the packet and link the final evidence from #589.
+
+## Worker assignment
+
+- **Scope** — phase, owning repository and issue URL, approved base SHA, branch, files owned, files excluded and named interface dependencies.
+- **Inputs** — relevant decision IDs, acceptance cases, fixture revision, producer version, supported readers and host reservation.
+- **Task** — one observable outcome, expected failing case, required checks, explicit limits on publishing and changes to other repositories.
+- **Return** — commit and PR URLs, changed public surface, exact commands, actual vs expected results and units, host versions, skipped checks, rollback and next consumer. Keep client data, licensed material and secrets out of public artifacts.
+
+## Stop conditions
+
+Pause a dependent phase for silent data loss, ambiguous ownership, an unsupported file or release change, an unexplained golden delta, conflicting agents or a missing required host. Continue independent authorized work. Record what can resume, where and on what evidence. Never promote a stubbed or file-only result to native acceptance.

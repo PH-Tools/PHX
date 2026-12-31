@@ -1,0 +1,41 @@
+---
+DATE: 2026-12-31
+STATUS: Scoped
+AUTHOR: Codex
+ISSUE: https://github.com/PH-Tools/PHX/issues/589
+---
+
+# Decision record
+
+The coordinator appends decisions with date, decision maker, alternatives, evidence, affected interfaces, linked issues and tests. Supersede an entry explicitly. A recommendation is not approval.
+
+## Working direction · 2026-12-31
+
+- Household facts belong to the Dwelling. Shared installations need an owner outside individual households. Honeybee Energy retains Room schedules, densities and loads. Calculate each target independently.
+- Use existing Building Segments to separate residential and independent nonresidential Cases. Resident-serving amenities may have no Dwelling. No additional Room use flag is justified so far.
+- Preserve independent Thermal Zones. See [Honeybee-PH decision 0002](https://github.com/PH-Tools/honeybee_ph/blob/main/context/decisions/0002-dwelling-identity-not-room-zone.md).
+
+## Open decisions in order
+
+| ID | Choice to settle | Recommendation to test | Blocks |
+| --- | --- | --- | --- |
+| D1 | Can one Room represent a mix of unlike units? | Accept explicit aggregate counts, preserve known detail and never invent identical units. Allow an installed count independent of unit count. Require a breakdown only for calculations that need it. | Membership cardinality, authoring |
+| D2 | Which count drives generated People? What happens on schedule edits? | Distinguish annual-mean and design-peak inputs. Keep authored PH totals stable. Respect ordinary schedule edits, offer explicit resizing and preserve user loads. Decide how stale generated loads are identified. | GH order, Composer, REVIVE |
+| D3 | How are shared installations, recipients and partial exports related? | Start with Segment ownership for local shared items. Declare service and gain allocations across Segments. Diagnose unresolved partial membership. Preserve deliberate per-Room assignments in Add Process Equipment. | Inventory and allocation |
+| D4 | What is disabled and how are conflicts handled? | Record new explicit off at the input boundary. Keep unmarked legacy zeros readable. Distinguish zero residents from no declaration. Reject inconsistent dual representations without summing them. | Serialization, legacy adapters |
+| D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
+| D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
+
+## Package and file-format decision
+
+Target an additive **minor** release for new compatible public capabilities. Use patch releases for isolated compatible fixes. Assign versions by package. Do not bump every consumer because one library changes. Do not decide a release number from the size of the diff.
+
+[The runtime format check](https://github.com/PH-Tools/honeybee_ph/blob/main/honeybee_ph_utils/format_version.py) distinguishes unversioned format 1 and format 2. An older reader may parse an unknown field and silently discard it. Test semantic preservation, including independent assignments and intentional zeros.
+
+1. Read legacy unversioned and released v2 fixtures with the candidate. Duplicate and edit, write, reload in a fresh process and compare all facts and results.
+2. Write candidate files, read and export with the oldest supported and current released stacks, then edit and save there. Reopen with the candidate. Include a non-load edit, a People edit, standalone Rooms, full Models, and Composer's shipped pins. Check membership, counts, identity, off state, schedules and downstream totals.
+3. Retain format 2 only for data older readers can ignore safely or reconstruct losslessly. If necessary, keep the old writer as default and guard unsupported operations. Do not silently flatten richer records. Demonstrate the compatibility projection and conflict policy before enabling it.
+4. If correct loading by existing readers is impossible, stop the default writer rollout. Present a versioned format proposal, migration and rollback. Preserve old reads and ensure unsupported readers refuse new files clearly. Verify both Model extension markers and standalone Room handling separately.
+5. Recommend a **major** for a removed or reinterpreted public accessor, incompatible default output or a required coordinated client upgrade. An opt-in format change with a safe existing default is a separate decision. Require maintainer review of the compatibility evidence, dependency constraints and migration before taking a breaking path.
+
+PHX currently constrains honeybee-ph below 3. Grasshopper PH constrains both below 3. Composer has exact pins as well as packaged wheels. Recheck these at each release. A major alone neither prevents silent value loss nor upgrades an installed host.

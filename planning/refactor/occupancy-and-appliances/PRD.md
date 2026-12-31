@@ -1,0 +1,42 @@
+---
+DATE: 2026-12-31
+STATUS: Scoped
+AUTHOR: Codex
+ISSUE: https://github.com/PH-Tools/PHX/issues/589
+---
+
+# Behavior contract for review
+
+## Failure to prevent
+
+A replaceable People load currently carries household data. Restoring inherited People can preserve the energy schedule while discarding bedrooms, residents and membership. A separate failure occurs when an authoring component calculates watts before it knows which Rooms share an appliance. PHX can deduplicate the exported device and still leave the EnergyPlus model wrong. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+
+## Boundaries
+
+| Owner | Facts or behavior | Must survive |
+| --- | --- | --- |
+| Dwelling | Identity, represented units, bedroom facts, basis for residents and any intentional override, household installations | Program replacement, Room subdivision, reordering and HBJSON |
+| Building or shared service | Shared installations, population served, explicit annual budgets and destinations | An unoccupied equipment room, multiple recipients, subset export |
+| Building Segment | PH calculation boundary, category and certification scope | Multiple Cases in one file and an excluded neighboring Segment |
+| Honeybee Energy | People density, occupancy and activity schedules, equipment, Process and Lighting loads, heat fractions and Thermal Zones | Ordinary Honeybee edits and an independent EnergyPlus run |
+| PHX | Resolve in-scope assignments and translate source facts to target-specific inputs | Imported data, repeated exports and explicit overrides |
+| REVIVE | Scenario-specific substitutions on a copy | Original annual model, lifecycle metadata and ventilation behavior |
+
+Keep the existing Dwelling identity and grouping API where possible. Test the smallest durable membership link that works on standalone Rooms before Model assembly. Shared records may follow the existing read-only Model registry pattern. Storage remains open. Keep one editable source per fact. Derive any compatibility fields from it and reject conflicting copies with an actionable diagnostic.
+
+### Residential and nonresidential cases
+
+- Keep a resident-serving gym or corridor in its residential Segment without requiring a Dwelling. Keep its EnergyPlus loads. Calculate residential PH headcount once from the household facts. Test omission of generated Space people rows per target before changing exports.
+- Give independent retail its own nonresidential Segment when included. For a finished nonresidential Case, resolve the Room override or inherited People. Preserve design people, space distribution, utilization patterns and the separately calculated annual mean. Flag conflicting explicit legacy headcounts. Do not infer building use from a Program name or an absent Dwelling.
+- Preserve source occupancy and lighting rows on import. A generated residential omission must never erase evidence from a file being round-tripped. Keep Room ventilation independent.
+- EnergyPlus sizing must be correct before PHX runs. Recompute only generated loads whose inputs can be recovered. Report unresolved order or conflicts before overwriting user work. Distinguish peak people, annual person-hours, PH residents and outage design occupants.
+
+### Equipment
+
+Separate the product rating and units from the installation identity, count basis, use or service population, energy calculation and gain destinations. One appliance may serve several Dwellings. Two independent installations may use the same product. A per-unit count expands once. A total distributed across Rooms remains one total. Preserve disabled, missing and legacy values according to [Decisions](DECISIONS.md).
+
+An annual budget may include equipment already represented elsewhere. Reconcile the covered end uses, including existing Program loads, before assigning watts. Keep lighting, plug loads, equipment electricity, useful gains and external losses distinct. Check annual energy independently of heat distribution. Neither engine's computed demand is the input contract for the other.
+
+## Limits
+
+No replacement for Honeybee Energy, new modeling standard, universal appliance multiplier, inferred kitchen from largest Room, or bulk rewrite of existing files. Keep authoring in Grasshopper and SketchUp independent. No new runtime dependency on the other authoring tool. Expand to another consumer only with a concrete failing contract or a pin that blocks delivery.

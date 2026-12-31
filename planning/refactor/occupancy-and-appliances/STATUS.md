@@ -1,0 +1,60 @@
+---
+DATE: 2026-12-31
+STATUS: Scoped
+AUTHOR: Codex
+ISSUE: https://github.com/PH-Tools/PHX/issues/589
+---
+
+# Batch ledger
+
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · No implementation assigned. Next decision is [D1](DECISIONS.md). Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+
+## Issue map
+
+Each issue retains its own acceptance criteria and current state. The phase column identifies when to check it. Existing partial fixes remain valid. Do not reopen released work just to obtain native evidence.
+
+| Owner and issue | Phase | Required evidence |
+| --- | --- | --- |
+| [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
+| [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8 · membership, assignment resolver and compatibility |
+| [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | D5 · schema and runtime coverage |
+| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A5 · component order and integrated energy |
+| [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
+| [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
+| [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import · count and row preservation before writer changes |
+| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9 · Programs export and bundled stack |
+| [ph-composer-skp #785](https://github.com/ph-composer/ph-composer-skp/issues/785) | 01, 04, 06 | A9 · existing MF01–MF06 native checks |
+| [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
+| [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A10 · outage population, replacement and ventilation |
+| [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7 · generated residential rows and nonresidential regression |
+| [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8 · target reference multipliers |
+| [PHX #165](https://github.com/PH-Tools/PHX/issues/165) | 01, 05 | A4 · native explicit-zero validation |
+| [PHX #542](https://github.com/PH-Tools/PHX/issues/542) | 05 | A2, A9 · rating basis and PHPP warnings |
+| [PHX #580](https://github.com/PH-Tools/PHX/issues/580) | 05 | A4, A9 · PHPP repeat and removal |
+| [PHX #112](https://github.com/PH-Tools/PHX/issues/112) | 06 | A1, A3 · released dwelling totals |
+| [honeybee_grasshopper_ph #74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74) | 06 | A10 · installed Thermal Zones and ideal loads |
+| [honeybee_grasshopper_ph #76](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/76) | 01, 06 | A9 · installed custom loads and legacy references |
+
+**Scope checks.** [PHX #240](https://github.com/PH-Tools/PHX/issues/240) is fixture replacement downstream of #105, distinct from the GH zero issue. [PHX #40](https://github.com/PH-Tools/PHX/issues/40) remains parked. [GH #162](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/162) is separate profiling. [PHX #555](https://github.com/PH-Tools/PHX/issues/555) concerns Space multiplicity. [Composer #968](https://github.com/ph-composer/ph-composer-skp/issues/968) owns generation and licensing of Program data. Revisit only on a demonstrated dependency.
+
+## Phase ledger
+
+| Phase | State | Owner | Next evidence or blocker |
+| --- | --- | --- | --- |
+| 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
+| 01 | Requested | Unassigned | D1–D4 and target probes |
+| 02 | Requested | Unassigned | D5 compatibility results and release decision |
+| 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
+| 04 | Requested | Unassigned | Reader availability, host and simulation checks |
+| 05 | Requested | Unassigned | D6 by target and imported-row regressions |
+| 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
+
+## Handoffs and verification
+
+2026-12-31 · Planning. Reconciled the open issues above. Starting references include PHX `76b0418`, Honeybee-PH `2985be2`, GH PH `16754f8`, schema `37178d7`, REVIVE `075f347`, GH REVIVE `bde3e8f` and Composer `c21205a2`. These identify source snapshots, not a tested release combination. Existing observations motivate a synthetic reproduction. No new writer, migration or package version approved.
+
+Append one dated record per handoff with the phase, assignee, issue, repository, base and head, PR, artifact version, test IDs, actual versus expected results, skips, blockers and next owner. Record private evidence by scope and status only. Confirm closure against each local issue. Link merged changes and released artifacts separately.
+
+## Found outside this stage
+
+None assigned. Log new findings here with a reproducer and impact before broadening scope.

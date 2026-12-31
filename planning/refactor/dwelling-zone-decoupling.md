@@ -2,8 +2,7 @@
 
 **Issue:** [#112](https://github.com/PH-Tools/PHX/issues/112)
 
-**Status:** Implemented (2026-07-21) — awaiting `honeybee_grasshopper_ph` (step 3), then the
-`hbph_test_models.gh` end-to-end run.
+**Status:** In progress · 2026-12-31. The shared helper and GH changes shipped. Repeat the installed SFH and MF checks under [#112](https://github.com/PH-Tools/PHX/issues/112) and [GH #74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74) in [phase 06](occupancy-and-appliances/PLAN.md). The July plan below is historical.
 **Date:** 2026-07-21
 **Author:** Ed May + Claude
 **Kind:** Cross-repo refactor. PHX is the **downstream consumer**. Its role here is
@@ -14,7 +13,7 @@
   helper, full evidence, and the design decision. Read it first.
 - `honeybee_grasshopper_ph/planning/dwelling-zone-decoupling.md` — root cause (GH components)
 
-**Blocked on:** `honeybee_ph` shipping `honeybee_energy_ph/dwellings.py`.
+**Original dependency, now shipped:** `honeybee_ph` shipping `honeybee_energy_ph/dwellings.py`.
 
 ---
 

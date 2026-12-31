@@ -1,6 +1,6 @@
 # WUFI import: reconciling the three per-Space lists
 
-**Status:** Item 1 **Implemented** · Item 2 **Implemented** (Option 1; Option 2 is the open follow-up)
+**Status:** Items 1 and 2 landed. [The Dec 24 decision](STATUS.md#next-step) supersedes the proposed split throughout this historical investigation. Option 2 is no longer planned.
 **Scope decision:** `from_WUFI_XML` is a general-purpose importer for any WUFI file — taken 2026-08-15
 **Opened:** 2026-08-15
 **Owners:** `PHX/from_WUFI_XML/phx_schemas.py` (`_PhxZone`, `_add_occupancy_data_to_space`, `_add_lighting_data_to_space`)
