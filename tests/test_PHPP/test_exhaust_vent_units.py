@@ -139,7 +139,7 @@ def test_the_warning_names_the_devices_and_what_is_assumed(reset_class_counters)
     assert "airtightness test is run with working dampers installed" in warning
     assert "PHX assumed 0.30 Wh/m3 for hoods and user-defined devices, and 0 for dryers" in warning
     assert "The last two duct rows on 'Addl vent' have no duct, only marks for these units" in warning
-    assert "default air change rate" not in warning
+    assert "default air change rate" not in warning and "no run time" not in warning
 
 
 def test_devices_without_a_ventilator_replace_the_default_air_change_rate(reset_class_counters):
@@ -149,14 +149,36 @@ def test_devices_without_a_ventilator_replace_the_default_air_change_rate(reset_
     assert "PHPP calculates with the airflow of these devices only, and not with its default air change rate" in warning
 
 
-@pytest.mark.parametrize("flow, minutes", [(0.0, 60.0), (450.0, 0.0)])
-def test_a_device_with_no_airflow_or_run_time_is_left_out_with_a_warning(reset_class_counters, flow, minutes):
+def _user_defined(_name: str = "Fan", _flow: float = 120.0, **_kwargs):
+    return _device(hvac.PhxExhaustVentilatorUserDefined, _name, _flow, **_kwargs)
+
+
+@pytest.mark.parametrize(
+    "device, flow, minutes",
+    [(_hood, 0.0, 60.0), (_hood, 0.0, 0.0), (_dryer, 200.0, 0.0), (_user_defined, 120.0, 0.0)],
+)
+def test_a_device_with_no_airflow_or_run_time_is_left_out_with_a_warning(reset_class_counters, device, flow, minutes):
     # -- With a design airflow and no average airflow, PHPP leaves out the heat recovery of the whole building
-    cells, messages = _export(_workbook(), _project(_hood(_flow=flow, _minutes=minutes)))
+    cells, messages = _export(_workbook(), _project(device("Device", flow, _minutes=minutes)))
 
     assert cells == _export(_workbook(), _project())[0]
     [warning] = messages
-    assert "are not written, so PHPP does not count their heat loss: Hood. They have no airflow or no yearly" in warning
+    assert "so PHPP does not count their heat loss: Device. They have no airflow or no yearly" in warning
+
+
+def test_a_hood_with_no_run_time_gets_half_an_hour_per_day_and_the_warning_names_it(reset_class_counters):
+    hoods = _hood("Hood A", _minutes=0.0), _hood("Hood B", _minutes=2 * HALF_AN_HOUR_PER_DAY)
+
+    cells, [warning] = _export(_workbook(), _project(*hoods))
+
+    assert [_row(cells["Addl vent"], "E N", row) for row in (32, 33)] == [["Hood A", 0.5], ["Hood B", 1.0]]
+    assert "The model has no run time for these hoods: Hood A. PHX assumed 0.5 h/day" in warning
+
+
+def test_hoods_with_the_same_run_time_are_one_unit_if_one_of_them_is_assumed(reset_class_counters):
+    [unit] = create_exhaust_units([_hood("A", _minutes=0.0), _hood("B")])
+
+    assert (unit.quantity, unit.hours_per_day, unit.names_with_assumed_run_time) == (2, 0.5, ("A",))
 
 
 def test_a_device_in_an_attached_zone_is_not_written(reset_class_counters):

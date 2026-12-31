@@ -23,6 +23,9 @@ ASSUMED_FAN_EFFICIENCY = {
     PhxExhaustVentType.DRYER: 0.0,
 }
 
+# -- Minutes per year of one device with no run time in the model: PHI's 0.5 h/day for a hood. The others have no such value.
+ASSUMED_RUN_TIME = {PhxExhaustVentType.KITCHEN_HOOD: 0.5 * 60 * 365}
+
 _NAME_OF_AN_UNNAMED_DEVICE = {
     PhxExhaustVentType.KITCHEN_HOOD: "Kitchen hood",
     PhxExhaustVentType.USER_DEFINED: "Exhaust fan",
@@ -49,6 +52,7 @@ class ExhaustVentUnit:
         flow_m3h (float): The airflow of one device while it runs.
         hours_per_day (float): The run time of one device, on average over the year.
         params (hvac.PhxDeviceVentilatorParams): The performance values PHPP needs for the unit.
+        names_with_assumed_run_time (tuple[str, ...]): The devices of the unit with no run time in the model.
     """
 
     display_name: str
@@ -56,6 +60,7 @@ class ExhaustVentUnit:
     flow_m3h: float
     hours_per_day: float
     params: hvac.PhxDeviceVentilatorParams
+    names_with_assumed_run_time: tuple[str, ...] = ()
 
     def __str__(self) -> str:
         return (
@@ -79,19 +84,31 @@ def _flow_of_one_device(_device: hvac.AnyPhxExhaustVent) -> float:
     return _device.params.exhaust_flow_rate_m3h
 
 
+def _has_run_time(_device: hvac.AnyPhxExhaustVent) -> bool:
+    """Return True if the model has a run time for the device."""
+    return _device.params.annual_runtime_minutes > 0
+
+
+def _run_time(_device: hvac.AnyPhxExhaustVent) -> float:
+    """Return the run time (minutes per year) of one device, or PHX's assumption if the model has none."""
+    if _has_run_time(_device):
+        return _device.params.annual_runtime_minutes
+    return ASSUMED_RUN_TIME.get(_device.params.exhaust_type, 0.0)
+
+
 def moves_air(_device: hvac.AnyPhxExhaustVent) -> bool:
-    """Return True if the device has an airflow and a run time.
+    """Return True if the device has an airflow and a run time, which can be an assumed one.
 
     A unit with a design airflow and no average airflow makes PHPP leave out the heat recovery of the whole building.
     """
-    return _device.params.exhaust_flow_rate_m3h > 0 and _device.params.annual_runtime_minutes > 0
+    return _device.params.exhaust_flow_rate_m3h > 0 and _run_time(_device) > 0
 
 
 def create_exhaust_units(_devices: Iterable[hvac.AnyPhxExhaustVent]) -> list[ExhaustVentUnit]:
     """Return one unit for each distinct device: devices of one type, airflow and run time are one unit."""
     groups: dict[tuple, list[hvac.AnyPhxExhaustVent]] = defaultdict(list)
     for device in _devices:
-        flow, minutes = _flow_of_one_device(device), device.params.annual_runtime_minutes
+        flow, minutes = _flow_of_one_device(device), _run_time(device)
         groups[device.params.exhaust_type, round(flow, 3), round(minutes, 3)].append(device)
 
     units: list[ExhaustVentUnit] = []
@@ -105,8 +122,11 @@ def create_exhaust_units(_devices: Iterable[hvac.AnyPhxExhaustVent]) -> list[Exh
                 display_name=f"{first_name} + {len(other_names)} more" if other_names else first_name,
                 quantity=sum(device.quantity for device in devices),
                 flow_m3h=_flow_of_one_device(devices[0]),
-                hours_per_day=min(devices[0].params.annual_runtime_minutes / 60 / 365, 24.0),
+                hours_per_day=min(_run_time(devices[0]) / 60 / 365, 24.0),
                 params=params,
+                names_with_assumed_run_time=tuple(
+                    dict.fromkeys(device_name(device) for device in devices if not _has_run_time(device))
+                ),
             )
         )
     return units

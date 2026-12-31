@@ -314,8 +314,9 @@ decide whether PHPP counts such a unit, checked in Excel with PHPP 10.6:
   and no duct. An exhaust unit that an earlier export left on the worksheet so keeps its marks. A ventilator has the same
   rule, but gets no such rows, because the result depends on its ducts: `PHPPVentDuctWarning` names the ventilators with
   too few rows. PHPP 9.6 has the rule too, and then calculates with a default heat recovery of 75 %.
-- **The unit needs an average airflow.** A device with no run time has the same effect as missing duct rows, so it is
-  left out, with a warning. Grasshopper asks for the run time of user-defined devices only.
+- **The unit needs an average airflow.** A device with no run time has the same effect as missing duct rows.
+  Grasshopper asks for the run time of user-defined devices only. So a hood with none gets PHI's 0.5 h/day, and the
+  warning names it. A dryer or user-defined device with none is left out, with a warning, because PHI has no value for it.
 - **The unit needs a limit temperature** for frost protection, or its row shows an error message.
 
 `SummVent` takes the average airflow and heat recovery from `Ventilation`, so it includes these units. Do not add them
