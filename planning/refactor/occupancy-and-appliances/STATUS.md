@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D6a](DECISIONS.md#open-decisions-in-order), generated per-Space people rows in residential METr Cases. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D6b](DECISIONS.md#open-decisions-in-order), distinguishing shared and additional users in nonresidential occupancy groups. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -26,7 +26,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [ph-composer-skp #785](https://github.com/ph-composer/ph-composer-skp/issues/785) | 01, 04, 06 | A9 · existing MF01–MF06 native checks |
 | [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
 | [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A10 · outage population, replacement and ventilation |
-| [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7 · generated residential rows and nonresidential regression |
+| [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7, A7b · Case selection, occupancy groups and nonresidential regression |
 | [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8 · target reference multipliers and shared service within one Segment |
 | [PHX #165](https://github.com/PH-Tools/PHX/issues/165) | 01, 05 | A4 · native explicit-zero validation |
 | [PHX #542](https://github.com/PH-Tools/PHX/issues/542) | 05 | A2, A9 · rating basis and PHPP warnings |
@@ -46,10 +46,12 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6 by target and imported-row regressions |
+| 05 | Requested | Unassigned | D6a accepted. D6b, native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D6a approved by Segment for METr. Under A7b at be0d59d, reloaded synthetic HBJSON and inspected METr JSON and WUFI XML. The staff transfer and visitor cases both wrote design counts of 20 and 8 and a rounded Zone count of 7. Unrounded means were 6.667 and 7.333 respectively. Ignoring the meeting room in the transfer case reduced the mean to 6. The rounded count alone misses the difference. No solver run or target grouping rule established.
 
 2026-12-31 · D5d approved. Require safe legacy reads and lossless exchange or clear refusal with upgrade guidance. No release numbers selected. For D6a at 3c8d00c, a synthetic Zone with three residents, a 40 m² gym at 0.25 people/m² and an empty corridor emitted two people rows and two lighting rows using the same pattern IDs. Changing gym density to zero changed only `lPersZ` in the Zone loads and still emitted both people rows. Writer check only. A6 needs independent target tests under #596.
 

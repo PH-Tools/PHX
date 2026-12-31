@@ -12,7 +12,7 @@ The coordinator appends decisions with date, decision maker, alternatives, evide
 ## Working direction · 2026-12-31
 
 - Household facts belong to the Dwelling. Shared installations need an owner outside individual households. Honeybee Energy retains Room schedules, densities and loads. Calculate each target independently.
-- Use existing Building Segments to separate residential and independent nonresidential Cases. Resident-serving amenities may have no Dwelling. No additional Room use flag is justified so far.
+- Use existing Building Segments to separate residential and independent nonresidential Cases. Resident-serving amenities may have no Dwelling. The Segment determines the Case category. Room participation within a nonresidential Case is a separate question.
 - Preserve independent Thermal Zones. See [Honeybee-PH decision 0002](https://github.com/PH-Tools/honeybee_ph/blob/main/context/decisions/0002-dwelling-identity-not-room-zone.md).
 
 ## D1 · Aggregate Dwellings
@@ -111,11 +111,21 @@ Test complete Models and standalone Rooms independently. In [A11](ACCEPTANCE.md)
 
 This approves the compatibility policy only. The prototype must establish migration, rollback, public API compatibility and which readers need updates. Decide file and package versions separately using the [release criteria](#package-and-file-format-decision). No writer switch is authorized.
 
+## D6a · METr occupancy groups by Building Segment
+
+**Accepted by the maintainer · 2026-12-31.** Use the Building Segment's residential or nonresidential classification for each METr Case. A single Honeybee model may supply both Cases in a mixed-use project. No project-wide mixed-use switch is needed.
+
+- In a verified residential Case, derive the Zone count from the Dwellings. Omit generated Space people rows. Emit an empty `loadsZ.lPersZ` when none remain. Resident-serving amenities stay in this Case without adding residents.
+- A finished nonresidential Case needs occupancy groups and their utilization patterns for people gains alongside the separate building count under D2b. Apply this equally to independent retail in a mixed-use project and a standalone nonresidential building. Group membership is not determined by geometry alone. Keep unfinished use separate.
+- Preserve Honeybee Energy People, lighting, shared pattern references and ventilation in both Cases. Preserve explicit and imported rows under [#105](https://github.com/PH-Tools/PHX/issues/105). Verify each supported program before changing output. Keep unverified paths unchanged and test WUFI independently.
+
+See [A6 and A7](ACCEPTANCE.md) and [#596](https://github.com/PH-Tools/PHX/issues/596). D6b covers people who use more than one Room. This decision authorizes no writer changes.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D6a | Should PHX omit generated per-Space people rows in residential METr Cases? | For verified programs, write the Dwelling-derived Zone count and omit only generated rows. Write `loadsZ.lPersZ` as an empty list if none remain. Preserve EnergyPlus People, lighting, shared patterns and ventilation. Keep nonresidential, imported, explicit and unverified rows intact. Test WUFI separately. | A6, [#596](https://github.com/PH-Tools/PHX/issues/596) |
+| D6b | How should a finished nonresidential Case distinguish people moving between Rooms from additional occupants? | Allow an explicit link to an existing occupancy group for shared users. Keep Room loads intact. Check design counts and scheduled presence separately. Flag ambiguous overlaps and never infer shared users from names alone. | A7b, [#596](https://github.com/PH-Tools/PHX/issues/596) |
 | D6 remaining | Which other target-specific changes are justified? | Review WUFI people rows, nonresidential calculations, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision
