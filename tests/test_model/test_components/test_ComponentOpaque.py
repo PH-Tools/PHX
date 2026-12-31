@@ -1,3 +1,5 @@
+import pytest
+
 from PHX.model import components
 
 
@@ -35,3 +37,18 @@ def test_add_polygons(reset_class_counters, polygon_1x1x0, polygon_2x2x0):
     assert len(c3.polygons) == 2
     assert polygon_1x1x0 in c3.polygons
     assert polygon_2x2x0 in c3.polygons
+
+
+def test_components_with_different_opaque_shading_factors_are_kept_apart(reset_class_counters):
+    c1, c2 = components.PhxComponentOpaque(), components.PhxComponentOpaque()
+    assert c1.unique_key == "1-1-1--1--1--1-False"  # -- As it was before there was a factor
+    c1.opaque_shading_factor = c2.opaque_shading_factor = 0.0
+    assert c1 == c2
+    assert c1.unique_key == c2.unique_key
+    assert (c1 + c2).opaque_shading_factor == 0.0
+
+    c2.opaque_shading_factor = 0.4
+    assert c1 != c2
+    assert c1.unique_key != c2.unique_key
+    with pytest.raises(ValueError, match="opaque shading factors are 0.0 and 0.4"):
+        c1 + c2

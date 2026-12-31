@@ -71,7 +71,7 @@ try:
         get_room_people,
     )
     from PHX.from_HBJSON.cleanup_merge_faces import merge_hb_faces
-    from PHX.from_HBJSON.create_building import get_specific_heat_capacity
+    from PHX.from_HBJSON.create_building import get_opaque_shading_factor, get_specific_heat_capacity
     from PHX.model import building, project
 except ImportError as e:
     raise ImportError(f"\nFailed to import PHX:\n\t{e}")
@@ -748,12 +748,13 @@ def merge_rooms(
     # -- Try and merge the Faces to simplify the geometry.
     # -- Keep certified-boundary Surface faces separate from non-certified / other
     # -- faces, and faces to different attached Zones apart, so coplanar faces with
-    # -- differing resolved outer exposures never merge.
+    # -- differing resolved outer exposures never merge. The same goes for faces with
+    # -- different opaque shading factors.
     if _merge_faces:
         logger.debug(f"Merging Faces with tolerance: {_tolerance}")
         own_certified = resolve_room_is_certified(reference_room, _room_certification_map)
         merged_faces: list[face.Face] = []
-        buckets: dict[tuple[bool, str | None], list[face.Face]] = {}
+        buckets: dict[tuple[bool, str | None, float], list[face.Face]] = {}
         for hb_face in exposed_faces:
             bc = hb_face.boundary_condition
             if isinstance(bc, Surface) and hb_face.sub_faces:
@@ -761,7 +762,11 @@ def merge_rooms(
                 merged_faces.append(hb_face)
                 continue
             attached_zone = bc.identifier if isinstance(bc, PhAdditionalZone) else None
-            key = (face_is_certified_boundary(hb_face, own_certified, _room_certification_map), attached_zone)
+            key = (
+                face_is_certified_boundary(hb_face, own_certified, _room_certification_map),
+                attached_zone,
+                get_opaque_shading_factor(hb_face),
+            )
             buckets.setdefault(key, []).append(hb_face)
         for bucket in buckets.values():
             face_groups = face_tools.group_hb_faces(bucket, _tolerance, _angle_tolerance_degrees)

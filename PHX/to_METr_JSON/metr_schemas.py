@@ -868,6 +868,7 @@ def _PhxComponentOpaque(_c: components.PhxComponentOpaque, _index: int) -> dict:
     )
 
     result["eDoorC"] = _c.is_exterior_door
+    result["shadeC"] = _c.opaque_shading_factor
 
     # -- Exterior radiation: like the WUFI writer, only override METR's defaults (0.4 / 0.9)
     # -- when the assembly differs from the PHPP defaults.

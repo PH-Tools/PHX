@@ -52,6 +52,7 @@ the domain's name disagree, the "Aliases to avoid" column names the loser and th
 | **Heat Flow Pathway** | One parallel path through a composite **Assembly**, per ISO 6946, used to compute an area-weighted R-value. | flow path, thermal path |
 | **Surface Resistance** | The interior (Rsi) or exterior (Rse) air-film resistance at an **Assembly** face, per EN ISO 6946. No PHX model class carries one: the target tool applies it from the **Component**'s exposure. | surface film, air film, Rsi/Rse |
 | **Thermal Bridge** | A named linear or point heat-loss element with a psi/chi value, owned by a **Zone**. | TB, junction, detail |
+| **Opaque Shading Factor** | The share of incident solar radiation that reaches the opaque surface of a **Component**: 0 is fully shaded, 1 is no reduction. Set per Honeybee Face, and separate from the shading of its **Apertures**. | shading reduction (as an amount removed), solar absorptance |
 | **Window Type** | A reusable glazing-plus-frame construction in the **Project** library, referenced by **Apertures**. | window construction, glazing type |
 | **Psi-Install** | The linear installation heat loss at one edge of an **Aperture Element**, resolved from the aperture's Install Type over the **Window Type** default. | install psi, frame psi, Ψ |
 | **Shade Type** | A reusable window-shading device definition in the **Project** library. | shading, blind |

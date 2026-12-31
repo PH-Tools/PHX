@@ -173,6 +173,7 @@ PhxProject
 | Exterior doors | `PhxBuilding._components`, where `PhxComponentOpaque.is_exterior_door` is True |
 | Any opaque door, louver or panel | A `PhxComponentOpaque` whose polygon is in another opaque Component's `PhxPolygon.child_polygon_ids`. The Bare PHX Model sets no exterior door flag |
 | Construction/U-value | `PhxComponentOpaque.assembly` → `PhxConstructionOpaque` |
+| Shading of an opaque surface | `PhxComponentOpaque.opaque_shading_factor`: 0.0 is fully shaded, 1.0 (the default) is no reduction. The windows of the surface have their own factors |
 | Material layers | `PhxConstructionOpaque.layers` → `PhxLayer` → `PhxMaterial` |
 | Mixed-material layers | `PhxLayer.divisions` → `PhxLayerDivisionGrid` → `PhxLayerDivisionCell` |
 | Steel-stud layers | One equivalent `PhxLayer` material that already includes the studs. `divisions` has no cells; only `is_a_steel_stud_cavity` is set |
@@ -453,7 +454,15 @@ One `PhxRecirculationParameters` per variant holds the piping calculation method
 A PH-Space with a `quantity` over 1 stands for more rooms than are drawn. The calculated floor area, net volume, lighting shares, person rows and Ventilation Rooms count them all. The gross volume, the Zone's occupants, the equipment and the envelope come from the Rooms as drawn, so `from_HBJSON` logs one warning that names these Spaces (`_items_in_several_variants.warn_of_repeated_spaces`). It does not multiply those values, because a Room can hold Spaces with different quantities.
 
 ### `unique_key` Property
-Classes that may be grouped by construction or type expose a `unique_key` property. Components with the same `unique_key` can be merged via `__add__`. For example, `PhxComponentOpaque` instances sharing the same assembly identifier have the same `unique_key` and can be combined into a single component.
+Classes that may be grouped by construction or type expose a `unique_key` property. Components with the same `unique_key` can be merged via `__add__`. For example, `PhxComponentOpaque` instances with the same face type, opacity, exposures, assembly, exterior door flag and opaque shading factor have the same `unique_key` and can be combined into a single component.
+
+### Opaque shading factor
+`Face.properties.ph.opaque_shading_factor` (honeybee-ph 2.0.24) is the share of the incident solar radiation that reaches the opaque part of a Face. The modeler sets it. PHX does not calculate it from shades.
+
+- **Values:** any number from 0.0 (fully shaded) to 1.0 (no reduction). For example, 0.4 keeps 40%. A Face without a value gets 1.0. When PHX reads an HBJSON, it refuses a value outside this range, or one it would lose because the Model has no `ph` properties, and names the Face.
+- **Grouping:** Faces and Components with different factors are never merged, whatever `merge_faces` and `group_components` are. They keep one shared assembly. An unset factor and 1.0 count as equal.
+- **Scope:** the factor is for the Face's own surface. Its windows and opaque doors do not get it. The Bare PHX Model ignores it.
+- **Exports:** METr gets it as `shadeC`. WUFI, PHPP and PPP do not get it, but they can have more rows for the same total area, because the Components are split before any export.
 
 ### Enum Runtime Extension
 Some enums use `_missing_()` to handle unknown values at runtime rather than raising. For example, `ComponentExposureExterior` returns a fallback member for unrecognized integer values from WUFI XML imports. This prevents deserialization failures on non-standard model files.
@@ -468,6 +477,7 @@ Some enums use `_missing_()` to handle unknown values at runtime rather than rai
 | `Room` | `PhxZone` (via `PhxBuilding`) | HB Rooms grouped by `ph_bldg_segment` into zones. |
 | `Room` (sub-space) | `PhxSpace` | Each HB Room → one or more PhxSpaces within a zone. |
 | `Face` (Wall/Floor/Roof) | `PhxComponentOpaque` | Each HB Face → component with geometry + assembly ref. |
+| `Face.properties.ph.opaque_shading_factor` | `PhxComponentOpaque.opaque_shading_factor` | Unset is 1.0. See [Opaque shading factor](#opaque-shading-factor). |
 | `Aperture` | `PhxComponentAperture` / `PhxApertureElement` | Windows within opaque components. Each element carries resolved per-edge psi-install values (aperture-level Install Types over window-type defaults); WUFI/METr exports synthesize content-keyed window-type variants from them (`model/transforms.py`), PHPP writes them per-row. |
 | `Door` (opaque) | `PhxComponentOpaque` | A Component of its own, beside its host's. `is_exterior_door` comes from honeybee-ph. The host polygon lists the door's polygon as a child and `opaque_children_area` takes its area out of the host. A glass `Door` is not converted, and PHX logs a warning. |
 | `OpaqueConstruction` | `PhxConstructionOpaque` | Reusable assembly in `PhxProject.assembly_types`. |

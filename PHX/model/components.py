@@ -78,6 +78,9 @@ class PhxComponentOpaque(PhxComponentBase):
             of a wall and of a roof, and both then have the same Aperture. Default: set().
         is_exterior_door (bool): True for an opaque door which people use to enter or leave the
             building. Default: False.
+        opaque_shading_factor (float): Share of the incident solar radiation which reaches the opaque surface,
+            from 0.0 (fully shaded) to 1.0 (no reduction). It has no effect on the apertures. Only METr gets it.
+            Default: 1.0.
     """
 
     def __init__(self):
@@ -85,6 +88,7 @@ class PhxComponentOpaque(PhxComponentBase):
 
         self.display_name: str = ""
         self.is_exterior_door: bool = False
+        self.opaque_shading_factor: float = 1.0
         self.face_type: ComponentFaceType = ComponentFaceType.WALL
         self.face_opacity: ComponentFaceOpacity = ComponentFaceOpacity.OPAQUE
         self.color_interior: ComponentColor = ComponentColor.EXT_WALL_INNER
@@ -112,6 +116,7 @@ class PhxComponentOpaque(PhxComponentBase):
             or self.interior_attachment_id != other.interior_attachment_id
             or self.assembly_type_id_num != other.assembly_type_id_num
             or self.is_exterior_door != other.is_exterior_door
+            or self.opaque_shading_factor != other.opaque_shading_factor
         ):
             return False
 
@@ -140,10 +145,11 @@ class PhxComponentOpaque(PhxComponentBase):
     @property
     def unique_key(self) -> str:
         """Returns a unique text key,. Useful for sorting / grouping / merging components."""
-        return (
+        key = (
             f"{self.face_type.value}-{self.face_opacity.value}-{self.exposure_interior}-{self.interior_attachment_id}-"
             f"{self.exposure_exterior.value}-{self.assembly_type_id_num}-{self.is_exterior_door}"
         )
+        return key if self.opaque_shading_factor == 1.0 else f"{key}-{self.opaque_shading_factor}"
 
     @property
     def is_shade(self) -> bool:
@@ -242,7 +248,17 @@ class PhxComponentOpaque(PhxComponentBase):
         Returns:
         --------
             * (PhxComponentOpaque): A new Component with attributes merged.
+
+        Raises:
+        -------
+            * ValueError: If the two have different opaque shading factors.
         """
+        if self.opaque_shading_factor != other.opaque_shading_factor:
+            raise ValueError(
+                f"Cannot merge '{self.display_name}' and '{other.display_name}': their opaque shading factors are "
+                f"{self.opaque_shading_factor} and {other.opaque_shading_factor}."
+            )
+
         # -- Before the apertures are merged, since the new Component shares the list of this one
         hosted = self.hosted_aperture_elements + other.hosted_aperture_elements
         hosted_ids = {element.polygon.id_num for element in hosted if element.polygon}
