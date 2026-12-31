@@ -30,6 +30,7 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 ### Residential and nonresidential cases
 
 - Keep a resident-serving gym or corridor in its residential Segment without requiring a Dwelling. Keep its EnergyPlus loads. Calculate residential PH headcount once from the household facts. Test omission of generated Space people rows per target before changing exports.
+- Calculate residents from the Dwelling under the selected rule unless an explicit override is present. Zero is a valid override. Clearing it restores the calculation. Warn about unsupported certification values. Keep legacy Room contributions separate from the override. See [D4b](DECISIONS.md#d4b--dwelling-resident-overrides).
 - Generate new residential Honeybee Energy People using the resident count at full presence. Preserve the distinction between that design input, scheduled presence and each target's certification count.
 - On a schedule-only edit, keep design density and household facts fixed. Allow annual presence to change. Keep legacy sizing calculations until explicit migration. See [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing).
 - Give independent retail its own nonresidential Segment when included. Do not infer building use from a Program name or an absent Dwelling.

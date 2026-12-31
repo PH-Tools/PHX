@@ -63,12 +63,19 @@ Capture the difference between omitted and off where the author enters the quant
 
 The [A4](ACCEPTANCE.md) custom annual example produced zero scheduled electricity and a positive equipment total from the same assignment. [GH #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) covers authoring and [PHX #588](https://github.com/PH-Tools/PHX/issues/588) covers numeric interpretation. [PHX #165](https://github.com/PH-Tools/PHX/issues/165) concerns other zero-valued inputs.
 
+## D4b · Dwelling resident overrides
+
+**Accepted by the maintainer · 2026-12-31.** Calculate the resident count from the Dwelling's attributes under the applicable residential rule unless the author supplies a whole-Dwelling override. An explicit zero means zero residents. Preserve units, bedrooms, equipment assignments and Dwelling identity. Do not replace that zero with scheduled Honeybee occupancy. Clearing the override restores the calculation. Report missing rule inputs and warn when a certification target does not support the override.
+
+Keep the meanings of zero distinct. Under a bedrooms-plus-units rule a studio with zero bedrooms and one unit has one resident by default. A legacy Room with a zero contribution adds no residents to the household total. It can still have scheduled presence. Preserve legacy behavior where the source cannot distinguish a default from an explicit zero. Independently authored EnergyPlus loads remain independent under D2a and D2c.
+
+[A5b](ACCEPTANCE.md) showed that the current program fallback can treat an explicit zero as missing after a People edit. See [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D5 covers storage. D6 covers each target's restrictions.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D4b | How do zero residents differ from an absent declaration? | Preserve explicit Dwelling zero. Use an applicable household rule when the override is absent. Keep individual Room contributions and scheduled presence separate. | A5b, residential fallback |
-| D4c | How should conflicting old and new representations be handled? | Flag conflicting values without summing them or silently overwriting authored data. | Serialization, legacy adapters |
+| D4c | What if two sources disagree about the same PH fact? | Keep the file readable. Identify both values and their sources. Pause the affected calculation or export until the author resolves the conflict. Distinguish known generated copies and independent EnergyPlus loads. | A5c, serialization, legacy adapters |
 | D5 | What goes on disk and which versions support it? | Compare existing links and a minimal extension against the tests below. Document standalone Room behavior and edit precedence. | Writer and dependency releases |
 | D6 | Which target-specific changes are justified? | Gate omission of generated people rows, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
