@@ -9,7 +9,7 @@ One coordinator starts background workers, checks their results, and is the only
 ## Batches
 
 One unattended run on 2026-12-24 did the simple issues (batches W, D, P and H). It is finished: every batch is merged.
-#165, #245 and #360 stay open for a live check only. Everything else is held for Ed.
+#165 and #245 stay open for a live check only. The PHPP issues that were held for Ed went into the run of 2026-12-30, below.
 
 | Batch | Issues | Lane | State |
 |---|---|---|---|
@@ -23,10 +23,24 @@ One unattended run on 2026-12-24 did the simple issues (batches W, D, P and H). 
 | W3 | #310 | 1 | Merged, PR #409, PHX 2.1.34 |
 | D1 | #43, #45 | 1 | Merged, PR #413, PHX 2.1.37. #43 closed as not planned |
 | W4 | #412, METr half of #396 | 1 | Merged, PR #415, PHX 2.1.38. Added by Ed, 2026-12-24 |
-| P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. #360 stays open for the Excel check |
+| P1 | #375, #360 | 2 | Merged, PR #399, PHX 2.1.32. Excel check passed 2026-12-30, both closed |
 | H1 | #291 | 2 | Merged, PR #405, PHX 2.1.36. Ed's rule: a Space always uses the Room that contains it |
 | #332 | #332 | | Merged, PR #430, PHX 2.1.45. METr check passed, closed |
 | Done elsewhere | #62 | | Closed, Honeybee-PH 2.1.0 |
+
+## PHPP run, 2026-12-30
+
+Ed approved phases 1 to 3 of the open `TO_PHPP` issues. #64 is left for a session of its own. The plan and the result of
+each issue are in its progress comment.
+
+| Issue | Result |
+|---|---|
+| #466, #474, #66, #477, #476 | Merged: #536, #538, #537, #507, #506 |
+| #418, #460, #465, #492, #497 | Merged: #434, #550, #556 and #558, #559, #551 |
+| #419 | Merged: #547, #548, #552. Live Excel on Windows is owed |
+| #49, #65, #11 | Merged: #557, #563 and #565, #564 |
+| Found and fixed: #534, #539, #543, #560, #568, #569, #570, #577 | #535, #541, #567, #566, #575, #576 (two), #579 |
+| Found and left open | PHPP: #545, #546, #553, #554, #561, #562, #571, #574, #578, #580. Other: #540, #544, #555, #572, #573 |
 
 ## Questions for Ed
 
@@ -40,11 +54,7 @@ Ed takes these one at a time. Do not start them, even where the issue says it is
 | Issue | Note |
 |---|---|
 | #105 | WUFI importer |
-| #49 | PHPP Ground |
-| #66 | PHPP SummVent, after #49 |
-| #65 | PHPP Areas, after #66 |
-| #11 | PHPP Addl vent, after #65 |
-| #64 | PHPP Cooling Units, after #11 |
+| #64 | PHPP Cooling Units: a session of its own, with a writeup first. The decision of 2026-12-24 is open again |
 | #240 | Waits for #105, and comes last of all |
 | #40, #112 | Blocked. See each issue |
 
@@ -75,7 +85,7 @@ New issues found by this run are filed and left:
 - #470: the PHPP export of a WUFI model stops without a circulation pipe or airflow. Found by #469.
   Fixed in #472 (PHX 2.1.62).
 - #473: a PHPP export with fewer hot water pipes keeps the earlier ones. Found by #472. Fixed in #475 (PHX 2.1.63).
-- #474: the same for hot water tanks. Found by #475. Open: check first in Excel what PHPP counts for a tank with no type.
+- #474: the same for hot water tanks. Found by #475. Fixed in #538 (PHX 2.1.93).
 - #463: WUFI import drops or misplaces a window that no wall lists as its child. Found by #462.
   Fixed in #479 (PHX 2.1.65).
 - #481: the WUFI and METr exports leave a hole around a scaled window that fills a gap in its wall. Found by #463.
@@ -87,8 +97,7 @@ New issues found by this run are filed and left:
 - One METr sign-in: #165, #245. In the same sitting, load a boiler export from PHX 2.1.38 (#412), and a project
   read from WUFI XML and exported again (#403). Done on 2026-12-24: #296, #297, and what `solFrB` means (#396).
   Done on 2026-12-27: #332.
-- One live Excel sitting on disposable blank workbooks: #11, #49, #64, #65, #360. Done on 2026-12-24: the wind protection
-  classes from #391.
+- Live Excel on Windows: #419. The other Excel checks were done on 2026-12-24 and 2026-12-30.
 - The next Honeybee-PH release notes: name every PHX change after 2.1.28 that changes exported results. So far:
 
   | PR | PHX | What changes |
@@ -109,6 +118,20 @@ New issues found by this run are filed and left:
   | #471 | 2.1.61 | PHPP: windows of surfaces that share a name are on their own surface, with its orientation |
   | #479 | 2.1.65 | Projects read from WUFI XML: a window that no wall lists is in its own wall, which changes wall areas and window counts |
   | #483 | 2.1.66 | Projects read from WUFI XML: a wall keeps its full area in WUFI and METr when a window in a gap of its outline is scaled |
+  | #535 | 2.1.92 | PHPP 9: hot water tanks, and their losses, are in the right rows |
+  | #536 | 2.1.92 | PHPP: an opaque exterior door is in area group 7 |
+  | #537 | 2.1.93 | PHPP 10: the modeled window ventilation rates |
+  | #507 | 2.1.94 | PHPP: no climate of zeros; the user-defined climate has the name of the climate |
+  | #506 | 2.1.94 | PHPP: a Space with weighting factor 0 has no area on `Addl vent` |
+  | #550 | 2.1.99 | PHPP: the U-value of Assemblies whose divided layers have different shares |
+  | #556 | 2.1.101 | PHPP: the installation depth is the window's reveal, so solar gains change for most models. WUFI and METr: windows of one type with different depths are separate Components |
+  | #557 | 2.1.102 | PHPP 10.4 IP and 10.6 IP: the foundation |
+  | #558 | 2.1.103 | PHPP: values typed on `Shading` stay if their row has the same window |
+  | #565 | 2.1.106 | PHPP 10: attached Zones have their own area group and reduction factors |
+  | #564 | 2.1.107 | PHPP 10: hoods, dryers and exhaust fans are ventilation units with 0 % heat recovery |
+  | #566 | 2.1.108 | PPP: reveal depth and distance were swapped; the reveal from the installation depth |
+  | #567 | 2.1.109 | PHPP: a hot water tank with storage goes before one without |
+  | #576, #579 | 2.1.111, 2.1.112 | PHPP: a second export no longer leaves old marks, flags and sizes in a duct row |
 
 ## What each worker is told
 
