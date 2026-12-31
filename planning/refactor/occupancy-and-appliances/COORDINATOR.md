@@ -13,6 +13,10 @@ Use this prompt in a new coordinator session after the maintainer authorizes the
 >
 > Own the integration ledger, cross-repository contracts, dependency order and final verification. Delegate bounded work to repository owners using the template below. Require independent checks at the real handoff between repositories. Never allow two writers to own the same files, shared host or release. Stop a dependent assignment when evidence changes its premise. Leave a restartable record before handing back.
 
+## Responsibility for validation
+
+Apply [D7f](DECISIONS.md#d7f--load-ownership-and-validation) to every assignment. Give Honeybee-PH the data, explicit helper and serialization work. Give the authoring tools responsibility for matching inputs and generating consistent native loads. Require PHX model checks independent of the input path or writer. Use A12 to verify these separately. A script changing a Honeybee object behind the components is outside the supported workflow. Do not add observers or a parallel Room model to repair such changes.
+
 ## Operating procedure
 
 1. Check each repository's local instructions. Read its issue, comments and relevant code on the named base. Claim an unowned stage. For Composer, update the issue's existing plan and progress comment. Record the active phase and the next review date or event.

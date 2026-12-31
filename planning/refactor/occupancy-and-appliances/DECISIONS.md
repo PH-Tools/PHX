@@ -189,23 +189,21 @@ In [A2e](ACCEPTANCE.md), equal shares moved load between floors when one floor w
 
 Apply this rule when generating or deliberately regenerating annual loads. Preserve independently authored wattages. Do not silently resize on read, impose annual budgets on outage loads or use the resulting EnergyPlus demand to set PH ratings. [A2f](ACCEPTANCE.md) compares fixed watts and annual targets under different schedules. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5).
 
-## D7f · Ownership before replacement · under review
+## D7f · Load ownership and validation
 
-**Open · 2026-12-31.** [A9b](ACCEPTANCE.md) exposed two active energy loads for one end use. [A9c](ACCEPTANCE.md) exposed a separate problem. Even a single Lighting object can carry two independently editable descriptions of the same annual consumption. Putting a number under `properties.ph` does not establish which input governs after an edit.
+**Accepted by the maintainer · 2026-12-31.** Prefer native Honeybee Energy People, Lighting, ElectricEquipment and Process loads. Use their PH extensions for applicable PH-specific properties. Each input has one editable source. Keep facts that span Rooms or outlive a replaceable load on the Dwelling or Segment under D3a and D5a. For example, the Dwelling supplies the inputs for calculating residents. It has no second People object or presence schedule.
 
-The proposed division of responsibilities is still under review.
+- **Honeybee-PH** carries PH facts, identities and links. Support explicit helpers, duplication and HBJSON round trips. The extension cannot observe every change to its host. Do not require background synchronization, automatic repair or protection against arbitrary downstream scripts.
+- **Honeybee-Grasshopper-PH** is responsible for matching assignments, counts, schedules, loads and PH properties when its components run. Use the available scope, reconcile generated values on supported recomputations and report missing inputs or conflicts at the component. Produce a usable EnergyPlus model independently of PHX. Composer and REVIVE own the corresponding operations in their workflows.
+- **PHX** enforces consistency in its own domain model for all supported input paths and model operations. Check incoming assignments before merging away identifying information. Validate local facts and relationships at the scope that has the necessary information. Derive shared totals once and reject unresolved contradictions before affected calculations or exports. Keep target-specific rules in the adapters. PHX must work without a preceding Grasshopper check.
 
-- Honeybee Energy owns Room People, Lighting, ElectricEquipment and Process loads, their schedules and heat fractions. Reuse these objects for the energy model. Avoid a second set of Room loads or a second Process for the same consumption.
-- Put applicable PH-specific attributes on the existing load’s PH extension. Household membership, units, bedrooms, a resident override and shared installation identity have meaning beyond a replaceable Room load. Keep those facts at their approved scope. Calculate residents under D4b. The Dwelling needs no second People object or schedule.
-- If PH and EnergyPlus intentionally use the same annual consumption, choose one editable input. For an explicitly mapped HBE load, PHX could derive the shared value from its schedule and power. For an authored annual budget, D7e generates the load. Detect a later mismatch before treating it as the same budget. Preserve an independent PH value only when it represents a separate requirement, such as a prescribed method or a product rating. Never infer a PH category or a certification rule from generic watts alone.
-
-Test replacement, loss of PH attributes, mixed schedules before aggregation, and cases where two values should legitimately differ. The earlier suggestion to displace inherited Program loads remains unapproved. Settle ownership first. No storage, default replacement or migration change is authorized.
+This sets the scope of earlier decisions about edits and conflicts. Preserve normal authoring operations and compatibility checks. An intentional difference between a PH rating and scheduled energy is valid. A9c demonstrates independent values on one object. It does not require detection of every possible later edit. See [A12](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #589](https://github.com/PH-Tools/PHX/issues/589).
 
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7f | Which facts require separate PH storage when an EnergyPlus load already exists? | Review [ownership before replacement](#d7f--ownership-before-replacement--under-review). Resolve inherited budget overlap after choosing the source for shared inputs. | A9b–A9c, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
+| D7g | How should a component apply a complete annual plug or interior lighting budget when its Rooms inherit that end use? | Test assigning the native Room load with its PH properties while preserving the shared Program and unrelated uses. Keep supplements explicit and surface conflicts with Room overrides. Replacement policy remains open. | A9b–A9c, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision

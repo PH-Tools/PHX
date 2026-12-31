@@ -13,12 +13,16 @@ A replaceable People load currently carries household data. Restoring inherited 
 
 ## Boundaries
 
+Under [D7f](DECISIONS.md#d7f--load-ownership-and-validation), assignment and data matching happen when supported authoring components run. Prefer the native Honeybee Energy load with PH attributes. The extension has no general host edit notification mechanism. Arbitrary edits by external scripts and automatic synchronization after those edits are outside this project. No second set of PH Room loads is required.
+
 | Owner | Facts or behavior | Must survive |
 | --- | --- | --- |
 | Dwelling | Identity, represented units, bedroom facts, basis for residents and any intentional override, household installations | Program replacement, Room subdivision, reordering and HBJSON |
 | Building Segment | PH calculation boundary, category, certification scope and shared installations serving that Segment alone | Multiple Cases, an unoccupied equipment room and multiple gain recipients |
-| Honeybee Energy | People density, occupancy and activity schedules, equipment, Process and Lighting loads, heat fractions and Thermal Zones | Ordinary Honeybee edits and an independent EnergyPlus run |
-| PHX | Resolve in-scope assignments and translate source facts to target-specific inputs | Imported data, repeated exports and explicit overrides |
+| Honeybee Energy | People density, occupancy and activity schedules, equipment, Process and Lighting loads, heat fractions and Thermal Zones | Supported authoring operations and an independent EnergyPlus run |
+| Honeybee-PH | Store PH-specific attributes and relationships and provide helpers that callers invoke explicitly | Supported copies, legacy reads and HBJSON round trips |
+| GH PH and Composer | Match assignments, set native loads with PH attributes, validate their outputs and explain conflicts | Supported component order, recompute, Room edits and re-export |
+| PHX | Validate imported facts and links, enforce consistency in the model and derive totals for target adapters | All supported imports, direct PHX construction, edits and repeated exports |
 | REVIVE | Scenario-specific substitutions on a copy | Original annual model, lifecycle metadata and ventilation behavior |
 
 Under [D5a](DECISIONS.md#d5a--room-membership-in-a-dwelling), link participating Rooms to a shared read-only Dwelling through `Room.properties.ph`. Reuse `PhDwellings` identity. Membership must work before Model assembly and survive People replacement. Leave thermal zoning independent. Follow [D5c](DECISIONS.md#d5c--hbjson-dwelling-records) for HBJSON. Store each Dwelling once on the full Model and link Rooms by ID. A standalone Room embeds the record. Consolidate matching records by identity during assembly. Keep one editable source per fact. Derive compatibility fields from that source. Under [D4c](DECISIONS.md#d4c--conflicting-ph-declarations), keep inconsistent data available for correction and block the affected calculation or export. Identify both sources and values. Keep independent PH and EnergyPlus inputs distinct.
@@ -27,7 +31,7 @@ Under [D5d](DECISIONS.md#d5d--compatibility-with-older-readers), read existing f
 
 ### Copies and edits
 
-Under [D5b](DECISIONS.md#d5b--copying-rooms-and-dwellings), keep ordinary Room copies in their Dwelling. Preserve household totals and reconcile generated shares when adding or subdividing Rooms. Creating an independent apartment requires a new Dwelling and independent private assignments. Preserve the shared Segment inventory. Editing a Model copy must leave the original unchanged.
+Under [D5b](DECISIONS.md#d5b--copying-rooms-and-dwellings), keep ordinary Room copies in their Dwelling. The authoring workflow preserves household totals and reconciles generated shares when it processes added or subdivided Rooms. Creating an independent apartment requires a new Dwelling and independent private assignments. Preserve the shared Segment inventory. Editing a Model copy must leave the original unchanged.
 
 ### Aggregate Dwellings
 
