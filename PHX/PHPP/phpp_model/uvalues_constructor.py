@@ -5,6 +5,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import partial
+from itertools import groupby
 
 from PHX.model.constructions import PhxConstructionOpaque, PhxLayer
 from PHX.model.enums.building import ComponentExposureExterior, ComponentFaceType
@@ -19,8 +20,9 @@ R_SI = {ComponentFaceType.ROOF_CEILING: 0.10, ComponentFaceType.FLOOR: 0.17}
 R_SI_WALL = 0.13
 R_SE_EXTERIOR = 0.04
 
-# -- More heat-flow paths than any real Assembly has. Past this, only the lower limit is used.
-MAX_PATHS = 10_000
+# -- Past this many heat-flow paths, only the lower limit is used. Honeybee allows 10 layers in an Assembly, and
+# -- 10 layers with three materials each have 59,049.
+MAX_PATHS = 60_000
 
 
 def _layer_paths(_layer: PhxLayer) -> list[tuple[float, float]]:
@@ -36,6 +38,47 @@ def _layer_paths(_layer: PhxLayer) -> list[tuple[float, float]]:
         (share, material.conductivity if material.conductivity > 0 else fallback)
         for share, material in zip(shares, (base, *others), strict=True)
     ]
+
+
+@dataclass(frozen=True)
+class LayerRow:
+    """One layer row of a block, with the (name, conductivity, share of the area) of each section."""
+
+    thickness_m: float
+    sections: list[tuple[str, float, float]]
+
+    @property
+    def resistance(self) -> float:
+        """Return the resistance (m2K/W) of a row with one section, or 0 with no conductivity, as PHPP does."""
+        [(_, conductivity, _)] = self.sections
+        return self.thickness_m / conductivity if conductivity > 0 else 0.0
+
+
+def _combine_first(_pair: list[LayerRow]) -> tuple[bool, float]:
+    """Return the sort key of two neighbors: the lowest resistance first, a row with no conductivity last."""
+    return any(row.sections[0][1] <= 0 for row in _pair), sum(row.resistance for row in _pair)
+
+
+def _combine_neighbors(_rows: list[LayerRow], _max_rows: int) -> list[LayerRow]:
+    """Combine rows next to each other until '_max_rows' are left, or no two neighbors have one section each.
+
+    A combined row keeps the total thickness and resistance, so the U-value stays the same. The two neighbors with
+    the lowest resistance go first, which keeps the insulation layers apart. A row with no conductivity goes last.
+    """
+    rows = list(_rows)
+    names = [[row.sections[0][0]] for row in rows]
+    while len(rows) > _max_rows:
+        pairs = [i for i in range(len(rows) - 1) if len(rows[i].sections) == len(rows[i + 1].sections) == 1]
+        if not pairs:
+            break
+        _, i = min((_combine_first(rows[i : i + 2]), i) for i in pairs)
+        thickness = rows[i].thickness_m + rows[i + 1].thickness_m
+        resistance = rows[i].resistance + rows[i + 1].resistance
+        names[i : i + 2] = [list(dict.fromkeys(names[i] + names[i + 1]))]
+        rows[i : i + 2] = [
+            LayerRow(thickness, [(" + ".join(names[i]), thickness / resistance if resistance else 0.0, 1.0)])
+        ]
+    return rows
 
 
 @dataclass
@@ -100,12 +143,29 @@ class ConstructorBlock:
         return [layer for layer in self.phx_construction.layers if not self.is_mass_material(layer)]
 
     @property
+    def max_layers(self) -> int:
+        """Return the number of layer rows in a block."""
+        inputs = self.shape.constructor.inputs
+        return inputs.last_layer_row_offset - inputs.first_layer_row_offset + 1
+
+    @property
+    def combines_layers(self) -> bool:
+        """Return True if the Assembly has more layers than a PHPP block has rows."""
+        return len(self._layers) > self.max_layers
+
+    @property
     def combines_materials(self) -> bool:
         """Return True if the sections of a PHPP block cannot describe the divided layers of the Assembly.
 
         A block has one share per section for all its layers, so two layers with different shares do not fit.
-        Neither does a layer with more materials than there are sections.
+        Neither does a layer with more materials than there are sections. Divided layers also have to become one
+        material if there are too many layers, and the ones between them have too few neighbors to combine.
         """
+        # -- Neighbors without divisions can become one row. A divided layer needs a row of its own.
+        is_divided = [len(layer.materials) > 1 for layer in self._layers]
+        if sum(is_divided) + sum(not divided for divided, _ in groupby(is_divided)) > self.max_layers:
+            return True
+
         shares_by_section: dict[int, float] = {}
         for layer in self._layers:
             others = _layer_paths(layer)[1:]
@@ -173,6 +233,24 @@ class ConstructorBlock:
             for material in _layer.materials[:MAX_SECTIONS]
         ]
 
+    def _layer_rows(self) -> list[LayerRow | None]:
+        """Return the rows of the block from the top down. 'None' is an empty row, in place of a 'Mass' layer."""
+        equivalent = self._equivalent_conductivities() if self.combines_materials else {}
+        if self.combines_materials and self.combines_layers:
+            # -- A divided layer with no resistance has no equivalent conductivity, but needs one section to be combined.
+            equivalent = {id(layer): 0.0 for layer in self._layers if len(layer.materials) > 1} | equivalent
+        rows = [
+            (
+                None
+                if self.is_mass_material(layer)
+                else LayerRow(layer.thickness_m, self._layer_sections(layer, equivalent))
+            )
+            for layer in self.phx_construction.layers
+        ]
+        if len(rows) <= self.max_layers:
+            return rows
+        return [*_combine_neighbors([row for row in rows if row], self.max_layers)]
+
     def create_xl_items(self, _sheet_name: str, _start_row: int) -> list[xl_data.XlItem]:
         """Convert the PHX-Construction into a list of XLItems for writing to the PHPP."""
 
@@ -198,26 +276,21 @@ class ConstructorBlock:
             ),
         ]
 
-        equivalent = self._equivalent_conductivities() if self.combines_materials else {}
-
         # -- Build all the layers of the assembly
-        for i, layer in enumerate(
-            self.phx_construction.layers,
-            start=self.shape.constructor.inputs.first_layer_row_offset,
-        ):
-            if self.is_mass_material(layer):
+        for i, row in enumerate(self._layer_rows(), start=self.shape.constructor.inputs.first_layer_row_offset):
+            if row is None:
                 continue
 
             xl_items_list.append(
                 XLItemUValues(
                     create_range("thickness", i),
-                    layer.thickness_mm,
+                    row.thickness_m * 1000,
                     "MM",
                     self._get_target_unit("thickness"),
                 )
             )
 
-            for j, (name, conductivity, share) in enumerate(self._layer_sections(layer, equivalent), start=1):
+            for j, (name, conductivity, share) in enumerate(row.sections, start=1):
                 layer_items: list[xl_data.XlItem] = [
                     XLItemUValues(
                         create_range(f"sec_{j}_description", i),

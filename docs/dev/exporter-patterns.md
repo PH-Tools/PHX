@@ -367,6 +367,12 @@ rather than by hard-coding rows. Three rules follow, and all three have been vio
    layer, does not fit. Each of its divided layers is written as one material with an
    equivalent conductivity (`ConstructorBlock._equivalent_conductivities`), and the
    export warns. The average by area alone gives a U-value that is too high.
+   A block has 8 layer rows, and rows past them do not count in the U-value. For an
+   Assembly with more layers, PHX first closes the empty rows of its Mass layers. It then
+   combines neighbors with one material each until 8 are left (`_combine_neighbors`), which
+   keeps the total thickness and resistance, and warns. If framing leaves too few such
+   neighbors, the divided layers become equivalent materials first. Two divided layers are
+   never combined section by section, because that changes the lower limit of EN ISO 6946.
 
 3. **A list writer measures its block before writing.** Users extend an entry
    block by inserting rows (PHPP's Tools workbook), so capacity is
