@@ -124,13 +124,6 @@ class ExhaustDuctRow:
 
     shape: shape_model.AddnlVent
     first_unit_number: int
-    unit_count: int
-
-    @property
-    def mark_columns_of_units(self) -> list[str]:
-        """The columns that assign a duct to one of the exhaust units."""
-        numbers = range(self.first_unit_number, self.first_unit_number + self.unit_count)
-        return [getattr(self.shape.ducts.inputs, f"duct_assign_{number}").column for number in numbers]
 
     def create_xl_items(self, _sheet_name: str, _row_num: int) -> list[xl_data.XlItem]:
         """Build the Excel items for the row."""

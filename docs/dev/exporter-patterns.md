@@ -502,7 +502,9 @@ typed those rows, and clears them with `clear_stale=True` (`--clear-stale` on th
   "0-No storage tank". An unused column has a default text for the type and the location, so a clear writes
   those two texts back and empties the other four cells. PHX never writes to or clears the buffer tank column.
 - **A row that is written again can keep old cells** if its row class leaves some out. Only
-  `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written.
+  `VentDuctRow` does, so `clear_stale=True` clears those duct rows before they are written. The marks of the other
+  units of the export are cleared in any case, or the duct would be theirs too. The marks of units that an earlier
+  export left stay, because PHPP needs two for each unit.
 - **A single cell where PHPP calculates its own value** (the two window air change rates of `SummVent`): without
   a modeled value, a formula in the cell is PHPP's or the user's and stays. A number above zero in its place is
   from an earlier export or the user, so PHX warns, and `clear_stale=True` puts back what an empty PHPP of that

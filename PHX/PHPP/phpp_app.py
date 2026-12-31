@@ -1433,9 +1433,9 @@ class PHPPConnection:
 
         duct_rows = self._vent_duct_rows(phx_project, _warn=self.xl.warn)
         rows: list[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow] = [*duct_rows]
-        if exhaust_units := self._exhaust_units(phx_project):
+        if self._exhaust_units(phx_project):
             first_number = sum(1 for _ in self._iter_project_ventilators(phx_project)) + 1
-            marks = exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, first_number, len(exhaust_units))
+            marks = exhaust_vent.ExhaustDuctRow(self.shape.ADDNL_VENT, first_number)
             rows += [marks] * exhaust_vent.DUCT_ROWS_PER_UNIT
 
         rows_written = self.addnl_vent.write_vent_ducts(rows, clear_stale=clear_stale) if rows or clear_stale else 0

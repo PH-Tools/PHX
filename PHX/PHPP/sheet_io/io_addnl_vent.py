@@ -6,12 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 
 from ph_units.unit_type import Unit
 
 from PHX.PHPP.phpp_localization import shape_model
 from PHX.PHPP.phpp_model import exhaust_vent, vent_ducts, vent_space, vent_units
-from PHX.PHPP.sheet_io._row_capacity import ROW_SEARCH_LIMIT, rows_that_fit
+from PHX.PHPP.sheet_io._row_capacity import ROW_SEARCH_LIMIT, _is_number, rows_that_fit
 from PHX.PHPP.sheet_io._stale_rows import (
     _cell_has_value,
     _read_column_with_integrity_guard,
@@ -390,7 +391,7 @@ class VentDucts:
         )
 
         for i, val in enumerate(xl_data, start=_row_start):
-            if self.shape.ducts.locator_string_header in str(val):
+            if self.shape.ducts.locator_string_header in str(val) and not self._is_numbered(i):
                 return i
 
         # The Rooms section can be extended with inserted rows, which pushes the
@@ -407,6 +408,10 @@ class VentDucts:
             f'begins with the "{self.shape.ducts.locator_string_header}" '
             f"flag in column {self.shape.ducts.locator_col_header}?"
         )
+
+    def _is_numbered(self, _row: int) -> bool:
+        """Return True for the row of a Space or a unit. Their names are in the column that has the header text too."""
+        return _is_number(self.xl.get_data(self.shape.name, f"{self.shape.units.locator_col_entry}{_row}"))
 
     def find_section_first_entry_row(self) -> int:
         """Return the row number of the very first user-input entry row in the 'Ducts' section."""
@@ -510,13 +515,10 @@ class AddnlVent:
             # -- A duct row leaves out the cells that do not apply to it (the other units, the other air
             # -- direction, the other duct shape), so an earlier duct in the same row would show through.
             clear_rows(self.xl, self.shape.name, clear_columns, list(range(first_entry_row, first_row_below)))
-        elif _rows_at_end:
-            # -- An exhaust unit can have the number of an earlier ventilator, whose marks a duct row leaves
-            marks = _rows_at_end[0].mark_columns_of_units
-            clear_rows(self.xl, self.shape.name, marks, list(range(first_entry_row, first_row_below)))
-            self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
         elif _section is self.vent_ducts:
-            self._clear_earlier_marks(first_entry_row, first_row_below - 1)
+            self._clear_marks_of_other_units(rows, first_entry_row)
+            if _rows_at_end:
+                self._warn_replaced_ducts(last_entry_row + 1, last_entry_row + len(_rows_at_end))
 
         for start_row, block in ((first_entry_row, rows), (last_entry_row + 1, _rows_at_end)):
             row_items = [row.create_xl_items(self.shape.name, _row_num=i) for i, row in enumerate(block, start_row)]
@@ -534,36 +536,34 @@ class AddnlVent:
         )
         return len(rows)
 
-    def _read_duct_quantities_and_lengths(self, _row_start: int, _row_end: int) -> dict[int, tuple[object, object]]:
-        """Return the quantity and the length in each of the duct rows, by row number."""
+    def _clear_marks_of_other_units(self, _duct_rows: Sequence[vent_ducts.VentDuctRow], _first_row: int) -> None:
+        """Clear the marks of the other units of this export in the rows that the ducts are about to be written to.
+
+        A duct row writes only the marks of its own units, so with an earlier mark the duct would be theirs too. The
+        marks of a unit that an earlier export left below the units of this one stay: without two of them, PHPP leaves
+        out the heat recovery of the whole building.
+        """
+        if not self._written_unit_rows:
+            return None
+        unit_count = min(len(self._written_unit_rows), exhaust_vent.MAX_UNITS_WITH_DUCTS)
+        columns = {
+            number: getattr(self.shape.ducts.inputs, f"duct_assign_{number}").column
+            for number in range(1, unit_count + 1)
+        }
+        numbered_rows = enumerate(_duct_rows, start=_first_row)
+        for own_numbers, group in groupby(numbered_rows, key=lambda item: set(item[1].phpp_vent_unit_numbers)):
+            others = [column for number, column in columns.items() if number not in own_numbers]
+            clear_rows(self.xl, self.shape.name, others, [row for row, _ in group])
+
+    def _warn_replaced_ducts(self, _row_start: int, _row_end: int) -> None:
+        """Warn if there is a duct in the rows that an ExhaustDuctRow is about to replace."""
         inputs = self.shape.ducts.inputs
         quantities, lengths = (
             _read_column_with_integrity_guard(self.xl, self.shape.name, str(column), _row_start, _row_end)
             for column in (inputs.quantity.column, inputs.duct_length.column)
         )
-        return dict(enumerate(zip(quantities, lengths, strict=True), start=_row_start))
-
-    def _clear_earlier_marks(self, _first_entry_row: int, _last_row: int) -> None:
-        """Clear the marks of the units of this export in each earlier ExhaustDuctRow that a duct is about to replace.
-
-        A duct row leaves the marks of other units, so the duct would be theirs too. The marks of a unit that an
-        earlier export left stay, because it needs them.
-        """
-        # -- An earlier ExhaustDuctRow was in the last rows of the section, so never above this one
-        row_start = _first_entry_row + exhaust_vent.MIN_DUCT_ROWS - exhaust_vent.DUCT_ROWS_PER_UNIT
-        if row_start > _last_row or not self._written_unit_rows:
-            return None
-        cells = self._read_duct_quantities_and_lengths(row_start, _last_row)
-        rows = [row for row, (quantity, length) in cells.items() if quantity == 0 and not _cell_has_value(length)]
-        unit_count = min(len(self._written_unit_rows), exhaust_vent.MAX_UNITS_WITH_DUCTS)
-        inputs = self.shape.ducts.inputs
-        columns = [getattr(inputs, f"duct_assign_{number}").column for number in range(1, unit_count + 1)]
-        clear_rows(self.xl, self.shape.name, columns, rows)
-
-    def _warn_replaced_ducts(self, _row_start: int, _row_end: int) -> None:
-        """Warn if there is a duct in the rows that an ExhaustDuctRow is about to replace."""
-        cells = self._read_duct_quantities_and_lengths(_row_start, _row_end)
-        if rows := [str(row) for row, (quantity, length) in cells.items() if quantity or _cell_has_value(length)]:
+        cells = enumerate(zip(quantities, lengths, strict=True), start=_row_start)
+        if rows := [str(row) for row, (quantity, length) in cells if quantity or _cell_has_value(length)]:
             self.xl.warn(
                 f"\nPHPPExhaustVentWarning: PHX replaced the ducts in rows {', '.join(rows)} of worksheet "
                 f"'{self.shape.name}'. It needs the last two duct rows for the marks of the exhaust devices.\n"
