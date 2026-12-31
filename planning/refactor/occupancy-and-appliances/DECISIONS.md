@@ -159,11 +159,17 @@ Verify group membership, design totals, pattern references and native gains sepa
 
 [A7f](ACCEPTANCE.md) reproduced the loss of a seated activity on WUFI re-export even when both headcounts survived. Verify category codes and labels independently in each target. Make unresolved choices visible. This decision selects no new default and does not settle multiple activities within one Room. See [#596](https://github.com/PH-Tools/PHX/issues/596) and [#105](https://github.com/PH-Tools/PHX/issues/105).
 
+## D7a · Refrigeration rating period
+
+**Accepted by the maintainer · 2026-12-31.** A new custom refrigerator, freezer or combination rating must specify kWh/day or kWh/year per appliance. Keep the unit visible and attached to the value. A labeled input or a period selection can supply the unit. Reject missing or invalid periods before sizing or export. Preserve preset units and saved definitions. Flag ambiguous legacy ratings for review without guessing from magnitude or changing past results.
+
+[A2b](ACCEPTANCE.md) traced a 365-fold error through HBJSON into the IDF. Accept both periods instead of requiring annual data entry. This decision does not convert PHPP inputs, choose an installation count or set a METr or WUFI multiplier. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #542](https://github.com/PH-Tools/PHX/issues/542).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7a | How should a new custom refrigeration rating specify its period? | Attach a visible kWh/day or kWh/year unit to the rating. Require an unambiguous unit before sizing or exporting. Keep known preset units and preserve legacy data. Never infer the unit from magnitude. | A2b, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [#542](https://github.com/PH-Tools/PHX/issues/542) |
+| D7b | How should an author say whether an appliance count means per dwelling unit or a fixed total? | Make the basis visible on the assignment. Keep fixed totals fixed and expand per-unit quantities once using the final unit count. Keep the product rating, Room recipients and target reference codes independent of that choice. | A2c, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [PHX #549](https://github.com/PH-Tools/PHX/issues/549) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision

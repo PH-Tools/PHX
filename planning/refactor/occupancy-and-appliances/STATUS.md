@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7a](DECISIONS.md#open-decisions-in-order), the rating period for custom refrigeration equipment. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7b](DECISIONS.md#open-decisions-in-order), per-unit and fixed appliance counts. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -18,7 +18,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
 | [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8, A8c and A11 · membership, assignment resolver and compatibility |
 | [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | A11, D5c–D5d · schema and runtime coverage |
-| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b, A5, A5b, A5c, A7b, A7f, A8c · order, ratings, Room participation, activity and integrated energy |
+| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b, A2c, A5, A5b, A5c, A7b, A7f, A8c · order, ratings, Room participation, activity and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
 | [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
 | [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import and A7f · preserve counts, activity and row presence before writer changes |
@@ -46,10 +46,12 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6a–D6f accepted. D7a, native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6f and D7a accepted. D7b, native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D7a approved. A2c at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX b7de125. In one Room representing three units, quantity two at 438 kWh/year each produced six refrigerators and 300 W via Set Phius MF Residential Room Loads, two and 100 W via Add Process Equipment. Replacing a one-unit Dwelling with three units after MF sizing left 100 W in the reloaded Process IDF but both PH writers emitted six. Reversing the change left 300 W and both emitted two. References 4 and 5 behaved alike in these checks. The MF component assumes a per-unit count. PHX re-evaluates it at export. The scheduled load retains the earlier count. CPython workers with a host double and both writers only. No native host or solver results for A2c.
 
 2026-12-31 · D6f approved. A2b at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX d107b40. Used CPython with the GH host test double. For each refrigeration type, custom 438 with no period yielded 18,250 W over 8,760 hours after HBJSON reload and in IDF. Explicit 438 yearly and 1.2 daily each yielded 50 W. Unknown code 9 gave daily sizing, a yearly METr selector and WUFI code 9. All twelve cases passed through the worker without a warning. These are scheduled inputs and writer fields. Native GH, Composer, target calculations and PHPP remain unverified for this case.
 
