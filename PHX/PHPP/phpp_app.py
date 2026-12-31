@@ -607,9 +607,20 @@ class PHPPConnection:
                 f"\nPHPPCombinedLayersWarning: in {len(combined)} Assemblies, each layer with framing or other mixed "
                 f"materials is written to worksheet '{self.shape.UVALUES.name}' as one material with an equivalent "
                 f"conductivity: {names}. PHPP has one percentage per section for a whole Assembly, and room for "
-                f"{uvalues_constructor.MAX_SECTIONS} materials in a layer. The layers of these Assemblies need more. "
+                f"{uvalues_constructor.MAX_SECTIONS} materials in a layer. The layers of these Assemblies need more, or "
+                "there are too many of them. "
                 "The U-value follows EN ISO 6946, with the framing of different layers taken as staggered. An Assembly "
                 f"that is linked to worksheet '{self.shape.VARIANTS.name}' uses the values typed there instead.\n"
+            )
+
+        if too_long := [block for block in construction_blocks if block.combines_layers]:
+            names = ", ".join(f"'{block.phx_construction.display_name}'" for block in too_long)
+            self.xl.warn(
+                f"\nPHPPLayerCountWarning: {len(too_long)} Assemblies have more than {too_long[0].max_layers} layers, "
+                f"which is all that worksheet '{self.shape.UVALUES.name}' has room for: {names}. PHX combined layers "
+                "next to each other, with their names joined by ' + '. A combined layer has their total thickness and "
+                "resistance, so the U-value is the same. An Assembly that is linked to worksheet "
+                f"'{self.shape.VARIANTS.name}' uses the values typed there instead.\n"
             )
 
         self.u_values.write_constructor_blocks(construction_blocks)
