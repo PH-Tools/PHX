@@ -20,8 +20,9 @@ R_SI = {ComponentFaceType.ROOF_CEILING: 0.10, ComponentFaceType.FLOOR: 0.17}
 R_SI_WALL = 0.13
 R_SE_EXTERIOR = 0.04
 
-# -- More heat-flow paths than any real Assembly has. Past this, only the lower limit is used.
-MAX_PATHS = 10_000
+# -- Past this many heat-flow paths, only the lower limit is used. Honeybee allows 10 layers in an Assembly, and
+# -- 10 layers with three materials each have 59,049.
+MAX_PATHS = 60_000
 
 
 def _layer_paths(_layer: PhxLayer) -> list[tuple[float, float]]:
@@ -189,14 +190,11 @@ class ConstructorBlock:
         r_se = {selectors.ground: 0.0, selectors.ventilated: r_si}.get(self.r_se_selector, R_SE_EXTERIOR)
 
         r_continuous = r_si + r_se
-        no_resistance: dict[int, float] = {}
         divided: list[tuple[PhxLayer, list[tuple[float, float]], float]] = []
         for layer in self._layers:
             layer_paths = _layer_paths(layer)
             mean_conductivity = sum(share * conductivity for share, conductivity in layer_paths)
             if mean_conductivity <= 0:
-                if len(layer_paths) > 1:
-                    no_resistance[id(layer)] = 0.0
                 continue
             if len(layer_paths) == 1:
                 r_continuous += layer.thickness_m / mean_conductivity
@@ -205,7 +203,7 @@ class ConstructorBlock:
 
         r_divided = sum(layer.thickness_m / mean for layer, _, mean in divided)
         if not r_divided:
-            return no_resistance | {id(layer): mean for layer, _, mean in divided}
+            return {}
         r_lower = r_continuous + r_divided
 
         # -- {resistance of a path: its share of the area}
@@ -223,7 +221,7 @@ class ConstructorBlock:
         r_upper = max(r_lower, 1 / sum(share / r_path for r_path, share in paths.items()))
 
         factor = 1 + (r_upper - r_lower) / 2 / r_divided
-        return no_resistance | {id(layer): mean / factor for layer, _, mean in divided}
+        return {id(layer): mean / factor for layer, _, mean in divided}
 
     def _layer_sections(self, _layer: PhxLayer, _equivalent: dict[int, float]) -> list[tuple[str, float, float]]:
         """Return the (name, conductivity, share of the area) for each PHPP section of a layer."""
@@ -238,6 +236,9 @@ class ConstructorBlock:
     def _layer_rows(self) -> list[LayerRow | None]:
         """Return the rows of the block from the top down. 'None' is an empty row, in place of a 'Mass' layer."""
         equivalent = self._equivalent_conductivities() if self.combines_materials else {}
+        if self.combines_materials and self.combines_layers:
+            # -- A divided layer with no resistance has no equivalent conductivity, but needs one section to be combined.
+            equivalent = {id(layer): 0.0 for layer in self._layers if len(layer.materials) > 1} | equivalent
         rows = [
             (
                 None

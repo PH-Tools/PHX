@@ -10,6 +10,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from honeybee_energy.material.opaque import EnergyMaterial
+from honeybee_ph_utils import iso_6946
+from honeybee_ph_utils.iso_6946 import get_r_value_mean_of_limits
 
 from PHX.model.constructions import PhxConstructionOpaque, PhxLayer, PhxMaterial
 from PHX.model.project import PhxProject
@@ -18,6 +21,7 @@ from PHX.PHPP.phpp_model.uvalues_constructor import ConstructorBlock
 from PHX.PHPP.sheet_io.io_u_values import UValues
 from PHX.xl.xl_app import XLConnection
 from tests.test_PHPP.private_templates import load_fake_workbook, template_path
+from tests.test_PHPP.test_phpp_model import test_uvalues_divided_layers as divided_layers
 from tests.test_PHPP.test_sheet_io.conftest import SHAPE_FILENAMES, load_shape
 from tests.test_xl_replay.fake_xl_framework import cell_name
 
@@ -65,26 +69,14 @@ def _layer_rows(_block: ConstructorBlock) -> list[dict[str, object]]:
     return [{col: cells[f"{col}{row}"] for col in "LMNOPQR" if f"{col}{row}" in cells} for row in range(13, 21)]
 
 
-def _r_value(_layers: list[Layer], _shares: tuple[float, ...]) -> float:
-    """The mean of the two limits in EN ISO 6946, with section 2 of every layer in the same heat-flow path."""
-    paths = [R_SI + R_SE for _ in _shares]
-    lower = R_SI + R_SE
-    for thickness, materials in _layers:
-        conductivities = [value for _, value, _ in materials]
-        conductivities += conductivities[:1] * (len(_shares) - len(conductivities))
-        if not any(conductivities):
-            continue
-        paths = [r + thickness / value for r, value in zip(paths, conductivities, strict=True)]
-        lower += thickness / sum(share * value for share, value in zip(_shares, conductivities, strict=True))
-    upper = 1 / sum(share / r for share, r in zip(_shares, paths, strict=True))
-    return (upper + lower) / 2
+def _r_value(_layers: list[Layer]) -> float:
+    """The resistance of an Assembly without framing. PHPP counts nothing for a layer with no conductivity."""
+    return R_SI + R_SE + sum(thickness / value for thickness, [(_, value, _)] in _layers if value)
 
 
 def _written_layers(_rows: list[dict]) -> list[Layer]:
-    """Return the rows as layers again. The shares are those of the block, so they are not read here."""
-    return [
-        (row["R"] / 1000, [("", row[column], 0.0) for column in "MOQ" if column in row]) for row in _rows if "R" in row
-    ]
+    """Return the rows of an Assembly without framing as layers again."""
+    return [_solid(row["L"], row["R"] / 1000, row["M"]) for row in _rows if row]
 
 
 @pytest.mark.parametrize("count", [9, 10, 13])
@@ -109,7 +101,7 @@ def test_the_u_value_and_the_total_thickness_stay_the_same(count: int) -> None:
 
     written = _written_layers(_layer_rows(_block(layers)))
 
-    assert _r_value(written, (1.0,)) == pytest.approx(_r_value(layers, (1.0,)), rel=1e-9)
+    assert _r_value(written) == pytest.approx(_r_value(layers), rel=1e-9)
     assert sum(thickness for thickness, _ in written) == pytest.approx(sum(thickness for thickness, _ in layers))
 
 
@@ -135,35 +127,58 @@ def test_the_neighbours_with_the_lowest_resistance_are_combined() -> None:
     assert (rows[2]["R"], rows[2]["M"]) == (pytest.approx(19), pytest.approx(0.019 / (0.001 / 0.2 + 0.018 / 0.13)))
 
 
-def test_framing_keeps_its_materials_if_the_other_layers_can_be_combined() -> None:
-    layers = [*_solids(5), _framed("Insulation", 0.2, 0.1), *_solids(4)]
-    block = _block(layers)
+HB_SOLIDS = [divided_layers._solid(0.01 + 0.003 * i, f"Layer {i}", 0.04 + 0.02 * i) for i in range(9)]
 
-    rows = _layer_rows(block)
+
+def _hb_framed(_thickness: float) -> EnergyMaterial:
+    return divided_layers._divided(_thickness, (divided_layers.STUD, 0.1))
+
+
+def _hb_block(_hb_materials: list[EnergyMaterial]) -> ConstructorBlock:
+    return ConstructorBlock(load_shape().UVALUES, divided_layers._assembly(_hb_materials))
+
+
+def test_framing_keeps_its_materials_if_the_other_layers_can_be_combined() -> None:
+    hb_materials = [*HB_SOLIDS[:5], _hb_framed(0.2), *HB_SOLIDS[5:]]
+    block = _hb_block(hb_materials)
 
     assert block.combines_layers and not block.combines_materials
-    [framed] = [row for row in rows if "O" in row]
-    assert (framed["L"], framed["N"], framed["R"]) == ("'Insulation", "'Stud", pytest.approx(200))
-    shares = (0.9, 0.1)
-    assert _r_value(_written_layers(rows), shares) == pytest.approx(_r_value(layers, shares), rel=1e-9)
+    cells = divided_layers._written(block)
+    [framed_row] = [cell[1:] for cell in cells if cell.startswith("O") and cell != "O21"]
+    assert (cells[f"L{framed_row}"], cells[f"N{framed_row}"]) == ("'Insulation", "'Stud")
+    expected = 1 / get_r_value_mean_of_limits(hb_materials, R_SI, R_SE)
+    assert divided_layers._phpp_u_value(cells, R_SI, R_SE) == pytest.approx(expected, rel=1e-5)
 
 
-def test_framing_becomes_one_material_if_the_other_layers_have_no_neighbours() -> None:
-    solids = _solids(5)
-    layers = [layer for solid in solids for layer in (solid, _framed("Insulation", 0.05, 0.1))][:9]
-    block = _block(layers)
-
-    rows = _layer_rows(block)
+@pytest.mark.parametrize(
+    "hb_materials",
+    [
+        [layer for solid in HB_SOLIDS[:5] for layer in (solid, _hb_framed(0.05 + solid.thickness))][:9],
+        # -- Nine layers with three materials: 19,683 heat-flow paths.
+        [
+            divided_layers._divided(0.025 + 0.0001 * 2**i, (divided_layers.STUD, 0.15), (divided_layers.WEB, 0.1))
+            for i in range(9)
+        ],
+    ],
+    ids=["one between the others", "framing only"],
+)
+def test_framing_becomes_one_material_if_the_other_layers_have_too_few_neighbors(monkeypatch, hb_materials) -> None:
+    monkeypatch.setattr(iso_6946, "MAX_HEAT_FLOW_PATHS", 20_000)
+    block = _hb_block(hb_materials)
 
     assert block.combines_layers and block.combines_materials
-    assert len(_written_layers(rows)) == 8 and not [row for row in rows if "O" in row]
-    # -- The same equivalent conductivities as for an Assembly that fits, so the same resistance.
-    equivalent = block._equivalent_conductivities()
-    expected = R_SI + R_SE
-    for layer in block.phx_construction.layers:
-        expected += layer.thickness_m / equivalent.get(id(layer), layer.material.conductivity)
-    assert _r_value(_written_layers(rows), (1.0,)) == pytest.approx(expected, rel=1e-9)
-    assert _r_value(layers, (0.9, 0.1)) < expected  # -- PHX takes the framing as staggered, PHPP does not
+    cells = divided_layers._written(block)
+    assert not [cell for cell in cells if cell[0] in "NOPQ"]
+    expected = 1 / get_r_value_mean_of_limits(hb_materials, R_SI, R_SE)
+    assert divided_layers._phpp_u_value(cells, R_SI, R_SE) == pytest.approx(expected, rel=1e-5)
+
+
+def test_a_divided_layer_with_no_conductivity_keeps_its_sections_if_the_assembly_fits() -> None:
+    unknown = (0.1, [("Unknown", 0.0, 0.8), ("Also unknown", 0.0, 0.2)])
+
+    rows = _layer_rows(_block([_framed("Insulation", 0.1, 0.1), _framed("Insulation", 0.2, 0.2), unknown]))
+
+    assert (rows[2]["L"], rows[2]["N"]) == ("'Unknown", "'Also unknown")
 
 
 def test_a_layer_with_no_conductivity_is_combined_last() -> None:
@@ -172,7 +187,7 @@ def test_a_layer_with_no_conductivity_is_combined_last() -> None:
     rows = _layer_rows(_block(layers))
 
     assert (rows[0]["L"], rows[0]["M"]) == ("'Unknown", 0.0)
-    assert _r_value(_written_layers(rows), (1.0,)) == pytest.approx(_r_value(layers, (1.0,)), rel=1e-9)
+    assert _r_value(_written_layers(rows)) == pytest.approx(_r_value(layers), rel=1e-9)
 
 
 def test_layers_without_any_conductivity_still_fit_the_block() -> None:
