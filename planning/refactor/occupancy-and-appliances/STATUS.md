@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7e](DECISIONS.md#open-decisions-in-order), how annual electricity shares translate into scheduled watts. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D7f](DECISIONS.md#open-decisions-in-order), complete plug and lighting budgets alongside inherited Program loads. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -18,14 +18,14 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [PHX #591](https://github.com/PH-Tools/PHX/issues/591) | 00, 05 | A2 · trace replay before changing expected values |
 | [honeybee_ph #305](https://github.com/PH-Tools/honeybee_ph/issues/305) | 02–03 | A1–A8, A8c and A11 · membership, assignment resolver and compatibility |
 | [honeybee-ph-schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2) | 02–03 | A11, D5c–D5d · schema and runtime coverage |
-| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b–A2f, A5, A5b, A5c, A7b, A7f, A8c · order, ratings, Room participation, activity and integrated energy |
+| [honeybee_grasshopper_ph #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) | 00, 04 | A1, A2, A2b–A2f, A5, A5b, A5c, A7b, A7f, A8c, A9b · order, ratings, Room participation, activity and integrated energy |
 | [honeybee_grasshopper_ph #240](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/240) | 00, 04 | A4 · intentional off vs legacy zero |
 | [PHX #588](https://github.com/PH-Tools/PHX/issues/588) | 03 | A4 · direct, merged and Lighting quantities |
 | [PHX #105](https://github.com/PH-Tools/PHX/issues/105) | 03 | Import and A7f · preserve counts, activity and row presence before writer changes |
-| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9 and A11 · Programs export and bundled stack |
+| [ph-composer-skp #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) | 02, 04 | A1–A9, A9b and A11 · Programs export and bundled stack |
 | [ph-composer-skp #785](https://github.com/ph-composer/ph-composer-skp/issues/785) | 01, 04, 06 | A9 · existing MF01–MF06 native checks |
 | [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
-| [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A2f, A10 · annual baseline, outage population, replacement and ventilation |
+| [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A2f, A9b, A10 · annual baseline, outage population, replacement and ventilation |
 | [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7, A7b–A7f · Case selection, Room participation, schedules, building count, design groups and activity |
 | [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8 · target reference multipliers and shared service within one Segment |
 | [PHX #165](https://github.com/PH-Tools/PHX/issues/165) | 01, 05 | A4 · native explicit-zero validation |
@@ -46,10 +46,12 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6a–D6f and D7a–D7d accepted. D7e, native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6f and D7a–D7e accepted. D7f, native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2026-12-31 · D7e approved. A9b at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX 44c75fd. The MF worker added complete plug and interior lighting budgets alongside identical inherited allowances. IDF inputs integrated to 2,628 kWh/year across those two uses against 1,314 intended, excluding the separate refrigerator. Explicit Room zeros suppressed inheritance and clearing them restored it. Applying the component again to its own output added another set. The second Room sharing the Program stayed unchanged. Fourteen CPython cases with a GH host double, HBJSON reload and full IDF. Both PH writers listed the two budgets and refrigerator once in all ten single-application cases. No native solver run. The synthetic overlap was deliberate. A real Program’s coverage requires confirmation.
 
 2026-12-31 · D7d approved. A2f at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX 40bceec. The MF worker generated two 50 W Processes for a single 876 kWh/year custom assignment. Varying only B’s schedule to 12 h/day in synthetic HBJSON yielded 657 kWh/year combined. Setting B to 100 W recovered 876. At 6 h/day B needed 200 W. A zero schedule with B at 50 W gave zero there. The Honeybee-PH annual wattage helper raised ZeroDivisionError on that schedule. Both PH writers kept one item rated 876 throughout. Ten cases including reversed Rooms, HBJSON reload and full IDF. CPython with host double, in-memory variations only. No solver run. GH REVIVE bde3e8f also needs a separate annual check of kWh/year converted to W/m² before outage replacements.
 

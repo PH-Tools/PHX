@@ -183,11 +183,17 @@ In [A2d](ACCEPTANCE.md), one list and three separate calls produced identical sc
 
 In [A2e](ACCEPTANCE.md), equal shares moved load between floors when one floor was subdivided. Area weighting kept the floor totals stable. This choice does not change the area used to calculate a budget. Check missing areas, changed recipients, multipliers and invalid shares separately. D7e addresses unequal schedule hours. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
 
+## D7e · Annual electricity and design watts
+
+**Accepted by the maintainer · 2026-12-31.** When generating EnergyPlus loads from a known annual electricity budget, allocate annual kWh to the selected Rooms first. For each share, divide its Wh by the equivalent full-load hours of its equipment schedule to get design W. Shorter schedules can increase peak load. Flag a positive allocation with zero operating hours as an error. A disabled item contributes zero under D4a.
+
+Apply this rule when generating or deliberately regenerating annual loads. Preserve independently authored wattages. Do not silently resize on read, impose annual budgets on outage loads or use the resulting EnergyPlus demand to set PH ratings. [A2f](ACCEPTANCE.md) compares fixed watts and annual targets under different schedules. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5).
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D7e | When generating loads from an annual electricity budget, do Room shares specify annual kWh or design watts? | Allocate annual kWh first. Size each generated Process from its own equipment schedule’s equivalent full-load hours. Flag a positive target with no operating hours. Preserve independently authored wattages. | A2f, A9, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) |
+| D7f | What happens when a complete plug or interior lighting budget covers an end use already supplied by a Program? | For new assignments let an explicit total replace the matching inherited allowance on the selected Rooms only. Preserve independent loads and surface conflicts with explicit overrides. Require deliberate intent to add a supplement. | A9b, [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) |
 | Remaining targets | Which other target-specific changes are justified? | Verify WUFI people rows, nonresidential mappings, appliance reference conversions, workbook overrides and outage population separately for each supported path. | Individual adapters |
 
 ## Package and file-format decision

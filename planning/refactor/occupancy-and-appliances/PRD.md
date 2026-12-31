@@ -61,6 +61,8 @@ Under [D7c](DECISIONS.md#d7c--selecting-several-rooms), selecting multiple Rooms
 
 Under [D7d](DECISIONS.md#d7d--room-distribution-weights), weight multiple selected Rooms by their relative Honeybee floor areas unless the author supplies explicit shares totaling 100%. A single recipient receives the entire load. Neither the budget’s source area nor PH inventory changes with these weights.
 
+Under [D7e](DECISIONS.md#d7e--annual-electricity-and-design-watts), allocate a generated annual electricity budget in kWh. Size each recipient’s design watts using its own equipment schedule. Report positive demand with zero scheduled hours. Preserve independently authored fixed wattages and outage substitutions.
+
 An annual budget may include equipment already represented elsewhere. Reconcile the covered end uses, including existing Program loads, before assigning watts. Keep lighting, plug loads, equipment electricity, useful gains and external losses distinct. Check annual energy independently of heat distribution. Neither engine's computed demand is the input contract for the other.
 
 ## Limits
