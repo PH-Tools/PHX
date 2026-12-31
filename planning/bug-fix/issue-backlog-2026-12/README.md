@@ -40,7 +40,10 @@ each issue are in its progress comment.
 | #419 | Merged: #547, #548, #552. Live Excel on Windows is owed |
 | #49, #65, #11 | Merged: #557, #563 and #565, #564 |
 | Found and fixed: #534, #539, #543, #560, #568, #569, #570, #577 | #535, #541, #567, #566, #575, #576 (two), #579 |
-| Found and left open | PHPP: #545, #546, #553, #554, #561, #562, #571, #574, #578, #580. Other: #540, #544, #555, #572, #573 |
+| Decided by Ed afterwards: #553 (combine layers), #581 (0.5 h/day for a hood with no run time) | #582, #583 |
+| Found and left open | PHPP: #545, #546, #554, #561, #562, #571, #574, #578, #580. Other: #540, #544, #555, #572, #573 |
+
+Ed also confirmed that a window with authored shading factors gets no reveal from its installation depth (#465).
 
 ## Questions for Ed
 
@@ -132,6 +135,8 @@ New issues found by this run are filed and left:
   | #566 | 2.1.108 | PPP: reveal depth and distance were swapped; the reveal from the installation depth |
   | #567 | 2.1.109 | PHPP: a hot water tank with storage goes before one without |
   | #576, #579 | 2.1.111, 2.1.112 | PHPP: a second export no longer leaves old marks, flags and sizes in a duct row |
+  | #582 | 2.1.113 | PHPP: the U-value of Assemblies with more than 8 layers goes down to the right one. A workbook that an older version exported such an Assembly to needs a new blank PHPP |
+  | #583 | 2.1.114 | PHPP 10: a kitchen hood with no run time runs 0.5 h/day. Before, it was left out |
 
 ## What each worker is told
 
