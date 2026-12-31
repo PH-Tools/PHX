@@ -6,7 +6,7 @@ A device shared across merged HB-Rooms (same equipment identifier) becomes one d
 quantity is the sum of the per-Room quantities. A stored 0, the legacy honeybee-ph default,
 counts as one unit, so N Rooms give N devices for legacy and new files alike.
 
-The Rooms of one dwelling share its appliances, so there an appliance counts once for each unit.
+The Rooms of one dwelling share a Process load that is on several of them, so it counts once for each unit.
 """
 
 import copy
@@ -75,60 +75,75 @@ def test_a_device_built_from_a_merged_load_carries_no_honeybee_host():
 # -- One dwelling with several Rooms ------------------------------------------
 
 
-def _rooms_of_dwellings(_dwellings: list[PhDwellings | None], _equipment: list[list[PhEquipment]]) -> list[Room]:
-    """One HB-Room for each dwelling in the list (repeat one to give it several Rooms), with its equipment."""
+def _rooms(*_rooms: tuple[PhDwellings | None, list[Process]]) -> list[Room]:
+    """HB-Rooms with the dwelling and the Process loads of each."""
     rooms = []
-    for i, (dwelling, room_equipment) in enumerate(zip(_dwellings, _equipment, strict=True)):
+    for i, (dwelling, process_loads) in enumerate(_rooms):
         room = Room.from_box(f"rm_{i}", 5, 5, 3)
         if dwelling:
             people = People(f"people_{i}", 0.01, schedule_by_identifier("Always On"))
             people.properties.ph.dwellings = dwelling
             room.properties.energy.people = people
-        for n, equipment in enumerate(room_equipment):
-            process = Process(f"process_{i}_{n}", 100, schedule_by_identifier("Always On"), fuel_type="Electricity")
-            process.properties.ph.ph_equipment = equipment
-            room.properties.energy.add_process_load(process)
+        for process_load in process_loads:
+            room.properties.energy.add_process_load(process_load)
         rooms.append(room)
     return rooms
 
 
-def _merged_quantities(_rooms: list[Room]) -> list[int]:
-    return [load.properties.ph.ph_equipment.quantity for load in merge_process_loads(_rooms)]
+def _process(_identifier: str, _quantity: int = 1, _type: type[PhEquipment] = PhDishwasher) -> Process:
+    """A Process load. Its PH-Equipment has one identifier for each type, like the defaults of honeybee-ph."""
+    process = Process(_identifier, 100, schedule_by_identifier("Always On"), fuel_type="Electricity")
+    process.properties.ph.ph_equipment = _type()
+    process.properties.ph.ph_equipment.identifier = _type.__name__
+    process.properties.ph.ph_equipment.quantity = _quantity
+    return process
 
 
-def _dishwashers(*_quantities: int) -> list[PhEquipment]:
-    dishwashers = [PhDishwasher.phius_default() for _ in _quantities]
-    for dishwasher, quantity in zip(dishwashers, _quantities, strict=True):
-        dishwasher.quantity = quantity
-    return dishwashers
+def _quantity(_rooms: list[Room]) -> int:
+    (merged_load,) = merge_process_loads(_rooms)
+    return merged_load.properties.ph.ph_equipment.quantity
 
 
 @pytest.mark.parametrize(
-    "num_units, room_quantities, expected",
+    "num_units, num_rooms, quantity, expected",
     [
-        pytest.param(1, [[1], [1], [1]], 1, id="every Room has the appliance"),
-        pytest.param(1, [[], [1], []], 1, id="one Room has the appliance"),
-        pytest.param(1, [[0], [0], [0]], 1, id="legacy quantity of 0"),
-        pytest.param(1, [[2], [2], [2]], 2, id="two appliances in the dwelling"),
-        pytest.param(1, [[1, 1], [1, 1]], 2, id="the appliance twice in each Room"),
-        pytest.param(4, [[4]], 4, id="four units in one Room"),
-        pytest.param(4, [[2], [2]], 4, id="four units in two Rooms"),
-        pytest.param(4, [[1]] * 4, 4, id="four units in four Rooms"),
-        pytest.param(4, [[1]] * 6, 4, id="four units in six Rooms"),
+        pytest.param(1, 3, 1, 1, id="one unit"),
+        pytest.param(1, 3, 0, 1, id="legacy quantity of 0"),
+        pytest.param(1, 3, 2, 2, id="two appliances"),
+        pytest.param(4, 1, 1, 1, id="four units in one Room"),
+        pytest.param(4, 4, 1, 4, id="a Room for each unit"),
+        pytest.param(4, 6, 1, 4, id="more Rooms than units"),
+        pytest.param(4, 1, 4, 4, id="the quantity of all units on one Room"),
+        pytest.param(4, 3, 4, 4, id="the quantity of all units on each Room"),
     ],
 )
-def test_an_appliance_is_counted_once_for_each_unit_of_a_dwelling(num_units, room_quantities, expected):
-    dwelling = PhDwellings(num_units)
-    rooms = _rooms_of_dwellings([dwelling] * len(room_quantities), [_dishwashers(*q) for q in room_quantities])
+def test_the_rooms_of_a_dwelling_share_one_process_load(num_units, num_rooms, quantity, expected):
+    dwelling, process = PhDwellings(num_units), _process("one_component", quantity)
 
-    assert _merged_quantities(rooms) == [expected]
+    assert _quantity(_rooms(*[(dwelling, [process])] * num_rooms)) == expected
+
+
+def test_different_process_loads_in_one_dwelling_are_different_appliances():
+    """Two kitchens in one home, each with a dishwasher from its own component."""
+    dwelling = PhDwellings(1)
+
+    assert _quantity(_rooms((dwelling, [_process("kitchen_1")]), (dwelling, [_process("kitchen_2")]))) == 2
 
 
 def test_each_dwelling_and_each_room_without_a_dwelling_has_its_own_appliance():
-    first, second = PhDwellings(1), PhDwellings(1)
+    first, second, process = PhDwellings(1), PhDwellings(1), _process("one_component")
     dwellings = [first, second, first, None, second, None]
 
-    assert _merged_quantities(_rooms_of_dwellings(dwellings, [_dishwashers(1) for _ in dwellings])) == [4]
+    assert _quantity(_rooms(*[(dwelling, [process]) for dwelling in dwellings])) == 4
+
+
+def test_the_quantity_does_not_depend_on_the_order_of_the_rooms():
+    """Also when two copies of one dwelling have a different number of units."""
+    one_unit, two_units, process = PhDwellings(1), PhDwellings(2), _process("one_component")
+    two_units.identifier = one_unit.identifier
+    rooms = _rooms((one_unit, [process]), (two_units, [process]))
+
+    assert _quantity(rooms) == _quantity(rooms[::-1]) == 2
 
 
 @pytest.mark.parametrize(
@@ -144,8 +159,6 @@ def test_each_dwelling_and_each_room_without_a_dwelling_has_its_own_appliance():
 )
 def test_a_user_defined_load_adds_up_over_the_rooms_of_a_dwelling(equipment_type):
     """The Phius multi-family components give each Room an equal share of the building total."""
-    share = equipment_type()
-    share.quantity = 1
-    dwelling = PhDwellings(1)
+    dwelling, share = PhDwellings(1), _process("one_component", _type=equipment_type)
 
-    assert _merged_quantities(_rooms_of_dwellings([dwelling] * 3, [[share]] * 3)) == [3]
+    assert _quantity(_rooms(*[(dwelling, [share])] * 3)) == 3

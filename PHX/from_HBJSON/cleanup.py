@@ -556,21 +556,22 @@ USER_DEFINED_EQUIPMENT = (
 
 
 def _equipment_quantity(_room_quantities: list[int], _num_units: int, _is_user_defined: bool) -> int:
-    """Return how many units of one piece of equipment a dwelling has, from the quantity on each of its Rooms.
+    """Return the quantity of one Process load that a Grasshopper component put on several Rooms of a dwelling.
 
-    The Rooms of a dwelling share its appliances, so an appliance on several of them is still one appliance for each
-    dwelling unit. User-defined loads add up: the Phius multi-family components give each Room an equal share of the
-    building total.
+    The Rooms share the appliance, so it is one appliance, or one for each dwelling unit if there are enough Rooms.
+    A quantity on a Room that is higher than that already counts all the units. User-defined loads add up: the Phius
+    multi-family components give each Room an equal share of the building total.
     """
     total = sum(_room_quantities)
-    return total if _is_user_defined else min(total, max(_room_quantities) * _num_units)
+    return total if _is_user_defined else max(max(_room_quantities), min(total, _num_units))
 
 
 def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
     """Returns one HB-Process load for each different piece of PH-Equipment on the input HB-Rooms.
 
-    Its quantity is the total of all the dwellings (see '_equipment_quantity'). A Room without a dwelling counts on
-    its own.
+    Its quantity is a total. One Process load on several Rooms of a dwelling is shared by them (see
+    '_equipment_quantity'). Different Process loads, such as the dishwashers of two kitchens, and the loads of
+    different dwellings and of Rooms without a dwelling add up.
 
     Arguments:
     ----------
@@ -584,7 +585,7 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
     logger.debug(f"Merging Process Loads from {len(_hb_rooms)} Rooms")
 
     merged_loads: dict[str, Process] = {}
-    quantities: dict[str, dict[str, list[int]]] = {}  # -- {equipment: {dwelling: [quantity on each Room]}}
+    quantities: dict[str, dict[tuple[str, str], list[int]]] = {}  # {equipment: {(dwelling, process): [quantity]}}
     num_units: dict[str, int] = {}
     for room in _hb_rooms:
         try:
@@ -595,10 +596,9 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
             continue
 
         dwelling = dwelling_key(room)
-        num_units[dwelling] = max(total_dwelling_count([room]), 1)
+        num_units[dwelling] = max(total_dwelling_count([room]), num_units.get(dwelling, 1))
 
         # -- Get the Equipment from the HB-Process Load (new method > Jan 2025)
-        room_quantities: dict[str, int] = {}
         for process_load in process_loads:
             process_prop_ph: ProcessPhProperties = process_load.properties.ph
             if equip := getattr(process_prop_ph, "ph_equipment", None):  # type: PhEquipment | None
@@ -606,17 +606,15 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
                 if equip.identifier not in merged_loads:
                     merged_loads[equip.identifier] = process_load.duplicate()
                 # -- A stored quantity of 0 is the legacy honeybee-ph default and counts as one unit.
-                room_quantities[equip.identifier] = room_quantities.get(equip.identifier, 0) + (equip.quantity or 1)
-
-        for identifier, quantity in room_quantities.items():
-            quantities.setdefault(identifier, {}).setdefault(dwelling, []).append(quantity)
+                equip_quantities = quantities.setdefault(equip.identifier, {})
+                equip_quantities.setdefault((dwelling, process_load.identifier), []).append(equip.quantity or 1)
 
     for identifier, merged_load in merged_loads.items():
         merged_equip: PhEquipment = merged_load.properties.ph.ph_equipment
         is_user_defined = isinstance(merged_equip, USER_DEFINED_EQUIPMENT)
         merged_equip.quantity = sum(
             _equipment_quantity(room_quantities, num_units[dwelling], is_user_defined)
-            for dwelling, room_quantities in quantities[identifier].items()
+            for (dwelling, _), room_quantities in quantities[identifier].items()
         )
 
     return list(merged_loads.values())
