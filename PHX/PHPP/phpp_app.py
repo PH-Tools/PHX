@@ -1293,8 +1293,8 @@ class PHPPConnection:
         else:
             devices = [device for device in devices if not exhaust_vent.moves_air(device)]
             reason = (
-                "They have no airflow or no yearly run time in the model. Please set both, also for hoods and dryers "
-                "(PHI uses 0.5 h/day for a kitchen hood)."
+                "They have no airflow or no yearly run time in the model. Please set both. Only a kitchen hood can go "
+                "without a run time: PHX then assumes 0.5 h/day."
             )
         if devices:
             names = ", ".join(dict.fromkeys(exhaust_vent.device_name(device) for device in devices))
@@ -1317,6 +1317,13 @@ class PHPPConnection:
         if not (written := _units[:_rooms_written]):
             return None
 
+        assumed = dict.fromkeys(name for unit in written for name in unit.names_with_assumed_run_time)
+        run_time = (
+            f"\n- The model has no run time for these hoods: {', '.join(assumed)}. PHX assumed 0.5 h/day, the value that "
+            "PHI uses. Set a run time in the model if they run more or less."
+            if assumed
+            else ""
+        )
         no_ventilator = (
             ""
             if _has_ventilators
@@ -1326,7 +1333,7 @@ class PHPPConnection:
         self.xl.warn(
             "\nPHPPExhaustVentWarning: PHPP has no input for exhaust devices. PHX wrote them as ventilation units with "
             f"0 % heat recovery, as PHI does for kitchen hoods: {'; '.join(str(unit) for unit in written)}. "
-            "Please check:"
+            f"Please check:{run_time}"
             "\n- The model has no fan efficiency for them. PHX assumed 0.30 Wh/m3 for hoods and user-defined devices, "
             "and 0 for dryers, whose own energy use includes the fan."
             "\n- Air leakage through the closed dampers is left out. This assumes that the airtightness test is run "
