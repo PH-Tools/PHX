@@ -38,8 +38,16 @@ except ImportError as e:
 
 try:
     from honeybee_energy_ph.boundarycondition import PhAdditionalZone
-    from honeybee_energy_ph.dwellings import total_dwelling_count
-    from honeybee_energy_ph.load.ph_equipment import PhEquipment
+    from honeybee_energy_ph.dwellings import dwelling_key, total_dwelling_count
+    from honeybee_energy_ph.load.ph_equipment import (
+        PhCustomAnnualElectric,
+        PhCustomAnnualLighting,
+        PhCustomAnnualMEL,
+        PhElevatorGearedTraction,
+        PhElevatorGearlessTraction,
+        PhElevatorHydraulic,
+        PhEquipment,
+    )
     from honeybee_energy_ph.properties.load.lighting import LightingPhProperties
     from honeybee_energy_ph.properties.load.people import PeoplePhProperties, PhDwellings
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
@@ -536,8 +544,33 @@ def merge_lighting(_hb_rooms: list[room.Room]) -> Lighting | None:
     return new_lighting
 
 
+# -- Loads whose energy the user or a calculator sets, not appliances that the Rooms of a dwelling share
+USER_DEFINED_EQUIPMENT = (
+    PhCustomAnnualElectric,
+    PhCustomAnnualLighting,
+    PhCustomAnnualMEL,
+    PhElevatorGearedTraction,
+    PhElevatorGearlessTraction,
+    PhElevatorHydraulic,
+)
+
+
+def _equipment_quantity(_room_quantities: list[int], _num_units: int, _is_user_defined: bool) -> int:
+    """Return how many units of one piece of equipment a dwelling has, from the quantity on each of its Rooms.
+
+    The Rooms of a dwelling share its appliances, so an appliance on several of them is still one appliance for each
+    dwelling unit. User-defined loads add up: the Phius multi-family components give each Room an equal share of the
+    building total.
+    """
+    total = sum(_room_quantities)
+    return total if _is_user_defined else min(total, max(_room_quantities) * _num_units)
+
+
 def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
-    """Returns a new HB-Process-Obj with it's values set from a list of input HB-Rooms.
+    """Returns one HB-Process load for each different piece of PH-Equipment on the input HB-Rooms.
+
+    Its quantity is the total of all the dwellings (see '_equipment_quantity'). A Room without a dwelling counts on
+    its own.
 
     Arguments:
     ----------
@@ -550,9 +583,9 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
     """
     logger.debug(f"Merging Process Loads from {len(_hb_rooms)} Rooms")
 
-    # -- Collect all the unique Process-Load/PH-Equipment in all the rooms.
-    # -- Sum the quantity of each duplicate piece of equipment found
-    ph_equipment: dict[str, Process] = {}
+    merged_loads: dict[str, Process] = {}
+    quantities: dict[str, dict[str, list[int]]] = {}  # -- {equipment: {dwelling: [quantity on each Room]}}
+    num_units: dict[str, int] = {}
     for room in _hb_rooms:
         try:
             room_energy_props = get_room_energy_properties(room)
@@ -561,21 +594,32 @@ def merge_process_loads(_hb_rooms: list[room.Room]) -> list[Process]:
             # Room has no energy properties, skip it
             continue
 
+        dwelling = dwelling_key(room)
+        num_units[dwelling] = max(total_dwelling_count([room]), 1)
+
         # -- Get the Equipment from the HB-Process Load (new method > Jan 2025)
+        room_quantities: dict[str, int] = {}
         for process_load in process_loads:
             process_prop_ph: ProcessPhProperties = process_load.properties.ph
             if equip := getattr(process_prop_ph, "ph_equipment", None):  # type: PhEquipment | None
+                # -- Count on a copy so the merge never changes the source Room's equipment.
+                if equip.identifier not in merged_loads:
+                    merged_loads[equip.identifier] = process_load.duplicate()
                 # -- A stored quantity of 0 is the legacy honeybee-ph default and counts as one unit.
-                room_quantity = equip.quantity or 1
-                if merged_load := ph_equipment.get(equip.identifier):
-                    merged_load.properties.ph.ph_equipment.quantity += room_quantity
-                else:
-                    # -- Count on a copy so the merge never changes the source Room's equipment.
-                    merged_load = process_load.duplicate()
-                    merged_load.properties.ph.ph_equipment.quantity = room_quantity
-                    ph_equipment[equip.identifier] = merged_load
+                room_quantities[equip.identifier] = room_quantities.get(equip.identifier, 0) + (equip.quantity or 1)
 
-    return list(ph_equipment.values())
+        for identifier, quantity in room_quantities.items():
+            quantities.setdefault(identifier, {}).setdefault(dwelling, []).append(quantity)
+
+    for identifier, merged_load in merged_loads.items():
+        merged_equip: PhEquipment = merged_load.properties.ph.ph_equipment
+        is_user_defined = isinstance(merged_equip, USER_DEFINED_EQUIPMENT)
+        merged_equip.quantity = sum(
+            _equipment_quantity(room_quantities, num_units[dwelling], is_user_defined)
+            for dwelling, room_quantities in quantities[identifier].items()
+        )
+
+    return list(merged_loads.values())
 
 
 def merge_specific_heat_capacities(_hb_rooms: list[room.Room]) -> tuple[PhSpecificHeatCapacity, float | None]:

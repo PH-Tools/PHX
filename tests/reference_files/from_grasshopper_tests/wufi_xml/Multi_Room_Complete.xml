@@ -810,7 +810,7 @@
 							<Device index="0">
 								<Comment>Kitchen cooking</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>1</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>0.2</EnergyDemandNorm>
@@ -823,7 +823,7 @@
 							<Device index="1">
 								<Comment>Kitchen dishwasher</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>2</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>269</EnergyDemandNorm>
@@ -838,7 +838,7 @@
 							<Device index="2">
 								<Comment>Kitchen fridge/freeze combo</Comment>
 								<ReferenceQuantity>4</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>1</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>1.22</EnergyDemandNorm>
@@ -850,7 +850,7 @@
 							<Device index="3">
 								<Comment>Laundry - dryer</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>2</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>0.0</EnergyDemandNorm>
@@ -867,7 +867,7 @@
 							<Device index="4">
 								<Comment>Laundry - washer</Comment>
 								<ReferenceQuantity>1</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>2</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>120</EnergyDemandNorm>
@@ -883,7 +883,7 @@
 							<Device index="5">
 								<Comment>PHIUS+ Exterior Lighting</Comment>
 								<ReferenceQuantity>6</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>false</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>1</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>0.0</EnergyDemandNorm>
@@ -896,7 +896,7 @@
 							<Device index="6">
 								<Comment>PHIUS+ Garage Lighting</Comment>
 								<ReferenceQuantity>2</ReferenceQuantity>
-								<Quantity>2</Quantity>
+								<Quantity>1</Quantity>
 								<InConditionedSpace>false</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>2</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>100</EnergyDemandNorm>
@@ -922,7 +922,7 @@
 							<Device index="8">
 								<Comment>PHIUS+ MELS</Comment>
 								<ReferenceQuantity>3</ReferenceQuantity>
-								<Quantity>4</Quantity>
+								<Quantity>2</Quantity>
 								<InConditionedSpace>true</InConditionedSpace>
 								<ReferenceEnergyDemandNorm>1</ReferenceEnergyDemandNorm>
 								<EnergyDemandNorm>0.0</EnergyDemandNorm>
