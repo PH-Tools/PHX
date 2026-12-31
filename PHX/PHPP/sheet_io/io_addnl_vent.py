@@ -629,9 +629,9 @@ class AddnlVent:
 
         Return how many VentDuctRow objects fit.
 
-        Clears the input columns of the rows it writes, so nothing of an earlier duct is left in them. Without
-        clear_stale, it clears only the marks of the first 'unit_count' units, those of this export.
-        Default is the number of units that 'write_vent_units' wrote.
+        Always clears the inputs of the rows it writes, except the marks that assign a duct to a unit. Of
+        those, it clears the ones of the first 'unit_count' units, those of this export, and with
+        clear_stale=True all of them. Default is the number of units that 'write_vent_units' wrote.
 
         Warns if filled rows remain below the written block in the Ducts section; pass
         clear_stale=True to blank those rows' input columns as well.
