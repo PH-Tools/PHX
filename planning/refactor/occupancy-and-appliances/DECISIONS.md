@@ -137,11 +137,19 @@ Without an explicit PH pattern, derive hours, days and presence from the Honeybe
 
 Apply absence within the operating period. [A7c](ACCEPTANCE.md) demonstrates why a 24-hour mean cannot stand in for presence during operating hours. Verify PH pattern precedence with deliberately different schedules and with matching schedules. Test each writer independently under [#596](https://github.com/PH-Tools/PHX/issues/596). D6d covers the separate building count. No implementation or new schedule object is approved.
 
+## D6d · Phius nonresidential building count
+
+**Accepted by the maintainer · 2026-12-31.** For finished Phius nonresidential Cases in METr and WUFI, use the [official occupancy estimator](https://www.phius.org/non-residential-occupancy-estimator-v2510) as the reference for the building count. The reference for [A7d](ACCEPTANCE.md) is v25.1.0. Apply this to the nonresidential Case of a mixed-use project as well. Keep residential, unfinished, PHPP and outage calculations separate.
+
+Use participating inputs under D6b and D6c. Respect the distinction between actual scheduled days and the utilization days assigned to a pattern. Sum the unrounded contributions and round the positive total upward once. Keep annual person-hours and annual mean presence separately available. Missing pattern days can cause the reference to omit a contribution. Identify the affected inputs instead of silently producing a partial count. Where the schedule is ambiguous, follow D2b.
+
+This decision concerns only the building quantity. Preserve the EnergyPlus schedules. The separate design quantity for people gains needs its own checks. [A7e](ACCEPTANCE.md) shows that grouping by name alone can change the reference design result after subdivision. D6e remains open under [#596](https://github.com/PH-Tools/PHX/issues/596). No implementation is authorized.
+
 ## Open decisions in order
 
 | ID | Choice to settle | Recommendation to test | Blocks |
 | --- | --- | --- | --- |
-| D6d | How should PHX derive the finished Phius nonresidential building count for METr and WUFI? | Match the [official estimator](https://www.phius.org/non-residential-occupancy-estimator-v2510) for supported inputs. Respect each pattern’s utilization days, sum unrounded contributions, then round the positive total up once. Keep the annual mean separate. | A7, A7d, [#596](https://github.com/PH-Tools/PHX/issues/596) |
+| D6e | How should generated design counts handle Rooms sharing a pattern? | Keep total design people stable under geometric subdivision. Combine only compatible timing, use and activity. Count a shared total once. Flag intentional mixed profiles for review. Preserve imported rows. | A7e, [#596](https://github.com/PH-Tools/PHX/issues/596) |
 | D6 remaining | Which other target-specific changes are justified? | Review WUFI people rows, nonresidential calculations, appliance reference conversions, workbook overrides and outage population on separate evidence for each supported path. | Individual adapters |
 
 ## Package and file-format decision

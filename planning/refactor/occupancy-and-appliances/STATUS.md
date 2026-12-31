@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D6d](DECISIONS.md#open-decisions-in-order), the building count for finished Phius nonresidential Cases. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
+**Scoped · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Design review continues. Next decision is [D6e](DECISIONS.md#open-decisions-in-order), design counts when Rooms share utilization patterns. No implementation assigned. Next work after authorization is [phase 00](PLAN.md). Review open issues and current heads again before assigning work.
 
 ## Issue map
 
@@ -26,7 +26,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [ph-composer-skp #785](https://github.com/ph-composer/ph-composer-skp/issues/785) | 01, 04, 06 | A9 · existing MF01–MF06 native checks |
 | [honeybee_REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19) | 03–04 | A10 · Process metadata, annual copy and ADORB |
 | [honeybee_REVIVE_grasshopper #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) | 04, 06 | A10 · outage population, replacement and ventilation |
-| [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7, A7b–A7d · Case selection, Room participation, schedule conversion and building count |
+| [PHX #596](https://github.com/PH-Tools/PHX/issues/596) | 01, 05 | A6, A7, A7b–A7e · Case selection, Room participation, schedules, building count and design groups |
 | [PHX #549](https://github.com/PH-Tools/PHX/issues/549) | 01, 05 | A2–A4, A8 · target reference multipliers and shared service within one Segment |
 | [PHX #165](https://github.com/PH-Tools/PHX/issues/165) | 01, 05 | A4 · native explicit-zero validation |
 | [PHX #542](https://github.com/PH-Tools/PHX/issues/542) | 05 | A2, A9 · rating basis and PHPP warnings |
@@ -46,12 +46,14 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6a–D6c accepted. D6d, native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6d accepted. D6e, native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
 
-2026-12-31 · D6c approved. A7d at PHX 04a7720, Excel 16.118.1 and official estimator v25.1.0 on synthetic inputs. At 20 design people, 8 h × 220 days and 10 h × 176 days gave estimator building counts of 7 and 9 when pattern days matched each calendar. Holding both patterns at 220 days gave 7 twice. With matching calendars, two groups of ten at 8 h gave 7 together. Changing one group to 10 h × 176 days with its own matching pattern gave 8. Both PHX writers returned 4 throughout using hourly schedules or matching PH periods after HBJSON reload. Source workbook unchanged. No METr or WUFI solver run. D6d remains open.
+2026-12-31 · D6d approved for the building count. Verified a fresh official v25.1.0 download against the archived source. Excel 16.118.1, synthetic A7e. The shared eight-hour pattern showed the same combined 25 on each of two rows. With unequal hours under one pattern the design result was 30, then 27 or 34 depending on which input was split. Building count stayed 8. Distinct patterns for the two durations gave design counts of 20 and 5. At a09c978 both PHX writers kept separate contributions totaling 25 for the two-schedule controls before and after splitting. Their building count was 5. The spreadsheet sensitivity is not an observed duplication in PHX. No target solver run.
+
+2026-12-31 · D6c approved. A7d at PHX 04a7720, Excel 16.118.1 and official estimator v25.1.0 on synthetic inputs. At 20 design people, 8 h × 220 days and 10 h × 176 days gave estimator building counts of 7 and 9 when pattern days matched each calendar. Holding both patterns at 220 days gave 7 twice. With matching calendars, two groups of ten at 8 h gave 7 together. Changing one group to 10 h × 176 days with its own matching pattern gave 8. Both PHX writers returned 4 throughout using hourly schedules or matching PH periods after HBJSON reload. Source workbook unchanged. No METr or WUFI solver run. These results informed D6d.
 
 2026-12-31 · D6b approved. Use optional Room participation without linking Rooms. A7c on PHX a7e6ccd, Honeybee-PH 2.0.24 and Honeybee Energy 1.128.19. After HBJSON reload the hourly-only classroom exported a 24 h × 365 day pattern preserving 1,760 equivalent hours. With a matching explicit 08:00–16:00 period at full presence on 220 days, METr JSON and WUFI XML retained the hours and days but wrote 66.67% absence. That implies 586.67 equivalent hours. The conversion uses a fraction averaged across 24 hours as presence within the eight-hour period. Both cases wrote 20 design people and a building count of 4. Verify the building count independently under A7. No solver run.
 
