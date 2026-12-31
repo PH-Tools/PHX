@@ -621,7 +621,7 @@ class AddnlVent:
         _vent_ducts: Sequence[vent_ducts.VentDuctRow | exhaust_vent.ExhaustDuctRow],
         *,
         clear_stale: bool = False,
-        unit_count: int = 0,
+        unit_count: int | None = None,
     ) -> int:
         """Write VentDuctRow objects to the PHPP Additional Vent worksheet, and any ExhaustDuctRow in the last rows.
 
@@ -631,7 +631,10 @@ class AddnlVent:
         clear_stale=True to blank those rows' input columns as well, and the input columns
         of the rows that are written again. Without it, only the marks of the first
         'unit_count' units, those of this export, are cleared in the rows that are written again.
+        Default is the number of units that 'write_vent_units' wrote.
         """
+        if unit_count is None:
+            unit_count = len(self._written_unit_rows or ())
         return self._write_section_rows(
             [row for row in _vent_ducts if not isinstance(row, exhaust_vent.ExhaustDuctRow)],
             self.vent_ducts,

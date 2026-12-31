@@ -256,6 +256,16 @@ def test_a_rewritten_duct_row_keeps_nothing_of_the_earlier_duct(reset_class_coun
     assert cells == _export_ducts(new, exhaust, clear_stale=False)
 
 
+def test_a_rewritten_duct_row_loses_the_marks_of_the_other_units_the_writer_wrote(reset_class_counters) -> None:
+    fake_xl, _, addnl_vent, _ = _connect(_base_seed() | {"Q95": 1, "R95": 1, "S95": 1, "T95": 1})
+    addnl_vent.write_vent_units(_synthetic_rows(3))  # type: ignore[arg-type]
+
+    addnl_vent.write_vent_ducts([_duct_row(PhxVentDuctType.SUPPLY, (1,), rectangular=False, reflective=False)])
+
+    # -- The fourth unit is not one of this export
+    assert fake_xl._book.sheets["Addl vent"].range("Q95:T95").value == [1.0, None, None, 1.0]
+
+
 def test_a_rewritten_duct_row_is_not_cleared_without_clear_stale(reset_class_counters) -> None:
     fake_xl, connection, addnl_vent, _ = _connect(_base_seed())
     connection.clear_range_data = Mock(wraps=connection.clear_range_data)  # type: ignore[method-assign]
