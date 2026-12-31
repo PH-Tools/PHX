@@ -136,7 +136,7 @@ New issues found by this run are filed and left:
   | #567 | 2.1.109 | PHPP: a hot water tank with storage goes before one without |
   | #576, #579 | 2.1.111, 2.1.112 | PHPP: a second export no longer leaves old marks, flags and sizes in a duct row |
   | #582 | 2.1.113 | PHPP: the U-value of Assemblies with more than 8 layers goes down to the right one. A workbook that an older version exported such an Assembly to needs a new blank PHPP |
-  | #583 | 2.1.114 | PHPP 10: a kitchen hood with no run time runs 0.5 h/day. Before, it was left out |
+  | #583 | 2.1.113 | PHPP 10: a kitchen hood with no run time runs 0.5 h/day. Before, it was left out |
 
 ## What each worker is told
 
