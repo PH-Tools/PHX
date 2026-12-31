@@ -517,8 +517,8 @@ def test_faces_with_different_constructions_of_one_name_do_not_merge(reverse: bo
     project = convert_hb_model_to_PhxProject(model, _group_components=False, _merge_faces=True)
 
     roofs = [c for c in project.variants[0].building.opaque_components if c.is_roof]
-    areas = {round(c.assembly.r_value, 3): c.get_total_gross_component_area() for c in roofs}
-    assert areas == {5.0: pytest.approx(16.0), 10.0: pytest.approx(24.0)}
+    areas = sorted((c.assembly.r_value, c.get_total_gross_component_area()) for c in roofs)
+    assert areas == [pytest.approx((5.0, 16.0)), pytest.approx((10.0, 24.0))]
 
 
 def test_shared_walls_with_apertures_convert_and_keep_every_area():
