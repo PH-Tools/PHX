@@ -445,6 +445,7 @@
               "nonres.lighting_rows": "the packet is silent"
             },
             "output:PHPP": {
+              "units": 1,
               "phpp.nonres": "the packet is silent"
             }
           },
@@ -468,6 +469,11 @@
                 "output:METr / WUFI"
               ],
               "facts": [
+                "units",
+                "bedrooms",
+                "residents",
+                "devices.count",
+                "devices.list",
                 "nonres.design_people",
                 "nonres.process_rows",
                 "nonres.process_kwh"
