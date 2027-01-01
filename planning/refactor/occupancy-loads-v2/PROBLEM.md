@@ -150,4 +150,4 @@ beside a Phius calculator run on the same inputs.
 - **Which of these are faults.** Several may be intended. The maintainer has said so for one: see item 5.
 - **What the right numbers are.** No expected value for the three buildings has been worked out from the rules and
   calculators.
-- **The goals and the scope.** Both are the maintainer's to set. See [STATUS.md](STATUS.md).
+- **The goals and the scope.** Both are the maintainer's to set. [STATUS.md](STATUS.md) has his draft goals.

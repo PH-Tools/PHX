@@ -29,8 +29,13 @@ starts a new session from this folder.
 
 ## Waiting on the maintainer
 
-1. **The goals, and what "done" means for the design.** None are written here. A designer cannot judge an option
-   without them.
+1. **The goals, and what "done" means for the design.** The four below are a draft that the maintainer asked to have
+   added on 2027-01-01, for him to edit. They are not agreed, and "done" is not defined.
+   - A house, an apartment building and a non-residential building each arrive in EnergyPlus, METr, WUFI-Passive and
+     PHPP as the same building.
+   - Where Phius or PHI says how a number is determined, the number that arrives is what that method gives.
+   - Existing canvases and files keep working, or the modeler is told what to update.
+   - A modeler can follow the design from a picture of the canvas.
 2. **The scope.** Whether each of these is in or out: REVIVE and its outage head count; hot water and ventilation
    that depend on people; mixed-use buildings; PHI and PHPP beside Phius; PH-Composer's export beside the Grasshopper
    components; the Programs library's own values; files saved by older versions.
@@ -38,8 +43,10 @@ starts a new session from this folder.
    apartment building are not confirmed.
 4. **The issues.** Seven issue bodies are mostly the earlier attempt. Until they are cleaned, a new session reads
    [ISSUES.md](ISSUES.md) and not those bodies.
-5. **The earlier attempt's folder** sits beside this one, and issue bodies link into it.
-6. **The canvas** still shows the earlier attempt's rows.
+5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
+   index. Do not open it.
+6. **The canvas.** Settled 2027-01-01: the new session removes the earlier attempt's three rows the first time it
+   connects to Rhino. See [METHOD.md](METHOD.md).
 7. **A coordinating issue** for this restart, if he wants one.
 
 ## Not verified

@@ -98,7 +98,10 @@ An empty slot list means he has not started it.
 - The MCP server cannot read a Honeybee Room: it shows only a name. To read values off the canvas, add a GhPython
   component for a moment, wire it to the end of the row, let it print, read its `out`, and remove it.
 - End a script with prints that cannot fail.
-- Leave the `MOCK` rows alone and do not read them. Ask the maintainer whether he wants them removed.
+- **Remove the `MOCK` rows first.** The maintainer asked on 2027-01-01 that the new session remove those three groups
+  and everything in them the first time it connects to Rhino, and leave the EXISTING rows untouched. Do not read
+  what they hold. Remove them by group name, check that no EXISTING row's object went with them, and tell him it
+  is done.
 
 ## The checkouts
 
