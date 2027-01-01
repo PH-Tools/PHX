@@ -65,6 +65,14 @@ _Updated 2027-01-01, session 4._
   - It affects real models today: for a library Program, the lighting hours and the people present in the files are
     46% of what the Program's pattern says. Nothing has been changed in PHX. Whether to fix it ahead of the rest of
     this work is his to say, because a merge that touches shipped code publishes to PyPI.
+- **Fifth question, put to him on 2027-01-01 and not yet answered.** He said: "lets talk about Non-Res people
+  next. My instinct is that we should jsut use the Program. Why isn't that right?" He was shown that a library
+  Program joins Phius's pattern with an ASHRAE headcount (see "Where a library Program's people come from"), and
+  asked in plain text, with no click card, what should set the people of a non-residential Room: (1) the Program as
+  it is, 32.8 people for the office; (2) the Program with no People in auxiliary rooms such as the meeting room, 11.3;
+  (3) the Program as the default, with a Ladybug People override on a Room where the modeler knows the count. Options
+  2 and 3 can go together. Option 3's claim that PHX reads a Room's own People for a non-residential Case is from the
+  code and is not measured: measure it before building on it.
 - **Still to ask about the office, one picture each, in this order unless he says otherwise:**
   1. *People.* Should the library's meeting room Program keep its People (21.5 of the office's 32.8 design people)?
      And the building count: 7 today, 11 by the estimator's method, 6 with no meeting room (D6d, D9z).
