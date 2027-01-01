@@ -90,7 +90,7 @@
         "outputs": [
           "hb_rooms_"
         ],
-        "note": "Makes one Dwelling record and hangs it on each Room's People. It holds the unit count only."
+        "note": "Makes one Dwelling record and hangs it on each Room's People. It holds the unit count."
       },
       {
         "id": "set_res_occupancy",
@@ -112,7 +112,7 @@
         "outputs": [
           "hb_rooms_"
         ],
-        "note": "The modeler types bedrooms and people for each Room. Nothing calculates the resident count. It sizes the People so that 4 are present on average."
+        "note": "The modeler types bedrooms and people for each Room. It sizes the People so that 4 are present on average."
       },
       {
         "id": "set_res_program",
@@ -144,7 +144,7 @@
         "outputs": [
           "hb_rooms_"
         ],
-        "note": "The unit count is typed a second time here."
+        "note": "A unit count is typed here."
       },
       {
         "id": "hb_model",

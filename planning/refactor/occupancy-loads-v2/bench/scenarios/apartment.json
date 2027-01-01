@@ -142,7 +142,7 @@
         "outputs": [
           "hb_rooms_"
         ],
-        "note": "The modeler adds up the bedrooms of each group and works out the people by hand. The bedrooms of each single unit are not entered anywhere. It sizes the People so that the typed number is present on average."
+        "note": "The modeler adds up the bedrooms of each group and works out the people by hand. It sizes the People so that the typed number is present on average."
       },
       {
         "id": "get_mf_res",

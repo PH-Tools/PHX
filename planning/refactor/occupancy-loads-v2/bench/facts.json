@@ -13,7 +13,7 @@
     "label": "Residents",
     "section": "",
     "household": "residents",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.8, pp. 97-100: bedrooms + 1 per dwelling unit"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.8, pp. 97-100"
   },
   "category": {
     "label": "Phius category",
@@ -149,7 +149,7 @@
   "nonres.occupants": {
     "label": "Building occupants, calculated",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 107: one whole-building average count, from the Occupancy Estimator"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 107"
   },
   "nonres.occupants_written": {
     "label": "Building occupants, written",
@@ -159,22 +159,22 @@
     "label": "Design people, all rows",
     "section": "Non-residential Case",
     "derived": true,
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: a design count for each major space type, and none for an auxiliary space"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108"
   },
   "nonres.people_rows": {
     "label": "People rows",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, Table N-8.0, pp. 279-280: a typical relative absence for each space type"
+    "rule": "Phius 2024 Guidebook v26.1.2, Table N-8.0, pp. 279-280"
   },
   "nonres.activity": {
     "label": "Activity of occupants",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: one of three activity choices"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108"
   },
   "nonres.lighting_rows": {
     "label": "Lighting rows",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, pp. 112-113: installed power for each space type with its pattern, and no full-load hours"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, pp. 112-113"
   },
   "nonres.lighting_kwh": {
     "label": "Lighting kWh / yr, from the rows",
@@ -205,7 +205,7 @@
   "calc.mel_kwh": {
     "label": "MEL kWh / yr",
     "section": "",
-    "rule": "Phius 2024 Guidebook v26.1.2, N-7, pp. 275-279, and 1.4.4.8, pp. 97-100: the Multifamily Lighting & Misc Load Calculator"
+    "rule": "Phius 2024 Guidebook v26.1.2, N-7, pp. 275-279, and 1.4.4.8, pp. 97-100"
   },
   "calc.lighting_int_kwh": {
     "label": "Lighting, interior kWh / yr",

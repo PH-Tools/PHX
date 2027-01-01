@@ -15,7 +15,7 @@ build. The design is the work of the session that starts from this folder, done 
 
 ## Three rules before anything else
 
-1. **The Grasshopper components are the design.** They, and PH-Composer's export, are the only supported way to set
+1. **The Grasshopper components are the design** (the maintainer's rule). They, and PH-Composer's export, are the only supported way to set
    this data. The data model sits on honeybee-energy and will never be perfect. The components keep it aligned, so the
    model does not have to. What a script does to the objects is not a design case. Do not look for edge cases of edge
    cases.
@@ -31,40 +31,41 @@ An earlier attempt at this design exists. The maintainer set it aside on 2027-01
 it, so that a new design is not steered by the old one.
 
 - Do not open `../occupancy-and-appliances/` or anything in it.
-- Do not read the bodies or comments of the issues that [ISSUES.md](ISSUES.md) marks as carrying the earlier attempt.
-  Use the problem text in that file.
-- Do not open the private notes `_project-notes/dwelling-ownership.md`, `occupancy-and-appliances.md`,
-  `current-occupancy.html` or `occupancy-comparison.html` beside the repositories.
+- Do not read the bodies or comments of the issues that [ISSUES.md](ISSUES.md) marks "most" or "all". Use the
+  problem text in that file.
+- Do not open the private `_project-notes/` folder beside the repositories.
 - If a search result, a link or a commit message leads there, stop and go back.
 
-Everything of that attempt that is a fact about today's code, a measurement, a rule or the maintainer's own words has
-been carried into this folder. What it decided has not.
+What that attempt measured, what it found in today's code, and what the maintainer typed in his own words have been
+carried into this folder. What it decided has not, and neither have his clicks on its multiple-choice cards.
 
 ## Read in this order
 
-1. [PROBLEM.md](PROBLEM.md) — what is wrong or missing today, and the goals in draft.
-2. [ISSUES.md](ISSUES.md) — the GitHub issues, each reduced to its problem.
-3. [TODAY.md](TODAY.md) — what the components, the model, PHX and the writers do now, with three measured buildings.
-4. [RULES.md](RULES.md) — the Phius and PHI sections and calculators, where they are, and how far each is prepared.
-5. [CONSTRAINTS.md](CONSTRAINTS.md) — what the maintainer has said in his own words, and the fixed limits of the work.
-6. [METHOD.md](METHOD.md) — how to work: the Grasshopper canvas, the board page, the tools, the checkouts.
-7. [STATUS.md](STATUS.md) — the state of this folder and what waits on the maintainer.
+1. [STATUS.md](STATUS.md) — the state of this folder, and what only the maintainer can settle: goals and scope.
+2. [CONSTRAINTS.md](CONSTRAINTS.md) — what the maintainer has said in his own words, and the fixed limits of the work.
+3. [TODAY.md](TODAY.md) — the words used, the data flow, and what the components, the model, PHX and the writers do
+   now, with three measured buildings.
+4. [PROBLEM.md](PROBLEM.md) — what has been observed, by where it shows up.
+5. [ISSUES.md](ISSUES.md) — the GitHub issues, each reduced to what it reports.
+6. [RULES.md](RULES.md) — the Phius and PHI sections and calculators, where they are, and how far each is prepared.
+7. [METHOD.md](METHOD.md) — how to work: the Grasshopper canvas, the board page, the tools, the checkouts.
 
 [bench/](bench/) holds the tools. [test_base.py](test_base.py) keeps this folder free of the earlier attempt.
 
 ## How each statement is known
 
-Every fact in these files carries one of these marks. Do not build on a weaker mark as if it were a stronger one.
+Facts in these files carry one of these marks. A file or section that gives one mark at its top applies it to
+every line under it. Do not build on a weaker mark as if it were a stronger one.
 
 | Mark | Meaning |
 | --- | --- |
 | **measured** | In `bench/measured/`, produced by running today's component code on the sibling checkouts |
 | **written** | Read back from a WUFI-Passive XML or METr JSON file that PHX wrote |
 | **read** | Read in the source code by the author of this folder. Not run. |
-| **traced** | Read in the source code by a subagent and reported. Not checked by the author. |
+| **traced** | Read in the source code by a subagent, which in places also ran small pieces in memory, and reported. Not checked by the author. |
 | **reported** | Stated in a GitHub issue, with the evidence the issue gives |
 | **rule** | Read in the rules corpus by the author of this folder, with the section |
 | **maintainer** | Typed by the maintainer in his own words |
 
-No statement here comes from loading a file in WUFI-Passive, METr, Excel or EnergyPlus. What those programs calculate
-from the files has not been seen.
+Apart from what an issue itself reports, no statement here comes from loading a file in WUFI-Passive, METr, Excel or
+EnergyPlus. What those programs calculate from the files has not been seen.

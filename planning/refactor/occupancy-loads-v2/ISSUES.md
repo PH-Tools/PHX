@@ -1,10 +1,12 @@
 # The GitHub issues
 
-Twenty-five open issues describe this problem. All were written by the maintainer's account. On 2026-12-31 and
+Twenty-five open issues are filed under or beside this work. Some report a failure, some are checks left over from
+earlier changes, and a few are side matters: the table says which. A listing here does not put an issue in scope. All
+were written by the maintainer's account. On 2026-12-31 and
 2027-01-01 an earlier design attempt wrote parts of itself into many of their bodies and comments.
 
-**Read the problem here. Do not open an issue marked "carries the earlier attempt: most".** For the others, the
-problem text in the issue is safe to read, but skip any header, footer or paragraph that refers to a planning packet.
+**Read the problem here. Do not open an issue marked "most" or "all".** For the others, the report in the issue is
+safe to read, but skip any header, footer or paragraph that refers to a planning packet.
 
 Read on 2027-01-01 with `gh` by a subagent, so each line is **reported** at second hand: open the issue's first
 revision in its edit history if a detail matters. "Older" means the issue was filed before 2026-12-31.
@@ -13,7 +15,7 @@ revision in its edit history if a detail matters. "Older" means the issue was fi
 
 | Issue | Older | Carries the earlier attempt | The problem |
 | --- | --- | --- | --- |
-| [#589](https://github.com/PH-Tools/PHX/issues/589) Residential occupancy and appliances, end to end | no | most | Scheduled energy and exported appliance counts can disagree for one house. In a synthetic three-Room dwelling with one dishwasher, moving Set Dwelling after the loads raised the schedule from 269 to 807 kWh / yr while the exported quantity stayed 1. Two components read the same three people differently, one as a peak and one as an annual average. |
+| [#589](https://github.com/PH-Tools/PHX/issues/589) Residential occupancy and appliance loads, end to end | no | most | Scheduled energy and exported appliance counts can disagree for one house. In a synthetic three-Room dwelling with one dishwasher, moving Set Dwelling after the loads raised the schedule from 269 to 807 kWh / yr while the exported quantity stayed 1. Two components read the same three people differently, one as a peak and one as an annual average. |
 | [#591](https://github.com/PH-Tools/PHX/issues/591) Private PHPP replay test fails on main | no | none | A PHPP replay test fails on `main` where the private fixture exists: one Electricity cell is 100 against a stored 200. CI skips the test. The cause has not been traced. |
 | [#588](https://github.com/PH-Tools/PHX/issues/588) Text appliance counts | no | some | Older files can store appliance quantities as text. For a 100 kWh / yr item on HB Lighting, a number 2 gives 200 kWh / yr in PHPP, while "2" and "2.0" raise a TypeError. Custom lighting and miscellaneous loads also fail in the WUFI-Passive and METr writers. |
 | [#105](https://github.com/PH-Tools/PHX/issues/105) WUFI import: occupants and lighting rows | yes | some | Importing a WUFI-Passive file can change occupants and lighting. A count of 4 is lost at zero floor area. Lighting rows that match no room are dropped, and rows absent from the file gain empty ones. Exporting again changed one activity. |

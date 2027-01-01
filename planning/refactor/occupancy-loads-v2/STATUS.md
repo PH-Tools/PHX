@@ -20,18 +20,27 @@ starts a new session from this folder.
 ## What is not here
 
 - No design, no chosen components, pins or fields, and no plan.
-- No worked example against a Phius calculator. The first one is the new session's work.
+- No worked example against a Phius calculator, and so no expected value for any of the three buildings. The first
+  one is the new session's work.
+- No description of PH-Composer's export. A checkout exists at `ph-composer/ph-composer-skp`; one subagent saw that it
+  writes the same dwelling and equipment objects, and traced no further.
 - No teardown of the multifamily, non-residential lighting, hot-water or criteria calculators. See
   [RULES.md](RULES.md).
 
 ## Waiting on the maintainer
 
-1. **Confirm or change the goals** in [PROBLEM.md](PROBLEM.md). They are a draft.
-2. **The issues.** Seven issue bodies are mostly the earlier attempt. Until they are cleaned, a new session reads
+1. **The goals, and what "done" means for the design.** None are written here. A designer cannot judge an option
+   without them.
+2. **The scope.** Whether each of these is in or out: REVIVE and its outage head count; hot water and ventilation
+   that depend on people; mixed-use buildings; PHI and PHPP beside Phius; PH-Composer's export beside the Grasshopper
+   components; the Programs library's own values; files saved by older versions.
+3. **Whether the three bench rows are how he models.** He has confirmed the office's row in part. The house and the
+   apartment building are not confirmed.
+4. **The issues.** Seven issue bodies are mostly the earlier attempt. Until they are cleaned, a new session reads
    [ISSUES.md](ISSUES.md) and not those bodies.
-3. **The earlier attempt's folder** sits beside this one, and issue bodies link into it.
-4. **The canvas** still shows the earlier attempt's rows.
-5. **A coordinating issue** for this restart, if he wants one.
+5. **The earlier attempt's folder** sits beside this one, and issue bodies link into it.
+6. **The canvas** still shows the earlier attempt's rows.
+7. **A coordinating issue** for this restart, if he wants one.
 
 ## Not verified
 

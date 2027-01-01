@@ -1,6 +1,7 @@
-# The problem
+# What has been observed
 
-What is wrong or missing today. No cause is ranked and no remedy is named. Marks in bold are explained in the
+Observations of today's behavior, grouped by where each shows up. Nothing is ranked, no cause is settled and no
+remedy is named. Whether each one is a fault, and which matter, is for the design work and the maintainer to say. Marks in bold are explained in the
 [README](README.md). Component names are today's library names.
 
 ## What this work is about
@@ -16,12 +17,12 @@ PHX then carries those facts to four places that each want them in a different s
 on each Room (used directly, and by REVIVE), a METr case, a WUFI-Passive case, and the PHPP worksheets. Phius and PHI
 each say how the numbers are to be determined, and Phius publishes calculators for several of them.
 
-The trouble reported across the issues is that the same building does not arrive as the same building in each place,
-and that some of what arrives does not match what the rules and calculators give.
+The issues report that one building can arrive as different buildings in those places. No output has yet been set
+beside a Phius calculator run on the same inputs.
 
 ## What is observed
 
-### 1. One fact is typed or stored in more than one place
+### 1. Where a number is typed, and where it is held
 
 - **measured** · The number of dwelling units is typed in Set Dwelling and again in Bldg Segment. In the house and the
   apartment building on the bench, both objects hold it at the end of the row.
@@ -29,13 +30,13 @@ and that some of what arrives does not match what the rules and calculators give
   the Bldg Segment value. A run with 7 typed on the Segment and one dwelling gave 1.
 - **traced** · Units, bedrooms and occupants are typed again in Add Process Equipment, and units again in REVIVE's
   Set Resiliency Program.
-- **measured** · Bedrooms and occupants are stored on the People load of each Room. In the house, three Rooms each
-  hold a bedroom count and an occupant count.
+- **measured** · Bedrooms and occupants are typed for each Room in Set Res Occupancy (0, 0, 3 and 0, 0, 4 for the
+  house on the bench) and held on each Room's People load.
 - **traced** · People are stored twice on one load: as a count (`number_people`) and as a density
   (`people_per_area`).
 - **traced** · Set Residential Program writes interior lighting both as W / m² and as a PH device. Both are sent on.
 
-### 2. The order of components changes the EnergyPlus loads and not the exported counts
+### 2. Component order
 
 - **reported** (honeybee_grasshopper_ph #242, PHX #589) · In a synthetic three-Room dwelling with one dishwasher,
   placing Set Dwelling after the loads raised the scheduled energy from 269 to 807 kWh / yr, while the exported
@@ -46,18 +47,19 @@ and that some of what arrives does not match what the rules and calculators give
 - **traced** · Set Residential Program replaces the density from Set Res Occupancy and does not use the schedule's
   mean. Its header asks for the dwelling and occupancy components first; without them it falls back with a warning.
 
-### 3. People mean different things in different rows
+### 3. People: the numbers in each row
 
 - **measured** · House: 4 occupants in the model and in the PHX model. The Rooms' People are 4 at the peak and 2.88
   on average. The peak equals the occupants.
-- **measured** · Apartment building: 12 occupants in the model and in the PHX model. The Rooms' People are 16.65 at
-  the peak and 12 on average. The average equals the occupants.
+- **measured** · Apartment building: 12 occupants in the model and in the PHX model. The two apartment Rooms' People are
+  16.65 at the peak and 12 on average. The average equals the occupants. The common Rooms' People are apart from
+  that.
 - **reported** (honeybee_REVIVE_grasshopper #5) · Set Resiliency Program derives its outage people from density ×
   area and uses that for ventilation, so annual, design and outage head counts can differ. Zero people raised a
   ZeroDivisionError and a Room with no People or Program raised an AttributeError, in synthetic tests.
 - **traced** · PHX truncates a zone's occupants to a whole number: 2.9 became 2 in a run.
 
-### 4. Household facts ride on a load that other components replace
+### 4. When a Room's People load is replaced, copied or saved
 
 - **reported** (honeybee_ph #305) · The dwelling link, the bedrooms and the occupants are stored on the People load.
   Replacing that load loses the Room's dwelling link. Clearing the override on the largest Room can drop bedrooms and
@@ -69,7 +71,7 @@ and that some of what arrives does not match what the rules and calculators give
   thermal zone; a real REVIVE model lost five of six ideal-loads systems. A code change shipped. The model has not
   been run again.
 
-### 5. Appliances, lighting and plug loads are counted by different rules
+### 5. Appliances, lighting and plug loads: what each component adds
 
 - **traced** · "Phius default" equipment is a different set in different components: eight devices from Create PH
   Equipment with Add Process Equipment, eight Process loads from Set Residential Program with a different membership,
@@ -105,12 +107,13 @@ and that some of what arrives does not match what the rules and calculators give
 - **measured**, **written** · Non-residential office, from library Programs. For the open office the Program's pattern
   says full presence in a 7–18 window on 250 days. The files carry a relative absence of 0.542 for its people row and
   1,260 full-load hours on every lighting row. EnergyPlus gets 4,015 hours for the same lighting.
-- **read** · The cause: PHX sets the pattern's factor to the schedule's whole-day average and also keeps the window
+- **read** · In the code: PHX sets the pattern's factor to the schedule's whole-day average and also keeps the window
   (`PHX/from_HBJSON/create_schedules.py`, the two `_create_*_schedule_from_ph_style` functions). The library builds
   the EnergyPlus schedule as that one average for all 8,760 hours
   (`honeybee_ph/honeybee_energy_ph/library/programtypes.py`).
 - **reported** (PHX #596) · A synthetic classroom at full presence for 1,760 hours exported 66.67% absence. For 20
-  people at 8 hours on 220 days PHX wrote a building count of 4. Two Rooms with different heat per person exported
+  people at 8 hours on 220 days PHX wrote a building count of 4, which the issue sets beside 7 from the Phius
+  estimator. Two Rooms with different heat per person exported
   the same activity code.
 - **measured**, **written** · The office's building occupant count is 6.93 in the PHX model and 7 in both files. Its
   four people rows total 32.83, of which 21.53 are the meeting room's. The activity code is the same constant on
@@ -142,15 +145,9 @@ and that some of what arrives does not match what the rules and calculators give
 - No finding compares an output with a Phius calculator run on the same inputs. The Non-Residential Occupancy
   Estimator has a tested port; see [RULES.md](RULES.md).
 
-## Goals · draft, for the maintainer to confirm
+## What this file cannot tell you
 
-Drawn from the issue titles and his words. They are not agreed.
-
-1. A house, an apartment building and a non-residential building can each be authored with the Grasshopper
-   components and arrive in EnergyPlus, METr, WUFI-Passive and PHPP as the same building.
-2. Where Phius or PHI says how a number is determined, the number that arrives is the one that method gives for the
-   modeler's inputs.
-3. The modeler types each fact once, in a place that makes sense on the canvas.
-4. A model gives the same result whatever order its components are placed in, or the components say so.
-5. Existing canvases and files keep working, or the modeler is told plainly what to update.
-6. The design is one a modeler and an agent can both follow from a picture of the canvas.
+- **Which of these are faults.** Several may be intended. The maintainer has said so for one: see item 5.
+- **What the right numbers are.** No expected value for the three buildings has been worked out from the rules and
+  calculators.
+- **The goals and the scope.** Both are the maintainer's to set. See [STATUS.md](STATUS.md).

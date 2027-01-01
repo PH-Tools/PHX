@@ -34,7 +34,7 @@ In [bench/](bench/). Run the first four from the PHX repository root with `.venv
 | To do this | Run |
 | --- | --- |
 | Check that the bench is sound | `python -m pytest planning/refactor/occupancy-loads-v2 -q` |
-| See the model after a component | `python planning/refactor/occupancy-loads-v2/bench/board.py show office-or-other-scenario existing [component]` with a scenario id: `single-family`, `apartment`, `non-residential` |
+| See the model after a component | `.../bench/board.py show <scenario> existing [component]`. Scenarios: `single-family`, `apartment`, `non-residential` |
 | See what the two checks find | `.../bench/board.py flags` |
 | Rebuild the page after a change | `.../bench/board.py build`, then open `bench/board.html` |
 | Measure again after component code changes | From `bench/`: `../../../../../honeybee_grasshopper_ph/.venv/bin/python measure_existing.py <scenario>`. **Always name the scenario.** |
@@ -50,7 +50,9 @@ What the bench is:
   facts shown.
 - `board.py` builds `board.html`, prints text views, and runs two checks that only compare numbers: whether the
   targets received the units, bedrooms and occupants the model holds, and whether the People of a household's Rooms
-  add up to its occupants. Neither check says where a fact belongs. Change or drop them freely.
+  add up to its occupants. They compare head counts only, not energy, and every one passes on rows that [PROBLEM.md](PROBLEM.md) lists
+  observations about: a pass is not a verdict. The PHPP values they compare are typed in the scenario from a code
+  reading, not measured. They are instruments left from earlier work. Change or drop them freely.
 - A scenario can carry up to three design rows, named A, B and C, under `variants`. All are empty. A design row lists
   its components, their pins, and what each writes. The code for it is in `board.py`; read it before writing one.
 - `gh_canvas.py` is the part that runs inside Rhino.

@@ -31,13 +31,7 @@ review)*
 
 *(via transcript review. He was speaking of the Non-Residential Occupancy Estimator.)*
 
-> We keep losing really important context (like the phius-rules)
-
-*(via transcript review)*
-
-> I have directed the agents on **FOUR** separate threads to use and look a this calcuator
-> https://www.phius.org/non-residential-occupancy-estimator-v2510 and yet we continue, session after session after
-> session to fail to properly consider all the context and phius-rules.
+He has since named the page again: <https://www.phius.org/non-residential-occupancy-estimator-v2510>.
 
 > I think that the phius-rules would actually require that a zone like retail would need to be a fully separate
 > 'non-residential' model in METr.
@@ -90,10 +84,7 @@ On existing canvases:
 On mock components for a row that shows a design: "no implementation, just the nodes and wires and description". *(via transcript
 review)*
 
-On sessions:
-
-> this is the FOURTH session trying to work through this issue. I'm **VERY** unhappy that we keep having to re-start
-> new sessions and I think we are losing a LOT as a result.
+He wants this work kept in as few sessions as possible, with everything learned written down as it is learned.
 
 On this restart, he asked for "a whole new, clean version" and "a clean architectural fix", worked up from the
 problems in the GitHub issues.

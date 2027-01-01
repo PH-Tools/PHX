@@ -8,6 +8,48 @@ a design on it.
 Paths: `GC` = `honeybee_grasshopper_ph/honeybee_ph_rhino/gh_compo_io`. `HE` = `honeybee_ph/honeybee_energy_ph`.
 `FH` = `PHX/PHX/from_HBJSON`. `RV` = `honeybee_REVIVE_grasshopper/honeybee_revive_rhino/gh_compo_io`.
 
+## The words
+
+In the author's words, to read the rest of this folder. PHX's own terms are in `context/UBIQUITOUS_LANGUAGE.md`.
+
+| Word | What it means here |
+| --- | --- |
+| Room | A Honeybee Room: one volume with a Program and loads |
+| Program | A Honeybee ProgramType: the default loads and schedules a Room takes |
+| People | A Honeybee load: a density per m² with a schedule. "Design" or "peak" people = density × floor area. "Mean" people = design × the schedule's yearly average. |
+| Lighting, ElectricEquipment, Process, ServiceHotWater | Honeybee loads. The first two are W / m² with a schedule. A Process is a fixed wattage with a schedule. |
+| Space | A floor area inside a Room, made by the Create Spaces components. PHX writes people and lighting rows for each Space. |
+| Building Segment | The part of a building that becomes one case. It carries the certification settings. |
+| Zone, variant, case | What PHX makes of a Segment: its Rooms merged into one zone, in one variant. One case is one METr or WUFI-Passive model. |
+| Dwelling | The object Set Dwelling makes. It holds a unit count and is shared by the Rooms of one branch. The bench gives each a short label. |
+| Unit | A dwelling unit |
+| Occupants | The head count of a case. In the model: `number_people` on a People load. The bench's labels say "residents". |
+| Utilization pattern | The PH description of when a space is used: a daily window, the days a year, and a factor for presence. Relative absence is written as 1 − that factor (**written**). |
+| PH equipment, device | An appliance record attached to a Process or Lighting load. METr and WUFI-Passive call the result a device. |
+| MEL | Miscellaneous electric loads |
+| Process-load row | A line of annual energy in a non-residential METr or WUFI-Passive case |
+
+## The flow
+
+```
+Grasshopper components ──┐
+PH-Composer export ──────┴──>  Honeybee Model (HBJSON)
+                                 Rooms: Program, People, Lighting, ElectricEquipment, Process, ServiceHotWater
+                                 PH data hung on those loads, on Spaces and on the Building Segment
+                                          │
+              ┌───────────────────────────┼───────────────────────────┐
+              v                           v                           v
+         EnergyPlus                   PHX model                     REVIVE
+   reads the loads and         one zone and one variant       its own Programs and
+   schedules of each Room      for each Building Segment      components, then EnergyPlus
+                                          │
+                      ┌───────────────────┼───────────────────┐
+                      v                   v                   v
+              WUFI-Passive XML        METr JSON         PHPP worksheets
+```
+
+PH-Composer's side of this picture has not been traced.
+
 ## The components
 
 A leading underscore on a pin means required, a trailing one optional. All are **traced** unless marked.
