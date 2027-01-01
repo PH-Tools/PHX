@@ -63,3 +63,43 @@ Sources inspected at PHX `13add70` and Honeybee-PH `f7b38a5`. See
 The first attempt without sizing failed during HVAC initialization. The sized run finished with 29 warnings and
 no severe errors. No thermal results were evaluated. METr flagged missing envelope and climate inputs.
 No energy calculation in METr or WUFI-Passive was verified.
+
+## Same office with custom Programs
+
+**Maintainer.** [Program workflow](CONSTRAINTS.md#office-walkthrough--2027-01-01). The following wiring is a
+test of today's components. The choice to keep people gains in the open office throughout the day is an
+assumption for this check.
+
+**Run.** Tried a meeting Program with the library meeting room as its base and a zero density on HB People.
+The result still held 21.53 people for 40 m². No warning. **Read.** The installed HB People component returns
+no People object at zero. HB ProgramType duplicates its base and replaces People only when it receives an object.
+
+**Run.** In a separate Grasshopper row, used the same four solids, Room names, equipment and Phius case.
+
+```text
+Office base ─────────────────────────────────┐
+2,750 occupied hours → HB People, 0.08/m² ───┴→ HB ProgramType → 200 m² office
+
+Meeting base → HB Deconstruct ProgramType ─────→ HB ProgramType → 40 m² meeting
+               All loads except People           No base
+
+Hallway + restroom Programs ───────────────────────────────────→ remaining Rooms
+```
+
+HB Fixed Interval Schedule takes 8,760 hourly values stored in the Number parameter. The first 50 Monday–Friday
+weeks start on January 2 in the simulation year. The People load represents 16 ÷ 200 = 0.08 people/m².
+The meeting Program kept its lighting, equipment, ventilation, infiltration, hot water and setpoints. Comparing
+the HBJSON also showed that rebuilding the Program left out the library source tag.
+
+| Destination | Result on the same inputs as the estimator |
+| --- | --- |
+| EnergyPlus 24.1 · **run** | 16 people for 2,750 hours and zero for 6,010. No meeting People load. Exactly 44,000 person-hours. |
+| METr · **written, run** | Building **5**, office 16, other Rooms zero. Office pattern spans the full year with 68.61% absence. Confirmed after loading. |
+| WUFI-Passive · **written** | Same count and pattern in XML. No application run. |
+| PHPP · **read** | Same missing group export as above. |
+
+**Read, run.** With matching staff and hours the discrepancy remains. PHX converts an hourly schedule without
+PH periods to [an annual mean](../../../PHX/from_HBJSON/create_schedules.py#L341). The building count is
+44,000 ÷ (365 × 24) = 5.02, rounded to **5**. The estimator uses 44,000 ÷ (250 × 24) = 7.33 and rounds up
+to **8**. A change to rounding alone would give 6. A custom Program can match the hourly people while the PH
+case still loses the operating window and days.

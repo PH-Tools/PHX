@@ -92,6 +92,8 @@ An empty slot list means he has not started it.
   | NON-RES \| EXISTING | `EXISTING non-residential ·` | (72, 2718) to (2639, 3312) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
 
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
+  The `OFFICE CHECK` group below it (100, 3795 to 3136, 4921) uses real components to test custom Programs.
+  The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
 - The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.

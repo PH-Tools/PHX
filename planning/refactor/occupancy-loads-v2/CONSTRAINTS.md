@@ -4,6 +4,17 @@ What limits the work. First the maintainer's own words, then the fixed limits of
 
 ## What the maintainer has said
 
+### Office walkthrough · 2027-01-01
+
+Asked how he normally tells Grasshopper that the 16 people at the desks also use the meeting room.
+
+> normally we would use the Program to set the occupancy. If there was a specific occupancy, we would normally work that out and build a custom program for that space / zone. Note that Phius has a non-res occupancy calculator that was never properly integrated into the older tools - be sure to check that out. We might want to update our components to support this tool? Something to consider
+
+**Reading of the answer.** Check the custom Program workflow. Calculator integration is an idea to examine.
+The answer leaves the meeting room's hourly occupancy open.
+
+### Earlier statements
+
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his
 spelling. Where a quote came through a review of a transcript and not from this author's own reading of the thread,
 it is marked *(via transcript review)*: open the thread if the exact wording matters.

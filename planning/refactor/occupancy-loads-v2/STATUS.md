@@ -7,8 +7,9 @@ ISSUE: none yet
 
 # Status
 
-**In progress · 2027-01-01.** [Office occupancy](OFFICE.md) is the first worked example. Next, hear how the
-maintainer models the same staff using desks and a meeting room. No component design has been chosen.
+**In progress · 2027-01-01.** [Office occupancy](OFFICE.md) now covers the library and custom Program rows.
+The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count is 5 against 8 in Excel.
+Next, clarify how the maintainer wants to divide inputs between Grasshopper and the estimator. No design chosen.
 
 ## What is here
 
@@ -45,7 +46,8 @@ maintainer models the same staff using desks and a meeting room. No component de
 5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
    index. Do not open it.
 6. **The canvas.** Removed the three old mock rows in memory. All 64 existing objects retained their IDs. Added
-   a separate office annotation group. The document remains unsaved. See [METHOD.md](METHOD.md).
+   separate office annotations and a row of existing components for custom Programs. The document remains unsaved.
+   See [METHOD.md](METHOD.md).
 7. **A coordinating issue** for this restart, if he wants one.
 
 ## Not verified
