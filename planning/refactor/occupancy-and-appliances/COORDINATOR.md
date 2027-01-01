@@ -7,6 +7,8 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Coordinator brief
 
+> **Frozen 2027-01-01. Do not start a coordinator session from this brief.** The maintainer paused the packet. The design is being worked through again on the [design board](board/README.md). See the notice in the [README](README.md).
+
 Use this prompt in a new coordinator session after the maintainer authorizes the stated phase.
 
 > Coordinate PH-Tools/PHX#589. Start in PHX at `planning/refactor/occupancy-and-appliances/README.md`. Read the packet and live issue bodies, including local decisions and linked plans. Reconcile the ledger with current branches, PRs, releases and installed packages. Report any contradictions before assigning dependent work. Read REVIEW.md and apply D2d, D7i and D8 for Q1–Q3. Apply D9a–D9z: the Grasshopper interface, the resident rule in D9g and D9h, Room files in D9i, the SET and ADD reach in D9o–D9r, REVIVE outages in D9s, the PHX boundary check in D9v and nonresidential occupancy on the Program in D9z. Check which consequences in DECISIONS are still marked as not yet confirmed, and do not build on one that is. Verify technical recommendations with the named acceptance cases. Follow the phase ledger in STATUS.md. Work only within the authorized phase. Do not treat this brief as release authorization.

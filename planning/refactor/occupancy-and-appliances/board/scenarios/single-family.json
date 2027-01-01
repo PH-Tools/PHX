@@ -4,7 +4,7 @@
   "title": "Single-family home",
   "summary": "One house. One Dwelling with 3 bedrooms. Three Rooms: Kitchen 20 m², Living 40 m², Bedrooms 60 m².",
   "holders": [
-    {"id": "dwelling:D1", "label": "Dwelling D1", "kind": "Dwelling"},
+    {"id": "dwelling:D1", "label": "D1", "kind": "Dwelling"},
     {"id": "room:Kitchen", "label": "Kitchen", "kind": "Room", "area_m2": 20},
     {"id": "room:Living", "label": "Living", "kind": "Room", "area_m2": 40},
     {"id": "room:Bedrooms", "label": "Bedrooms", "kind": "Room", "area_m2": 60},

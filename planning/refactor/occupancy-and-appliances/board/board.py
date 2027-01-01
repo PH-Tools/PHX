@@ -203,25 +203,37 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
     if not twice:
         found.append(Flag("One writer per fact", "ok", "Each fact is written by one component."))
 
-    # -- 2. Units, bedrooms and residents are held by the Dwelling and nowhere else.
-    for household in ("units", "bedrooms", "residents"):
+    # -- 2. Units, bedrooms and residents each have one holder. Where that is, is the variant's choice.
+    def holders_of(household: str) -> dict[str, list[str]]:
         held: dict[str, list[str]] = {}
         for holder, values in end.items():
-            for fact, value in values.items():
-                if facts[fact].get("household") == household and kinds.get(holder) != "Output" and value:
-                    held.setdefault(kinds[holder], []).append(f"{holder}|{fact}")
-        elsewhere = [key for kind, keys in held.items() if kind != "Dwelling" for key in keys]
-        label = facts[household]["label"]
-        if elsewhere:
-            where = _names(sorted({"{} {}".format(kinds[k.split("|")[0]], labels[k.split("|")[0]]) for k in elsewhere}))
-            also = " as well as the Dwelling" if "Dwelling" in held else ", and the Dwelling does not hold them"
-            found.append(Flag("Household on the Dwelling", "flag", f"{label} are held by {where}{also}.", elsewhere))
-        elif "Dwelling" not in held:
-            found.append(Flag("Household on the Dwelling", "flag", f"{label} are held nowhere."))
-        else:
-            found.append(Flag("Household on the Dwelling", "ok", f"{label} are held by the Dwelling only."))
+            if kinds.get(holder) != "Output":
+                held_here = [fact for fact in values if facts[fact].get("household") == household]
+                if held_here:
+                    held[holder] = held_here
+        return held
 
-    # -- 3. Every target gets the same household.
+    def model_value(household: str, among: list[str] | None = None) -> float | None:
+        """The household count the model holds: on the Dwellings if they have it, else added up over the other holders."""
+        held = {h: f for h, f in holders_of(household).items() if among is None or h in among}
+        on_dwellings = {h: f for h, f in held.items() if kinds[h] == "Dwelling"}
+        numbers = [_number(end[h][fact]) for h, found_facts in (on_dwellings or held).items() for fact in found_facts]
+        return sum(n for n in numbers if n is not None) if any(n is not None for n in numbers) else None
+
+    for household in ("units", "bedrooms", "residents"):
+        held = holders_of(household)
+        label = facts[household]["label"]
+        places = [f"{kinds[holder]} {labels[holder]}" for holder in held]
+        cells = [f"{holder}|{fact}" for holder, found_facts in held.items() for fact in found_facts]
+        if not held:
+            found.append(Flag("One holder per fact", "flag", f"{label} are held nowhere."))
+        elif len(held) > 1:
+            text = f"{label} are held in {len(held)} places: {_names(places)}."
+            found.append(Flag("One holder per fact", "flag", text, cells))
+        else:
+            found.append(Flag("One holder per fact", "ok", f"{label} are held by {places[0]} only."))
+
+    # -- 3. Every target gets the household that the model holds.
     dwellings = [holder for holder in end if kinds.get(holder) == "Dwelling"]
     for household, sources in (
         ("residents", [("output:EnergyPlus", "people.design"), ("output:METr / WUFI", "residents")]),
@@ -229,8 +241,9 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         ("units", [("output:METr / WUFI", "units"), ("output:PHPP", "units")]),
     ):
         values: dict[str, float] = {}
-        if all(_number(end[d].get(household)) is not None for d in dwellings) and dwellings:
-            values["Dwelling"] = sum(float(end[d][household]) for d in dwellings)
+        in_model = model_value(household)
+        if in_model is not None:
+            values["model"] = in_model
         for holder, fact in sources:
             number = _number(end.get(holder, {}).get(fact))
             if number is not None:
@@ -238,23 +251,21 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         said = ", ".join(f"{name} {round(value, 2):g}" for name, value in values.items())
         agree = len(values) > 1 and max(values.values()) - min(values.values()) <= 0.01
         level = "ok" if agree else ("flag" if len(values) > 1 else "n/a")
-        found.append(
-            Flag("Targets agree", level, "{}: {}.".format(facts[household]["label"], said or "no value to compare"))
-        )
+        found.append(Flag("Targets agree", level, f"{facts[household]['label']}: {said or 'no value to compare'}."))
 
-    # -- 4. The People of a Dwelling's Rooms add up to its residents.
+    # -- 4. The design people of a Dwelling's Rooms add up to its residents.
     for dwelling in dwellings:
         name = dwelling.split(":")[1]
         rooms = [h for h, v in end.items() if name in (v.get("dwelling"), v.get("people.ph.dwelling"))]
         people = sum(float(end[room].get("people.design", 0.0)) for room in rooms)
-        residents = _number(end[dwelling].get("residents"))
+        residents = model_value("residents", among=[dwelling] + rooms)
         if residents is None:
-            text = f"{labels[dwelling]} holds no resident count to compare with the {round(people, 2):g} design people of its Rooms."
-            found.append(Flag("Rooms add up to the Dwelling", "n/a", text))
+            text = f"{labels[dwelling]} has no resident count to compare with the {round(people, 2):g} design people."
+            found.append(Flag("People add up to the residents", "n/a", text))
         else:
             level = "ok" if abs(people - residents) <= 0.01 else "flag"
             text = f"{labels[dwelling]}: {residents:g} residents, and {round(people, 2):g} design people in its {len(rooms)} Rooms."
-            found.append(Flag("Rooms add up to the Dwelling", level, text))
+            found.append(Flag("People add up to the residents", level, text))
     return found
 
 
@@ -299,6 +310,7 @@ def build_data() -> dict[str, Any]:
                 flows[flow] = None
                 continue
             flows[flow] = {
+                "measured": flow == "existing",
                 "title": spec.get("title", ""),
                 "note": spec.get("note", ""),
                 "components": [
@@ -374,7 +386,8 @@ def flags_text(scenario_id: str | None) -> str:
         for flow in ("existing",) + VARIANTS:
             if flow_spec(scenario, flow) is None:
                 continue
-            lines.append("{} · {}".format(scenario["title"], flow))
+            basis = "measured" if flow == "existing" else "as typed, not measured"
+            lines.append(f"{scenario['title']} · {flow} · {basis}")
             lines += [f"  {f.level:<5} {f.check}: {f.text}" for f in find_flags(scenario, flow, facts)]
     return "\n".join(lines)
 

@@ -36,7 +36,7 @@ python board.py check                                  the specs are well formed
 | --- | --- | --- |
 | Try another design | Add or change a variant in `scenarios/<scenario>.json` | `python board.py build` |
 | Add a fact to the model | `facts.json` | `python board.py build` |
-| Measure another component or scenario | `measure_existing.py` | it, with the honeybee_grasshopper_ph environment, then `build` |
+| Measure another component or scenario, or measure again after the component code changes | `measure_existing.py` | it, with the honeybee_grasshopper_ph environment, then `build` |
 
 A variant lists its components from left to right. Each one names its inputs and what it writes:
 
@@ -55,15 +55,18 @@ python -m pytest planning/refactor/occupancy-and-appliances/board
 | Check | It flags |
 | --- | --- |
 | One writer per fact | A fact that two components write |
-| Household on the Dwelling | Units, bedrooms or residents that are held by a Room or a Segment, or by nothing |
-| Targets agree | EnergyPlus, METr / WUFI and PHPP receiving different units, bedrooms or residents |
-| Rooms add up to the Dwelling | Design people of a Dwelling's Rooms that do not equal its residents |
+| One holder per fact | Units, bedrooms or residents that are held in more than one place, or nowhere |
+| Targets agree | EnergyPlus, METr / WUFI and PHPP receiving units, bedrooms or residents that differ from the model's |
+| People add up to the residents | Design people of a Dwelling's Rooms that do not equal its residents |
 
-A flag is a finding to look at. It does not fail `check`.
+A flag is a finding to look at. It does not fail `check`. The checks favor no design: they do not say where a fact should live.
+
+The checks carry weight on the Existing row, because it is measured. On a variant they only show that the typed values agree with each other. A variant with no flags is not a proven design.
 
 ## What is measured and what is not
 
-- **Measured:** every value in the Existing row, except the PHPP output. The versions are at the foot of the page.
+- **Measured:** every value in the Existing row, except the PHPP output. The code is the sibling checkouts of the PH-Tools repositories. Their commits are at the foot of the page.
+- **Not shown yet:** the appliance energy that METr and WUFI receive. Targets are compared on units, bedrooms and residents only.
 - **Read from code:** the PHPP output. No workbook was run.
 - **Written by hand:** every variant. A dotted underline marks a value that was typed into the spec.
 

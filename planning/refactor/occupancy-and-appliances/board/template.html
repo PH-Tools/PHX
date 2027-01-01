@@ -80,6 +80,7 @@
   .checks .flag::before { content: "⚠ "; color: var(--b-warn); }
   .checks .okay { color: var(--b-dim); }
   .checks .okay::before { content: "✓ "; color: var(--b-add); }
+  .checks .typed { color: var(--b-dim); }
 
   .model { margin-top: 6px; border-top: 1px solid var(--b-line); padding-top: 12px; }
   .mhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
@@ -162,8 +163,10 @@ function laneHTML(key) {
   const other = isExisting ? (flowOf("variant") ? byId(flowOf("variant")) : null) : null;
   const flags = flow.flags.filter((f) => f.level === "flag");
   const passed = flow.flags.filter((f) => f.level === "ok").length;
-  const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") +
-    `<li class="okay">${passed} of ${flow.flags.length} checks pass${flags.length ? "" : ", no flags"}</li>`;
+  const tally = flow.measured
+    ? `<li class="okay">${passed} of ${flow.flags.length} checks pass</li>`
+    : `<li class="typed">As typed, ${passed} of ${flow.flags.length} checks are consistent. This row is not measured.</li>`;
+  const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") + tally;
   return `<div class="lane"><div class="lab">${head}</div><div class="canvas"><div class="nodes" data-lane="${key}">` +
     `<svg class="wires"></svg>${flow.components.map((c) => compHTML(c, key, other)).join("")}</div></div>` +
     `<ul class="checks">${checks}</ul></div>`;

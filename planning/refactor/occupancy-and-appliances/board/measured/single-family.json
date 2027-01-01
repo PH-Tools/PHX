@@ -1,9 +1,11 @@
 {
   "scenario": "single-family",
   "versions": {
-    "honeybee_grasshopper_ph": "commit 16754f8",
-    "honeybee-ph": "1.33.92",
-    "PHX": "1.61.31",
+    "honeybee_grasshopper_ph": "33899a3",
+    "honeybee_ph": "647dab0",
+    "PHX": "4936ba2",
+    "PH_units": "eaa801d",
+    "PH_GH_Component_IO": "c7787f2",
     "honeybee-energy": "1.128.16",
     "honeybee-core": "1.64.93"
   },

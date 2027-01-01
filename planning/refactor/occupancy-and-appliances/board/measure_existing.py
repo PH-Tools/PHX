@@ -4,7 +4,8 @@ The "Existing" row of the design board shows these records, so that row is measu
 The workers are the real ones from honeybee_grasshopper_ph. Only the Rhino boundary is replaced, by the same
 stand-ins that repository's tests use.
 
-Run it with the honeybee_grasshopper_ph environment, which has the real upstream packages:
+It measures the sibling checkouts of the PH-Tools repositories, not the packages an environment has installed,
+and stamps the commit of each. Any environment with honeybee-energy and pytest will do:
 
     ../honeybee_grasshopper_ph/.venv/bin/python planning/refactor/occupancy-and-appliances/board/measure_existing.py
 
@@ -13,6 +14,7 @@ It writes one file per scenario into ``measured/``. Run ``board.py build`` after
 
 from __future__ import annotations
 
+import importlib
 import importlib.metadata
 import importlib.util
 import json
@@ -22,10 +24,20 @@ from pathlib import Path
 from typing import Any, Callable
 
 BOARD = Path(__file__).resolve().parent
-GH_REPO = BOARD.parents[4] / "honeybee_grasshopper_ph"
+TOOLS = BOARD.parents[4]
+GH_REPO = TOOLS / "honeybee_grasshopper_ph"
+# -- The checkouts that are measured, and a package of each. They go first on the path, ahead of installed copies.
+CHECKOUTS = {
+    "honeybee_grasshopper_ph": "honeybee_ph_rhino",
+    "honeybee_ph": "honeybee_ph",
+    "PHX": "PHX",
+    "PH_units": "ph_units",
+    "PH_GH_Component_IO": "ph_gh_component_io",
+}
+for _repo in CHECKOUTS:
+    sys.path.insert(0, str(TOOLS / _repo))
 
 # -- The Rhino stand-ins are installed when the test configuration of honeybee_grasshopper_ph is imported.
-sys.path.insert(0, str(GH_REPO))
 _spec = importlib.util.spec_from_file_location("hbph_test_conftest", GH_REPO / "tests" / "conftest.py")
 assert _spec and _spec.loader
 _conftest = importlib.util.module_from_spec(_spec)
@@ -209,11 +221,21 @@ def measure(scenario: str) -> dict[str, Any]:
 
 
 def versions() -> dict[str, str]:
-    commit = subprocess.run(
-        ["git", "-C", str(GH_REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    found = {"honeybee_grasshopper_ph": "commit " + commit}
-    for package in ("honeybee-ph", "PHX", "honeybee-energy", "honeybee-core"):
+    """The commit of each checkout that was measured, and the versions of the Ladybug Tools packages under them."""
+    found: dict[str, str] = {}
+    for repo, package in CHECKOUTS.items():
+        loaded = Path(importlib.import_module(package).__file__ or "").resolve()
+        if TOOLS / repo not in loaded.parents:
+            raise SystemExit(f"'{package}' was loaded from an installed copy, not from the {repo} checkout.")
+        git = ["git", "-C", str(TOOLS / repo)]
+        # -- The last commit that changed the package, so a commit to planning files does not move the stamp.
+        log = ["log", "-1", "--format=%h", "--", package]
+        commit = subprocess.run(git + log, capture_output=True, text=True, check=True)
+        dirty = subprocess.run(
+            git + ["status", "--porcelain", "--", package], capture_output=True, text=True, check=True
+        )
+        found[repo] = commit.stdout.strip() + (" with local changes" if dirty.stdout.strip() else "")
+    for package in ("honeybee-energy", "honeybee-core"):
         found[package] = importlib.metadata.version(package)
     return found
 
