@@ -19,7 +19,11 @@ _Updated 2027-01-01, session 4._
 - Done: the non-residential scenario (a small office) is on the board, measured, and drawn on the Grasshopper canvas
   (Rhino on port 10500, document `test.gh`, not saved by an agent) as an Existing row and a variant A row.
 - Next: work through the office's design with the maintainer, one question per picture.
-- **maintainer, 2027-01-01, first question answered.** Asked which row he builds on a real non-residential project
+- **How to read the four answers below.** Three were clicks on an option that an agent wrote. One was typed in his
+  own words: the "each Room" answer. An earlier retrospective found that he mostly clicks the option listed first, so
+  a click is weaker evidence than his own words. Each answer says which it was. On the next cards, do not list the
+  agent's own reading first.
+- **maintainer, 2027-01-01, first question answered (a click, the third of four options, multi-select).** Asked which row he builds on a real non-residential project
   for people, lighting and plug loads, with four choices he could combine (Programs only; override the loads with
   Ladybug Tools components; add equipment; other tools outside Grasshopper), he chose one: **add equipment**. Create
   PH Equipment items go in through Add Process Equipment. He did not choose "Programs only", and he did not choose
@@ -31,11 +35,11 @@ _Updated 2027-01-01, session 4._
   drawn on the canvas. See "The office with a PH equipment item" below.
 - **maintainer, 2027-01-01, second and third questions answered.** Shown that one item of 1,000 kWh wired to four
   Rooms arrives as 4,000 kWh beside the Programs' 7,811 kWh:
-  - On which Rooms he wires, in his own words: "a piece of equipment, added to EACH room like that should come
+  - On which Rooms he wires, **typed in his own words** in place of the three options: "a piece of equipment, added to EACH room like that should come
     through on EACH room. So yes, should get added that many times. If the user only wants to add equipment to ONE
     room, they need to split out the room".
-  - On the Programs' own plug loads from W / m²: **keep both.** The Program is the base and the equipment items are
-    extras on top.
+  - On the Programs' own plug loads from W / m² (a click, the first of three options): **keep both.** The Program
+    is the base and the equipment items are extras on top.
   - So for plug loads in a non-residential model, **today's behavior is what he wants**: once for each Room wired,
     and the Program's equipment beside it. 11,811 kWh is the intended result for the board's office.
   - **This goes against the frozen packet for this case.** D7c and D7d share one assignment once, by floor area, and
@@ -44,17 +48,23 @@ _Updated 2027-01-01, session 4._
     rests on the same two decisions.
   - Not asked yet: the Always On schedule of the item, the lost name, and the three count pins that a
     non-residential item does not read.
-- **maintainer, 2027-01-01, fourth question answered.** Shown the three readings of one library pattern (the
-  Program's own 2,750 h and absence 0; EnergyPlus's 4,015 h; the 1,260 h and absence 0.54 that WUFI and METr get),
-  and asked which one WUFI and METr should receive, he chose **the Program's own: 2,750 h and absence 0. Today's
-  1,260 h and 0.54 are wrong.** He did not choose "that is what Phius asked for", and he did not ask to check first.
-  - So PHX should put the factor of the pattern's own window into the pattern, not the whole-day average. The cause is
-    in "One cause for the absence and the lighting hours". This agrees with D6c and case A7c of the frozen packet, and
-    PHX #596 is the issue that holds schedules.
+- **maintainer, 2027-01-01, fourth question answered (a click, the first of three options).** Shown the three
+  readings of one library pattern (the Program's own 2,750 h and absence 0; EnergyPlus's 4,015 h; the 1,260 h and
+  absence 0.54 that WUFI and METr get), and asked which one WUFI and METr should receive, he clicked **"Row 1:
+  2,750 h"**, the Program's own pattern. The words "today's 1,260 h and 0.54 are wrong" were the agent's description
+  of that option, not his. He did not click "that is what Phius asked for" or "not sure, check first".
+  - What the click settles: the value. WUFI and METr should get the factor of the pattern's own window, not the
+    whole-day average. The cause is in "One cause for the absence and the lighting hours".
+  - What it does not settle: whether PHX should write full-load hours on the lighting rows at all. The current
+    Guidebook enters none, and PHX's comments say the override follows discussions with Phius. Still to ask.
+  - **This was already known.** PHX #596 records the same thing from the A7c probe of 2026-12-31: a classroom with an
+    8–16 window at full presence wrote 66.67% absence, because "the explicit conversion uses a 24-hour mean within
+    the shorter operating period". STATUS has the same entry, and D6c is the decision. What this session adds: every
+    library Program is affected, since each carries a window; the lighting full-load hours have the same cause; and
+    both are now on the board as measured values.
   - It affects real models today: for a library Program, the lighting hours and the people present in the files are
-    46% of what the Program's pattern says. Nothing has been changed in PHX. No issue has been filed for it on its
-    own. Whether to fix it ahead of the rest of this work is his to say, because a merge that touches shipped code
-    publishes to PyPI.
+    46% of what the Program's pattern says. Nothing has been changed in PHX. Whether to fix it ahead of the rest of
+    this work is his to say, because a merge that touches shipped code publishes to PyPI.
 - **Still to ask about the office, one picture each, in this order unless he says otherwise:**
   1. *People.* Should the library's meeting room Program keep its People (21.5 of the office's 32.8 design people)?
      And the building count: 7 today, 11 by the estimator's method, 6 with no meeting room (D6d, D9z).
@@ -657,4 +667,5 @@ is silent".
   lighting hours".
 - **maintainer** · Answered the fourth question: WUFI and METr should get the Program's own pattern, 2,750 h and
   absence 0. See "Resume here". Four questions in this sitting, each with a picture.
-- Session 4 ended here, with the office on the board and the canvas, the notes current, and everything pushed.
+- This turn of session 4 stopped here, with the office on the board and the canvas, the notes current, and
+  everything pushed. The session itself goes on: the maintainer asked to keep this work in one session.
