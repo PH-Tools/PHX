@@ -566,6 +566,41 @@ METr JSON file with PHX's own writers, and parsed both. Neither file was loaded 
 - D6c in the frozen packet already says the PH pattern drives PH and the absence applies within the operating hours.
   Its case A7c expects an absence of 0 for full presence in the window.
 
+### Where a library Program's people come from
+
+Looked up on 2027-01-01 after the maintainer asked: "My instinct is that we should jsut use the Program. Why isn't
+that right?"
+
+- **code** · A library Program is two sources joined. The file says so at its top
+  (`honeybee_ph/honeybee_ph_standards/programtypes/PHIUS_programs.py`): the Phius 2021 patterns table, and the
+  Honeybee ASHRAE 90.1-2019 programs. Each Program names its `hb_base_program`.
+  - From the Phius table: the window, the days and the factor of the pattern, and the lux.
+  - From the Honeybee base program: the people per m², and the lighting and equipment W / m².
+- **code** · 26 of the 34 Programs have People. The densities are round figures in ft² a person: open office 190
+  (base `2019::LargeOffice::OpenOffice`), meeting room 20 (`2019::LargeOffice::Conference`), classroom 40, closed
+  office 211. Hallway, restroom, server room and archive storage have none.
+- **rule** · Neither Phius patterns table has a density or an area per person: not Table N-8 of v26.1.2
+  (pp. 279-281), and not N-10 of the 2021 Guidebook v3.2 (p. 201). The corpus holds 2021 as v3.2, not v3.02.
+- **rule** · A code density as the basis is discouraged, not forbidden, because it may overstate the gains. Any
+  design-occupancy assumption needs a narrative (1.4.4.10, p. 108). The one place a code table is the starting point
+  is unfinished space with an unknown tenant (1.4.4.12, pp. 121-122).
+- **rule** · A meeting room gets no occupancy entry when it is auxiliary to the main occupied space. The reason the
+  text gives is double counting. Nothing was found on a meeting room for visitors or a training room. The Estimator's
+  own example gives a meeting room occupants, with no explanation (1.4.4.10, p. 108; Estimator v25.1.0).
+- **rule** · What the two numbers drive. The design count of each group, with its absence: the occupant gains, and
+  the ventilation sizing. It also appears in the peak cooling load target for buildings over 1,000 ft² (Appendix A,
+  p. 214). The whole-building average: hot water, tap openings and supply air for persons, not the gains (1.4.4.10,
+  pp. 107-108). The non-residential source energy limit scales with floor area, not people (1.3.4.2, p. 41).
+- **rule** · The "Optional Data" of a utilization pattern, which holds an average-occupancy field, is left blank
+  (1.4.4.10, p. 107). The 2021 Guidebook allowed that entry.
+- **rule** · Rounding: no Guidebook rule. The Estimator rounds up the building average and each pattern's total.
+- **rule** · Documentation: a narrative for the occupancy assumptions, and floor plans with labeled, dimensioned
+  rooms. An instruction to upload the Estimator workbook, or seat counts: not found in corpus.
+
+So the answer to his question: using the Program is right for where the data lives, and for the pattern. The part
+that is not Phius's is the headcount. Density × floor area is an ASHRAE figure, and for the board's office two thirds
+of it sits in the meeting room.
+
 ### The office with a PH equipment item
 
 Added after the maintainer's answer. **measured** on the same checkouts. A subagent read the two workers and ran them.
