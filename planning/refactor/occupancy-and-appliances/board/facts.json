@@ -158,7 +158,7 @@
   "nonres.occupants": {
     "label": "Building occupants, calculated",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 107: the average number of occupants in all spaces over a 24-hour period, from the Occupancy Estimator"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 107: one whole-building average count, from the Occupancy Estimator"
   },
   "nonres.occupants_written": {
     "label": "Building occupants, written",
@@ -168,22 +168,22 @@
     "label": "Design people, all rows",
     "section": "Non-residential Case",
     "derived": true,
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: the design (maximum) occupancy for major space types. No entry for auxiliary spaces such as conference rooms"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: a design count for each major space type, and none for an auxiliary space"
   },
   "nonres.people_rows": {
     "label": "People rows",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, Table N-8.0, pp. 279-280: relative absence 0 for an office of 7+ workstations, 0.5 meeting, 0.8 corridors, 0.9 restrooms"
+    "rule": "Phius 2024 Guidebook v26.1.2, Table N-8.0, pp. 279-280: a typical relative absence for each space type"
   },
   "nonres.activity": {
     "label": "Activity of occupants",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: Kid 0-10 years, Adult sitting, or Adult standing or light work"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: one of three activity choices"
   },
   "nonres.lighting_rows": {
     "label": "Lighting rows",
     "section": "Non-residential Case",
-    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, pp. 112-113: installed W/ft² per space type with its pattern. Full Load Hours should be left blank"
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, pp. 112-113: installed power for each space type with its pattern, and no full-load hours"
   },
   "nonres.lighting_kwh": {
     "label": "Lighting kWh / yr, from the rows",

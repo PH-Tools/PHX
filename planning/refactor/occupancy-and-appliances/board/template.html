@@ -135,9 +135,12 @@ function laneHTML(key) {
   const other = isExisting ? (flowOf("variant") ? byId(flowOf("variant")) : null) : null;
   const flags = flow.flags.filter((f) => f.level === "flag");
   const passed = flow.flags.filter((f) => f.level === "ok").length;
+  const skipped = flow.flags.filter((f) => f.level === "n/a").length;
+  const ran = flow.flags.length - skipped;
+  const apart = skipped ? ` ${skipped} do not apply here.` : "";
   const tally = flow.measured
-    ? `<li class="okay">${passed} of ${flow.flags.length} checks pass</li>`
-    : `<li class="typed">As typed, ${passed} of ${flow.flags.length} checks are consistent. This row is not measured.</li>`;
+    ? `<li class="okay">${passed} of ${ran} checks pass.${apart}</li>`
+    : `<li class="typed">As typed, ${passed} of ${ran} checks are consistent.${apart} This row is not measured.</li>`;
   const people = flow.flags.filter((f) => f.level === "ok" && f.check === "Targets agree" && f.text.includes("EnergyPlus has"));
   const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") +
     people.map((f) => `<li class="typed">${esc(f.text)}</li>`).join("") + tally;
