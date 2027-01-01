@@ -1,0 +1,9 @@
+{
+  "id": "non-residential",
+  "order": 3,
+  "title": "Non-residential",
+  "summary": "Not drawn yet.",
+  "holders": [],
+  "existing": null,
+  "variants": {"A": null, "B": null, "C": null}
+}

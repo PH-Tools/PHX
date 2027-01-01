@@ -7,6 +7,8 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
+> **Frozen 2027-01-01. Do not act on this packet.** The maintainer paused it. The design is being worked through again on the [design board](board/README.md), one scenario at a time. The decisions, cases and phases here are an archive of earlier answers, and any of them may change. Until the board review is done, do not authorize phase 00, update the issues, or confirm the unconfirmed consequences.
+
 **Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R17 are all accepted as [D9a–D9z](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). Two steps remain before phase 00 can be authorized: the maintainer confirms the consequences marked as not yet confirmed in D9a–D9z, and the five stale issue bodies are updated. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map

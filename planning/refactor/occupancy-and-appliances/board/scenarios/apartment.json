@@ -1,0 +1,9 @@
+{
+  "id": "apartment",
+  "order": 2,
+  "title": "Multi-unit apartment",
+  "summary": "Not drawn yet.",
+  "holders": [],
+  "existing": null,
+  "variants": {"A": null, "B": null, "C": null}
+}

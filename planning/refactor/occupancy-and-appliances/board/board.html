@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design board · occupancy and appliances</title>
+<style>
+  :root {
+    --b-fg: var(--foreground, #1b1d21);
+    --b-dim: var(--muted-foreground, #666c76);
+    --b-card: var(--card, #f5f6f8);
+    --b-line: var(--border, #d0d4da);
+    --b-primary: var(--primary, #2f5fd0);
+    --b-add: var(--success, #1f7a3d);
+    --b-warn: var(--warning, #a86400);
+    --b-warn-bg: var(--warning-surface, #fff1cf);
+    --b-hit-bg: color-mix(in srgb, var(--primary, #2f5fd0) 17%, transparent);
+    --b-bad: var(--destructive, #c0392b);
+    --b-mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+    --b-sans: var(--font-sans, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif);
+  }
+  html.standalone body { margin: 0; padding: 18px 26px 40px; font-family: var(--b-sans); color: var(--b-fg); font-size: 14px; }
+  .title { display: none; }
+  html.standalone .title { display: block; font-size: 17px; font-weight: 650; margin: 0 0 12px; }
+  #app { font-size: 13px; line-height: 1.4; }
+  #app button { font: inherit; color: inherit; cursor: pointer; }
+
+  .tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--b-line); }
+  .tab { background: none; border: 1px solid transparent; border-bottom: none; padding: 8px 14px; margin-bottom: -1px;
+    text-transform: uppercase; letter-spacing: .05em; font-size: 11.5px; color: var(--b-dim) !important; }
+  .tab.on { border-color: var(--b-line); background: var(--background, #fff); color: var(--b-fg) !important; font-weight: 650; }
+  .summary { color: var(--b-dim); margin: 10px 0 12px; }
+
+  .frame { display: grid; grid-template-columns: 90px minmax(0, 1fr); column-gap: 14px; }
+  .rail { display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--b-line); padding-right: 14px; }
+  .rail .lab, .lane .lab { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--b-dim); }
+  .var { border: 1px solid var(--b-line); background: none; padding: 9px 4px; text-align: center; white-space: nowrap; }
+  .var.on { background: var(--b-hit-bg); border-color: var(--b-primary); font-weight: 650; }
+  .var:disabled { opacity: .45; cursor: default; }
+  .var small { display: block; font-size: 10px; color: var(--b-dim); }
+
+  .lane { margin-bottom: 14px; }
+  .lane .lab b { color: var(--b-fg); letter-spacing: .06em; }
+  .lane .lab span { text-transform: none; letter-spacing: 0; }
+  .canvas { overflow-x: auto; border: 1px solid var(--b-line); background: var(--b-card); margin-top: 6px; }
+  .nodes { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; align-items: center;
+    column-gap: 38px; width: max-content; padding: 16px 18px 12px; }
+  .wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .wires path { fill: none; stroke: var(--b-fg); stroke-opacity: .55; stroke-width: 2; }
+  .wires path.gone { stroke-dasharray: 4 4; stroke-opacity: .3; }
+  .slot { display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; z-index: 1; }
+
+  /* A Grasshopper component: inputs, the dark name band, the output. */
+  .comp { display: flex; align-items: stretch; padding: 0; background: var(--background, #fff); border: 1.5px solid var(--b-fg);
+    border-radius: 7px; min-height: 58px; text-align: left; }
+  .comp.sel { outline: 3px solid var(--b-primary); outline-offset: 2px; }
+  .comp.gone { border-style: dashed; opacity: .6; }
+  .comp.changed { border-color: var(--b-primary); }
+  .comp.new { border-color: var(--b-add); }
+  .ins { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 7px 8px 7px 0; }
+  .outs { display: flex; flex-direction: column; justify-content: center; width: 12px; }
+  .pin { display: flex; align-items: center; gap: 5px; font-family: var(--b-mono); font-size: 10.5px; white-space: nowrap; }
+  .pin.open { color: var(--b-dim); }
+  .pin.new .pn { color: var(--b-add); font-weight: 700; }
+  .pin.gone .pn, .pin.gone .panel { text-decoration: line-through; opacity: .6; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--background, #fff); border: 1.5px solid var(--b-fg); margin-left: -4.5px; flex: none; }
+  .dot.out { margin-left: 0; margin-right: -4.5px; align-self: flex-end; }
+  .panel { background: #f7e9a0; color: #2a2400; border: 1px solid #c9b54a; padding: 0 5px; font-size: 10.5px; }
+  .band { background: var(--b-fg); color: var(--background, #fff); display: flex; align-items: center; justify-content: center;
+    padding: 8px 3px; min-width: 22px; }
+  .band span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; font-weight: 650; white-space: nowrap; letter-spacing: .02em; }
+  .cap { font-size: 10.5px; color: var(--b-dim); text-align: center; max-width: 190px; min-height: 15px; }
+  .cap .tag { font-weight: 650; }
+  .cap .tag.changed { color: var(--b-primary); }
+  .cap .tag.new { color: var(--b-add); }
+  .cap code { font-family: var(--b-mono); font-size: 10px; }
+  .empty { padding: 26px 18px; color: var(--b-dim); }
+
+  .checks { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+  .checks .flag::before { content: "⚠ "; color: var(--b-warn); }
+  .checks .okay { color: var(--b-dim); }
+  .checks .okay::before { content: "✓ "; color: var(--b-add); }
+
+  .model { margin-top: 6px; border-top: 1px solid var(--b-line); padding-top: 12px; }
+  .mhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .mhead h2 { font-size: 14px; margin: 0; font-weight: 650; }
+  .mode { border: 1px solid var(--b-line); background: none; padding: 3px 9px; font-size: 12px; }
+  .mode.on { background: var(--b-hit-bg); border-color: var(--b-primary); }
+  .about { margin: 8px 0 0; }
+  .about .warns { color: var(--b-warn); }
+  .legend { color: var(--b-dim); font-size: 11.5px; margin: 6px 0 10px; }
+  .legend i { font-style: normal; padding: 0 4px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 10px; align-items: start; }
+  .card { border: 1px solid var(--b-line); background: var(--b-card); padding: 9px 10px 10px; }
+  .card h3 { margin: 0 0 4px; font-size: 12.5px; font-weight: 650; }
+  .card h3 small { font-weight: 400; color: var(--b-dim); }
+  .sec { font-family: var(--b-mono); font-size: 10px; color: var(--b-dim); margin: 7px 0 2px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 4px; font-size: 12px; }
+  .row .v { font-family: var(--b-mono); font-size: 11.5px; text-align: right; }
+  .row.hit { background: var(--b-hit-bg); }
+  .row.flag { background: var(--b-warn-bg); }
+  .row.flag .k::after { content: " ⚠"; color: var(--b-warn); }
+  .row.typed .v { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .row.rm .k, .row.rm .v { text-decoration: line-through; color: var(--b-dim); }
+  .row.add .k::before { content: "+ "; color: var(--b-add); font-weight: 700; }
+  .row.add .v { color: var(--b-add); font-weight: 650; }
+  .row .was { color: var(--b-dim); text-decoration: line-through; }
+  .rule { font-size: 10.5px; color: var(--b-dim); padding: 0 4px 2px; }
+  .basis { color: var(--b-dim); font-size: 11.5px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1 class="title">Design board · occupancy and appliances</h1>
+<div id="app"></div>
+<script>
+const DATA = {"facts":{"units":{"label":"Dwelling units","section":"","household":"units"},"bedrooms":{"label":"Bedrooms","section":"","household":"bedrooms"},"resident_override":{"label":"Resident override","section":""},"residents":{"label":"Residents","section":"","household":"residents","rule":"Phius 2024 Guidebook v26.1.2, 1.4.4.8, pp. 97-100: bedrooms + 1 per dwelling unit"},"program":{"label":"Program","section":"Room.properties.energy"},"dwelling":{"label":"Dwelling","section":"Room.properties.ph","link":true},"segment":{"label":"Segment","section":"Room.properties.ph"},"people.source":{"label":"Held by","section":"People"},"people.per_m2":{"label":"People / m²","section":"People"},"people.design":{"label":"Design people","section":"People","derived":true},"people.mean":{"label":"Mean people present","section":"People","derived":true},"people.ph.bedrooms":{"label":"number_bedrooms","section":"People.properties.ph","household":"bedrooms"},"people.ph.residents":{"label":"number_people","section":"People.properties.ph","household":"residents"},"people.ph.dwelling":{"label":"dwellings","section":"People.properties.ph","link":true},"lighting.w_m2":{"label":"W / m²","section":"Lighting"},"lighting.kwh":{"label":"kWh / yr","section":"Lighting","derived":true},"equipment.w_m2":{"label":"W / m²","section":"Electric equipment"},"equipment.kwh":{"label":"kWh / yr","section":"Electric equipment","derived":true},"process.count":{"label":"Loads","section":"Process loads"},"process.kwh":{"label":"kWh / yr","section":"Process loads","derived":true},"hot_water.l_h":{"label":"Peak L / h","section":"Hot water"},"devices.count":{"label":"PH devices","section":""}},"scenarios":[{"id":"single-family","title":"Single-family home","summary":"One house. One Dwelling with 3 bedrooms. Three Rooms: Kitchen 20 m², Living 40 m², Bedrooms 60 m².","holders":[{"id":"dwelling:D1","label":"Dwelling D1","kind":"Dwelling"},{"id":"room:Kitchen","label":"Kitchen","kind":"Room","area_m2":20},{"id":"room:Living","label":"Living","kind":"Room","area_m2":40},{"id":"room:Bedrooms","label":"Bedrooms","kind":"Room","area_m2":60},{"id":"segment:House","label":"House","kind":"Segment"},{"id":"output:EnergyPlus","label":"EnergyPlus","kind":"Output"},{"id":"output:METr / WUFI","label":"METr / WUFI","kind":"Output"},{"id":"output:PHPP","label":"PHPP","kind":"Output"}],"versions":{"honeybee_grasshopper_ph":"commit 16754f8","honeybee-ph":"1.33.92","PHX":"1.61.31","honeybee-energy":"1.128.16","honeybee-core":"1.64.93"},"flows":{"existing":{"title":"","note":"","components":[{"id":"hb_rooms","name":"HB Rooms","inputs":[],"outputs":["rooms"],"note":"Three new Rooms. HB Room from Solid gives each the generic office Program."},{"id":"set_dwelling","name":"Set Dwelling","inputs":[{"name":"_num_dwellings","value":"1"},{"name":"_hb_rooms","from":"hb_rooms"}],"outputs":["hb_rooms_"],"note":"Makes one Dwelling record and hangs it on each Room's People. It holds the unit count only."},{"id":"set_res_occupancy","name":"Set Res Occupancy","inputs":[{"name":"_num_bedrooms","value":"0, 0, 3"},{"name":"_num_people","value":"0, 0, 4"},{"name":"_hb_rooms","from":"set_dwelling"}],"outputs":["hb_rooms_"],"note":"The modeler types bedrooms and people for each Room. Nothing calculates the resident count. It sizes the People so that 4 are present on average."},{"id":"set_res_program","name":"Set Res Program","inputs":[{"name":"_hb_rooms","from":"set_res_occupancy"}],"outputs":["hb_rooms_"],"note":"Writes the People again, now as 4 at the peak. Adds lighting, the Phius default appliances and hot water."},{"id":"bldg_segment","name":"Bldg Segment","inputs":[{"name":"_num_dwelling_units","value":"1"},{"name":"_hb_rooms","from":"set_res_program"}],"outputs":["hb_rooms_"],"note":"The unit count is typed a second time here."},{"id":"hb_model","name":"HB Model","inputs":[{"name":"rooms","from":"bldg_segment"}],"outputs":["model"],"note":"What leaves the canvas, by target.","basis":"The PHPP values are from reading the PHX code. No workbook was run."}],"steps":{"hb_rooms":{"state":{"room:Kitchen":{"program":"Generic Office Program","people.source":"Program","people.per_m2":0.0565,"people.design":1.13,"people.mean":0.3261,"people.ph.bedrooms":0,"people.ph.residents":0.0,"lighting.w_m2":10.55,"lighting.kwh":539.1876,"equipment.w_m2":10.33,"equipment.kwh":846.3343},"room:Living":{"program":"Generic Office Program","people.source":"Program","people.per_m2":0.0565,"people.design":2.26,"people.mean":0.6521,"people.ph.bedrooms":0,"people.ph.residents":0.0,"lighting.w_m2":10.55,"lighting.kwh":1078.3751,"equipment.w_m2":10.33,"equipment.kwh":1692.6685},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Program","people.per_m2":0.0565,"people.design":3.39,"people.mean":0.9782,"people.ph.bedrooms":0,"people.ph.residents":0.0,"lighting.w_m2":10.55,"lighting.kwh":1617.5627,"equipment.w_m2":10.33,"equipment.kwh":2539.0028}},"changed":["room:Kitchen|program","room:Kitchen|people.source","room:Kitchen|people.per_m2","room:Kitchen|people.design","room:Kitchen|people.mean","room:Kitchen|people.ph.bedrooms","room:Kitchen|people.ph.residents","room:Kitchen|lighting.w_m2","room:Kitchen|lighting.kwh","room:Kitchen|equipment.w_m2","room:Kitchen|equipment.kwh","room:Living|program","room:Living|people.source","room:Living|people.per_m2","room:Living|people.design","room:Living|people.mean","room:Living|people.ph.bedrooms","room:Living|people.ph.residents","room:Living|lighting.w_m2","room:Living|lighting.kwh","room:Living|equipment.w_m2","room:Living|equipment.kwh","room:Bedrooms|program","room:Bedrooms|people.source","room:Bedrooms|people.per_m2","room:Bedrooms|people.design","room:Bedrooms|people.mean","room:Bedrooms|people.ph.bedrooms","room:Bedrooms|people.ph.residents","room:Bedrooms|lighting.w_m2","room:Bedrooms|lighting.kwh","room:Bedrooms|equipment.w_m2","room:Bedrooms|equipment.kwh"],"typed":[],"warnings":[]},"set_dwelling":{"state":{"dwelling:D1":{"units":1},"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0565,"people.design":1.13,"people.mean":0.3261,"people.ph.bedrooms":0,"people.ph.residents":0.0,"people.ph.dwelling":"D1","lighting.w_m2":10.55,"lighting.kwh":539.1876,"equipment.w_m2":10.33,"equipment.kwh":846.3343},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0565,"people.design":2.26,"people.mean":0.6521,"people.ph.bedrooms":0,"people.ph.residents":0.0,"people.ph.dwelling":"D1","lighting.w_m2":10.55,"lighting.kwh":1078.3751,"equipment.w_m2":10.33,"equipment.kwh":1692.6685},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0565,"people.design":3.39,"people.mean":0.9782,"people.ph.bedrooms":0,"people.ph.residents":0.0,"people.ph.dwelling":"D1","lighting.w_m2":10.55,"lighting.kwh":1617.5627,"equipment.w_m2":10.33,"equipment.kwh":2539.0028}},"changed":["dwelling:D1|units","room:Kitchen|people.source","room:Kitchen|people.ph.dwelling","room:Living|people.source","room:Living|people.ph.dwelling","room:Bedrooms|people.source","room:Bedrooms|people.ph.dwelling"],"typed":[],"warnings":[]},"set_res_occupancy":{"state":{"dwelling:D1":{"units":1},"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0462,"people.design":0.9249,"people.mean":0.6667,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":10.55,"lighting.kwh":539.1876,"equipment.w_m2":10.33,"equipment.kwh":846.3343},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0462,"people.design":1.8497,"people.mean":1.3333,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":10.55,"lighting.kwh":1078.3751,"equipment.w_m2":10.33,"equipment.kwh":1692.6685},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0462,"people.design":2.7746,"people.mean":2.0,"people.ph.bedrooms":3,"people.ph.residents":4,"people.ph.dwelling":"D1","lighting.w_m2":10.55,"lighting.kwh":1617.5627,"equipment.w_m2":10.33,"equipment.kwh":2539.0028}},"changed":["room:Kitchen|people.per_m2","room:Kitchen|people.design","room:Kitchen|people.mean","room:Living|people.per_m2","room:Living|people.design","room:Living|people.mean","room:Bedrooms|people.per_m2","room:Bedrooms|people.design","room:Bedrooms|people.mean","room:Bedrooms|people.ph.bedrooms","room:Bedrooms|people.ph.residents"],"typed":[],"warnings":[]},"set_res_program":{"state":{"dwelling:D1":{"units":1},"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":82.5959,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":1.8191},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":165.1918,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":3.6382},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"people.ph.bedrooms":3,"people.ph.residents":4,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":247.7877,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":5.4573}},"changed":["room:Kitchen|people.per_m2","room:Kitchen|people.design","room:Kitchen|people.mean","room:Kitchen|lighting.w_m2","room:Kitchen|lighting.kwh","room:Kitchen|equipment.w_m2","room:Kitchen|equipment.kwh","room:Kitchen|process.count","room:Kitchen|process.kwh","room:Kitchen|hot_water.l_h","room:Living|people.per_m2","room:Living|people.design","room:Living|people.mean","room:Living|lighting.w_m2","room:Living|lighting.kwh","room:Living|equipment.w_m2","room:Living|equipment.kwh","room:Living|process.count","room:Living|process.kwh","room:Living|hot_water.l_h","room:Bedrooms|people.per_m2","room:Bedrooms|people.design","room:Bedrooms|people.mean","room:Bedrooms|lighting.w_m2","room:Bedrooms|lighting.kwh","room:Bedrooms|equipment.w_m2","room:Bedrooms|equipment.kwh","room:Bedrooms|process.count","room:Bedrooms|process.kwh","room:Bedrooms|hot_water.l_h"],"typed":[],"warnings":[]},"bldg_segment":{"state":{"dwelling:D1":{"units":1},"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":82.5959,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":1.8191,"segment":"House"},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":165.1918,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":3.6382,"segment":"House"},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"people.ph.bedrooms":3,"people.ph.residents":4,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":247.7877,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":5.4573,"segment":"House"},"segment:House":{"units":1}},"changed":["room:Kitchen|segment","room:Living|segment","room:Bedrooms|segment","segment:House|units"],"typed":[],"warnings":[]},"hb_model":{"state":{"dwelling:D1":{"units":1},"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":82.5959,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":1.8191,"segment":"House"},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"people.ph.bedrooms":0,"people.ph.residents":0,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":165.1918,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":3.6382,"segment":"House"},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"people.ph.bedrooms":3,"people.ph.residents":4,"people.ph.dwelling":"D1","lighting.w_m2":11.3145,"lighting.kwh":247.7877,"equipment.w_m2":0.0,"equipment.kwh":0.0,"process.count":8,"process.kwh":1088.1428,"hot_water.l_h":5.4573,"segment":"House"},"segment:House":{"units":1},"output:EnergyPlus":{"people.design":4.0,"people.mean":2.8834,"lighting.kwh":495.5754,"equipment.kwh":0.0,"process.kwh":3264.4284},"output:METr / WUFI":{"units":1,"bedrooms":3,"residents":4.0,"devices.count":9},"output:PHPP":{"units":1,"residents":"PHPP's own figure"}},"changed":["output:EnergyPlus|people.design","output:EnergyPlus|people.mean","output:EnergyPlus|lighting.kwh","output:EnergyPlus|equipment.kwh","output:EnergyPlus|process.kwh","output:METr / WUFI|units","output:METr / WUFI|bedrooms","output:METr / WUFI|residents","output:METr / WUFI|devices.count","output:PHPP|units","output:PHPP|residents"],"typed":["output:PHPP|residents","output:PHPP|units"],"warnings":[]}},"flags":[{"check":"One writer per fact","level":"flag","text":"People · People / m² is written by Set Res Occupancy and Set Res Program.","cells":["room:Kitchen|people.per_m2","room:Living|people.per_m2","room:Bedrooms|people.per_m2"]},{"check":"Household on the Dwelling","level":"flag","text":"Dwelling units are held by Segment House as well as the Dwelling.","cells":["segment:House|units"]},{"check":"Household on the Dwelling","level":"flag","text":"Bedrooms are held by Room Bedrooms, and the Dwelling does not hold them.","cells":["room:Bedrooms|people.ph.bedrooms"]},{"check":"Household on the Dwelling","level":"flag","text":"Residents are held by Room Bedrooms, and the Dwelling does not hold them.","cells":["room:Bedrooms|people.ph.residents"]},{"check":"Targets agree","level":"ok","text":"Residents: EnergyPlus 4, METr / WUFI 4.","cells":[]},{"check":"Targets agree","level":"n/a","text":"Bedrooms: METr / WUFI 3.","cells":[]},{"check":"Targets agree","level":"ok","text":"Dwelling units: Dwelling 1, METr / WUFI 1, PHPP 1.","cells":[]},{"check":"Rooms add up to the Dwelling","level":"n/a","text":"Dwelling D1 holds no resident count to compare with the 4 design people of its Rooms.","cells":[]}]},"A":{"title":"The frozen packet's design","note":"Under review. Nothing here is settled.","components":[{"id":"hb_rooms","name":"HB Rooms","inputs":[],"outputs":["rooms"],"note":"Same as today."},{"id":"set_dwelling","name":"Set Dwelling","change":"changed","decisions":["D5a","D2d","D9b","D9g","D9w","D9x"],"inputs":[{"name":"_num_dwellings","value":"1"},{"name":"_num_bedrooms","value":"3","new":true},{"name":"num_residents_","value":"","new":true},{"name":"generate_people_","value":"True","new":true},{"name":"_hb_rooms","from":"hb_rooms"}],"outputs":["hb_rooms_"],"note":"The only place the household is typed. Residents are calculated: 3 bedrooms + 1 unit = 4. Each Room links to the Dwelling. It also writes the People, spread by floor area."},{"id":"set_res_program","name":"Set Res Program","change":"changed","decisions":["D9d","D9y","D9q","D9r","D9t"],"inputs":[{"name":"_hb_rooms","from":"set_dwelling"}],"outputs":["hb_rooms_"],"note":"Needs Set Dwelling upstream. Leaves the People alone. Lighting, appliances and hot water as today, sized from the Dwelling."},{"id":"bldg_segment","name":"Bldg Segment","change":"changed","decisions":["D9b","D9j"],"inputs":[{"name":"_hb_rooms","from":"set_res_program"}],"outputs":["hb_rooms_"],"note":"No unit input. It reads the units from the Dwelling."},{"id":"hb_model","name":"HB Model","inputs":[{"name":"rooms","from":"bldg_segment"}],"outputs":["model"],"note":"PHX reads the Dwelling once for the counts."}],"steps":{"hb_rooms":{"state":{"room:Kitchen":{"program":"Generic Office Program","people.source":"Program","people.per_m2":0.0565,"people.design":1.13,"people.mean":0.3261,"lighting.w_m2":10.55,"lighting.kwh":539.1876,"equipment.w_m2":10.33,"equipment.kwh":846.3343},"room:Living":{"program":"Generic Office Program","people.source":"Program","people.per_m2":0.0565,"people.design":2.26,"people.mean":0.6521,"lighting.w_m2":10.55,"lighting.kwh":1078.3751,"equipment.w_m2":10.33,"equipment.kwh":1692.6685},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Program","people.per_m2":0.0565,"people.design":3.39,"people.mean":0.9782,"lighting.w_m2":10.55,"lighting.kwh":1617.5627,"equipment.w_m2":10.33,"equipment.kwh":2539.0028}},"changed":["room:Kitchen|program","room:Kitchen|people.source","room:Kitchen|people.per_m2","room:Kitchen|people.design","room:Kitchen|people.mean","room:Kitchen|lighting.w_m2","room:Kitchen|lighting.kwh","room:Kitchen|equipment.w_m2","room:Kitchen|equipment.kwh","room:Living|program","room:Living|people.source","room:Living|people.per_m2","room:Living|people.design","room:Living|people.mean","room:Living|lighting.w_m2","room:Living|lighting.kwh","room:Living|equipment.w_m2","room:Living|equipment.kwh","room:Bedrooms|program","room:Bedrooms|people.source","room:Bedrooms|people.per_m2","room:Bedrooms|people.design","room:Bedrooms|people.mean","room:Bedrooms|lighting.w_m2","room:Bedrooms|lighting.kwh","room:Bedrooms|equipment.w_m2","room:Bedrooms|equipment.kwh"],"typed":[],"warnings":[]},"set_dwelling":{"state":{"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"lighting.w_m2":10.55,"lighting.kwh":539.1876,"equipment.w_m2":10.33,"equipment.kwh":846.3343,"dwelling":"D1"},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"lighting.w_m2":10.55,"lighting.kwh":1078.3751,"equipment.w_m2":10.33,"equipment.kwh":1692.6685,"dwelling":"D1"},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"lighting.w_m2":10.55,"lighting.kwh":1617.5627,"equipment.w_m2":10.33,"equipment.kwh":2539.0028,"dwelling":"D1"},"dwelling:D1":{"units":1,"bedrooms":3,"resident_override":"not set","residents":4}},"changed":["room:Kitchen|people.source","room:Kitchen|people.per_m2","room:Kitchen|people.design","room:Kitchen|people.mean","room:Kitchen|dwelling","room:Living|people.source","room:Living|people.per_m2","room:Living|people.design","room:Living|people.mean","room:Living|dwelling","room:Bedrooms|people.source","room:Bedrooms|people.per_m2","room:Bedrooms|people.design","room:Bedrooms|people.mean","room:Bedrooms|dwelling","dwelling:D1|units","dwelling:D1|bedrooms","dwelling:D1|resident_override","dwelling:D1|residents"],"typed":["dwelling:D1|bedrooms","dwelling:D1|resident_override","dwelling:D1|residents","dwelling:D1|units","room:Bedrooms|dwelling","room:Bedrooms|people.source","room:Kitchen|dwelling","room:Kitchen|people.source","room:Living|dwelling","room:Living|people.source"],"warnings":[]},"set_res_program":{"state":{"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"lighting.w_m2":11.3145,"lighting.kwh":82.5959,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":1.8191},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"lighting.w_m2":11.3145,"lighting.kwh":165.1918,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":3.6382},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"lighting.w_m2":11.3145,"lighting.kwh":247.7877,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":5.4573},"dwelling:D1":{"units":1,"bedrooms":3,"resident_override":"not set","residents":4}},"changed":["room:Kitchen|lighting.w_m2","room:Kitchen|lighting.kwh","room:Kitchen|equipment.w_m2","room:Kitchen|equipment.kwh","room:Kitchen|process.count","room:Kitchen|process.kwh","room:Kitchen|hot_water.l_h","room:Living|lighting.w_m2","room:Living|lighting.kwh","room:Living|equipment.w_m2","room:Living|equipment.kwh","room:Living|process.count","room:Living|process.kwh","room:Living|hot_water.l_h","room:Bedrooms|lighting.w_m2","room:Bedrooms|lighting.kwh","room:Bedrooms|equipment.w_m2","room:Bedrooms|equipment.kwh","room:Bedrooms|process.count","room:Bedrooms|process.kwh","room:Bedrooms|hot_water.l_h"],"typed":["dwelling:D1|bedrooms","dwelling:D1|resident_override","dwelling:D1|residents","dwelling:D1|units","room:Bedrooms|dwelling","room:Bedrooms|people.source","room:Kitchen|dwelling","room:Kitchen|people.source","room:Living|dwelling","room:Living|people.source"],"warnings":[]},"bldg_segment":{"state":{"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"lighting.w_m2":11.3145,"lighting.kwh":82.5959,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":1.8191,"segment":"House"},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"lighting.w_m2":11.3145,"lighting.kwh":165.1918,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":3.6382,"segment":"House"},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"lighting.w_m2":11.3145,"lighting.kwh":247.7877,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":5.4573,"segment":"House"},"dwelling:D1":{"units":1,"bedrooms":3,"resident_override":"not set","residents":4}},"changed":["room:Kitchen|segment","room:Living|segment","room:Bedrooms|segment"],"typed":["dwelling:D1|bedrooms","dwelling:D1|resident_override","dwelling:D1|residents","dwelling:D1|units","room:Bedrooms|dwelling","room:Bedrooms|people.source","room:Bedrooms|segment","room:Kitchen|dwelling","room:Kitchen|people.source","room:Kitchen|segment","room:Living|dwelling","room:Living|people.source","room:Living|segment"],"warnings":[]},"hb_model":{"state":{"room:Kitchen":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":0.6667,"people.mean":0.4806,"lighting.w_m2":11.3145,"lighting.kwh":82.5959,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":1.8191,"segment":"House"},"room:Living":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":1.3333,"people.mean":0.9611,"lighting.w_m2":11.3145,"lighting.kwh":165.1918,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":3.6382,"segment":"House"},"room:Bedrooms":{"program":"Generic Office Program","people.source":"Room","people.per_m2":0.0333,"people.design":2.0,"people.mean":1.4417,"lighting.w_m2":11.3145,"lighting.kwh":247.7877,"equipment.w_m2":0.0,"equipment.kwh":0.0,"dwelling":"D1","process.count":8,"process.kwh":1088.1428,"hot_water.l_h":5.4573,"segment":"House"},"dwelling:D1":{"units":1,"bedrooms":3,"resident_override":"not set","residents":4},"output:EnergyPlus":{"people.design":4.0,"people.mean":2.8834,"lighting.kwh":495.5754,"equipment.kwh":0.0,"process.kwh":3264.4284},"output:METr / WUFI":{"units":1,"bedrooms":3,"residents":4,"devices.count":9},"output:PHPP":{"units":1,"residents":"PHPP's own figure"}},"changed":["output:EnergyPlus|people.design","output:EnergyPlus|people.mean","output:EnergyPlus|lighting.kwh","output:EnergyPlus|equipment.kwh","output:EnergyPlus|process.kwh","output:METr / WUFI|units","output:METr / WUFI|bedrooms","output:METr / WUFI|residents","output:METr / WUFI|devices.count","output:PHPP|units","output:PHPP|residents"],"typed":["dwelling:D1|bedrooms","dwelling:D1|resident_override","dwelling:D1|residents","dwelling:D1|units","output:METr / WUFI|bedrooms","output:METr / WUFI|devices.count","output:METr / WUFI|residents","output:METr / WUFI|units","output:PHPP|residents","output:PHPP|units","room:Bedrooms|dwelling","room:Bedrooms|people.source","room:Bedrooms|segment","room:Kitchen|dwelling","room:Kitchen|people.source","room:Kitchen|segment","room:Living|dwelling","room:Living|people.source","room:Living|segment"],"warnings":[]}},"flags":[{"check":"One writer per fact","level":"ok","text":"Each fact is written by one component.","cells":[]},{"check":"Household on the Dwelling","level":"ok","text":"Dwelling units are held by the Dwelling only.","cells":[]},{"check":"Household on the Dwelling","level":"ok","text":"Bedrooms are held by the Dwelling only.","cells":[]},{"check":"Household on the Dwelling","level":"ok","text":"Residents are held by the Dwelling only.","cells":[]},{"check":"Targets agree","level":"ok","text":"Residents: Dwelling 4, EnergyPlus 4, METr / WUFI 4.","cells":[]},{"check":"Targets agree","level":"ok","text":"Bedrooms: Dwelling 3, METr / WUFI 3.","cells":[]},{"check":"Targets agree","level":"ok","text":"Dwelling units: Dwelling 1, METr / WUFI 1, PHPP 1.","cells":[]},{"check":"Rooms add up to the Dwelling","level":"ok","text":"Dwelling D1: 4 residents, and 4 design people in its 3 Rooms.","cells":[]}]},"B":null,"C":null}},{"id":"apartment","title":"Multi-unit apartment","summary":"Not drawn yet.","holders":[],"versions":{},"flows":{"existing":null,"A":null,"B":null,"C":null}},{"id":"non-residential","title":"Non-residential","summary":"Not drawn yet.","holders":[],"versions":{},"flows":{"existing":null,"A":null,"B":null,"C":null}}]};
+const S = { sc: 0, v: "A", flow: null, comp: null };  // flow null: compare the two end states
+const app = document.getElementById("app");
+if (!getComputedStyle(document.documentElement).getPropertyValue("--background").trim()) {
+  document.documentElement.classList.add("standalone");
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function fmt(v) {
+  if (typeof v !== "number") return esc(v);
+  if (Number.isInteger(v)) return v.toLocaleString("en-US");
+  const a = Math.abs(v);
+  return v.toLocaleString("en-US", { maximumFractionDigits: a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3 });
+}
+const scenario = () => DATA.scenarios[S.sc];
+const flowOf = (key) => scenario().flows[key === "existing" ? "existing" : S.v];
+const byId = (flow) => Object.fromEntries((flow ? flow.components : []).map((c) => [c.id, c]));
+const lastStep = (flow) => flow.steps[flow.components[flow.components.length - 1].id];
+
+function compHTML(c, key, other) {
+  const gone = key === "existing" && other && !other[c.id];
+  const selected = S.flow === key && S.comp === c.id;
+  const pins = c.inputs.map((p) => {
+    const twin = key === "existing" && other && other[c.id];
+    const pinGone = twin && !twin.inputs.some((q) => q.name === p.name);
+    const open = "value" in p && p.value === "";
+    const panel = "value" in p && p.value !== "" ? `<span class="panel">${esc(p.value)}</span>` : "";
+    return `<span class="pin ${p.new ? "new" : ""} ${pinGone ? "gone" : ""} ${open ? "open" : ""}" data-from="${esc(p.from || "")}">` +
+      `<i class="dot"></i><span class="pn">${p.new ? "+ " : ""}${esc(p.name)}</span>${panel}</span>`;
+  }).join("");
+  const tag = gone ? `<span class="tag">not in ${esc(S.v)}</span>` : c.change ? `<span class="tag ${c.change}">${c.change}</span>` : "";
+  const decisions = (c.decisions || []).length ? ` <code>${c.decisions.join(" ")}</code>` : "";
+  return `<div class="slot"><button class="comp ${gone ? "gone" : ""} ${c.change || ""} ${selected ? "sel" : ""}" ` +
+    `data-flow="${key}" data-comp="${esc(c.id)}" title="${esc(c.note || "")}">` +
+    `<span class="ins">${pins}</span><span class="band"><span>${esc(c.name)}</span></span>` +
+    `<span class="outs"><i class="dot out"></i></span></button><div class="cap">${tag}${decisions}</div></div>`;
+}
+
+function laneHTML(key) {
+  const flow = flowOf(key);
+  const isExisting = key === "existing";
+  const versions = scenario().versions || {};
+  const head = isExisting
+    ? `<b>Existing</b> <span>· measured by running today's components</span>`
+    : `<b>Proposed · variant ${esc(S.v)}</b> <span>${flow ? "· " + esc(flow.title) + (flow.note ? ". " + esc(flow.note) : "") : ""}</span>`;
+  if (!flow) return `<div class="lane"><div class="lab">${head}</div><div class="canvas"><div class="empty">Not drawn yet.</div></div></div>`;
+  const other = isExisting ? (flowOf("variant") ? byId(flowOf("variant")) : null) : null;
+  const flags = flow.flags.filter((f) => f.level === "flag");
+  const passed = flow.flags.filter((f) => f.level === "ok").length;
+  const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") +
+    `<li class="okay">${passed} of ${flow.flags.length} checks pass${flags.length ? "" : ", no flags"}</li>`;
+  return `<div class="lane"><div class="lab">${head}</div><div class="canvas"><div class="nodes" data-lane="${key}">` +
+    `<svg class="wires"></svg>${flow.components.map((c) => compHTML(c, key, other)).join("")}</div></div>` +
+    `<ul class="checks">${checks}</ul></div>`;
+}
+
+function rowsFor(holder, state) {
+  const values = state[holder.id] || {};
+  return Object.keys(DATA.facts).filter((fact) => fact in values);
+}
+
+function cardHTML(holder, rows) {
+  if (!rows.length) return "";
+  let section = null, html = "";
+  for (const row of rows) {
+    const fact = DATA.facts[row.fact];
+    const name = fact.section || "";
+    if (name !== section) { section = name; if (name) html += `<div class="sec">${esc(name)}</div>`; }
+    html += `<div class="row ${row.cls}" title="${esc(row.tip || "")}"><span class="k">${esc(fact.label)}</span><span class="v">${row.value}</span></div>`;
+    if (fact.rule && holder.kind === "Dwelling") html += `<div class="rule">${esc(fact.rule)}</div>`;
+  }
+  const area = holder.area_m2 ? ` · ${holder.area_m2} m²` : "";
+  return `<div class="card"><h3><small>${esc(holder.kind)}</small> ${esc(holder.label)}<small>${area}</small></h3>${html}</div>`;
+}
+
+function flagTips(flow) {
+  const tips = {};
+  for (const f of flow.flags) if (f.level === "flag") for (const cell of f.cells) tips[cell] = f.text;
+  return tips;
+}
+
+function modelHTML() {
+  const existing = flowOf("existing"), variant = flowOf("variant");
+  if (!existing && !variant) return "";
+  const compare = S.flow === null;
+  const modes = `<button class="mode ${compare ? "on" : ""}" data-mode="compare">End of the canvas: existing → ${esc(S.v)}</button>` +
+    `<button class="mode ${compare ? "" : "on"}" data-mode="step">After one component</button>`;
+  let about = "", legend = "", cards = "";
+  if (compare && existing && variant) {
+    const a = lastStep(existing).state, b = lastStep(variant).state, tips = flagTips(existing);
+    legend = `<i class="was">struck</i> only in Existing <i style="color:var(--b-add)">+</i> only in variant ${esc(S.v)} ` +
+      `<i>a → b</i> value changes <i>⚠</i> flagged by a check in Existing`;
+    cards = scenario().holders.map((holder) => {
+      const facts = Object.keys(DATA.facts).filter((f) => f in (a[holder.id] || {}) || f in (b[holder.id] || {}));
+      return cardHTML(holder, facts.map((fact) => {
+        const key = holder.id + "|" + fact, inA = fact in (a[holder.id] || {}), inB = fact in (b[holder.id] || {});
+        const va = inA ? a[holder.id][fact] : null, vb = inB ? b[holder.id][fact] : null;
+        if (inA && !inB) return { fact, cls: "rm" + (tips[key] ? " flag" : ""), value: fmt(va), tip: tips[key] };
+        if (!inA && inB) return { fact, cls: "add", value: fmt(vb) };
+        if (fmt(va) === fmt(vb)) return { fact, cls: "", value: fmt(vb) };
+        return { fact, cls: "hit", value: `<span class="was">${fmt(va)}</span> → ${fmt(vb)}` };
+      }));
+    }).join("");
+  } else {
+    const key = S.flow || (existing ? "existing" : "variant");
+    const flow = flowOf(key);
+    const comp = flow.components.find((c) => c.id === S.comp) || flow.components[flow.components.length - 1];
+    const step = flow.steps[comp.id], tips = flagTips(flow);
+    const warns = step.warnings.length ? `<div class="warns">${step.warnings.map((w) => "Component message: " + esc(w)).join("<br>")}</div>` : "";
+    about = `<div class="about"><b>${key === "existing" ? "Existing" : "Variant " + esc(S.v)} · ${esc(comp.name)}.</b> ${esc(comp.note || "")}` +
+      `${comp.basis ? " " + esc(comp.basis) : ""}${warns}</div>`;
+    legend = `<i style="background:var(--b-hit-bg)">shaded</i> written by this component <i>⚠</i> flagged by a check ` +
+      `<i style="text-decoration:underline dotted">dotted</i> typed in the spec, not measured`;
+    cards = scenario().holders.map((holder) => cardHTML(holder, rowsFor(holder, step.state).map((fact) => {
+      const cell = holder.id + "|" + fact;
+      const cls = (step.changed.includes(cell) ? "hit " : "") + (tips[cell] ? "flag " : "") + (step.typed.includes(cell) ? "typed" : "");
+      return { fact, cls, value: fmt(step.state[holder.id][fact]), tip: tips[cell] };
+    }))).join("");
+  }
+  const versions = Object.entries(scenario().versions || {}).map(([k, v]) => `${k} ${v}`).join(", ");
+  return `<div class="model"><div class="mhead"><h2>Data model</h2>${modes}</div>${about}<div class="legend">${legend}</div>` +
+    `<div class="cards">${cards}</div>` +
+    `<div class="basis">Existing is measured: ${esc(versions)}. A variant is written by hand. Where it keeps today's rule, its value is copied from the measurement.</div></div>`;
+}
+
+function drawWires() {
+  for (const nodes of app.querySelectorAll(".nodes")) {
+    const svg = nodes.querySelector(".wires"), base = nodes.getBoundingClientRect();
+    svg.setAttribute("width", nodes.scrollWidth); svg.setAttribute("height", nodes.scrollHeight);
+    let paths = "";
+    for (const pin of nodes.querySelectorAll(".pin[data-from]")) {
+      const from = pin.dataset.from;
+      if (!from) continue;
+      const source = nodes.querySelector(`.comp[data-comp="${from}"] .dot.out`);
+      if (!source) continue;
+      const s = source.getBoundingClientRect(), t = pin.querySelector(".dot").getBoundingClientRect();
+      const x1 = s.left + s.width / 2 - base.left, y1 = s.top + s.height / 2 - base.top;
+      const x2 = t.left + t.width / 2 - base.left, y2 = t.top + t.height / 2 - base.top;
+      const dx = Math.max(18, (x2 - x1) / 2);
+      const gone = pin.closest(".comp").classList.contains("gone") || source.closest(".comp").classList.contains("gone");
+      paths += `<path class="${gone ? "gone" : ""}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"/>`;
+    }
+    svg.innerHTML = paths;
+  }
+}
+
+function render() {
+  const sc = scenario();
+  const tabs = DATA.scenarios.map((s, i) => `<button class="tab ${i === S.sc ? "on" : ""}" data-tab="${i}">${esc(s.title)}</button>`).join("");
+  const rail = ["A", "B", "C"].map((v) => {
+    const flow = sc.flows[v];
+    return `<button class="var ${v === S.v ? "on" : ""}" data-var="${v}" ${flow ? "" : "disabled"}>Variant ${v}<small>${flow ? "" : "empty"}</small></button>`;
+  }).join("");
+  app.innerHTML = `<div class="tabs">${tabs}</div><div class="summary">${esc(sc.summary)}</div>` +
+    `<div class="frame"><div class="rail"><div class="lab">Proposed</div>${rail}</div>` +
+    `<div>${laneHTML("existing")}${laneHTML("variant")}</div></div>${modelHTML()}`;
+  drawWires();
+  try { history.replaceState(null, "", "#" + [sc.id, S.v, S.flow ? S.flow + ":" + S.comp : "end"].join("/")); } catch (e) {}
+}
+
+app.addEventListener("click", (event) => {
+  const el = event.target.closest("[data-tab],[data-var],[data-comp],[data-mode]");
+  if (!el || el.disabled) return;
+  if (el.dataset.tab) { S.sc = Number(el.dataset.tab); S.flow = null; S.comp = null; if (!scenario().flows[S.v]) S.v = "A"; }
+  else if (el.dataset.var) { S.v = el.dataset.var; if (S.flow === "variant") { S.flow = null; S.comp = null; } }
+  else if (el.dataset.comp) { S.flow = el.dataset.flow; S.comp = el.dataset.comp; }
+  else if (el.dataset.mode === "compare") { S.flow = null; S.comp = null; }
+  else if (el.dataset.mode === "step" && S.flow === null) {
+    const key = flowOf("variant") ? "variant" : "existing", flow = flowOf(key);
+    if (flow) { S.flow = key; S.comp = flow.components[Math.min(1, flow.components.length - 1)].id; }
+  }
+  render();
+});
+
+(function fromHash() {
+  const [id, v, view] = decodeURIComponent(location.hash.slice(1)).split("/");
+  const index = DATA.scenarios.findIndex((s) => s.id === id);
+  if (index < 0) return;
+  S.sc = index;
+  if (scenario().flows[v]) S.v = v;
+  const [flow, comp] = (view || "").split(":");
+  if ((flow === "existing" || flow === "variant") && flowOf(flow) && flowOf(flow).steps[comp]) { S.flow = flow; S.comp = comp; }
+})();
+render();
+window.addEventListener("resize", drawWires);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawWires);
+</script>
+</body>
+</html>

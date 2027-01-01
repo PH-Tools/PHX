@@ -1,0 +1,35 @@
+"""The design board builds from its specs, and its page is current.
+
+Run it from the repository root:  python -m pytest planning/refactor/occupancy-and-appliances/board
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import sys
+
+BOARD = pathlib.Path(__file__).resolve().parent
+
+
+def _board():
+    spec = importlib.util.spec_from_file_location("design_board", BOARD / "board.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # -- dataclasses look the module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_specs_build_and_the_page_is_current():
+    assert _board().check() == [], "Fix the spec the message names, then run: python board.py build"
+
+
+def test_every_drawn_flow_has_a_result_for_each_check():
+    board = _board()
+    facts = board.load_facts()
+    for scenario in board.load_scenarios():
+        for flow in ("existing",) + board.VARIANTS:
+            if board.flow_spec(scenario, flow) is not None:
+                checks = {flag.check for flag in board.find_flags(scenario, flow, facts)}
+                assert len(checks) == 4, f"{scenario['id']} {flow} ran only: {sorted(checks)}"
