@@ -10,7 +10,7 @@
     "household": "bedrooms"
   },
   "residents": {
-    "label": "Residents",
+    "label": "Occupants",
     "section": "",
     "household": "residents",
     "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.8, pp. 97-100"

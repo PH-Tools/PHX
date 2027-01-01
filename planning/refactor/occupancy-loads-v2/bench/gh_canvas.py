@@ -181,6 +181,22 @@ def draw(row, made_before):
     return objects, add_group(row["tag"] + row["title"], members, color), late
 
 
+# -- A row that is already on the canvas may have been arranged by hand. Drawing it again would remove every member of
+# -- its group first. So stop, unless REPLACE is set to True by hand in the script that was printed.
+# -- This stop has not been run in Rhino yet.
+REPLACE = False
+already = [
+    group.NickName
+    for group in doc.Objects
+    if isinstance(group, GH_Group) and any(group.NickName.startswith(row["tag"]) for row in PLAN["rows"])
+]
+if already and not REPLACE:
+    raise RuntimeError(
+        "These rows are already on the canvas: {}. Drawing would replace them and lose any arrangement made by "
+        "hand. Add or change single objects, or set REPLACE = True in this script if the row is yours to "
+        "replace.".format(", ".join(already))
+    )
+
 made = {}
 for key, found in PLAN.get("existing_objects", {}).items():
     made[key] = doc.FindObject(System.Guid(found), True)

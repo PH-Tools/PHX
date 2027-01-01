@@ -65,6 +65,8 @@ Known limits:
 - The part of `gh_canvas.py` that moves panels after a component renames its pins has not run in Rhino.
 - `board.py canvas single-family` has nothing to draw: that row was placed on the canvas by hand.
 - The bench's tests are not run by CI.
+- The head-count check looks for a count on the Dwelling object first and then on its Rooms. Today the Dwelling
+  holds only the unit count. That order is the tool's habit, not a finding.
 
 ## The Grasshopper canvas
 
@@ -74,16 +76,29 @@ An empty slot list means he has not started it.
 - The document is his. He arranges the rows by hand. **Do not move his objects, and never save or close the
   document.**
 - Each building has a row of today's real components, in a group, under a large title he or the script added.
-- Before drawing, read the canvas: groups, bounds and titles. Draw a scenario once. If a row's bounds have changed
-  since it was drawn, he has moved it: add or change single objects, and do not draw it again.
+- **`board.py canvas` replaces a row.** The script removes every member of the group whose name begins with the
+  row's tag (`EXISTING <scenario> ·`) and draws the row again at the positions in the spec. The script now stops if
+  that group exists, unless `REPLACE = True` is set in it by hand. That stop has not run in Rhino yet, so do not rely
+  on it: read the canvas first.
+- Before drawing, read the canvas: groups, bounds and titles. Draw a scenario once. If a row is there, add or change
+  single objects, and do not draw it again.
+- **The canvas as last read, 2027-01-01**, document `test.gh`, not saved by any agent. Rhino was not reachable when
+  this file was finished, so whether the document still holds these rows is not known.
+
+  | Row title | Group name begins | Bounds (x, y) | How it got there |
+  | --- | --- | --- | --- |
+  | SINGLE-UNIT \| EXISTING | no name | (42, 33) to (1848, 462) | Placed by the maintainer by hand. One Room, not the bench's three. |
+  | MULTI-UNIT \| EXISTING | `EXISTING apartment ·` | (48, 996) to (2993, 1839) | Drawn by script, then arranged by the maintainer |
+  | NON-RES \| EXISTING | `EXISTING non-residential ·` | (72, 2718) to (2639, 3312) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
+
+  Three more rows sit between and below these, in groups whose names begin with `MOCK`. They are the earlier attempt's.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
 - The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.
 - The MCP server cannot read a Honeybee Room: it shows only a name. To read values off the canvas, add a GhPython
   component for a moment, wire it to the end of the row, let it print, read its `out`, and remove it.
 - End a script with prints that cannot fail.
-- A row on the canvas whose title does not end in EXISTING belongs to the earlier attempt. Leave it alone and do
-  not read it. Ask the maintainer whether he wants it removed.
+- Leave the `MOCK` rows alone and do not read them. Ask the maintainer whether he wants them removed.
 
 ## The checkouts
 

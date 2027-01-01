@@ -210,7 +210,7 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
     def people_text(peak: float, mean: float, residents: float | None) -> tuple[str, bool]:
         match = "the peak" if close(peak, residents) else "the average" if close(mean, residents) else ""
         text = f"{round(peak, 2):g} at the peak and {round(mean, 2):g} on average"
-        return text + (f", so {match} equals the residents" if match else ", and neither equals the residents"), bool(
+        return text + (f", so {match} equals the occupants" if match else ", and neither equals the occupants"), bool(
             match
         )
 
@@ -238,7 +238,7 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
 
     # -- 2. The People of a Dwelling's Rooms add up to its residents, at the peak or on average.
     if not dwellings:
-        found.append(Flag("People add up to the residents", "n/a", "There is no Dwelling."))
+        found.append(Flag("People add up to the occupants", "n/a", "There is no Dwelling."))
     for dwelling in dwellings:
         rooms = rooms_of(dwelling)
         peak = sum(_number(end[room].get("people.design")) or 0.0 for room in rooms)
@@ -247,12 +247,12 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         text, match = people_text(peak, mean, residents)
         if residents is None:
             found.append(
-                Flag("People add up to the residents", "n/a", f"Dwelling {labels[dwelling]} has no resident count.")
+                Flag("People add up to the occupants", "n/a", f"Dwelling {labels[dwelling]} has no occupant count.")
             )
         else:
             cells = [] if match else [f"{room}|people.design" for room in rooms]
-            text = f"Dwelling {labels[dwelling]}: {residents:g} residents. Its Rooms hold {text}."
-            found.append(Flag("People add up to the residents", "ok" if match else "flag", text, cells))
+            text = f"Dwelling {labels[dwelling]}: {residents:g} occupants. Its Rooms hold {text}."
+            found.append(Flag("People add up to the occupants", "ok" if match else "flag", text, cells))
     return found
 
 

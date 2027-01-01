@@ -34,6 +34,8 @@ it, so that a new design is not steered by the old one.
 - Do not read the bodies or comments of the issues that [ISSUES.md](ISSUES.md) marks "most" or "all". Use the
   problem text in that file.
 - Do not open the private `_project-notes/` folder beside the repositories.
+- Two other plans in this repository link into it: `planning/bug-fix/wufi-import-space-reconciliation/STATUS.md` and
+  `planning/refactor/dwelling-zone-decoupling.md`. They are earlier, separate work. Do not follow those links.
 - If a search result, a link or a commit message leads there, stop and go back.
 
 What that attempt measured, what it found in today's code, and what the maintainer typed in his own words have been
