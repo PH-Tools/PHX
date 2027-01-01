@@ -1,0 +1,116 @@
+# How to work
+
+The maintainer found one way of working that helps: draw the components on a real Grasshopper canvas, and show what
+the data model holds after each one on a page beside it. This file says how, and what to use.
+
+## The working rules
+
+The first five are the maintainer's. The rest come from a private review of the earlier attempt, which he read before
+asking for this restart. He has not confirmed each of them one by one.
+
+1. **A design question comes with a picture.** Draw the components, the wires and the data for each option. Keep the
+   words to what the picture cannot show.
+2. **Work on the canvas.** Today's real components in one row. A design under discussion as a second row of mock
+   components: nodes, pins, wires and a description, with no implementation.
+3. **Three buildings.** A single-family house, an apartment building, a non-residential building.
+4. **No edge cases of edge cases.** See rule 1 in the README.
+5. **Write it down as you learn it.** Not at the end.
+6. **Before a question goes to the maintainer, the example is worked.** The rule is read in the corpus. The calculator
+   is run on the example. Its outputs are set beside what the canvas row produces, for every target. Anything
+   missing is shown as missing.
+7. **One question for each picture, three at most in a sitting.** Ask what he does and what he expects before
+   offering options. Do not put your own reading first.
+8. **Record his answer in his words, apart from your reading of it.** A click on an option covers only that option's
+   literal text. A request to look into something is not an approval.
+9. **The lead opens the decisive source.** A subagent may gather. The lead reads the section and runs the number
+   before it is used.
+10. **A new field, pin or check needs a real modeling case or a named rule behind it.**
+11. **Finish one building before starting the next.**
+
+## The bench
+
+In [bench/](bench/). Run the first four from the PHX repository root with `.venv/bin/python`.
+
+| To do this | Run |
+| --- | --- |
+| Check that the bench is sound | `python -m pytest planning/refactor/occupancy-loads-v2 -q` |
+| See the model after a component | `python planning/refactor/occupancy-loads-v2/bench/board.py show office-or-other-scenario existing [component]` with a scenario id: `single-family`, `apartment`, `non-residential` |
+| See what the two checks find | `.../bench/board.py flags` |
+| Rebuild the page after a change | `.../bench/board.py build`, then open `bench/board.html` |
+| Measure again after component code changes | From `bench/`: `../../../../../honeybee_grasshopper_ph/.venv/bin/python measure_existing.py <scenario>`. **Always name the scenario.** |
+| Write the files PHX makes | From `bench/`, same interpreter: `write_targets.py <scenario> <folder outside the repository>` gives a WUFI-Passive XML and a METr JSON file |
+| Draw a scenario's real row on the canvas | `.../bench/board.py canvas <scenario>` prints a script for the Rhino MCP tool `run_python`. Add a variant letter to draw a design row as mocks too. |
+| Run the occupancy calculator | See [RULES.md](RULES.md) |
+
+What the bench is:
+
+- `measure_existing.py` runs the real component workers from the sibling checkouts, with the stand-ins for Rhino that
+  the component repository's own tests use, and records the model after each one. It stamps each checkout's commit.
+- `scenarios/*.json` describe each building's row. `measured/*.json` hold the measurements. `facts.json` names the
+  facts shown.
+- `board.py` builds `board.html`, prints text views, and runs two checks that only compare numbers: whether the
+  targets received the units, bedrooms and occupants the model holds, and whether the People of a household's Rooms
+  add up to its occupants. Neither check says where a fact belongs. Change or drop them freely.
+- A scenario can carry up to three design rows, named A, B and C, under `variants`. All are empty. A design row lists
+  its components, their pins, and what each writes. The code for it is in `board.py`; read it before writing one.
+- `gh_canvas.py` is the part that runs inside Rhino.
+
+Known limits:
+
+- The stand-ins differ from Rhino. One had no `Branch` on its tree and Set Dwelling quietly used one unit; the
+  workaround is commented in the script. Look for a quiet fallback like that when adding a component.
+- The schedule files of Add Process Equipment load from the installed packages, not from the checkout.
+- The part of `gh_canvas.py` that moves panels after a component renames its pins has not run in Rhino.
+- `board.py canvas single-family` has nothing to draw: that row was placed on the canvas by hand.
+- The bench's tests are not run by CI.
+
+## The Grasshopper canvas
+
+Load the `rhino-mcp` skill before the first call. The maintainer keeps Rhino open with the MCP server on port 10500.
+An empty slot list means he has not started it.
+
+- The document is his. He arranges the rows by hand. **Do not move his objects, and never save or close the
+  document.**
+- Each building has a row of today's real components, in a group, under a large title he or the script added.
+- Before drawing, read the canvas: groups, bounds and titles. Draw a scenario once. If a row's bounds have changed
+  since it was drawn, he has moved it: add or change single objects, and do not draw it again.
+- Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
+  objects in no group.
+- The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.
+- The MCP server cannot read a Honeybee Room: it shows only a name. To read values off the canvas, add a GhPython
+  component for a moment, wire it to the end of the row, let it print, read its `out`, and remove it.
+- End a script with prints that cannot fail.
+- A row on the canvas whose title does not end in EXISTING belongs to the earlier attempt. Leave it alone and do
+  not read it. Ask the maintainer whether he wants it removed.
+
+## The checkouts
+
+Siblings of this repository under `00_PH_Tools/`.
+
+| Repository | Holds | Python |
+| --- | --- | --- |
+| `honeybee_grasshopper_ph` | Component workers in `honeybee_ph_rhino/gh_compo_io/`, thin wrappers in `honeybee_grasshopper_ph/src/` | `.venv/bin/python`, 3.10 |
+| `honeybee_ph` | `honeybee_ph`, `honeybee_energy_ph`, `honeybee_ph_standards` | its own `.venv` |
+| `PHX` | `PHX/from_HBJSON/`, `PHX/to_WUFI_XML/`, `PHX/to_METr_JSON/`, `PHX/PHPP/`, `PHX/model/` | `.venv/bin/python` |
+| `honeybee_REVIVE`, `honeybee_REVIVE_grasshopper` | REVIVE programs and components | their own |
+| `ph-composer/ph-composer-skp` | PH-Composer and its export | see its instructions |
+| `bldgtyp/phius-rules`, `bldgtyp/phi-rules` | The rules corpora, private | `.venv` at each root |
+
+An edit under a package folder in these checkouts is copied into Rhino's packages at once. Do not edit component or
+library code while exploring a design.
+
+## Skills to load
+
+`phius-rules` and `phi-rules` before any statement about a rule. `rhino-mcp` before the canvas.
+`hbjson-serialization-contract` and `ironpython-27-compatibility` before any word about stored fields or component
+code. `phx-model` for the PHX classes. `wufi-xml` to read a WUFI-Passive file. `planning-conventions` for this folder's
+shape.
+
+## Keeping the record
+
+- Put what you learn in this folder as you learn it, with its mark from the README's table.
+- Keep the maintainer's words in [CONSTRAINTS.md](CONSTRAINTS.md), with the question he was answering.
+- Keep [STATUS.md](STATUS.md) current: where the work stands and the next step.
+- Planning-only commits go straight to `main`, after checking that no release run is in flight.
+- `test_base.py` guards this folder's starting state. When the design work begins it will need to change: say so in
+  the commit that changes it.

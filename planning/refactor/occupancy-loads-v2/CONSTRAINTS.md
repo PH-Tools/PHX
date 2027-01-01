@@ -1,0 +1,122 @@
+# Constraints
+
+What limits the work. First the maintainer's own words, then the fixed limits of the repositories.
+
+## What the maintainer has said
+
+Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his
+spelling. Where a quote came through a review of a transcript and not from this author's own reading of the thread,
+it is marked *(via transcript review)*: open the thread if the exact wording matters.
+
+**On what the data model can be**
+
+> we can't create a self-validating data model which is guaranteed to be coherent: there are places where need to rely
+> on tooling (grasshopper components) to ensure alignment
+
+*(via transcript review)*
+
+> the data model will **NOT** be prefect
+
+and a script that edits the objects is the script author's problem, not a case to design for. *(via transcript
+review)*
+
+> Stop looking for edge-cases to the edge-cases.
+
+*(via transcript review)*
+
+**On the Phius rules and calculators**
+
+> i did not even know that this calculator existed. This is great. yes - we should download, review and analyze this
+> calculator and use it to inform our choices here
+
+*(via transcript review. He was speaking of the Non-Residential Occupancy Estimator.)*
+
+> We keep losing really important context (like the phius-rules)
+
+*(via transcript review)*
+
+> I have directed the agents on **FOUR** separate threads to use and look a this calcuator
+> https://www.phius.org/non-residential-occupancy-estimator-v2510 and yet we continue, session after session after
+> session to fail to properly consider all the context and phius-rules.
+
+> I think that the phius-rules would actually require that a zone like retail would need to be a fully separate
+> 'non-residential' model in METr.
+
+*(via transcript review. `RULES.md` points to the section on mixed use.)*
+
+**On how he models**
+
+Shown that one equipment item wired through Add Process Equipment to four Rooms arrives four times:
+
+> a piece of equipment, added to EACH room like that should come through on EACH room. So yes, should get added that
+> many times. If the user only wants to add equipment to ONE room, they need to split out the room
+
+He was speaking of a non-residential model. He has not been asked whether the same holds for a home or an apartment
+building.
+
+On people in a non-residential model:
+
+> My instinct is that we should jsut use the Program. Why isn't that right?
+
+This was a question, and it has not been answered with the occupancy calculator in hand.
+
+On existing canvases:
+
+> its ok to require users to update their Grasshopper components. prefer not to - but it is acceptable
+
+*(via transcript review)*
+
+**On the scenarios**
+
+> tabs for 'single-family-home', 'apartment' and 'non-res' showing the three primary scenarios (these are the three,
+> right?)
+
+*(via transcript review)*
+
+**On how to work with him**
+
+> I can't keep track of the design when we work in giant walls of text… **EVERY** time you ask me about design
+> questions, I want you to render diagrams… Priority on diagrams over text
+
+*(via transcript review)*
+
+> we keep swinging from specific edge-case to specific edge-case and changing the domain model shape in ways that they
+> cause us to circle back over and over.
+
+*(via transcript review)*
+
+> I think working right in Grasshopper is helping.
+
+On mock components for a row that shows a design: "no implementation, just the nodes and wires and description". *(via transcript
+review)*
+
+On sessions:
+
+> this is the FOURTH session trying to work through this issue. I'm **VERY** unhappy that we keep having to re-start
+> new sessions and I think we are losing a LOT as a result.
+
+On this restart, he asked for "a whole new, clean version" and "a clean architectural fix", worked up from the
+problems in the GitHub issues.
+
+## Fixed limits
+
+- **Supported authoring.** The Honeybee-PH Grasshopper components and PH-Composer's export. Nothing else.
+- **The base model is not ours.** Honeybee-PH attaches its data to honeybee-energy objects: Rooms, ProgramTypes,
+  People, Lighting, ElectricEquipment, Process, ServiceHotWater. Those classes and their HBJSON format belong to
+  Ladybug Tools.
+- **Four targets.** EnergyPlus, through Honeybee and through REVIVE. METr. WUFI-Passive. PHPP. METr and WUFI-Passive
+  share one model shape. PHX converts; it is not a standard.
+- **Two standards, not interchangeable.** Phius uses WUFI-Passive and METr. PHI uses PHPP.
+- **Seven repositories.** `PHX`, `honeybee_ph`, `honeybee-ph-schema`, `honeybee_grasshopper_ph`, `honeybee_REVIVE`,
+  `honeybee_REVIVE_grasshopper` under PH-Tools, and `ph-composer-skp` under ph-composer. PH-Navigator reads HBJSON
+  files too.
+- **Rhino runs two Pythons.** Honeybee-PH component code runs in IronPython 2.7 and in CPython 3.10 or later. Load the
+  `ironpython-27-compatibility` skill before writing any.
+- **Saved files exist.** Modelers have HBJSON files and Grasshopper canvases made with today's components. Load the
+  `hbjson-serialization-contract` skill before changing a stored field.
+- **Releases are public and permanent.** A merge to `main` that touches shipped code in PHX or `honeybee_ph` publishes
+  to PyPI. Editing a file under a package folder in the `00_PH_Tools` checkouts copies it into Rhino's packages at
+  once.
+- **Public repositories.** See rule 3 in the README.
+- **The maintainer's Rhino.** The open document is his. Read freely. Write only what he asked for. Never save or
+  close it.

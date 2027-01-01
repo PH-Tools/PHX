@@ -1,0 +1,414 @@
+{
+  "id": "non-residential",
+  "order": 3,
+  "title": "Non-residential",
+  "summary": "One office with no Dwelling. Four Rooms, each with a Phius non-residential Program: Open office 200 m², Meeting room 40 m², Corridor 40 m², Restroom 20 m². One counted item, Workstations at 1,000 kWh a year, is added to all four.",
+  "holders": [
+    {
+      "id": "room:Open office",
+      "label": "Open office",
+      "kind": "Room",
+      "area_m2": 200
+    },
+    {
+      "id": "room:Meeting room",
+      "label": "Meeting room",
+      "kind": "Room",
+      "area_m2": 40
+    },
+    {
+      "id": "room:Corridor",
+      "label": "Corridor",
+      "kind": "Room",
+      "area_m2": 40
+    },
+    {
+      "id": "room:Restroom",
+      "label": "Restroom",
+      "kind": "Room",
+      "area_m2": 20
+    },
+    {
+      "id": "segment:Office",
+      "label": "Office",
+      "kind": "Segment"
+    },
+    {
+      "id": "output:EnergyPlus",
+      "label": "EnergyPlus",
+      "kind": "Output"
+    },
+    {
+      "id": "output:METr / WUFI",
+      "label": "METr / WUFI",
+      "kind": "Output"
+    },
+    {
+      "id": "output:PHPP",
+      "label": "PHPP",
+      "kind": "Output"
+    }
+  ],
+  "existing": {
+    "measured": "non-residential",
+    "components": [
+      {
+        "id": "hb_rooms",
+        "name": "HB Rooms",
+        "inputs": [
+          {
+            "name": "_geo",
+            "value": "4 boxes"
+          },
+          {
+            "name": "_program_",
+            "value": "Office_Workspace_Open, Office_Meeting, Hallway, Restroom_Public"
+          }
+        ],
+        "outputs": [
+          "rooms"
+        ],
+        "note": "Four new Rooms. Phius Program Finder gives each its Program and HB Room from Solid takes it. The Program brings the People, the lighting and the equipment, each with a schedule that carries a PH pattern."
+      },
+      {
+        "id": "create_spaces",
+        "name": "Create Spaces",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "hb_rooms"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Gives each Room one Space on its floor."
+      },
+      {
+        "id": "create_ph_equipment",
+        "name": "Create PH Equipment",
+        "inputs": [
+          {
+            "name": "_type",
+            "value": "11-Custom_Electric_per_Year"
+          },
+          {
+            "name": "display_name",
+            "value": "Workstations"
+          },
+          {
+            "name": "energy_demand",
+            "value": "1000"
+          }
+        ],
+        "outputs": [
+          "equipment_"
+        ],
+        "note": "Makes one item of 1,000 kWh a year. It takes no Rooms and writes nothing on them. The pins after display_name change with the type. Every other pin is left empty, so the quantity is 1."
+      },
+      {
+        "id": "add_process_equipment",
+        "name": "Add Process Equipment",
+        "inputs": [
+          {
+            "name": "_equipment",
+            "from": "create_ph_equipment"
+          },
+          {
+            "name": "_num_bedrooms",
+            "value": "0"
+          },
+          {
+            "name": "_num_occupants",
+            "value": "0"
+          },
+          {
+            "name": "_num_dwellings",
+            "value": "1"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "create_spaces"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Puts the whole item on every Room it is given: 1,000 kWh four times, on an Always On schedule. This type reads none of the three counts, but none may be left empty: the component then warns and adds nothing. The Program's own equipment stays beside it."
+      },
+      {
+        "id": "phius_certification",
+        "name": "Phius Certification",
+        "inputs": [
+          {
+            "name": "building_category_type_",
+            "value": "2"
+          },
+          {
+            "name": "building_use_type_",
+            "value": "4"
+          }
+        ],
+        "outputs": [
+          "phius_certification_"
+        ],
+        "note": "Category 2 is non-residential and use 4 is office. It takes no Rooms and writes nothing on them."
+      },
+      {
+        "id": "bldg_segment",
+        "name": "Bldg Segment",
+        "inputs": [
+          {
+            "name": "_segment_name_",
+            "value": "Office"
+          },
+          {
+            "name": "phius_certification_",
+            "from": "phius_certification"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "add_process_equipment"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Carries the category to every Room. PHX reads only this category to choose the non-residential conversion. The unit count is left empty and the Segment holds 1."
+      },
+      {
+        "id": "hb_model",
+        "name": "HB Model",
+        "inputs": [
+          {
+            "name": "rooms",
+            "from": "bldg_segment"
+          }
+        ],
+        "outputs": [
+          "model"
+        ],
+        "note": "What leaves the canvas, by target. People, lighting and the W / m² equipment come from the four Programs. The modeler typed one item of 1,000 kWh. It arrives once per Room, as 4,000 kWh, in EnergyPlus and in PHX. Add Process Equipment names the load after the equipment type and PHX copies that name, so 'Workstations' is not in the rows. PHX logs a warning that the item is not exported as an appliance.",
+        "writes": {
+          "output:METr / WUFI": {
+            "nonres.activity": "3 on every row"
+          },
+          "output:PHPP": {
+            "units": 1,
+            "phpp.nonres": "not written"
+          }
+        },
+        "basis": "The PHPP values and the activity code are from reading the PHX code. No workbook was run."
+      }
+    ],
+    "canvas": {
+      "label": "NON-RES",
+      "origin": [
+        370,
+        2900
+      ],
+      "row_height": 620,
+      "variant_height": 620,
+      "rooms": [
+        "rooms_office"
+      ],
+      "front": [
+        "solids_office",
+        "program_office",
+        "rooms_office",
+        "phius_cert",
+        "equip_office"
+      ],
+      "components": [
+        {
+          "id": "solids_office",
+          "name": "Office solids",
+          "col": 0,
+          "lane": 0,
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              10,
+              20,
+              3
+            ],
+            [
+              12,
+              0,
+              0,
+              5,
+              8,
+              3
+            ],
+            [
+              12,
+              10,
+              0,
+              4,
+              10,
+              3
+            ],
+            [
+              18,
+              0,
+              0,
+              4,
+              5,
+              3
+            ]
+          ]
+        },
+        {
+          "id": "program_office",
+          "library": "HBPH - Phius Program Finder",
+          "col": 0,
+          "lane": 1,
+          "inputs": [
+            {
+              "name": "_name_",
+              "value": "Office_Workspace_Open\nOffice_Meeting\nHallway\nRestroom_Public",
+              "list": true,
+              "width": 170
+            },
+            {
+              "name": "protocol_",
+              "value": "PHIUS_NonRes",
+              "width": 170
+            }
+          ]
+        },
+        {
+          "id": "rooms_office",
+          "library": "HB Room from Solid",
+          "col": 1,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_geo",
+              "from": "solids_office"
+            },
+            {
+              "name": "_name_",
+              "value": "Open office\nMeeting room\nCorridor\nRestroom",
+              "list": true,
+              "width": 110
+            },
+            {
+              "name": "_program_",
+              "from": "program_office",
+              "out": "programs_"
+            }
+          ]
+        },
+        {
+          "id": "spaces_office",
+          "library": "HBPH - Create Spaces from HB-Rooms",
+          "col": 2,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "rooms_office"
+            }
+          ]
+        },
+        {
+          "id": "equip_office",
+          "library": "HBPH - Create PH Equipment",
+          "col": 2,
+          "lane": 1.3,
+          "inputs": [
+            {
+              "name": "_type",
+              "value": "11-Custom_Electric_per_Year",
+              "width": 190
+            },
+            {
+              "name": "display_name",
+              "value": "Workstations",
+              "width": 110
+            },
+            {
+              "name": "energy_demand",
+              "value": "1000",
+              "late": true
+            }
+          ]
+        },
+        {
+          "id": "add_equip_office",
+          "library": "HBPH - Add Process Equipment",
+          "col": 3,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_equipment",
+              "from": "equip_office",
+              "out": "equipment_"
+            },
+            {
+              "name": "_num_bedrooms",
+              "value": "0"
+            },
+            {
+              "name": "_num_occupants",
+              "value": "0"
+            },
+            {
+              "name": "_num_dwellings",
+              "value": "1"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "spaces_office"
+            }
+          ]
+        },
+        {
+          "id": "phius_cert",
+          "library": "HBPH - Phius Certification",
+          "col": 3,
+          "lane": 1.3,
+          "inputs": [
+            {
+              "name": "building_category_type_",
+              "value": "2"
+            },
+            {
+              "name": "building_use_type_",
+              "value": "4"
+            }
+          ]
+        },
+        {
+          "id": "bldg_segment",
+          "library": "HBPH - Bldg Segment",
+          "col": 4,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_segment_name_",
+              "value": "Office"
+            },
+            {
+              "name": "phius_certification_",
+              "from": "phius_cert",
+              "out": "phius_certification_"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "add_equip_office"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "variants": {
+    "A": null,
+    "B": null,
+    "C": null
+  }
+}

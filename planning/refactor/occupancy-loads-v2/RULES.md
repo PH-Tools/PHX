@@ -1,0 +1,107 @@
+# Rules and calculators
+
+Where the governing rules are, and how far each is prepared for use. Every pointer below was opened by the author of
+this folder on 2027-01-01. The one-line notes are paraphrases, to help you find the place. **They are not the rule.
+Open the section.**
+
+The corpora are private repositories beside this one. Load the skill, then read its instructions.
+
+| Standard | Skill | Corpus | Ruleset to use |
+| --- | --- | --- | --- |
+| Phius | `phius-rules` | `bldgtyp/phius-rules/` | `phius-2024-r2`, Guidebook v26.1.2, October 2026 |
+| PHI | `phi-rules` | `bldgtyp/phi-rules/` | `phi-10c-r1` for criteria, `phpp-10-r1` for the PHPP manual and worksheets |
+
+Section numbers differ between Phius rulesets. Never carry a number from one ruleset to another. Pages are PDF pages.
+
+## Phius · sections
+
+Paths are under `rulesets/phius-2024-r2/guidebook/`.
+
+| Section | Pages | What it covers |
+| --- | --- | --- |
+| `0.5.3.2` Mixed-use approach | 16–19 | When residential and non-residential parts are modeled and certified separately. Where common spaces that serve residents belong. |
+| `1.3.4.1`, `1.3.4.2` | 37–42 | Source energy limits for residential and non-residential. Ventilation sizing and which occupancy figure it uses. |
+| `1.4.2.6` Calculations and analyses | 58–65 | Which calculators a submission needs. |
+| `1.4.4.4` PH case | 75–83 | Building category, occupancy type and number of units for a residential and a non-residential case. Which calculators feed the case. |
+| `1.4.4.8` Residential internal loads and occupancy | 97–100 | How the occupant count follows from bedrooms and units, with its exceptions. What counts as a bedroom. The device list. The reference quantity each appliance type is tied to. How lighting and miscellaneous loads are entered for a single-family home and for a multifamily building. Common kitchens and common laundry. |
+| `1.4.4.10` Non-residential internal loads and occupancy | 106–114 | Utilization patterns and what each field affects. The two occupancy entries, whole-building and per group, and what each drives. Which spaces get an occupancy group. Activity of persons. Office equipment, kitchen equipment, lighting and process loads, each with its own inputs. |
+| `1.4.4.12` Unfinished space | 121–123 | The fixed pattern and occupancy assumptions for a shell space with an unknown tenant. |
+| `1.4.6.4`, `1.4.6.9` METr | 162–165 | PH cases in METr. Internal loads in METr follow the WUFI-Passive sections, with two stated differences. |
+| `1.5.2.7` Appliances and electrical load | 190 | What quality assurance checks on site. |
+| `I-3.10` Equipment tables | 252–256 | Power ratings for non-residential office equipment. |
+| `I-3.15` Non-rated appliances | 262 | Values for appliances the tenant supplies. |
+| `N-7` Multi-unit lighting and miscellaneous loads | 275–279 | The normative calculation behind the multifamily calculator: dwelling units, common spaces, large uncommon loads, interior, exterior and garage lighting. |
+| `N-8` Non-residential utilization patterns | 279–281 | The table of typical patterns by space type. Its columns are the start and end time, the annual days, the illuminance, the work-plane height, the relative absence and a lighting factor. It has no column for people. |
+| Appendix A | 214–218 | How the performance targets are set, and which occupancy figure enters them. |
+
+`rulesets/phius-2024-r2/INDEX.md` maps topics to sections. `guidebook/outline.json` lists every section.
+
+## Phius · calculators
+
+Official files are in the corpus under `sources/`, pinned by hash. The official file wins over any port.
+
+| Calculator | Version in the corpus | Where | Prepared how far |
+| --- | --- | --- | --- |
+| Non-Residential Occupancy Estimator | v25.1.0 | Page: <https://www.phius.org/non-residential-occupancy-estimator-v2510>. File: `sources/non-residential-occupancy-estimator-v2510/`. Teardown and port: `rulesets/phius-2024-r2/calculators/non-res-occupancy/` | **Teardown, Python port and tests.** The port's 8 tests pass (run 2027-01-01). The teardown lists every input, every formula, what goes into WUFI-Passive and METr, and seven traps in the workbook. |
+| Multifamily Lighting & Misc Load Calculator | v24.0.2 | Page: <https://www.phius.org/phius-multifamily-lighting-misc-load-calculator>. File: `sources/phius-multifamily-lighting-misc-load-calculator/` | **Official file only.** No teardown, no port. `N-7` holds its normative method. |
+| Non-Residential Lighting Calculator | v26.1.1 | Page: <https://www.phius.org/phius-non-residential-lighting-calculator>. File: `sources/phius-non-residential-lighting-calculator/` | **Official file only.** |
+| Non-Res Effective DHW Usage Calculator | v25.0 | Page: <https://www.phius.org/phius-non-res-effective-dhw-usage-calculator>. File: `sources/phius-non-res-effective-dhw-usage-calculator/` | **Official file only.** It takes occupancy as an input. |
+| Phius 2024 Performance Criteria Calculator | see the corpus manifest | `sources/phius-2024-performance-criteria-calculator/` | **Official file only.** The occupancy estimator's teardown notes which occupancy figure it uses. |
+| Quality assurance workbooks: single-family, multifamily, non-residential | see the corpus manifest | `sources/phius-*-quality-assurance-workbook/` | **Official files only.** |
+
+To run the occupancy port: in the corpus, from `rulesets/phius-2024-r2/calculators/non-res-occupancy/`, run
+`../../../../.venv/bin/python -m pytest`, or import `estimate(patterns, spaces)` from `impl.py`.
+
+A calculator with no teardown has to be opened and read before it is used. A workbook's contents stay out of this
+repository: write what you learn into the corpus, under its own rules, or into a private note.
+
+## Phius · what the sections ask the modeler for
+
+A map of the inputs, in the author's words, so that a reader knows what to look for in each section.
+
+**Residential (`1.4.4.8`, `N-7`)**
+
+- An occupant count and a bedroom count for the case. The section gives the rule that ties occupants to bedrooms and
+  units, and its exceptions.
+- A device list. Each appliance type has a reference quantity, which is the case's occupants, its units or a
+  user-defined number, depending on the type.
+- Lighting and miscellaneous loads. A single-family home uses the software's predefined entries, each with a fixed
+  reference quantity. A multifamily building uses the multifamily calculator and enters its results as user-defined
+  annual entries: interior lighting, exterior lighting, garage lighting and miscellaneous loads.
+- Notes on a common kitchen and on common laundry in a multifamily building.
+
+**Non-residential (`1.4.4.10`, `N-8`)**
+
+- Utilization patterns: hours, annual days, relative absence, a lighting factor and an illuminance.
+- Occupancy from the Non-Residential Occupancy Estimator: one whole-building figure, and one figure for each
+  occupancy group tied to a pattern. The section says what each of the two drives.
+- Which spaces get an occupancy group, with a worked office example.
+- An activity for each group.
+- Office equipment and kitchen equipment as counted items with their own inputs, and user-defined items by annual
+  energy.
+- Lighting by space type, from the Non-Residential Lighting Calculator.
+- Process loads by quantity and annual energy.
+
+**Both in METr (`1.4.6.9`)**: the same protocols, with the differences that section lists.
+
+## PHI · sections, manual and worksheets
+
+| What | Where | What it covers |
+| --- | --- | --- |
+| Criteria `2.5.4` Occupancy rates | `rulesets/phi-10c-r1/criteria/2.5.4-occupancy-rates.md` | What occupancy a residential and a non-residential PHPP uses. Other conditions for the calculation are in `2.5.*`. |
+| Checklist: non-residential use | `rulesets/phi-10c-r1/checklists/non-residential-use.md` | Use type, the profile library, the room list, occupancy, internal gains and lighting for a non-residential PHPP. |
+| PHPP 10 manual | `rulesets/phpp-10-r1/manual/`: `P07` Verification, `P34` Electricity, `P35` Use non-res, `P36` Electricity non-res, `P37` Aux electricity, `P38` IHG, `P39` IHG non-res | What each worksheet means and needs. |
+| Worksheet teardowns | `rulesets/phpp-10-r1/calculators/`: `phpp-verification`, `phpp-electricity`, `phpp-ihg`, `phpp-use-non-res` | Which cell and column holds what. **No teardown exists for `Electricity non-res` or `IHG non-res`.** |
+
+Precedence on a conflict: the certifier, then the PHPP workbook, then the criteria, then the manual.
+`openpyxl` reads cached values from a workbook and never recalculates.
+
+## Not found by the earlier lookups
+
+Two lookups in the Phius corpus on 2027-01-01 reported these as absent. They are **traced**, not rules: check before
+relying on an absence.
+
+- The default activity of persons, and the heat per person for each activity.
+- A required power density for non-residential plug loads.
+- Non-residential exterior lighting, and non-residential elevators.
+- An instruction to upload the occupancy estimator workbook with a submission.

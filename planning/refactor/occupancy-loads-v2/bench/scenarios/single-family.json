@@ -1,0 +1,177 @@
+{
+  "id": "single-family",
+  "order": 1,
+  "title": "Single-family home",
+  "summary": "One house. One Dwelling with 3 bedrooms. Three Rooms: Kitchen 20 m², Living 40 m², Bedrooms 60 m².",
+  "holders": [
+    {
+      "id": "dwelling:D1",
+      "label": "D1",
+      "kind": "Dwelling"
+    },
+    {
+      "id": "room:Kitchen",
+      "label": "Kitchen",
+      "kind": "Room",
+      "area_m2": 20
+    },
+    {
+      "id": "room:Living",
+      "label": "Living",
+      "kind": "Room",
+      "area_m2": 40
+    },
+    {
+      "id": "room:Bedrooms",
+      "label": "Bedrooms",
+      "kind": "Room",
+      "area_m2": 60
+    },
+    {
+      "id": "segment:House",
+      "label": "House",
+      "kind": "Segment"
+    },
+    {
+      "id": "output:EnergyPlus",
+      "label": "EnergyPlus",
+      "kind": "Output"
+    },
+    {
+      "id": "output:METr / WUFI",
+      "label": "METr / WUFI",
+      "kind": "Output"
+    },
+    {
+      "id": "output:PHPP",
+      "label": "PHPP",
+      "kind": "Output"
+    }
+  ],
+  "existing": {
+    "measured": "single-family",
+    "components": [
+      {
+        "id": "hb_rooms",
+        "name": "HB Rooms",
+        "inputs": [],
+        "outputs": [
+          "rooms"
+        ],
+        "note": "Three new Rooms. HB Room from Solid gives each the generic office Program."
+      },
+      {
+        "id": "create_spaces",
+        "name": "Create Spaces",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "hb_rooms"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Gives each Room one Space on its floor."
+      },
+      {
+        "id": "set_dwelling",
+        "name": "Set Dwelling",
+        "inputs": [
+          {
+            "name": "_num_dwellings",
+            "value": "1"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "create_spaces"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Makes one Dwelling record and hangs it on each Room's People. It holds the unit count only."
+      },
+      {
+        "id": "set_res_occupancy",
+        "name": "Set Res Occupancy",
+        "inputs": [
+          {
+            "name": "_num_bedrooms",
+            "value": "0, 0, 3"
+          },
+          {
+            "name": "_num_people",
+            "value": "0, 0, 4"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "set_dwelling"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "The modeler types bedrooms and people for each Room. Nothing calculates the resident count. It sizes the People so that 4 are present on average."
+      },
+      {
+        "id": "set_res_program",
+        "name": "Set Res Program",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "set_res_occupancy"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Writes the People again, now as 4 at the peak. Adds lighting, the Phius default appliances and hot water."
+      },
+      {
+        "id": "bldg_segment",
+        "name": "Bldg Segment",
+        "inputs": [
+          {
+            "name": "_num_dwelling_units",
+            "value": "1"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "set_res_program"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "The unit count is typed a second time here."
+      },
+      {
+        "id": "hb_model",
+        "name": "HB Model",
+        "inputs": [
+          {
+            "name": "rooms",
+            "from": "bldg_segment"
+          }
+        ],
+        "outputs": [
+          "model"
+        ],
+        "note": "What leaves the canvas, by target.",
+        "writes": {
+          "output:PHPP": {
+            "units": 1,
+            "residents": "PHPP's own figure"
+          }
+        },
+        "basis": "The PHPP values are from reading the PHX code. No workbook was run."
+      }
+    ]
+  },
+  "variants": {
+    "A": null,
+    "B": null,
+    "C": null
+  }
+}

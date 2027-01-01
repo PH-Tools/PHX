@@ -1,0 +1,437 @@
+{
+  "scenario": "single-family",
+  "versions": {
+    "honeybee_grasshopper_ph": "33899a3",
+    "honeybee_ph": "647dab0",
+    "PHX": "4936ba2",
+    "PH_units": "eaa801d",
+    "PH_GH_Component_IO": "c7787f2",
+    "honeybee-energy": "1.128.16",
+    "honeybee-core": "1.64.93"
+  },
+  "steps": [
+    {
+      "component": "hb_rooms",
+      "state": {
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 1.13,
+          "people.mean": 0.3261,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 539.1876,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 846.3343
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 2.26,
+          "people.mean": 0.6521,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1078.3751,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 1692.6685
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 3.39,
+          "people.mean": 0.9782,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1617.5627,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 2539.0028
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "create_spaces",
+      "state": {
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 1.13,
+          "people.mean": 0.3261,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 539.1876,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 846.3343,
+          "spaces.floor_m2": 20.0
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 2.26,
+          "people.mean": 0.6521,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1078.3751,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 1692.6685,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 3.39,
+          "people.mean": 0.9782,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1617.5627,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 2539.0028,
+          "spaces.floor_m2": 60.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_dwelling",
+      "state": {
+        "dwelling:D1": {
+          "units": 1
+        },
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0565,
+          "people.design": 1.13,
+          "people.mean": 0.3261,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 539.1876,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 846.3343,
+          "spaces.floor_m2": 20.0
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0565,
+          "people.design": 2.26,
+          "people.mean": 0.6521,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1078.3751,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 1692.6685,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0565,
+          "people.design": 3.39,
+          "people.mean": 0.9782,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1617.5627,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 2539.0028,
+          "spaces.floor_m2": 60.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_res_occupancy",
+      "state": {
+        "dwelling:D1": {
+          "units": 1
+        },
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0462,
+          "people.design": 0.9249,
+          "people.mean": 0.6667,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 539.1876,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 846.3343,
+          "spaces.floor_m2": 20.0
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0462,
+          "people.design": 1.8497,
+          "people.mean": 1.3333,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1078.3751,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 1692.6685,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0462,
+          "people.design": 2.7746,
+          "people.mean": 2.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 4,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1617.5627,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 2539.0028,
+          "spaces.floor_m2": 60.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_res_program",
+      "state": {
+        "dwelling:D1": {
+          "units": 1
+        },
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 0.6667,
+          "people.mean": 0.4806,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 82.5959,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 1.8191,
+          "spaces.floor_m2": 20.0
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 1.3333,
+          "people.mean": 0.9611,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 165.1918,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 3.6382,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 2.0,
+          "people.mean": 1.4417,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 4,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 247.7877,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 5.4573,
+          "spaces.floor_m2": 60.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "bldg_segment",
+      "state": {
+        "dwelling:D1": {
+          "units": 1
+        },
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 0.6667,
+          "people.mean": 0.4806,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 82.5959,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 1.8191,
+          "spaces.floor_m2": 20.0,
+          "segment": "House"
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 1.3333,
+          "people.mean": 0.9611,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 165.1918,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 3.6382,
+          "spaces.floor_m2": 40.0,
+          "segment": "House"
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 2.0,
+          "people.mean": 1.4417,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 4,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 247.7877,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 5.4573,
+          "spaces.floor_m2": 60.0,
+          "segment": "House"
+        },
+        "segment:House": {
+          "units": 1
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "hb_model",
+      "state": {
+        "dwelling:D1": {
+          "units": 1
+        },
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 0.6667,
+          "people.mean": 0.4806,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 82.5959,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 1.8191,
+          "spaces.floor_m2": 20.0,
+          "segment": "House"
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 1.3333,
+          "people.mean": 0.9611,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 165.1918,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 3.6382,
+          "spaces.floor_m2": 40.0,
+          "segment": "House"
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0333,
+          "people.design": 2.0,
+          "people.mean": 1.4417,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 4,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 11.3145,
+          "lighting.kwh": 247.7877,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 8,
+          "process.kwh": 1088.1428,
+          "hot_water.l_h": 5.4573,
+          "spaces.floor_m2": 60.0,
+          "segment": "House"
+        },
+        "segment:House": {
+          "units": 1
+        },
+        "output:EnergyPlus": {
+          "people.design": 4.0,
+          "people.mean": 2.8834,
+          "lighting.kwh": 495.5754,
+          "equipment.kwh": 0.0,
+          "process.kwh": 3264.4284
+        },
+        "output:METr / WUFI": {
+          "units": 1,
+          "bedrooms": 3,
+          "residents": 4.0,
+          "devices.count": 9,
+          "devices.list": "ClothesDryer \u00d71, ClothesWasher \u00d71, Cooktop \u00d71, Dishwasher \u00d71, FridgeFreezer \u00d71, LightingExterior \u00d71, LightingGarage \u00d71, LightingInterior \u00d71, MEL \u00d71"
+        }
+      },
+      "warnings": [],
+      "errors": []
+    }
+  ]
+}
