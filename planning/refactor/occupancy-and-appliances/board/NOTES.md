@@ -463,9 +463,9 @@ The real components on the canvas give the same Room values to every digit.
 | Lighting kWh / yr | 8,358 | 2,624 from the rows |
 | Equipment kWh / yr | 7,811 | 7,811 in three process-load rows |
 
-What the numbers show. None of this is a decision, and none is called a bug here: no METr or WUFI file was written
-and no round trip was run. Of the two writers only the WUFI XML one was read, and it takes these rows as they are. The
-METr writer was not read.
+What the numbers show. None of this is a decision, and none is called a bug here: the files were written (see "The
+written files" below) but neither was loaded in WUFI Passive or METr, so what those programs calculate from them has
+not been seen.
 
 1. **The absence PHX writes is 1 − (the library factor × 11 / 24).** The pattern keeps its 7–18 window, so the daily
    hours count twice. The rules subagent reports that 1 − the library factor is what Table N-8 gives for all four
@@ -486,6 +486,51 @@ METr writer was not read.
 4. **The meeting room holds two thirds of the design people.** The Guidebook gives a conference room no entry.
 5. **Equipment agrees:** the same 7,811 kWh on both sides. It comes from W / m² in the Programs, which Phius does not
    ask for.
+
+### The written files
+
+**measured** on 2027-01-01. A subagent rebuilt the office as `non_residential()` does, wrote a WUFI XML file and a
+METr JSON file with PHX's own writers, and parsed both. Neither file was loaded in WUFI Passive or METr.
+
+- **Every recorded value is in both files**, the same but for rounding: category 2 and use 4, the occupant count 7,
+  the four people rows, the four absences, the lighting power and the 1,260.4 full-load hours, and all seven
+  process-load rows with 11,811 kWh.
+- Where they are. WUFI XML: `OccupantQuantityUserDef`, `UtilizationPatternsPH/UtilizationPattern` with
+  `BeginUtilization`, `EndUtilization`, `AnnualUtilizationDays`, `RelativeAbsenteeism`; `LoadsPersonsPH/LoadPerson`;
+  `LoadsLightingsPH/LoadsLighting` with `LightingFullLoadHours`; `ProcessLoadsPH/ProcessLoads` with `TotalEnergyUse`.
+  METr JSON: `loadsZ.nOcc`, `lUtilNResPH[]` with `beginU`, `endU`, `aUtil`, `relAbs`; `lPersZ[]`; `lLight[]` with
+  `lFLoadH`; `lProces[]` with `totEnUse`.
+- Only the rounded 7 is written. The 6.93 is in neither file (`PHX/model/building.py:167`).
+- "Workstations" is in neither file.
+- Constants in both writers, not model data: illumination 300 lux, lighting part-use factor 1, activity 3, lighting
+  control 1, motion detector off. `tOccNRes` in METr is always 4 (`metr_schemas.py:1650`), which matches here only
+  because the use is office.
+- A process-load row has power 0 and hours 0. The real figures are only in its comment.
+- The writers differ in three small ways: the XML does not round process energy and the JSON keeps two decimals
+  (`metr_schemas.py:1460`); the XML names the lighting row's pattern pointer `RoomCategory` (`xml_schemas.py:1978`);
+  the height of the utilization level is 0.5 in the XML and 1 in the JSON (`xml_schemas.py:1919`,
+  `metr_schemas.py:418`).
+- The writers logged nothing.
+
+### One cause for the absence and the lighting hours
+
+**code**, read on 2027-01-01, and it fits every measured number.
+
+- A library schedule holds a PH pattern: a window (7–18), the days (250) and a factor for that window (1.0 for the
+  open office). `annual_average_operating_fraction` turns that into one number for a whole 24-hour day: 11 h × 1.0
+  ÷ 24 = 0.458 (`honeybee_ph/honeybee_energy_ph/properties/ruleset.py`, the property of that name).
+- PHX builds its pattern with the window and the days kept, and sets the pattern's factor to that whole-day number
+  (`PHX/from_HBJSON/create_schedules.py`, `_create_occupancy_schedule_from_ph_style` and its lighting twin:
+  `relative_utilization_factor = annual_average_operating_fraction`).
+- So the window is applied twice. The absence is written as 1 − 0.458 = 0.542, and the lighting full-load hours as
+  11 h × 250 d × 0.458 = 1,260. With the window's own factor they would be 0 and 2,750.
+- The Honeybee schedule for EnergyPlus is built from the same whole-day number as a constant for all 8,760 hours
+  (`honeybee_ph/honeybee_energy_ph/library/programtypes.py`, `ScheduleRuleset.from_constant_value`). That is where
+  4,015 h comes from: it has no window and no days.
+- The building count is not touched by this: it multiplies the whole-day number by the days over 365, which is
+  right for a yearly average.
+- D6c in the frozen packet already says the PH pattern drives PH and the absence applies within the operating hours.
+  Its case A7c expects an absence of 0 for full presence in the window.
 
 ### The office with a PH equipment item
 
@@ -582,3 +627,7 @@ is silent".
     report, and the canvas had to be read again.
 - **maintainer** · Answered the second and third questions: equipment wired to each Room counts on each Room, and
   the Programs' plug loads stay. See "Resume here". Three questions in this sitting so far.
+- A sixth subagent wrote the office to a WUFI XML file and a METr JSON file. Both carry the measured values. See
+  "The written files".
+- Read the two lines of code behind the absence and the lighting hours. See "One cause for the absence and the
+  lighting hours".

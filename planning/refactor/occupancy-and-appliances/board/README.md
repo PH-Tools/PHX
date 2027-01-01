@@ -99,7 +99,7 @@ All four checks are about the household, so for the office they read "there is n
 ## What is measured and what is not
 
 - **Measured:** every value in the Existing row, except the PHPP output and the activity code. The code is the sibling checkouts of the PH-Tools repositories. Their commits are at the foot of the page.
-- **Measured for the office only:** the yearly hours of each Room's schedules, the PH pattern each schedule carries, and the rows of the non-residential Case in the PHX model: the building count, the people rows, the lighting rows and the process loads. The WUFI XML writer was read and takes those rows as they are. The METr writer was not read. No METr or WUFI file was written.
+- **Measured for the office only:** the yearly hours of each Room's schedules, the PH pattern each schedule carries, and the rows of the non-residential Case in the PHX model: the building count, the people rows, the lighting rows and the process loads. A WUFI XML file and a METr JSON file were then written with PHX's writers and parsed: both carry the same values. Neither was loaded in WUFI Passive or METr.
 - **Not shown yet:** the appliance energy that METr and WUFI receive. Targets are compared on units, bedrooms and residents only.
 - **Read from code:** the PHPP output. No workbook was run.
 - **Written by hand:** every variant. A dotted underline marks a value that was typed into the spec.
@@ -116,7 +116,7 @@ Scenarios use invented buildings. Never put a client's project here.
 - **The office, measured against the Phius rules.** These are findings to look at, and none is decided:
   - *Design people.* 32.83, of which 21.53 are the meeting room's. The Guidebook gives a conference room no occupancy entry (1.4.4.10, p. 108).
   - *Building count.* PHX sends 6.93, written as 7. The Occupancy Estimator's method, applied by hand to the same Programs, gives 10.11, rounded up to 11, or 6 without the meeting room. PHX multiplies by 250 / 365 and rounds to the nearest. The estimator does neither.
-  - *Absence.* The open office Program says factor 1, which is no absence. PHX writes an absence of 0.542. The pattern keeps the 7–18 window and the factor also carries 11 / 24.
+  - *Absence.* The open office Program says factor 1, which is no absence. PHX writes an absence of 0.542. The pattern keeps the 7–18 window and the factor also carries 11 / 24. The lighting hours have the same cause: NOTES.md, "One cause for the absence and the lighting hours".
   - *Lighting hours.* One Program gives three totals: 4,015 h in EnergyPlus (8,358 kWh), 1,260 full-load h in the PHX rows (2,624 kWh), and 11 h × 250 d = 2,750 h by the pattern itself (5,725 kWh, worked out by hand). PHX sets the full-load hours on purpose: its comments say that follows discussions with Phius. The Guidebook enters no full-load hours. Ask the maintainer what Phius said before proposing a change.
   - *Plug loads.* The Programs' own W / m² give 7,811 kWh in EnergyPlus and in PHX alike. Phius enters plug loads as counted devices or as annual kWh, and asks for no W / m².
   - *The equipment item.* One item of 1,000 kWh wired to four Rooms arrives four times: 4,000 kWh in EnergyPlus and in PHX, on an Always On schedule, beside the Programs' 7,811 kWh. PHX ends with seven process-load rows and 11,811 kWh. The name "Workstations" is not in the rows. PHX logs that the item is not exported as an appliance. No component warns.
