@@ -27,6 +27,10 @@ _Updated 2027-01-01, session 4._
   lighting, and the plug loads he counts come in as PH equipment. Not yet asked: which items, what he types into the
   three count pins of Add Process Equipment, and whether the Program's own equipment W / m² is meant to stay beside
   them.
+- Done after that answer: one PH equipment item added to the office's Existing row and to variant A, measured, and
+  drawn on the canvas. See "The office with a PH equipment item" below.
+- The second question, put to him at the end of session 4: which Rooms he wires into Add Process Equipment, and
+  whether the Programs' own plug loads are meant to stay. His answer is in the session log if he gave one.
 - After that, in this order unless he says otherwise: what the office's four measured differences mean for the design
   (README, open items), then variants B and C. Do not start a variant alone.
 - Read "Questions still open from the earlier sessions" below before asking him anything: some are years old in
@@ -45,8 +49,11 @@ _Updated 2027-01-01, session 4._
   - `MOCK A single-family`: (50, 518) to (1819, 736)
   - `EXISTING apartment`: (48, 996) to (2993, 1839)
   - `MOCK A apartment`: (54, 1873) to (2693, 2642). It holds its own solids, Program finders and Room components.
-  - `EXISTING non-residential`, drawn in session 4: about (55, 2688) to (1746, 3331)
-  - `MOCK A non-residential`, drawn in session 4: about (55, 3355) to (1756, 3951). It stands alone too.
+  - `EXISTING non-residential`, drawn in session 4: (72, 2718) to (2639, 3312). **The maintainer rearranged this
+    row by hand** soon after it was drawn. Never redraw it. Its two equipment components were added as single
+    objects, and Bldg Segment with its name panel was moved 780 px right to make room for them.
+  - `MOCK A non-residential`, drawn in session 4: (55, 3355) to (2186, 3981). It stands alone too. The maintainer had
+    not touched it when it was last redrawn.
 - The maintainer titles each row with a Scribble in Microsoft Sans Serif 25: "SINGLE-UNIT | EXISTING",
   "MULTI-UNIT | PROPOSED". The script now adds one to a row whose spec has a `label`.
 
@@ -416,7 +423,9 @@ what was not yet in the repository. Session 1's results are the packet. **mainta
 `measured/non-residential.json`. The office: Open office 200 m², Meeting room 40 m², Corridor 40 m², Restroom 20 m².
 The real components on the canvas give the same Room values to every digit.
 
-- No component warns. No modeler types a person, an hour or a watt. Every value comes from the four Programs.
+- No component warns. In the first measurement, with Programs only, no modeler typed a person, an hour or a watt:
+  every value in the two tables below comes from the four Programs. The stored measurement now also has the equipment
+  item of the next section, which changes only the Process loads.
 - The Segment holds 1 unit, although the input was left empty.
 
 | | Open office | Meeting room | Corridor | Restroom |
@@ -465,13 +474,46 @@ METr writer was not read.
 5. **Equipment agrees:** the same 7,811 kWh on both sides. It comes from W / m² in the Programs, which Phius does not
    ask for.
 
+### The office with a PH equipment item
+
+Added after the maintainer's answer. **measured** on the same checkouts. A subagent read the two workers and ran them.
+The real components on the canvas give the same Process loads to every digit.
+
+- **Create PH Equipment.** Typed: `_type` = `11-Custom_Electric_per_Year`, `display_name` = `Workstations`,
+  `energy_demand` = `1000`. After `_type` solves, the pins are `comment`, `ref_quantity`, `quantity`,
+  `in_conditioned_space`, `norm_reference`, `energy_demand`, `energy_per_use_PHPP`, `CEF`
+  (`create_elec_equip.py:126-185, 370`). Types 17 and 18 have the same pins. No code limits a non-residential model to
+  types 11, 17 and 18.
+- **Add Process Equipment.** Typed: bedrooms 0, occupants 0, dwellings 1, which is the help text's value for a
+  non-residential building. This type reads none of the three counts: 0 / 0 / 0 and 5 / 99 / 7 gave the same loads.
+  Leaving any count empty makes the component warn and add nothing (`add_process_equip.py:80-97`). The help text says
+  dwellings defaults to 1, but the worker has no default.
+- **Where it lands.** The same Process goes on every Room it is given (`add_process_equip.py:195-207`). Each of the
+  four Rooms gets one load of 114.16 W on "Always On", 8,760 h, 1,000 kWh. Type 11 has no schedule of its own
+  (`_schedules.py:34-36`), so it is not on office hours.
+- **EnergyPlus:** equipment 7,811 kWh from the Programs, Process loads 4,000 kWh, lighting 8,358 kWh.
+- **PHX:** seven process-load rows and 11,811 kWh. Three are the Programs' equipment (6,858, 715 and 238 kWh; the
+  corridor has none). Four are the item, 1,000 kWh for each Room, each named `PhCustomAnnualElectric`. No PH device.
+- **The name is lost.** Add Process Equipment names the load after its class (`add_process_equip.py:188`) and PHX
+  copies that, so "Workstations" is in no row.
+- **Warnings.** No component warns. PHX logs one line: the Room is Phius non-residential, so its PH Equipment is not
+  exported as appliances (`PHX/from_HBJSON/create_variant.py:1074-1081`).
+- The schedule files of Add Process Equipment load from the installed `site-packages`, not from the checkout
+  (`add_process_equip.py:69-71`). That does not touch this item. It could touch a measured appliance.
+
+So, in one line: **an item wired to four Rooms counts four times, and the Programs' own plug loads stay beside it.**
+Whether the modeler is meant to wire one Room only, and whether the Programs' W / m² is meant to stay, is not known.
+
 ### Variant A for the office
 
-It holds only what the packet decided: the same components and pins, Bldg Segment with no unit input (D9j), the
-building count by the estimator (D6d, typed as 10.11 and 11 from the formula above), the absence from the PH pattern
-alone (D6c, typed as 0, 0.5, 0.8, 0.9) and the activity from the Program (D9z). For the lighting rows and for PHPP it
-says "the packet is silent". The packet changes almost nothing a modeler sees in this scenario: its changes are in the
-Program library and in PHX.
+It holds only what the packet decided: the same components, Bldg Segment with no unit input (D9j), the building count
+by the estimator (D6d, typed as 10.11 and 11 from the formula above), the absence from the PH pattern alone (D6c,
+typed as 0, 0.5, 0.8, 0.9) and the activity from the Program (D9z). Add Process Equipment loses its three counts and
+gains a count basis, shares, an owner and `served_rooms_` (D7c, D7d, D9c, D9f, D9j): the 1,000 kWh is installed once
+and shared by floor area, 667, 133, 133 and 67 kWh. The packet names no pins for the count basis, the shares or the
+owner, so `count_basis_`, `shares_` and `shared_` are placeholders taken from the apartment's variant. For the
+lighting rows, the process-load rows, the owner of equipment where there is no Dwelling, and PHPP, it says "the packet
+is silent".
 
 ## Session log
 
@@ -508,3 +550,20 @@ Program library and in PHX.
   - Phius Certification takes the panel values "2" and "4" for the category and the use.
   - A GhPython probe component can read what the Rhino MCP server cannot: see README, "See it in Grasshopper".
   - A subagent can read the transcript of an earlier session with `t3_thread_read`, given the thread id.
+- **maintainer** · Answered the first question: on a real non-residential project he adds equipment. See "Resume
+  here".
+- A fifth subagent added Create PH Equipment and Add Process Equipment to the office: the measurement, the spec and
+  variant A. Its report is the section "The office with a PH equipment item".
+- The maintainer rearranged the office's Existing row on the canvas while this was going on. The script saw that the
+  row's bounds had changed and did not redraw. The variant row was redrawn alone, and the two equipment components
+  went into his row as single objects.
+- More tooling lessons:
+  - Before a redraw, compare each row's bounds with the bounds recorded here. If they differ, the maintainer has
+    moved it: do not redraw.
+  - In the script that Rhino runs, never compare two Grasshopper objects with `is`. The same object arrives in two
+    wrappers. Compare `InstanceGuid`.
+  - A component whose pins are renamed by its first solution gets wider, and its left edge moves over the panels
+    placed before. `gh_canvas.py` now moves those panels after the first solution. That part was written after the
+    drawing and has not run in Rhino yet. On the canvas the panels were moved by hand.
+  - End a script for Rhino with prints that cannot fail. A print that raised after a successful draw lost the whole
+    report, and the canvas had to be read again.
