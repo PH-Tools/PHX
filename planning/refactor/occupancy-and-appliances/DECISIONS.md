@@ -25,6 +25,8 @@ This settles the meaning of the input for [Honeybee-PH #305](https://github.com/
 
 ## D2a · Generated residential People
 
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
+
 **Accepted by the maintainer · 2026-12-31.** Use the Dwelling resident count as design occupancy when generating new residential Honeybee Energy People. The fraction schedule determines presence at each timestep. The design value is reached only at full presence. Dividing by the annual mean instead would inflate the design count for a partially occupied home. See [A5](ACCEPTANCE.md) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
 
 This is a generation default. Preserve saved definitions and independently authored loads pending explicit migration. Do not infer that every certification field means peak, or apply this decision to nonresidential or outage loads.
@@ -38,6 +40,8 @@ A classroom can have the same annual person-hours as a space used on more days w
 [A7](ACCEPTANCE.md) and [PHX #596](https://github.com/PH-Tools/PHX/issues/596) still need to verify grouping, calendar, absence and rounding for each target. Agreement on design people did not guarantee agreement on the building count in the classroom probe. Verify PHPP independently.
 
 ## D2c · Schedule edits and legacy sizing
+
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
 
 **Accepted by the maintainer · 2026-12-31.** Editing only a presence schedule keeps the Honeybee Energy design density and Dwelling facts fixed. Allow scheduled presence and annual person-hours to change. Do not resize to recover the previous annual mean. Nonresidential target calculations may still depend on the revised schedule under D2b.
 
@@ -94,6 +98,8 @@ In [A5c](ACCEPTANCE.md), the first unit count determined scheduled energy while 
 This settles runtime ownership for [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D5b covers copies and edits. D5c covers on-disk structure. D5d covers public accessors, migration and versioning. No writer change is approved.
 
 ## D5b · Copying Rooms and Dwellings
+
+**Amended by [D9d](#d9d--final-check-and-enforced-component-order) · 2027-01-01.** Generated shares are corrected by rerunning the upstream components, and the final check reports the difference. Nothing regenerates them automatically.
 
 **Accepted by the maintainer · 2026-12-31.** Ordinary Room copies keep their Dwelling membership. Replacing a Room with its duplicate leaves the household unchanged. When a copy joins the household or a Room is subdivided, preserve the household totals and installation identities. Reconcile generated load shares across the intended recipients before use. Preserve independently authored loads and flag incomplete inputs.
 
@@ -167,11 +173,15 @@ Verify group membership, design totals, pattern references and native gains sepa
 
 ## D7a · Refrigeration rating period
 
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
+
 **Accepted by the maintainer · 2026-12-31.** A new custom refrigerator, freezer or combination rating must specify kWh/day or kWh/year per appliance. Keep the unit visible and attached to the value. A labeled input or a period selection can supply the unit. Reject missing or invalid periods before sizing or export. Preserve preset units and saved definitions. Flag ambiguous legacy ratings for review without guessing from magnitude or changing past results.
 
 [A2b](ACCEPTANCE.md) traced a 365-fold error through HBJSON into the IDF. Accept both periods instead of requiring annual data entry. This decision does not convert PHPP inputs, choose an installation count or set a METr or WUFI multiplier. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #542](https://github.com/PH-Tools/PHX/issues/542).
 
 ## D7b · Installed appliance counts
+
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
 
 **Accepted by the maintainer · 2026-12-31.** Give each new appliance assignment a visible count basis. **Per Dwelling Unit** multiplies the entered quantity once by the final number of dwelling units covered by the assignment. **Fixed Total** keeps the quantity unchanged as unit counts change. Keep the basis with the assignment so the same product can be used both ways. D4a still governs omission and zero.
 
@@ -179,11 +189,15 @@ In [A2c](ACCEPTANCE.md), two refrigerators per unit in three apartments means si
 
 ## D7c · Selecting several Rooms
 
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
+
 **Accepted by the maintainer · 2026-12-31.** Within a single new appliance assignment, selecting multiple Rooms distributes the assignment’s load across them once. One recipient gets the entire load. Repeating the installation in each Room requires explicit intent and creates separate installations. Preserve existing definitions pending migration. This rule applies after identifying the owner and resolving D7b. It does not combine independent private installations belonging to different Dwellings.
 
 In [A2d](ACCEPTANCE.md), one list and three separate calls produced identical scheduled watts but different PH quantities. Neither Room count nor wattage establishes the number of installations. Verify inventory, scheduled energy and Room destinations independently. D7d sets the distribution weights. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
 
 ## D7d · Room distribution weights
+
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
 
 **Accepted by the maintainer · 2026-12-31.** For a new assignment with several recipients, default to each selected Honeybee Room’s floor area divided by the sum of those selected areas. Allow explicit shares totaling 100% to override this distribution. A sole recipient takes the entire load. Keep known destinations explicit. The shares apply to generated EnergyPlus loads and leave physical quantities and PH rating inputs unchanged. Preserve legacy definitions pending migration.
 
@@ -196,6 +210,8 @@ In [A2e](ACCEPTANCE.md), equal shares moved load between floors when one floor w
 Apply this rule when generating or deliberately regenerating annual loads. Preserve independently authored wattages. Do not silently resize on read, impose annual budgets on outage loads or use the resulting EnergyPlus demand to set PH ratings. [A2f](ACCEPTANCE.md) compares fixed watts and annual targets under different schedules. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5).
 
 ## D7f · Load ownership and validation
+
+**Amended by [D9d](#d9d--final-check-and-enforced-component-order) · 2027-01-01.** Generated shares are corrected by rerunning the upstream components, and the final check reports the difference. Nothing regenerates them automatically.
 
 **Accepted by the maintainer · 2026-12-31.** Prefer native Honeybee Energy People, Lighting, ElectricEquipment and Process loads. Use their PH extensions for applicable PH-specific properties. Each input has one editable source. Keep facts that span Rooms or outlive a replaceable load on the Dwelling or Segment under D3a and D5a. For example, the Dwelling supplies the inputs for calculating residents. It has no second People object or presence schedule.
 
@@ -215,17 +231,23 @@ This sets the scope of earlier decisions about edits and conflicts. Preserve nor
 
 ## D7h · Residential MEL in Grasshopper
 
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
+
 **Accepted by the maintainer · 2026-12-31.** Use the single-family MEL approach for both Set Residential Program and Set Phius MF Residential Room Loads. Each generated residential MEL share uses one active Honeybee Energy Process with PH attributes. For a complete allowance, locally zero the corresponding inherited ElectricEquipment on the selected Rooms. Clearing the override would restore the inherited load. Leave unrelated equipment, the shared Program and other Rooms intact. Keep interior lighting separate and retain intentional ADD supplements under D7g.
 
 In [A9d](ACCEPTANCE.md), native equipment alone gave the intended scheduled energy and no residential PH row. Activating both loads doubled scheduled energy. Using a zero-watt Process merely to carry a second description adds an unnecessary dependency. Verify the annual model before outage replacement under [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5). This decision applies to [GH PH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). It does not change saved definitions, nonresidential assignments or Composer's implementation.
 
 ## D7i · Explicit Room overrides in residential SET
 
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
+
 **Accepted by the maintainer · 2027-01-01 · Q2, option A.** In the new Grasshopper workflow, Set Residential Program and Set Phius MF Residential Room Loads replace matching Room overrides for the end uses they supply, even when a user assigned those overrides deliberately. Issue a nonblocking Grasshopper warning identifying the affected Room and end use. Direct the author to Add Process Equipment downstream for intentional extra equipment.
 
 Keeping a covered override can double the annual allowance. Stopping for confirmation on every such assignment would make SET depend on the incoming Program history. Apply D7g and D7h to the selected Rooms only. Preserve unrelated loads, independent ADD supplements and the shared Program. A prior SET's own generated values are not user overrides. This decision leaves legacy definitions, Composer and the PHX checks for conflicting PH facts unchanged. See [A9e](ACCEPTANCE.md) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
 
 ## D8 · Residential REVIVE outage population
+
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
 
 **Accepted by the maintainer · 2027-01-01 · Q3.** For new residential Set Resiliency Program runs, sum the resolved residents of each included Dwelling once. Respect an explicit zero and keep an aggregate total intact. Do not add amenity users, count a household per member Room or multiply its resident total by the unit count again. When there are no Dwellings, retain the effective Honeybee Energy design population from People density and Room area. Avoid mixing the two sources for the same scope. Add no outage count input.
 
@@ -238,11 +260,47 @@ Use full presence throughout the winter and summer outage copies. Use the chosen
 
 Verify [A10 and A10b](ACCEPTANCE.md) in [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) and check copy and cost preservation in [REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19). Keep plain Honeybee support independent of Honeybee-PH.
 
+## D9a · Saved canvases adopt the new rules
+
+**Accepted by the maintainer · 2027-01-01 · R1, option c.** The component workers implement one set of rules. A Grasshopper definition saved before a release runs the new rules on its next recompute. There is no contract number, no frozen copy of a component and no per-canvas migration step. Each release that changes a result lists the change in its release notes.
+
+A component is a short script stored in the `.gh` file that calls a worker in the installed package. A legacy mode would mean keeping and testing two code paths in every worker. Each worker must still accept the argument list of the component scripts already saved in definitions, so an old instance runs without a missing-argument error.
+
+This supersedes the clauses that preserved saved definitions until an explicit migration in D2a, D2c, D7a, D7b, D7c, D7d, D7h, D7i and D8. Three things follow. A saved Set Res Occupancy sizes People by D2a. A saved Add Process Equipment distributes one load across its Rooms under D7c and D7d. A saved custom refrigeration rating with no period stops at the component until the period is set under D7a.
+
+It does not change how stored files are read. A quantity of zero in an older HBJSON keeps its legacy meaning under D4a. A rating in an older file keeps its stored value and is flagged under D7a. D5d still governs older readers and older files. Loads already saved in an HBJSON keep their watts. Independently authored loads stay as authored.
+
+See [A13](ACCEPTANCE.md). Prefer one result-changing release per package, so a saved project changes once.
+
+## D9b · Household facts on Set Dwelling
+
+**Accepted by the maintainer · 2027-01-01 · R2, option a.** Set Dwelling takes the unit count, the bedroom count and an optional resident override, one value per branch. A branch is one Dwelling. Set Dwelling is the only component that writes a Dwelling record. It also generates the residential People for its branch under D2a and D2d, because a branch always holds every member Room. The other components read units, bedrooms and residents from each Room's Dwelling.
+
+This gives multifamily models a People generator and ends the per-Room entry of a household total. A component wired to one Room can size a load, because the Room carries its Dwelling. Set Res Occupancy leaves the toolbar. Its worker stays so that saved definitions run under D9a.
+
+Still open under this decision: what a saved Set Res Occupancy does with its per-Room lists, how a unit mix is entered under D1, and how a modeler keeps independently authored People on a member Room. See [R16](REVIEW.md#open-questions). R5 covers the duplicate count inputs on the other components.
+
+## D9c · Equipment assignments on Add Process Equipment
+
+**Accepted by the maintainer · 2027-01-01 · R3, option a.** Add Process Equipment is where a modeler assigns equipment. The Rooms wired in are the recipients. New inputs set the count basis under D7b, optional shares under D7d, and whether the installation is private or shared under D3a. Each Room's Dwelling supplies units, bedrooms and residents, so the three count inputs leave the component. A shared installation belongs to the Segment that holds its recipient Rooms.
+
+The kitchen case needs only the kitchen Room wired. A component can replace records only on the Rooms it receives. The assignment therefore travels on each generated load with a link to its owner, and assembly and PHX consolidate it by identity. It is not written into the Dwelling or Segment record. See F4 and [A2g](ACCEPTANCE.md).
+
+Still open: the EnergyPlus load of shared equipment whose use follows occupants needs the served households on the canvas, and the Segment is assigned later. See [R7](REVIEW.md#open-questions). R17 covers the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
+
+## D9d · Final check and enforced component order
+
+**Accepted by the maintainer · 2027-01-01 · R4, option a.** Add one report-only check. It lists each Dwelling's facts, the EnergyPlus design People on its member Rooms, and the scheduled kWh of each assignment and budget against its source. It warns where they differ and names the step to rerun. A Grasshopper component exposes it. The PH writers run the same check, and Set Resiliency Program runs it when Honeybee-PH is installed. Honeybee-PH holds the shared helper.
+
+Components enforce their order. A component that needs an upstream step says which one is missing. No component regenerates another component's loads. A Room copied or subdivided after sizing is corrected by rerunning the upstream components, and the check reports it until then.
+
+This supersedes automatic reconciliation where D5b, D7f and the [PLAN](PLAN.md) recommendations implied it. It also changes the A2 expectation. One shared dishwasher integrates to 269 kWh/year with Set Dwelling first. The reverse order gives a message and never a silent 807. The check depends on the mark on generated loads in F20. R14 sets which findings stop a component.
+
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 changed no entry above. It logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4 and amend the entries they name. R5–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 

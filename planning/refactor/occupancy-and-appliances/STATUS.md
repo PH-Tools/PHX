@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R15, and R1–R4 and R12 gate phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
+**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R4 are accepted as [D9a–D9d](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R7, R9 and R12 gate phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -44,10 +44,10 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2d, D3a and D4a–D4c accepted. D3b deferred. R1–R15 open. The approved Grasshopper interface and the in-scope target probes remain open. |
-| 02 | Blocked | Unassigned | D5a–D5d accepted. Waits for R1–R4 and R12. A11 prototype, generated-load mark, migration, API and release evidence pending. |
+| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9d accepted. D3b deferred. R5–R17 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
+| 02 | Blocked | Unassigned | D5a–D5d accepted. Waits for R7, R9 and R12. A11 prototype, generated-load mark, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds including PH-Navigator, and import checks |
-| 04 | Requested | Unassigned | D7a–D7i and D8 accepted. Reader availability, host and simulation checks |
+| 04 | Requested | Unassigned | D7a–D7i, D8 and D9a–D9d accepted. Reader availability, host and simulation checks. A13 result-change list for the release notes |
 | 05 | Requested | Unassigned | D6a–D6f accepted. Native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
@@ -55,7 +55,9 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 
 Reading this log: each 2026-12-31 entry names the decision just approved and then reports the baseline probe for the next case. The evidence for a decision therefore sits in the entry below its approval. Search by case ID.
 
-2027-01-01 · Second review. Read the packet, the 19 mapped issues and six related ones, the private field audits, and the component source at GH PH 16754f8, Honeybee-PH f7b38a5, PHX 9fe233e and GH REVIVE bde3e8f, plus the honeybee-core extension loader and the PH-Navigator backend pins. No probe rerun, no code changed, no issue edited. Logged F1–F23 and R1–R15 in [REVIEW](REVIEW.md#second-review--2027-01-01). Added gates and the component inventory to [PLAN](PLAN.md#gates-from-the-second-review). Added 13 cases to [ACCEPTANCE](ACCEPTANCE.md), 45 in total. Phase 02 now waits for R1–R4 and R12. The #589 issue body still says 32 cases and a complete review. Update it when the maintainer has read the findings. Next: the maintainer answers R1–R4.
+2027-01-01 · R1–R4 accepted as D9a–D9d. No legacy mode: a saved canvas runs the new rules after an update and the release notes list the result changes. Household facts and People generation move to Set Dwelling. Equipment assignments are entered on Add Process Equipment and travel on the generated loads. One report-only check covers the whole model, and components enforce their order with no automatic regeneration. Eleven earlier entries carry an amendment line. A1b, A2, A2b, A2d, A5, A5d, A8c, A13 and A14 have new expectations. R16 and R17 added. The bodies of #589, GH #242, Honeybee-PH #305, Composer #1108 and GH REVIVE #5 still describe preserved legacy behavior, 269 kWh in both component orders and 32 cases. Update them after the maintainer reads this packet. Nothing pushed yet. Next: R7, R9 and R12, then phase 00 on authorization.
+
+2027-01-01 · Second review. Read the packet, the 19 mapped issues and six related ones, the private field audits, and the component source at GH PH 16754f8, Honeybee-PH f7b38a5, PHX 9fe233e and GH REVIVE bde3e8f, plus the honeybee-core extension loader and the PH-Navigator backend pins. No probe rerun, no code changed, no issue edited. Logged F1–F23 and R1–R15 in [REVIEW](REVIEW.md#second-review--2027-01-01). Added gates and the component inventory to [PLAN](PLAN.md#gates-from-the-second-review). Added 13 cases to [ACCEPTANCE](ACCEPTANCE.md), 45 in total. The #589 issue body still says 32 cases and a complete review. Next: the maintainer answers R1–R4.
 
 2027-01-01 · Q3 accepted as D8. A10b now checks source selection, both outages, nonblocking warnings, zero and copy safety. All three product questions resolved. No agent or phase started. Next step after authorization is phase 00.
 

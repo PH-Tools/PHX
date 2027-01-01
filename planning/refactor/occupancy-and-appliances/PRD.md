@@ -29,9 +29,13 @@ Under [D5a](DECISIONS.md#d5a--room-membership-in-a-dwelling), link participating
 
 Under [D5d](DECISIONS.md#d5d--compatibility-with-older-readers), read existing files and preserve legacy output where it is lossless. For richer data, verify that unsupported readers stop on open with upgrade guidance. Hold any output that cannot meet this requirement. Check complete Models and standalone Rooms separately.
 
+### Grasshopper interface
+
+Under [D9b](DECISIONS.md#d9b--household-facts-on-set-dwelling), Set Dwelling takes units, bedrooms and an optional resident override per branch. It alone writes a Dwelling record, and it generates the residential People for that branch. Under [D9c](DECISIONS.md#d9c--equipment-assignments-on-add-process-equipment), Add Process Equipment takes the count basis, shares and private or shared ownership. The wired Rooms are the recipients, and each Room's Dwelling supplies the counts. The assignment travels on each generated load. Under [D9d](DECISIONS.md#d9d--final-check-and-enforced-component-order), components enforce their order and one report-only check covers the whole model. Under [D9a](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules), a saved definition runs the new rules after an update, while stored files are read under their original rules. The [component inventory](PLAN.md#grasshopper-component-inventory) lists each component.
+
 ### Copies and edits
 
-Under [D5b](DECISIONS.md#d5b--copying-rooms-and-dwellings), keep ordinary Room copies in their Dwelling. The authoring workflow preserves household totals and reconciles generated shares when it processes added or subdivided Rooms. Creating an independent apartment requires a new Dwelling and independent private assignments. Preserve the shared Segment inventory. Editing a Model copy must leave the original unchanged.
+Under [D5b](DECISIONS.md#d5b--copying-rooms-and-dwellings), keep ordinary Room copies in their Dwelling. The authoring workflow preserves household totals and sizes generated shares when it processes added or subdivided Rooms. Under D9d a Room added after sizing is corrected by rerunning the upstream components, and the final check reports it until then. Creating an independent apartment requires a new Dwelling and independent private assignments. Preserve the shared Segment inventory. Editing a Model copy must leave the original unchanged.
 
 ### Aggregate Dwellings
 
@@ -42,7 +46,7 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 - Keep a resident-serving gym or corridor in its residential Segment without requiring a Dwelling. Keep its EnergyPlus loads. Calculate residential PH headcount once from the household facts. Under [D6a](DECISIONS.md#d6a--metr-occupancy-groups-by-building-segment), omit generated Space people rows for verified residential METr Cases. Keep nonresidential occupancy groups and all shared pattern references intact. Verify WUFI separately.
 - Calculate residents from the Dwelling under the selected rule unless an explicit override is present. Zero is a valid override. Clearing it restores the calculation. Warn about unsupported certification values. Keep legacy Room contributions separate from the override. See [D4b](DECISIONS.md#d4b--dwelling-resident-overrides).
 - Generate new residential Honeybee Energy People using the resident count at full presence. Under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area), apply one design density across all Dwelling member Rooms using their Honeybee floor areas. No Room exclusions or manual shares in this workflow. Preserve the distinction between that design input, scheduled presence and each target's certification count.
-- On a schedule-only edit, keep design density and household facts fixed. Allow annual presence to change. Keep legacy sizing calculations until explicit migration. See [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing).
+- On a schedule-only edit, keep design density and household facts fixed. Allow annual presence to change. Under D9a a saved definition sizes People by D2a after an update. See [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing).
 - Give independent retail its own nonresidential Segment when included. Do not infer building use from a Program name or an absent Dwelling.
 - For finished nonresidential Cases, use the Room's own or inherited Honeybee Energy People and schedule. Preserve design people, space distribution and utilization patterns. PHX derives each target's building count. Where the schedule is insufficient, request missing assumptions or a supported explicit result. Flag conflicting legacy headcounts. See [D2b](DECISIONS.md#d2b--nonresidential-occupancy).
 - Under [D6b](DECISIONS.md#d6b--nonresidential-room-participation), allow a Room to opt out of generated nonresidential PH people rows and the corresponding building count contribution. Keep its EnergyPlus loads and schedules, area, lighting and ventilation. Preserve the main group’s intended utilization without linking Rooms or duplicating headcounts.
@@ -51,7 +55,7 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 - Under [D6e](DECISIONS.md#d6e--grouping-nonresidential-design-occupants), combine only compatible nonresidential profiles and activities. Geometric subdivision alone must preserve total design people. Keep separate activity groups even when they share a schedule.
 - Under [D6f](DECISIONS.md#d6f--nonresidential-activity-categories), allow a nonresidential Room to carry an explicit PH activity category. Keep the EnergyPlus activity schedule unchanged. Preserve imported categories and verify each target mapping.
 - Preserve source occupancy and lighting rows on import. A generated residential omission must never erase evidence from a file being round-tripped. Keep Room ventilation independent.
-- EnergyPlus sizing must be correct before PHX runs. Recompute only generated loads whose inputs can be recovered. Report unresolved order or conflicts before overwriting user work. Distinguish peak people, annual person-hours, PH residents and outage design occupants.
+- EnergyPlus sizing must be correct before PHX runs. Under D9d components enforce their order and the final check reports a difference. Nothing regenerates another component's loads. Report unresolved order or conflicts before overwriting user work. Distinguish peak people, annual person-hours, PH residents and outage design occupants.
 
 ### Residential REVIVE outages
 
@@ -61,11 +65,11 @@ Under [D8](DECISIONS.md#d8--residential-revive-outage-population), use each incl
 
 Under [D3a](DECISIONS.md#d3a--shared-appliances-within-one-building-segment), assign private equipment to the Dwelling and local shared equipment to the Building Segment. Keep an explicit annual budget and its destinations distinct from the physical inventory.
 
-Under [D7a](DECISIONS.md#d7a--refrigeration-rating-period), require a visible daily or yearly unit for each new custom refrigeration rating before sizing or export. Retain both the entered value and its unit. Keep presets intact and flag ambiguous legacy values for review.
+Under [D7a](DECISIONS.md#d7a--refrigeration-rating-period), require a visible daily or yearly unit for each new custom refrigeration rating before sizing or export. Retain both the entered value and its unit. Keep presets intact. Flag an ambiguous value stored in an older file for review. Under D9a a saved definition with no period stops until one is set.
 
 Separate the product rating and units from the installation identity, count basis, use or service population, energy calculation and gain destinations. One appliance may serve several Dwellings. Two independent installations may use the same product. Under [D7b](DECISIONS.md#d7b--installed-appliance-counts), expose Per Dwelling Unit and Fixed Total on the assignment. Expand the former once against the final unit count. Preserve the latter when the unit count changes. Distributing loads across Rooms leaves both counts intact. For new assignments, omitted count means one. An explicit zero disables only that assignment across calculations. Keep legacy behavior for ambiguous stored zeros. See [D4a](DECISIONS.md#d4a--explicit-equipment-quantity-zero).
 
-Under [D7c](DECISIONS.md#d7c--selecting-several-rooms), selecting multiple Rooms within one new assignment distributes its load once. Repeating the installation in each Room requires an explicit choice. Preserve separate installations across households and retain legacy behavior until migration.
+Under [D7c](DECISIONS.md#d7c--selecting-several-rooms), selecting multiple Rooms within one new assignment distributes its load once. Repeating the installation in each Room requires an explicit choice. Preserve separate installations across households. Under D9a a saved definition follows the same rule.
 
 Under [D7d](DECISIONS.md#d7d--room-distribution-weights), weight multiple selected Rooms by their relative Honeybee floor areas unless the author supplies explicit shares totaling 100%. A single recipient receives the entire load. Neither the budget’s source area nor PH inventory changes with these weights.
 
