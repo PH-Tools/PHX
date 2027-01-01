@@ -82,3 +82,12 @@ def test_a_file_that_is_no_model_is_refused(tmp_path):
 
     with pytest.raises(ModelRefusedError, match="object of type: Room"):
         read_HBJSON_file.read_hb_json_from_file(tmp_path / "room.hbjson")
+
+
+def test_a_space_with_a_quantity_saved_as_text_is_refused():
+    hbjson = json.loads(MODEL_WITH_SPACES.read_text(encoding="utf-8"))
+    space = hbjson["rooms"][0]["properties"]["ph"]["spaces"][0]
+    space.update(number="01", name="Study", quantity="2")
+
+    with pytest.raises(ModelRefusedError, match="Space '01-Study'.*quantity"):
+        from_honeybee(Model.from_dict(hbjson))
