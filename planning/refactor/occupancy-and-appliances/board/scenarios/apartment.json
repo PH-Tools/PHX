@@ -927,7 +927,7 @@
           "outputs": [
             "hb_rooms_"
           ],
-          "note": "OPEN. The packet puts the common laundry's washer and dryer here: on the Laundry Room, marked shared, serving the apartments. Phius 1.4.4.8 says a common laundry does not change the laundry quantity, which stays one set for each unit. So this component may have nothing to do in this building.",
+          "note": "OPEN. The packet puts the common laundry's washer and dryer here: the Laundry Room alone is wired in, marked shared, and it serves the apartments. Today's export already has one washer and one dryer for each unit, which is what Phius 1.4.4.8 asks for with a common laundry. So this step cannot change the PH quantity. It could only change which Room gets the heat in EnergyPlus. The wire on the canvas shows both common Rooms, because a mock cannot pick one.",
           "col": 4,
           "lane": 2
         },

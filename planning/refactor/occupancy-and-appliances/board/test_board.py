@@ -33,3 +33,14 @@ def test_every_drawn_flow_has_a_result_for_each_check():
             if board.flow_spec(scenario, flow) is not None:
                 checks = {flag.check for flag in board.find_flags(scenario, flow, facts)}
                 assert len(checks) == 4, f"{scenario['id']} {flow} ran only: {sorted(checks)}"
+
+
+def test_every_mock_on_the_canvas_passes_its_rooms_on():
+    """A mock with no wired Rooms input gives nothing to the next one, and the row goes empty."""
+    board = _board()
+    for scenario in board.load_scenarios():
+        for variant in board.VARIANTS:
+            if scenario["variants"].get(variant):
+                for mock in board._mock_row(scenario, variant, [0, 0], ["rooms"])["components"]:
+                    wired = [pin for pin in mock["inputs"] if pin.get("sources") and not pin.get("out")]
+                    assert wired, f"{scenario['id']} {variant} '{mock['id']}' has no input that is wired from Rooms."

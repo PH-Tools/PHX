@@ -25,7 +25,7 @@ from System.Drawing import Color, PointF, RectangleF
 
 PLAN = json.loads(r"""__PLAN__""")
 GH_PYTHON = System.Guid("410755b1-224a-4c1e-a407-bf32fb45ea7e")  # -- 'GhPython Script', the kind HBPH components are
-STEP_X, LANE_Y, PANEL_X, PANEL_STEP = 430, 230, 235, 40
+STEP_X, LANE_Y = 430, 230
 
 doc = Grasshopper.Instances.ActiveCanvas.Document
 server = Grasshopper.Instances.ComponentServer
@@ -95,7 +95,8 @@ def mock(spec, x, y):
         if n + 1 >= comp.Params.Output.Count:
             comp.Params.RegisterOutputParam(pins.CreateParameter(GH_ParameterSide.Output, n + 1), n + 1)
         comp.Params.Output[n + 1].Name = comp.Params.Output[n + 1].NickName = name
-    passed = next((pin["name"] for pin in spec["inputs"] if pin.get("from") and not pin.get("out")), None)
+    wired = [pin["name"] for pin in spec["inputs"] if (pin.get("sources") or pin.get("from")) and not pin.get("out")]
+    passed = wired[-1] if wired else None
     note = "{} {}".format(spec.get("note", ""), " ".join(spec.get("decisions", []))).strip()
     comp.Name = comp.NickName = spec["name"]
     comp.Description = "Design mock. No implementation. " + note
@@ -125,7 +126,12 @@ def draw(row, made_before):
         obj = solids(spec, x, y) if "boxes" in spec else library(spec, x, y) if "library" in spec else mock(spec, x, y)
         objects[spec["id"]] = obj
         members.append(obj)
-        typed = [pin for pin in spec.get("inputs", []) if pin.get("value")]
+        # -- Panels stand to the left of the component, stacked around its middle.
+        obj.Attributes.ExpireLayout()
+        obj.Attributes.PerformLayout()
+        left = obj.Attributes.Bounds.Left
+        heights = {p["name"]: 24 + 16 * len(p["value"].split("\n")) for p in spec.get("inputs", []) if p.get("value")}
+        top = y - (sum(heights.values()) + 8 * (len(heights) - 1)) / 2.0
         for pin in spec.get("inputs", []):
             param = next(p for p in obj.Params.Input if p.NickName == pin["name"])
             param.Description = "NEW in this variant." if pin.get("new") else param.Description
@@ -136,12 +142,12 @@ def draw(row, made_before):
             for source in pin.get("sources", [pin["from"]] if pin.get("from") else []):
                 param.AddSource(output_of(objects[source], pin.get("out")))
             if pin.get("value"):
-                top = y - 18 + PANEL_STEP * (typed.index(pin) - (len(typed) - 1) / 2.0)
-                panel = place(GH_Panel(), x - PANEL_X, top)
+                panel = place(GH_Panel(), left - 120, top)
                 panel.NickName = pin["name"]
                 panel.UserText = pin["value"]
                 panel.Properties.Multiline = not pin.get("list")
-                panel.Attributes.Bounds = RectangleF(x - PANEL_X, top, 80, 20 + 16 * len(pin["value"].split("\n")))
+                panel.Attributes.Bounds = RectangleF(left - 120, top, 80, heights[pin["name"]])
+                top += heights[pin["name"]] + 8
                 param.AddSource(panel)
                 members.append(panel)
         if is_mock:

@@ -136,7 +136,9 @@ function laneHTML(key) {
   const tally = flow.measured
     ? `<li class="okay">${passed} of ${flow.flags.length} checks pass</li>`
     : `<li class="typed">As typed, ${passed} of ${flow.flags.length} checks are consistent. This row is not measured.</li>`;
-  const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") + tally;
+  const people = flow.flags.filter((f) => f.level === "ok" && f.check === "Targets agree" && f.text.includes("EnergyPlus has"));
+  const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") +
+    people.map((f) => `<li class="typed">${esc(f.text)}</li>`).join("") + tally;
   return `<div class="lane"><div class="lab">${head}</div>` +
     `<div class="steps">${flow.components.map((c, i) => stepHTML(c, key, other, i + 1)).join("")}</div>` +
     `<ul class="checks">${checks}</ul></div>`;

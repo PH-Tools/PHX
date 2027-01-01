@@ -248,9 +248,19 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         else:
             found.append(Flag("One holder per fact", "ok", f"{label} have one holder for each Dwelling."))
 
-    # -- 3. Every target gets the household that the model holds.
+    # -- 3. Every target gets the household that the model holds. EnergyPlus has people at the peak and on average.
+    def close(one: float | None, other: float | None) -> bool:
+        return one is not None and other is not None and abs(one - other) <= 0.01
+
+    def people_text(peak: float, mean: float, residents: float | None) -> tuple[str, bool]:
+        match = "the peak" if close(peak, residents) else "the average" if close(mean, residents) else ""
+        text = f"{round(peak, 2):g} at the peak and {round(mean, 2):g} on average"
+        return text + (f", so {match} equals the residents" if match else ", and neither equals the residents"), bool(
+            match
+        )
+
     for household, sources in (
-        ("residents", [("output:EnergyPlus", "people.design"), ("output:METr / WUFI", "residents")]),
+        ("residents", [("output:METr / WUFI", "residents")]),
         ("bedrooms", [("output:METr / WUFI", "bedrooms")]),
         ("units", [("output:METr / WUFI", "units"), ("output:PHPP", "units")]),
     ):
@@ -262,24 +272,30 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
             number = _number(end.get(holder, {}).get(fact))
             if number is not None:
                 values[labels[holder]] = number
-        said = ", ".join(f"{name} {round(value, 2):g}" for name, value in values.items())
+        said = ", ".join(f"{name} {round(value, 2):g}" for name, value in values.items()) or "no value to compare"
         agree = len(values) > 1 and max(values.values()) - min(values.values()) <= 0.01
+        energyplus = end.get("output:EnergyPlus", {})
+        if household == "residents" and _number(energyplus.get("people.design")) is not None:
+            text, match = people_text(energyplus["people.design"], energyplus["people.mean"], values.get("model"))
+            said, agree = f"{said}. EnergyPlus has {text}", agree and match
         level = "ok" if agree else ("flag" if len(values) > 1 else "n/a")
-        found.append(Flag("Targets agree", level, f"{facts[household]['label']}: {said or 'no value to compare'}."))
+        found.append(Flag("Targets agree", level, f"{facts[household]['label']}: {said}."))
 
-    # -- 4. The design people of a Dwelling's Rooms add up to its residents.
+    # -- 4. The People of a Dwelling's Rooms add up to its residents, at the peak or on average.
     for dwelling in dwellings:
         rooms = rooms_of(dwelling)
-        people = sum(_number(end[room].get("people.design")) or 0.0 for room in rooms)
+        peak = sum(_number(end[room].get("people.design")) or 0.0 for room in rooms)
+        mean = sum(_number(end[room].get("people.mean")) or 0.0 for room in rooms)
         residents = model_value("residents", dwelling)
+        text, match = people_text(peak, mean, residents)
         if residents is None:
-            text = f"{labels[dwelling]} has no resident count to compare with the {round(people, 2):g} design people."
-            found.append(Flag("People add up to the residents", "n/a", text))
+            found.append(
+                Flag("People add up to the residents", "n/a", f"Dwelling {labels[dwelling]} has no resident count.")
+            )
         else:
-            level = "ok" if abs(people - residents) <= 0.01 else "flag"
-            text = f"Dwelling {labels[dwelling]}: {residents:g} residents, and {round(people, 2):g} design people in its Rooms."
-            cells = [] if level == "ok" else [f"{room}|people.design" for room in rooms]
-            found.append(Flag("People add up to the residents", level, text, cells))
+            cells = [] if match else [f"{room}|people.design" for room in rooms]
+            text = f"Dwelling {labels[dwelling]}: {residents:g} residents. Its Rooms hold {text}."
+            found.append(Flag("People add up to the residents", "ok" if match else "flag", text, cells))
     return found
 
 
