@@ -266,6 +266,8 @@ Verify [A10 and A10b](ACCEPTANCE.md) in [GH REVIVE #5](https://github.com/PH-Too
 
 **Accepted by the maintainer · 2027-01-01 · R1, option c.** No legacy mode. Every canvas gets the new rules on update. A saved project changes its results on the next recompute, for example in People sizing and in appliance watts across Rooms. Release notes list the changes.
 
+**Added by the maintainer · 2027-01-01.** Requiring modelers to update their Grasshopper components is acceptable. It is not preferred. This applies to the open questions that weigh keeping a saved component working against a simpler component.
+
 The question arose because a component is a short script stored in the `.gh` file that calls a worker in the installed package. The other options were a version number passed by new components, or new components under new names. This answer supersedes the clauses that preserved saved definitions until an explicit migration in D2a, D2c, D2d, D7a, D7b, D7c, D7d, D7h, D7i and D8.
 
 **Consequences · reviewer's reading · not yet confirmed.**
@@ -291,6 +293,8 @@ The other options were to keep bedrooms and the override on a new Set Res Occupa
 
 ## D9c · Equipment assignments on Add Process Equipment
 
+**Amended by [D9f](#d9f--served-rooms-for-shared-equipment) · 2027-01-01.** For shared equipment whose energy follows occupants, the served households come from a second Rooms input. They are not resolved at export.
+
 **Accepted by the maintainer · 2027-01-01 · R3, option a.** The modeler enters equipment assignments on Add Process Equipment. The Rooms wired in are the recipients. New inputs set the count basis, shares and private or shared ownership. Counts come from each Room's Dwelling, so the three count inputs go away. Shared equipment serves every Dwelling in the recipients' Segment, resolved at export. For a kitchen appliance wire the kitchen Room alone. For a common laundry wire the laundry Room and mark it shared.
 
 The other options were to put the count basis on the equipment object, or to add a Create Equipment Assignment component.
@@ -298,7 +302,7 @@ The other options were to put the count basis on the equipment object, or to add
 **Consequences · reviewer's reading · not yet confirmed.**
 
 - A component can replace records only on the Rooms it receives. The assignment should therefore travel on each generated load with a link to its owner, and assembly and PHX should consolidate it by identity. Writing it into the Dwelling or Segment record would give one Room a different record. See F4 and [A2g](ACCEPTANCE.md).
-- Resolving the served households at export is too late to size the EnergyPlus load of shared equipment whose use follows occupants. That part of this answer needs [R7](REVIEW.md#open-questions).
+- Resolving the served households at export is too late to size the EnergyPlus load of shared equipment whose use follows occupants. D9f settles that part.
 - A saved script still passes the three count values. R5 covers what the worker does with them. R17 covers the count basis when none is given and the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
 
 ## D9d · Final check and enforced component order
@@ -327,11 +331,30 @@ The question arose where D9a and D9b meet. A saved Set Dwelling script has no be
 - A per-Room list on a saved canvas becomes one value per branch on Set Dwelling. Today a unit-count tree that does not match the Rooms tree gives one unit without a message. A mismatched units, bedrooms or override tree needs a message. See [A14](ACCEPTANCE.md).
 - The rest of R16 stays open.
 
+## D9f · Served Rooms for shared equipment
+
+**Accepted by the maintainer · 2027-01-01 · R7, option a.** Add Process Equipment keeps `_hb_rooms` for the Rooms that receive the load and gains `served_rooms_` for the Rooms whose households use the equipment. `served_rooms_` is only read. It takes the Dwellings from the Rooms it is given, ignores any Room without one and accepts a tree as it comes. It is required only for shared equipment whose energy follows occupants. The hover and help text must state the intent of both inputs very clearly.
+
+The question arose because D9c resolves the served households at export, which is too late to size an EnergyPlus load. In Honeybee-PH f7b38a5 only the clothes dryer and the cooktop size their load from occupants. Washers, dishwashers, refrigeration and the custom annual types use the rating and the installed count, so a shared refrigerator needs no served Rooms. The other options were household totals carried on the Segment with Bldg Segment moved upstream, or a typed occupant count.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- Nothing has to be picked out of the served list. The Set Dwelling output, the residential branch or every Room in the building can be wired in as is. The served Rooms are not changed and are not in the output.
+- A single-family dryer needs `served_rooms_` only when its Room is outside the Dwelling.
+- A shared dryer or cooktop with no served Rooms gives a message that names the input.
+- Shared equipment uses Fixed Total only. Per Dwelling Unit on a shared installation gives a message.
+- The served Rooms and the recipient Rooms lie in one Segment, consistent with D3b. PHX and the final check report any other case.
+- The assignment on the load records the served Dwellings, so the final check can compare them.
+- A name filter for the recipients was offered and not taken up. The modeler still picks the recipient Room out of a merged list.
+- Draft help text. `_hb_rooms`: "The Rooms that receive this equipment. Its electricity and heat go here." `served_rooms_`: "Only for shared equipment, such as a common laundry. The Rooms whose households use it. They are read to count the residents. They are not changed and not returned. Wire the output of Set Dwelling or the whole building list. Rooms without a Dwelling are ignored."
+
+See [A2i](ACCEPTANCE.md).
+
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, and each amends the entries it names. R5–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, and each amends the entries it names. R5, R6 and R8–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 

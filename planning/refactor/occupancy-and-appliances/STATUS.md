@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R4 and the first part of R16 are accepted as [D9a–D9e](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R7, R9 and R12 gate phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
+**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R4, R7 and the first part of R16 are accepted as [D9a–D9f](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R9 and R12 gate phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -35,7 +35,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | [honeybee_grasshopper_ph #74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74) | 06 | A10 · installed Thermal Zones and ideal loads |
 | [honeybee_grasshopper_ph #76](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/76) | 01, 06 | A9 · installed custom loads and legacy references |
 
-**New cases by owner.** GH #242 takes A1b, A2g, A2h, A5e, A5f, A9g–A9i, A13 and A14. Honeybee-PH #305 takes A1b, A2g, A8d and A11b, and the schema issue takes A11b. PHX #589 takes A8d under A12. GH REVIVE #5 takes A10c and its part of A2h and A13. Composer #1108 takes A9g. Move each to its stage issue when phase 00 splits them.
+**New cases by owner.** GH #242 takes A1b, A2g–A2i, A5e, A5f, A9g–A9i, A13 and A14. Honeybee-PH #305 takes A1b, A2g, A8d and A11b, and the schema issue takes A11b. PHX #589 takes A8d under A12. GH REVIVE #5 takes A10c and its part of A2h and A13. Composer #1108 takes A9g. Move each to its stage issue when phase 00 splits them.
 
 **Not yet mapped.** The second review found work with no issue: a PH-Navigator reader update before any format change, the nonresidential Room settings in D6b, D6c and D6f, Bldg Segment, Create PH Equipment and Set Phius MF Non-Residential Room Loads. GH #242, Honeybee-PH #305 and Composer #1108 are too large to assign as they stand. Phase 00 splits and adds issues. HBPH+ reads none of the dwelling or occupancy fields (source search, 2027-01-01).
 
@@ -46,16 +46,18 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9e accepted. D3b deferred. R5–R17 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
-| 02 | Blocked | Unassigned | D5a–D5d accepted. Waits for R7, R9 and R12. A11 prototype, generated-load mark, API and release evidence pending. |
+| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9f accepted. D3b deferred. R5, R6 and R8–R17 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
+| 02 | Blocked | Unassigned | D5a–D5d accepted. Waits for R9 and R12. A11 prototype, generated-load mark, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds including PH-Navigator, and import checks |
-| 04 | Requested | Unassigned | D7a–D7i, D8 and D9a–D9e accepted. Reader availability, host and simulation checks. A13 result-change list for the release notes |
+| 04 | Requested | Unassigned | D7a–D7i, D8 and D9a–D9f accepted. Reader availability, host and simulation checks. A13 result-change list for the release notes |
 | 05 | Requested | Unassigned | D6a–D6f accepted. Native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
 
 Reading this log: each 2026-12-31 entry names the decision just approved and then reports the baseline probe for the next case. The evidence for a decision therefore sits in the entry below its approval. Search by case ID.
+
+2027-01-01 · R7 accepted as D9f. Add Process Equipment gains a read-only `served_rooms_` input for shared equipment whose energy follows occupants, with help text that makes the two Rooms inputs clear. The maintainer's rule on component updates is recorded in D9a. A2i added, 46 cases and 35 approved decisions in total. Next session, with the maintainer: (1) R9 and R12, which gate phase 02. (2) R5, R14 and R17, where the D9a rule applies. (3) R6, R8, R10, R11, R13, R15 and the rest of R16. (4) Confirm or correct the bullets under "Consequences · not yet confirmed" in D9a–D9f. (5) Update the bodies of #589, GH #242, Honeybee-PH #305, Composer #1108 and GH REVIVE #5. Then phase 00 on authorization.
 
 2027-01-01 · R7 under discussion, not decided. Source check: only the clothes dryer and the cooktop size their EnergyPlus load from occupants. Washers, dishwashers, refrigeration and the custom annual types need no served households, so a shared refrigerator already works under D9c. The maintainer leans to a `served_rooms_` input on Add Process Equipment. Proposed shape: it only reads the Dwellings, ignores any Room without one, accepts a tree without flattening, and is required only for shared equipment whose use follows occupants. A single-family dryer needs it only when its Room is outside the Dwelling. Still to confirm with the maintainer: that shape, Fixed Total as the only count basis for shared equipment, and served and recipient Rooms in one Segment. The maintainer also stated a general rule: requiring modelers to update their Grasshopper components is acceptable, though not preferred. Record it beside D9a with the R7 answer, and use it for R5, R14 and R17.
 
