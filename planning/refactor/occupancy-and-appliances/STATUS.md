@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R4, R7 and the first part of R16 are accepted as [D9a–D9f](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R9 and R12 gate phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
+**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R4, R7, R9, R12 and the first part of R16 are accepted as [D9a–D9i](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R5, R6, R8, R10, R11 and R13–R17 are open. No open question gates phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -37,7 +37,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 
 **New cases by owner.** GH #242 takes A1b, A2g–A2i, A5e, A5f, A9g–A9i, A13 and A14. Honeybee-PH #305 takes A1b, A2g, A8d and A11b, and the schema issue takes A11b. PHX #589 takes A8d under A12. GH REVIVE #5 takes A10c and its part of A2h and A13. Composer #1108 takes A9g. Move each to its stage issue when phase 00 splits them.
 
-**Not yet mapped.** The second review found work with no issue: a PH-Navigator reader update before any format change, the nonresidential Room settings in D6b, D6c and D6f, Bldg Segment, Create PH Equipment and Set Phius MF Non-Residential Room Loads. GH #242, Honeybee-PH #305 and Composer #1108 are too large to assign as they stand. Phase 00 splits and adds issues. HBPH+ reads none of the dwelling or occupancy fields (source search, 2027-01-01).
+**Not yet mapped.** The second review found work with no issue: a PH-Navigator reader update before any format change, the nonresidential Room settings in D6b, D6c and D6f, Bldg Segment, Create PH Equipment, Set Phius MF Non-Residential Room Loads, and the PHX warning for a Dwelling override on a PHPP write (D9h) with its Excel check. GH #242, Honeybee-PH #305 and Composer #1108 are too large to assign as they stand. Phase 00 splits and adds issues. HBPH+ reads none of the dwelling or occupancy fields (source search, 2027-01-01).
 
 **Scope checks.** [PHX #240](https://github.com/PH-Tools/PHX/issues/240) is fixture replacement downstream of #105, distinct from the GH zero issue. [PHX #40](https://github.com/PH-Tools/PHX/issues/40) remains parked. [GH #162](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/162) is separate profiling. [PHX #555](https://github.com/PH-Tools/PHX/issues/555) concerns Space multiplicity. [Composer #968](https://github.com/ph-composer/ph-composer-skp/issues/968) owns generation and licensing of Program data. Revisit only on a demonstrated dependency.
 
@@ -46,16 +46,18 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9f accepted. D3b deferred. R5, R6 and R8–R17 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
-| 02 | Blocked | Unassigned | D5a–D5d accepted. Waits for R9 and R12. A11 prototype, generated-load mark, API and release evidence pending. |
+| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9i accepted. D3b deferred. R5, R6, R8, R10, R11 and R13–R17 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
+| 02 | Requested | Unassigned | D5a–D5d and D9g–D9i accepted. Format 3 Model record with units, bedrooms and the override, no rule selector and no per-Room counts. A11 prototype, the member Room refusal in A11b, generated-load mark, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds including PH-Navigator, and import checks |
 | 04 | Requested | Unassigned | D7a–D7i, D8 and D9a–D9f accepted. Reader availability, host and simulation checks. A13 result-change list for the release notes |
-| 05 | Requested | Unassigned | D6a–D6f accepted. Native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6f and D9h accepted. Native evidence by target and imported-row regressions pending. Excel check of the occupant cell on PHPP 9 and 10. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
 
 Reading this log: each 2026-12-31 entry names the decision just approved and then reports the baseline probe for the next case. The evidence for a decision therefore sits in the entry below its approval. Search by case ID.
+
+2027-01-01 · R9 accepted as D9g and D9h, R12 as D9i. Bedrooms plus units is the only generated resident rule, calculated on Set Dwelling unless the override is wired, and no rule selector is stored. PHX warns when a Dwelling override is not passed to PHPP and writes nothing new. Models use format 3. A member Room saved alone stops with a message to save the HB Model, and no per-Room legacy counts are written. The reviewer's first option for R12 was (a). A source check found that older readers sum per-Room counts, so (a) needed a per-Room share that goes stale on a Room copy. Source read at GH PH 16754f8, Honeybee-PH f7b38a5, honeybee-core and PHX b97c379. Nothing run. D4b and D5c carry an amendment line. A5b, A11 and A11b have new expectations and A11b is no longer pending. 38 approved decisions and 46 cases. Phase 02 is no longer blocked. One observation is logged under [Found outside this stage](#found-outside-this-stage). Next: R5, R14 and R17, then R6, R8, R10, R11, R13, R15 and the rest of R16, then the unconfirmed consequences in D9a–D9i, then the issue bodies.
 
 2027-01-01 · R7 accepted as D9f. Add Process Equipment gains a read-only `served_rooms_` input for shared equipment whose energy follows occupants, with help text that makes the two Rooms inputs clear. The maintainer's rule on component updates is recorded in D9a. A2i added, 46 cases and 35 approved decisions in total. Next session, with the maintainer: (1) R9 and R12, which gate phase 02. (2) R5, R14 and R17, where the D9a rule applies. (3) R6, R8, R10, R11, R13, R15 and the rest of R16. (4) Confirm or correct the bullets under "Consequences · not yet confirmed" in D9a–D9f. (5) Update the bodies of #589, GH #242, Honeybee-PH #305, Composer #1108 and GH REVIVE #5. Then phase 00 on authorization.
 
@@ -141,4 +143,6 @@ Append one dated record per handoff with the phase, assignee, issue, repository,
 
 ## Found outside this stage
 
-None assigned. Log new findings here with a reproducer and impact before broadening scope.
+Log new findings here with a reproducer and impact before broadening scope.
+
+2027-01-01 · PHX PHPP writer · observation, not run. Read at PHX b97c379 while checking R9. For the PHPP 10 shapes both occupancy selector values map to an empty value. `_write_phi_certification_selections` sends it to the cell two rows under the "No. of occupants" label on the Verification worksheet, and an empty value clears a cell. PHPP 9 receives the selector text. PHX writes the unit count and never a resident count. Reproducer: type an occupant count in a PHPP 10 copy, write any model whose PHI certification version is 10, and read the cell. Impact if confirmed: each write resets PHPP to its own occupancy calculation without a message. This may be intended. No issue yet and no owner. Phase 00 gives it an issue, and phase 05 runs it with the D9h check in [ACCEPTANCE](ACCEPTANCE.md#evidence-by-boundary).

@@ -77,6 +77,8 @@ The [A4](ACCEPTANCE.md) custom annual example produced zero scheduled electricit
 
 ## D4b · Dwelling resident overrides
 
+**Amended by [D9g](#d9g--one-generated-resident-rule) and [D9h](#d9h--a-resident-override-and-phpp) · 2027-01-01.** The applicable rule is bedrooms plus units. No other rule is generated or stored. PHPP does not receive an override, and PHX warns.
+
 **Accepted by the maintainer · 2026-12-31.** Calculate the resident count from the Dwelling's attributes under the applicable residential rule unless the author supplies a whole-Dwelling override. An explicit zero means zero residents. Preserve units, bedrooms, equipment assignments and Dwelling identity. Do not replace that zero with scheduled Honeybee occupancy. Clearing the override restores the calculation. Report missing rule inputs and warn when a certification target does not support the override.
 
 Keep the meanings of zero distinct. Under a bedrooms-plus-units rule a studio with zero bedrooms and one unit has one resident by default. A legacy Room with a zero contribution adds no residents to the household total. It can still have scheduled presence. Preserve legacy behavior where the source cannot distinguish a default from an explicit zero. Independently authored EnergyPlus loads remain independent under D2a and D2c.
@@ -110,6 +112,8 @@ Creating another apartment is an explicit action. Give it a new Dwelling identit
 [A8c](ACCEPTANCE.md) showed why deduplicating exported equipment alone is insufficient. Adding a copy after sizing increased scheduled dishwasher energy and could duplicate residents. Exercise this at [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108). D5c specifies how to store copies. The authoring controls remain open.
 
 ## D5c · HBJSON Dwelling records
+
+**Amended by [D9i](#d9i--a-member-room-is-not-saved-alone) · 2027-01-01.** A member Room is not written alone. The sentence below that embeds the Dwelling record in a standalone Room now describes the Room in memory only.
 
 **Accepted by the maintainer · 2026-12-31.** In a complete HBJSON Model, write one record per Dwelling identity in the Model's PH properties. Each participating Room references its Dwelling by stable identifier. A standalone Room embeds its Dwelling record, with the same identifier, so the Room can be used before Model assembly. Rooms outside a Dwelling remain unassigned.
 
@@ -350,11 +354,64 @@ The question arose because D9c resolves the served households at export, which i
 
 See [A2i](ACCEPTANCE.md).
 
+## D9g · One generated resident rule
+
+**Accepted by the maintainer · 2027-01-01 · R9, first part, option a.** Bedrooms plus units is the only generated resident rule. Set Dwelling calculates residents as bedrooms plus units unless the resident override is wired. The Dwelling stores units, bedrooms and the override. No rule selector is stored. PHPP keeps its own floor-area calculation.
+
+The question arose because D4b and the PRD name an "applicable residential rule" that no input chooses and no record stores (F11). Source check at GH PH 16754f8, Honeybee-PH f7b38a5 and PHX b97c379: no component calculates residents today. Set Res Occupancy takes bedrooms and people as two typed lists, and "bedrooms + 1" appears only in a Set Residential Program message. One selector already exists. The PHI Certification component has an occupancy type, Standard or User-determined, stored on the Building Segment for PHPP 9 settings only. The other options were a rule selector stored on the Dwelling, or a rule taken from the Segment's certification, which would put Bldg Segment upstream of Set Dwelling against D9d.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The calculated count is the design count for generated People under D2a and D2d, and the count PHX writes to METr and WUFI. A studio has zero bedrooms and one resident per unit (D4b).
+- For an aggregate Dwelling under D1 the rule is total bedrooms plus total units. A supplied unit mix gives the same total.
+- No record says which rule produced a count. The record holds the inputs and whether an override is present, so a later second rule needs a new field and a decision, and no migration of these records.
+- On a PHI project the EnergyPlus People still use bedrooms plus units while PHPP uses its own calculation. The two counts can differ. That is not a conflict under D4c.
+- The occupancy type on the PHI Certification component stays as it is. It is a target setting on the Segment and not a household fact.
+- The override accepts zero and positive numbers, including a fraction, as the legacy field does. PHX truncates the count to a whole number for METr and WUFI today. Phase 05 checks that.
+
+See [A5b](ACCEPTANCE.md).
+
+## D9h · A resident override and PHPP
+
+**Accepted by the maintainer · 2027-01-01 · R9, second part.** Warn only. When a Dwelling has a resident override and the model is written to PHPP, PHX warns that PHPP ignores the override and uses its own calculation. No new writer work in this batch. The PHPP 10 cell that PHX clears today is logged as a separate Excel check.
+
+The question arose because R9a said PHPP keeps its own calculation "unless an override is written". Source check at PHX b97c379, by reading the code with no Excel run: the PHPP writer sends the unit count and never a resident count. For PHPP 9 it writes the occupancy selector from the Segment's PHI certification. In the PHPP 10 shapes both selector values map to an empty value, and the writer sends it to the cell two rows under the "No. of occupants" label on the Verification worksheet. An empty value clears a cell. The other options were to write the override to PHPP as user-determined occupancy, or to defer the question and add no warning.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- This applies the D4b clause that warns when a certification target does not support the override. The warning names the Dwelling, its override and the fact that PHPP calculates its own count. One warning per write is enough.
+- A calculated count gives no warning, because D9g leaves PHPP to its own calculation.
+- METr and WUFI receive the override as the resident count, with no warning.
+- The PHPP 10 write is listed in [Status](STATUS.md#found-outside-this-stage). Nobody has run it, so it is an observation and not yet a defect. Phase 00 gives it an issue, and phase 05 runs the Excel round trip on PHPP 9 and 10.
+- Writing the override to PHPP stays possible as later work. It is outside this batch.
+
+See [A5b](ACCEPTANCE.md).
+
+## D9i · A member Room is not saved alone
+
+**Accepted by the maintainer · 2027-01-01 · R12, option b.** D5d as written. Models use format 3. A member Room saved alone stops with a message to save the HB Model. There is one representation and there are no per-Room legacy counts. Rooms passed on Grasshopper wires are not affected.
+
+The question arose because a standalone Room cannot make an older reader refuse it (F16). Source check at Honeybee-PH f7b38a5, honeybee-core and PHX b97c379: the format check runs for a Model only. `RoomPhProperties.from_dict` reads no version, and honeybee-core catches a `KeyError` from an extension and loads default properties. Three core Ladybug Tools components write a standalone Room when they are given Rooms: HB Dump Objects, HB Dump Compressed Objects and HB Object to String. No PH-Tools component, Composer or PHX writes or reads one. PHX and PH-Navigator load Models only, and the audited canvases dump the Model.
+
+The other options were to write the new record with derived per-Room bedroom and resident counts for older readers, or to write the new record alone. Older readers sum the per-Room counts over the Rooms (PHX `merge_occupancies`). The first option therefore needed a share for each Room, stamped by Set Dwelling, and that share goes stale when a Room is copied (A8c). The second loads in an older reader as an untagged Room with no residents and no message.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- This narrows D5c. In memory a Room still holds its shared Dwelling record before Model assembly (D5a). The record is written once, in the Model. No standalone Room file carries it.
+- A Room with no Dwelling saves alone as it does today, and older readers load it.
+- A standalone Room written by a released version is still read under its original rules.
+- The writer uses format 3 for every Model once it is enabled, with or without a Dwelling. One rule is simpler than a test per file, and an older reader would also lose the assignment mark on loads and the Room settings in D6b, D6c and D6f.
+- A format 3 Model writes no bedroom, resident or Dwelling fields on People. Those fields are still read from older files. What the public accessors on People return for a new Model is phase 02 work under D5d.
+- Released readers refuse a format 3 Model with the upgrade message. The Model writer stays off until PHX, PH-Navigator and Composer read format 3 (F17, phase 03).
+- The release notes say that a member Room can no longer be dumped alone. Tests and probes that round-trip a single member Room through JSON move to a Model.
+
+See [A11 and A11b](ACCEPTANCE.md).
+
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, and each amends the entries it names. R5, R6 and R8–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, and each amends the entries it names. R5, R6, R8, R10, R11 and R13–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 
