@@ -18,9 +18,15 @@ _Updated 2027-01-01, session 4._
 
 - Done: the non-residential scenario (a small office) is on the board, measured, and drawn on the Grasshopper canvas
   (Rhino on port 10500, document `test.gh`, not saved by an agent) as an Existing row and a variant A row.
-- Next: work through the office's design with the maintainer, one question per picture. The first question, put to
-  him at the end of session 4: is the Existing row the one he builds, and where do real lighting power and plug loads
-  go in? His answer is in the session log if he gave one.
+- Next: work through the office's design with the maintainer, one question per picture.
+- **maintainer, 2027-01-01, first question answered.** Asked which row he builds on a real non-residential project
+  for people, lighting and plug loads, with four choices he could combine (Programs only; override the loads with
+  Ladybug Tools components; add equipment; other tools outside Grasshopper), he chose one: **add equipment**. Create
+  PH Equipment items go in through Add Process Equipment. He did not choose "Programs only", and he did not choose
+  overriding people or W / m² with Ladybug Tools components. Read: the Programs stay as the base for people and
+  lighting, and the plug loads he counts come in as PH equipment. Not yet asked: which items, what he types into the
+  three count pins of Add Process Equipment, and whether the Program's own equipment W / m² is meant to stay beside
+  them.
 - After that, in this order unless he says otherwise: what the office's four measured differences mean for the design
   (README, open items), then variants B and C. Do not start a variant alone.
 - Read "Questions still open from the earlier sessions" below before asking him anything: some are years old in
