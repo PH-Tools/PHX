@@ -1,5 +1,12 @@
 # Board notes
 
+> **Stopped 2027-01-01. Do not build on anything here.** The maintainer stopped the design work. He no longer trusts
+> the design in the packet or on this board, and he has asked for an independent review of why these sessions keep
+> failing. His main point: across four sessions he told the agents to use the Phius Non-Residential Occupancy
+> Estimator and the rules corpus, and the design was still worked out without them. No agent in session 4 opened the
+> calculator itself. Treat every decision, variant and recorded answer as unreviewed until he says otherwise. The
+> review's report is private, in `~/.claude/retrospectives/phx-589-design-sessions/`.
+
 Everything learned while working on the board, written down as it is learned. A new session reads this file after
 [README.md](README.md) and continues from "Resume here". Add to it during the session, not at the end.
 
@@ -65,7 +72,9 @@ _Updated 2027-01-01, session 4._
   - It affects real models today: for a library Program, the lighting hours and the people present in the files are
     46% of what the Program's pattern says. Nothing has been changed in PHX. Whether to fix it ahead of the rest of
     this work is his to say, because a merge that touches shipped code publishes to PyPI.
-- **Fifth question, put to him on 2027-01-01 and not yet answered.** He said: "lets talk about Non-Res people
+- **The fifth question below is withdrawn.** It was asked without reading the Phius Non-Residential Occupancy
+  Estimator. The maintainer asked whether the calculator had been checked, was told it had not, and stopped the work.
+- **Fifth question, put to him on 2027-01-01, withdrawn.** He said: "lets talk about Non-Res people
   next. My instinct is that we should jsut use the Program. Why isn't that right?" He was shown that a library
   Program joins Phius's pattern with an ASHRAE headcount (see "Where a library Program's people come from"), and
   asked in plain text, with no click card, what should set the people of a non-residential Room: (1) the Program as
@@ -712,3 +721,7 @@ is silent".
   absence 0. See "Resume here". Four questions in this sitting, each with a picture.
 - This turn of session 4 stopped here, with the office on the board and the canvas, the notes current, and
   everything pushed. The session itself goes on: the maintainer asked to keep this work in one session.
+- **maintainer** · Asked whether the Phius Non-Residential Occupancy Estimator had been checked before the people
+  question. It had not: two subagents had reported on it from the rules corpus, and no agent in this session opened
+  it. He stopped the design work, said he does not trust the design, and had the session handed to an independent
+  reviewer (Codex) to find out why these sessions fail. Nothing more was designed after that.

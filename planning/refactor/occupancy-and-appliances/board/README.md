@@ -1,5 +1,12 @@
 # Design board
 
+> **Stopped 2027-01-01. Do not build on anything here.** The maintainer stopped the design work. He no longer trusts
+> the design in the packet or on this board, and he has asked for an independent review of why these sessions keep
+> failing. His main point: across four sessions he told the agents to use the Phius Non-Residential Occupancy
+> Estimator and the rules corpus, and the design was still worked out without them. No agent in session 4 opened the
+> calculator itself. Treat every decision, variant and recorded answer as unreviewed until he says otherwise. The
+> review's report is private, in `~/.claude/retrospectives/phx-589-design-sessions/`.
+
 **Two rules come before anything on this board.**
 
 1. **The Grasshopper components are the design.** They, and PH-Composer's export, are the only supported way to set this data. The data model sits on honeybee-energy and will never be perfect. The components enforce alignment, so the model does not have to. What a script does to the objects is not a design case. Do not look for edge cases of edge cases.
