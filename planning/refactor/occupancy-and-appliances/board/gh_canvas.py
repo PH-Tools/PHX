@@ -120,11 +120,37 @@ def is_real(spec):
     return "boxes" in spec or "library" in spec
 
 
+def wire(obj, pin, objects, left, top, height):
+    """Give one input pin its setting, its wires and its panel. Returns the panels it made."""
+    param = next(p for p in obj.Params.Input if p.NickName == pin["name"])
+    param.Description = "NEW in this variant." if pin.get("new") else param.Description
+    if pin.get("graft"):
+        param.DataMapping = GH_DataMapping.Graft
+    if pin.get("flatten"):
+        param.DataMapping = GH_DataMapping.Flatten
+    for source in pin.get("sources", [pin["from"]] if pin.get("from") else []):
+        param.AddSource(output_of(objects[source], pin.get("out")))
+    if not pin.get("value"):
+        return []
+    width = pin.get("width", 80)  # -- a wider panel for a long value
+    panel = place(GH_Panel(), left - width - 40, top)
+    panel.NickName = pin["name"]
+    panel.UserText = pin["value"]
+    panel.Properties.Multiline = not pin.get("list")
+    panel.Attributes.Bounds = RectangleF(left - width - 40, top, width, height)
+    param.AddSource(panel)
+    return [panel]
+
+
 def draw(row, made_before):
-    """One row. 'made_before' holds the objects of the rows drawn earlier, which a later row may wire from."""
+    """One row. 'made_before' holds the objects of the rows drawn earlier, which a later row may wire from.
+
+    Returns the objects, the row's group, and the pins marked 'late'. A late pin exists only after its component has
+    solved once, as the pins of Create PH Equipment do once '_type' is set. It is wired after the first solution.
+    """
     is_mock = row["mock"]
     remove_earlier(row["tag"], [spec["name"] for spec in row["components"] if is_mock and not is_real(spec)])
-    objects, members = dict(made_before), []
+    objects, members, late = dict(made_before), [], []
     x0, y0 = row["origin"]
     if row.get("label"):
         title = place(GH_Scribble(), x0 - 220, y0 - 150)
@@ -143,39 +169,33 @@ def draw(row, made_before):
         heights = {p["name"]: 24 + 16 * len(p["value"].split("\n")) for p in spec.get("inputs", []) if p.get("value")}
         top = y - (sum(heights.values()) + 8 * (len(heights) - 1)) / 2.0
         for pin in spec.get("inputs", []):
-            param = next(p for p in obj.Params.Input if p.NickName == pin["name"])
-            param.Description = "NEW in this variant." if pin.get("new") else param.Description
-            if pin.get("graft"):
-                param.DataMapping = GH_DataMapping.Graft
-            if pin.get("flatten"):
-                param.DataMapping = GH_DataMapping.Flatten
-            for source in pin.get("sources", [pin["from"]] if pin.get("from") else []):
-                param.AddSource(output_of(objects[source], pin.get("out")))
-            if pin.get("value"):
-                width = pin.get("width", 80)  # -- a wider panel for a long value
-                panel = place(GH_Panel(), left - width - 40, top)
-                panel.NickName = pin["name"]
-                panel.UserText = pin["value"]
-                panel.Properties.Multiline = not pin.get("list")
-                panel.Attributes.Bounds = RectangleF(left - width - 40, top, width, heights[pin["name"]])
-                top += heights[pin["name"]] + 8
-                param.AddSource(panel)
-                members.append(panel)
+            height = heights.get(pin["name"], 0)
+            if pin.get("late") and not (is_mock and not is_real(spec)):
+                late.append((obj, pin, objects, left, top, height))
+            else:
+                members.extend(wire(obj, pin, objects, left, top, height))
+            top += height + 8 if height else 0
         if is_mock and not is_real(spec):
             members.append(add_group(spec["name"], [obj], Color.FromArgb(150, 255, 255, 255)))
     color = Color.FromArgb(70, 60, 110, 220) if is_mock else Color.FromArgb(60, 120, 120, 120)
-    add_group(row["tag"] + row["title"], members, color)
-    return objects
+    return objects, add_group(row["tag"] + row["title"], members, color), late
 
 
 made = {}
 for key, found in PLAN.get("existing_objects", {}).items():
     made[key] = doc.FindObject(System.Guid(found), True)
 by_row = []  # -- each row's own objects. Two rows may use one id, so 'made' alone would report the later row twice.
+waiting = []
 for row in PLAN["rows"]:
-    made = draw(row, made)
+    made, group, late = draw(row, made)
     by_row.append({spec["id"]: made[spec["id"]] for spec in row["components"]})
+    waiting += [(group, pin) for pin in late]
 doc.NewSolution(True)
+for group, pin in waiting:
+    for panel in wire(*pin):
+        group.AddObject(panel.InstanceGuid)
+if waiting:
+    doc.NewSolution(True)
 for index, row in enumerate(PLAN["rows"]):
     objects = by_row[index]
     print(row["tag"])

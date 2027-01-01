@@ -2,7 +2,7 @@
   "id": "non-residential",
   "order": 3,
   "title": "Non-residential",
-  "summary": "One office with no Dwelling. Four Rooms, each with a Phius non-residential Program: Open office 200 m², Meeting room 40 m², Corridor 40 m², Restroom 20 m².",
+  "summary": "One office with no Dwelling. Four Rooms, each with a Phius non-residential Program: Open office 200 m², Meeting room 40 m², Corridor 40 m², Restroom 20 m². One counted item, Workstations at 1,000 kWh a year, is added to all four.",
   "holders": [
     {
       "id": "room:Open office",
@@ -68,7 +68,7 @@
         "outputs": [
           "rooms"
         ],
-        "note": "Four new Rooms. Phius Program Finder gives each its Program and HB Room from Solid takes it. The Program brings the People, the lighting and the equipment, each with a schedule that carries a PH pattern."
+        "note": "Four new Rooms. Phius Program Finder gives each its Program and HB Room from Solid takes it. The Program brings the People, the lighting and the equipment, each with a schedule that carries a PH pattern. These values are the base for people and lighting."
       },
       {
         "id": "create_spaces",
@@ -83,6 +83,58 @@
           "hb_rooms_"
         ],
         "note": "Gives each Room one Space on its floor."
+      },
+      {
+        "id": "create_ph_equipment",
+        "name": "Create PH Equipment",
+        "inputs": [
+          {
+            "name": "_type",
+            "value": "11-Custom_Electric_per_Year"
+          },
+          {
+            "name": "display_name",
+            "value": "Workstations"
+          },
+          {
+            "name": "energy_demand",
+            "value": "1000"
+          }
+        ],
+        "outputs": [
+          "equipment_"
+        ],
+        "note": "Makes one item of 1,000 kWh a year. It takes no Rooms and writes nothing on them. The pins after display_name change with the type. Every other pin is left empty, so the quantity is 1."
+      },
+      {
+        "id": "add_process_equipment",
+        "name": "Add Process Equipment",
+        "inputs": [
+          {
+            "name": "_equipment",
+            "from": "create_ph_equipment"
+          },
+          {
+            "name": "_num_bedrooms",
+            "value": "0"
+          },
+          {
+            "name": "_num_occupants",
+            "value": "0"
+          },
+          {
+            "name": "_num_dwellings",
+            "value": "1"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "create_spaces"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Puts the whole item on every Room it is given: 1,000 kWh four times, on an Always On schedule. This type reads none of the three counts, but none may be left empty: the component then warns and adds nothing. The Program's own equipment stays beside it."
       },
       {
         "id": "phius_certification",
@@ -116,7 +168,7 @@
           },
           {
             "name": "_hb_rooms",
-            "from": "create_spaces"
+            "from": "add_process_equipment"
           }
         ],
         "outputs": [
@@ -136,7 +188,7 @@
         "outputs": [
           "model"
         ],
-        "note": "What leaves the canvas, by target. No modeler typed a person, an hour or a watt: every value comes from the four Programs.",
+        "note": "What leaves the canvas, by target. People, lighting and the W / m² equipment come from the four Programs. The modeler typed one item of 1,000 kWh. It arrives once per Room, as 4,000 kWh, in EnergyPlus and in PHX. Add Process Equipment names the load after the equipment type and PHX copies that name, so 'Workstations' is not in the rows. PHX logs a warning that the item is not exported as an appliance.",
         "writes": {
           "output:METr / WUFI": {
             "nonres.activity": "3 on every row"
@@ -164,7 +216,8 @@
         "solids_office",
         "program_office",
         "rooms_office",
-        "phius_cert"
+        "phius_cert",
+        "equip_office"
       ],
       "components": [
         {
@@ -262,9 +315,61 @@
           ]
         },
         {
+          "id": "equip_office",
+          "library": "HBPH - Create PH Equipment",
+          "col": 2,
+          "lane": 1.3,
+          "inputs": [
+            {
+              "name": "_type",
+              "value": "11-Custom_Electric_per_Year",
+              "width": 190
+            },
+            {
+              "name": "display_name",
+              "value": "Workstations",
+              "width": 110
+            },
+            {
+              "name": "energy_demand",
+              "value": "1000",
+              "late": true
+            }
+          ]
+        },
+        {
+          "id": "add_equip_office",
+          "library": "HBPH - Add Process Equipment",
+          "col": 3,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_equipment",
+              "from": "equip_office",
+              "out": "equipment_"
+            },
+            {
+              "name": "_num_bedrooms",
+              "value": "0"
+            },
+            {
+              "name": "_num_occupants",
+              "value": "0"
+            },
+            {
+              "name": "_num_dwellings",
+              "value": "1"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "spaces_office"
+            }
+          ]
+        },
+        {
           "id": "phius_cert",
           "library": "HBPH - Phius Certification",
-          "col": 2,
+          "col": 3,
           "lane": 1.3,
           "inputs": [
             {
@@ -280,7 +385,7 @@
         {
           "id": "bldg_segment",
           "library": "HBPH - Bldg Segment",
-          "col": 3,
+          "col": 4,
           "lane": 0,
           "inputs": [
             {
@@ -294,7 +399,7 @@
             },
             {
               "name": "_hb_rooms",
-              "from": "spaces_office"
+              "from": "add_equip_office"
             }
           ]
         }
@@ -304,7 +409,7 @@
   "variants": {
     "A": {
       "title": "The frozen packet's design",
-      "note": "Under review. Nothing here is settled. The packet changes almost nothing a modeler sees here: its changes are in the Program library and in PHX.",
+      "note": "Under review. Nothing here is settled. The one change a modeler sees is on Add Process Equipment: the three counts go away and the item is shared over the Rooms once. The packet's other changes are in the Program library and in PHX.",
       "start": {
         "measured": "non-residential",
         "step": "hb_rooms",
@@ -361,6 +466,98 @@
           ]
         },
         {
+          "id": "create_ph_equipment",
+          "name": "Create PH Equipment",
+          "drawn": "equip_office",
+          "inputs": [
+            {
+              "name": "_type",
+              "value": "11-Custom_Electric_per_Year"
+            },
+            {
+              "name": "display_name",
+              "value": "Workstations"
+            },
+            {
+              "name": "energy_demand",
+              "value": "1000"
+            }
+          ],
+          "outputs": [
+            "equipment_"
+          ],
+          "note": "Same as today: it keeps its inputs, and an empty quantity is one."
+        },
+        {
+          "id": "add_process_equipment",
+          "name": "Add Process Equipment",
+          "change": "changed",
+          "col": 3,
+          "lane": 0,
+          "decisions": [
+            "D7c",
+            "D7d",
+            "D7g",
+            "D9c",
+            "D9f",
+            "D9j",
+            "D9m",
+            "D9p"
+          ],
+          "inputs": [
+            {
+              "name": "_equipment",
+              "from": "create_ph_equipment",
+              "out": "equipment_"
+            },
+            {
+              "name": "count_basis_",
+              "value": "Fixed Total",
+              "new": true
+            },
+            {
+              "name": "shares_",
+              "new": true
+            },
+            {
+              "name": "shared_",
+              "value": "the packet is silent",
+              "new": true,
+              "width": 140
+            },
+            {
+              "name": "served_rooms_",
+              "new": true
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "create_spaces"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "The bedrooms, occupants and units inputs go away. The item is installed once and its 1,000 kWh is shared over the four Rooms by floor area, which is what an empty shares input gives. It adds to the Program's own equipment. The packet's reading, not yet confirmed, is that a partial item like this gives no warning. served_rooms_ stays empty: this type does not follow occupants. The packet names no pins for the count basis, the shares or the owner, so those names are placeholders. The packet is silent on who owns equipment in a building with no Dwelling, and on its schedule.",
+          "writes": {
+            "room:Open office": {
+              "process.count": 1,
+              "process.kwh": 666.6667
+            },
+            "room:Meeting room": {
+              "process.count": 1,
+              "process.kwh": 133.3333
+            },
+            "room:Corridor": {
+              "process.count": 1,
+              "process.kwh": 133.3333
+            },
+            "room:Restroom": {
+              "process.count": 1,
+              "process.kwh": 66.6667
+            }
+          }
+        },
+        {
           "id": "phius_certification",
           "name": "Phius Certification",
           "drawn": "phius_cert",
@@ -383,7 +580,7 @@
           "id": "bldg_segment",
           "name": "Bldg Segment",
           "change": "changed",
-          "col": 3,
+          "col": 4,
           "lane": 0,
           "decisions": [
             "D6a",
@@ -400,7 +597,7 @@
             },
             {
               "name": "_hb_rooms",
-              "from": "create_spaces"
+              "from": "add_process_equipment"
             }
           ],
           "outputs": [
@@ -435,18 +632,26 @@
           "outputs": [
             "model"
           ],
-          "note": "The changes are in PHX. Building count by the Phius estimator: sum, then round up once. On today's Programs that is 5.18 + 4.93 = 10.11, so 11. The absence comes from the PH pattern alone. The activity comes from the Program. The packet gives no rule for the lighting hours or for PHPP.",
+          "note": "The changes are in PHX. Building count by the Phius estimator: sum, then round up once. On today's Programs that is 5.18 + 4.93 = 10.11, so 11. The absence comes from the PH pattern alone. The activity comes from the Program. The packet gives no rule for the lighting hours or for PHPP. EnergyPlus gets the item once, 1,000 kWh, beside the Programs' equipment. The packet gives no rule for the process-load rows or the devices of a non-residential Case.",
           "writes": {
             "output:METr / WUFI": {
               "nonres.occupants": 10.1137,
               "nonres.occupants_written": 11,
               "nonres.people_rows": "Corridor: 0.00 people, absence 0.800\nMeeting room: 21.53 people, absence 0.500\nOpen office: 11.30 people, absence 0.000\nRestroom: 0.00 people, absence 0.900",
               "nonres.activity": "each Program's activity, 3 when unset",
-              "nonres.lighting_rows": "the packet is silent"
+              "nonres.lighting_rows": "the packet is silent",
+              "nonres.process_rows": "the packet is silent",
+              "nonres.process_list": "the packet is silent",
+              "nonres.process_kwh": "the packet is silent",
+              "devices.count": "the packet is silent",
+              "devices.list": "the packet is silent"
             },
             "output:PHPP": {
               "units": 1,
               "phpp.nonres": "the packet is silent"
+            },
+            "output:EnergyPlus": {
+              "process.kwh": 1000.0
             }
           },
           "as_today": [
@@ -459,8 +664,7 @@
                 "people.design",
                 "people.mean",
                 "lighting.kwh",
-                "equipment.kwh",
-                "process.kwh"
+                "equipment.kwh"
               ]
             },
             {
@@ -472,11 +676,7 @@
                 "units",
                 "bedrooms",
                 "residents",
-                "devices.count",
-                "devices.list",
-                "nonres.design_people",
-                "nonres.process_rows",
-                "nonres.process_kwh"
+                "nonres.design_people"
               ]
             }
           ]

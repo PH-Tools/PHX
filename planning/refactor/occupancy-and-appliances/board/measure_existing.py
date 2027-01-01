@@ -18,6 +18,7 @@ import importlib
 import importlib.metadata
 import importlib.util
 import json
+import logging
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +51,8 @@ from honeybee.room import Room  # noqa: E402
 from honeybee_energy.lib.programtypes import office_program  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.building_segment import GHCompo_BuildingSegment  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.cert.Phius import GHCompo_PhiusCertification  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.program.add_process_equip import GHCompo_AddProcessEquip  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.program.create_elec_equip import GHCompo_CreateElecEquip  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.program.find_phius_program import GHCompo_FindPhiusProgram  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_nonres_data import (  # noqa: E402
     GHCompo_GetPhiusMFNonResidentialLoadData,
@@ -124,7 +127,18 @@ def pattern_state(room: Room) -> dict[str, Any]:
         state[name + ".ph.pattern"] = _pattern(schedule_of(load)) or "none"
     if energy.lighting is not None:
         state["lighting.ph.lux"] = energy.lighting.properties.ph.target_lux
+    if energy.process_loads:
+        state["process.list"] = "\n".join(_process_text(process) for process in energy.process_loads)
     return state
+
+
+def _process_text(process: Any) -> str:
+    """One Process load of a Room: its own name, the PH equipment it carries, its power and its schedule."""
+    hours = _annual_hours(process.schedule)
+    item = process.properties.ph.ph_equipment
+    held = f" (holds '{item.display_name}')" if item is not None else ""
+    load = f"{process.watts:.2f} W × {hours:,.0f} h, '{process.schedule.display_name}'"
+    return f"{process.display_name}{held}: {load}"
 
 
 def room_state(room: Room, dwelling_names: dict[str, str], patterns: bool = False) -> dict[str, Any]:
@@ -211,6 +225,17 @@ def snapshot(rooms: Rooms, patterns: bool = False) -> dict[str, dict[str, Any]]:
     return holders
 
 
+class _LogCatcher(logging.Handler):
+    """Keeps what PHX logs as a warning or worse. PHX logs on the root logger, and nothing else would show it."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+
 def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
     """What leaves the canvas: the EnergyPlus loads of the Rooms, and the PHX model that METr and WUFI are written from."""
     energyplus = {
@@ -233,7 +258,12 @@ def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
             energyplus[key] += state.get(key, 0.0)
 
     hbjson = json.loads(json.dumps(Model("board", rooms).to_dict()))
-    project = convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(hbjson))
+    log = _LogCatcher()
+    logging.getLogger().addHandler(log)
+    try:
+        project = convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(hbjson))
+    finally:
+        logging.getLogger().removeHandler(log)
     zones = [zone for variant in project.variants for zone in variant.building.zones]
     devices: dict[str, int] = {}
     for zone in zones:
@@ -250,6 +280,7 @@ def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
     }
     if any(zone.non_res_occupant_quantity is not None for zone in zones):
         phx.update(non_residential_outputs(zones))
+        phx["nonres.warnings"] = "\n".join(log.messages) or "none"
     return {
         "output:EnergyPlus": {key: _round(value) for key, value in energyplus.items()},
         "output:METr / WUFI": {key: _round(value) for key, value in phx.items()},
@@ -282,6 +313,9 @@ def non_residential_outputs(zones: list[Any]) -> dict[str, Any]:
         "nonres.lighting_rows": "\n".join(lighting_rows),
         "nonres.lighting_kwh": lighting_kwh,
         "nonres.process_rows": len(process),
+        "nonres.process_list": "\n".join(
+            f"{load.display_name}: {load.annual_energy_kwh * load.quantity:,.0f} kWh" for load in process
+        ),
         "nonres.process_kwh": sum(load.annual_energy_kwh * load.quantity for load in process),
     }
 
@@ -387,7 +421,7 @@ def apartment() -> list[dict[str, Any]]:
 
 
 def non_residential() -> list[dict[str, Any]]:
-    """A small office with no Dwelling: an open office, a meeting room, a corridor and a restroom."""
+    """A small office with no Dwelling: four Rooms with library Programs, and one item of counted equipment."""
     record, new = Recorder(patterns=True), _conftest.FakeIGH
     rooms = boxes(
         [("Open office", 10, 20, "1"), ("Meeting room", 5, 8, "1"), ("Corridor", 4, 10, "1"), ("Restroom", 4, 5, "1")]
@@ -404,6 +438,17 @@ def non_residential() -> list[dict[str, Any]]:
     igh = new()
     rooms = GHCompo_CreatePHSpacesFromHBRooms(igh, rooms).run()
     record.add("create_spaces", rooms, igh)
+    # -- The component script passes the typed values by the name of the attribute that each pin sets.
+    igh = new()
+    typed = {"display_name": "Workstations", "energy_demand": 1000.0}
+    equipment = GHCompo_CreateElecEquip(igh, "11-Custom_Electric_per_Year", typed).run()
+    record.add("create_ph_equipment", rooms, igh)
+    # -- No count may be left empty: the worker then warns and adds nothing. This type reads none of the three. The
+    # -- component's help text asks for 1 dwelling in a non-residential building.
+    igh = new()
+    bedrooms, occupants, dwellings = 0, 0, 1
+    rooms = GHCompo_AddProcessEquip(igh, equipment, bedrooms, occupants, dwellings, rooms).run()
+    record.add("add_process_equipment", rooms, igh)
     # -- Category 2 is non-residential and use 4 is office. Without the category PHX converts the Rooms as a home.
     igh = new()
     certification = GHCompo_PhiusCertification(igh, None, 2, 4, None, None, None, None, None, None, None).run()

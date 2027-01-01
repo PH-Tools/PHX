@@ -143,6 +143,10 @@
     "section": "Process loads",
     "derived": true
   },
+  "process.list": {
+    "label": "Each load",
+    "section": "Process loads"
+  },
   "hot_water.l_h": {
     "label": "Peak L / h",
     "section": "Hot water"
@@ -194,10 +198,18 @@
     "label": "Process-load rows",
     "section": "Non-residential Case"
   },
+  "nonres.process_list": {
+    "label": "Process-load rows, by name",
+    "section": "Non-residential Case"
+  },
   "nonres.process_kwh": {
     "label": "Process loads kWh / yr",
     "section": "Non-residential Case",
     "derived": true
+  },
+  "nonres.warnings": {
+    "label": "Warnings in the PHX log",
+    "section": "Non-residential Case"
   },
   "phpp.nonres": {
     "label": "Non-residential sheets",
