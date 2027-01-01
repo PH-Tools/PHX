@@ -29,8 +29,21 @@ _Updated 2027-01-01, session 4._
   them.
 - Done after that answer: one PH equipment item added to the office's Existing row and to variant A, measured, and
   drawn on the canvas. See "The office with a PH equipment item" below.
-- The second question, put to him at the end of session 4: which Rooms he wires into Add Process Equipment, and
-  whether the Programs' own plug loads are meant to stay. His answer is in the session log if he gave one.
+- **maintainer, 2027-01-01, second and third questions answered.** Shown that one item of 1,000 kWh wired to four
+  Rooms arrives as 4,000 kWh beside the Programs' 7,811 kWh:
+  - On which Rooms he wires, in his own words: "a piece of equipment, added to EACH room like that should come
+    through on EACH room. So yes, should get added that many times. If the user only wants to add equipment to ONE
+    room, they need to split out the room".
+  - On the Programs' own plug loads from W / m²: **keep both.** The Program is the base and the equipment items are
+    extras on top.
+  - So for plug loads in a non-residential model, **today's behavior is what he wants**: once for each Room wired,
+    and the Program's equipment beside it. 11,811 kWh is the intended result for the board's office.
+  - **This goes against the frozen packet for this case.** D7c and D7d share one assignment once, by floor area, and
+    variant A shows that (667, 133, 133 and 67 kWh). He was asked about a non-residential model only. Do not carry
+    his answer over to the house or the apartment without asking him: the packet's shared washer in the apartment
+    rests on the same two decisions.
+  - Not asked yet: the Always On schedule of the item, the lost name, and the three count pins that a
+    non-residential item does not read.
 - After that, in this order unless he says otherwise: what the office's four measured differences mean for the design
   (README, open items), then variants B and C. Do not start a variant alone.
 - Read "Questions still open from the earlier sessions" below before asking him anything: some are years old in
@@ -567,3 +580,5 @@ is silent".
     drawing and has not run in Rhino yet. On the canvas the panels were moved by hand.
   - End a script for Rhino with prints that cannot fail. A print that raised after a successful draw lost the whole
     report, and the canvas had to be read again.
+- **maintainer** · Answered the second and third questions: equipment wired to each Room counts on each Room, and
+  the Programs' plug loads stay. See "Resume here". Three questions in this sitting so far.

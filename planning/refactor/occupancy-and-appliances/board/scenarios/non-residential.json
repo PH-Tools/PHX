@@ -409,7 +409,7 @@
   "variants": {
     "A": {
       "title": "The frozen packet's design",
-      "note": "Under review. Nothing here is settled. The one change a modeler sees is on Add Process Equipment: the three counts go away and the item is shared over the Rooms once. The packet's other changes are in the Program library and in PHX.",
+      "note": "Under review. Nothing here is settled. The maintainer has already turned down its one visible change, sharing an equipment item once over the Rooms. The packet's other changes are in the Program library and in PHX.",
       "start": {
         "measured": "non-residential",
         "step": "hb_rooms",
@@ -537,7 +537,7 @@
           "outputs": [
             "hb_rooms_"
           ],
-          "note": "The bedrooms, occupants and units inputs go away. The item is installed once and its 1,000 kWh is shared over the four Rooms by floor area, which is what an empty shares input gives. It adds to the Program's own equipment. The packet's reading, not yet confirmed, is that a partial item like this gives no warning. served_rooms_ stays empty: this type does not follow occupants. The packet names no pins for the count basis, the shares or the owner, so those names are placeholders. The packet is silent on who owns equipment in a building with no Dwelling, and on its schedule.",
+          "note": "The maintainer said on 2027-01-01 that this is not what he wants for a non-residential model: an item wired to each Room should count on each Room, as it does today. What follows is the packet's design. The bedrooms, occupants and units inputs go away. The item is installed once and its 1,000 kWh is shared over the four Rooms by floor area, which is what an empty shares input gives. It adds to the Program's own equipment. The packet's reading, not yet confirmed, is that a partial item like this gives no warning. served_rooms_ stays empty: this type does not follow occupants. The packet names no pins for the count basis, the shares or the owner, so those names are placeholders. The packet is silent on who owns equipment in a building with no Dwelling, and on its schedule.",
           "writes": {
             "room:Open office": {
               "process.count": 1,
