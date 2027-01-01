@@ -44,8 +44,32 @@ _Updated 2027-01-01, session 4._
     rests on the same two decisions.
   - Not asked yet: the Always On schedule of the item, the lost name, and the three count pins that a
     non-residential item does not read.
-- After that, in this order unless he says otherwise: what the office's four measured differences mean for the design
-  (README, open items), then variants B and C. Do not start a variant alone.
+- **maintainer, 2027-01-01, fourth question answered.** Shown the three readings of one library pattern (the
+  Program's own 2,750 h and absence 0; EnergyPlus's 4,015 h; the 1,260 h and absence 0.54 that WUFI and METr get),
+  and asked which one WUFI and METr should receive, he chose **the Program's own: 2,750 h and absence 0. Today's
+  1,260 h and 0.54 are wrong.** He did not choose "that is what Phius asked for", and he did not ask to check first.
+  - So PHX should put the factor of the pattern's own window into the pattern, not the whole-day average. The cause is
+    in "One cause for the absence and the lighting hours". This agrees with D6c and case A7c of the frozen packet, and
+    PHX #596 is the issue that holds schedules.
+  - It affects real models today: for a library Program, the lighting hours and the people present in the files are
+    46% of what the Program's pattern says. Nothing has been changed in PHX. No issue has been filed for it on its
+    own. Whether to fix it ahead of the rest of this work is his to say, because a merge that touches shipped code
+    publishes to PyPI.
+- **Still to ask about the office, one picture each, in this order unless he says otherwise:**
+  1. *People.* Should the library's meeting room Program keep its People (21.5 of the office's 32.8 design people)?
+     And the building count: 7 today, 11 by the estimator's method, 6 with no meeting room (D6d, D9z).
+  2. *The EnergyPlus schedule of a library Program.* It is one constant value for all 8,760 hours, with no window
+     and no days (4,015 h for lighting). Is that good enough for EnergyPlus and REVIVE, or should the library build
+     an hourly schedule from the window and the days?
+  3. *The equipment item.* Its Always On schedule, its lost name, and the three count pins that a non-residential
+     item does not read.
+- **Then:** variant B for the office. From his answers so far it keeps every component as it is today, and changes
+  only what PHX and the Program library do. Do not write it before questions 1 to 3 are answered, and do not start a
+  variant alone.
+- **Questions for the other two scenarios that this session raised:**
+  - Does "an item wired to each Room counts on each Room" hold for a home and an apartment too? The packet's shared
+    washer rests on the opposite rule (D7c, D7d).
+  - People are sized by the peak in the house and by the average in the apartment. Which is right?
 - Read "Questions still open from the earlier sessions" below before asking him anything: some are years old in
   session terms and were never answered.
 
@@ -631,3 +655,6 @@ is silent".
   "The written files".
 - Read the two lines of code behind the absence and the lighting hours. See "One cause for the absence and the
   lighting hours".
+- **maintainer** · Answered the fourth question: WUFI and METr should get the Program's own pattern, 2,750 h and
+  absence 0. See "Resume here". Four questions in this sitting, each with a picture.
+- Session 4 ended here, with the office on the board and the canvas, the notes current, and everything pushed.
