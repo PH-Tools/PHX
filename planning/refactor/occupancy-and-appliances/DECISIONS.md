@@ -49,6 +49,8 @@ Preserve existing sizing behavior when a legacy definition runs until the user e
 
 ## D2d · Residential People by floor area
 
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) and [D9b](#d9b--household-facts-on-set-dwelling) · 2027-01-01.** Set Dwelling generates these People. The clause below that preserves legacy sizing no longer covers saved Grasshopper definitions.
+
 **Accepted by the maintainer · 2027-01-01 · Q1.** When generating residential Honeybee Energy People under D2a, distribute the Dwelling's design residents automatically across all member Rooms in proportion to Honeybee floor area. Use one design density for the Dwelling. Each Room's presence schedule determines its time-varying gains. Keep the Dwelling total fixed through subdivision. A zero entered as one Room's contribution to the household total does not exclude that Room.
 
 A basement in the Dwelling receives its area share. The simplicity of one household input outweighs the added controls for now. Defer Room exclusions and explicit percentages until a project needs them. Preserve legacy sizing under D2c, independently authored People, nonresidential participation under D6b and appliance distribution under D7d. See [A5d](ACCEPTANCE.md), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
@@ -173,7 +175,7 @@ Verify group membership, design totals, pattern references and native gains sepa
 
 ## D7a · Refrigeration rating period
 
-**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before.
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before. Whether a saved definition with no period stops or warns is R14.
 
 **Accepted by the maintainer · 2026-12-31.** A new custom refrigerator, freezer or combination rating must specify kWh/day or kWh/year per appliance. Keep the unit visible and attached to the value. A labeled input or a period selection can supply the unit. Reject missing or invalid periods before sizing or export. Preserve preset units and saved definitions. Flag ambiguous legacy ratings for review without guessing from magnitude or changing past results.
 
@@ -262,45 +264,74 @@ Verify [A10 and A10b](ACCEPTANCE.md) in [GH REVIVE #5](https://github.com/PH-Too
 
 ## D9a · Saved canvases adopt the new rules
 
-**Accepted by the maintainer · 2027-01-01 · R1, option c.** The component workers implement one set of rules. A Grasshopper definition saved before a release runs the new rules on its next recompute. There is no contract number, no frozen copy of a component and no per-canvas migration step. Each release that changes a result lists the change in its release notes.
+**Accepted by the maintainer · 2027-01-01 · R1, option c.** No legacy mode. Every canvas gets the new rules on update. A saved project changes its results on the next recompute, for example in People sizing and in appliance watts across Rooms. Release notes list the changes.
 
-A component is a short script stored in the `.gh` file that calls a worker in the installed package. A legacy mode would mean keeping and testing two code paths in every worker. Each worker must still accept the argument list of the component scripts already saved in definitions, so an old instance runs without a missing-argument error.
+The question arose because a component is a short script stored in the `.gh` file that calls a worker in the installed package. The other options were a version number passed by new components, or new components under new names. This answer supersedes the clauses that preserved saved definitions until an explicit migration in D2a, D2c, D2d, D7a, D7b, D7c, D7d, D7h, D7i and D8.
 
-This supersedes the clauses that preserved saved definitions until an explicit migration in D2a, D2c, D7a, D7b, D7c, D7d, D7h, D7i and D8. Three things follow. A saved Set Res Occupancy sizes People by D2a. A saved Add Process Equipment distributes one load across its Rooms under D7c and D7d. A saved custom refrigeration rating with no period stops at the component until the period is set under D7a.
+**Consequences · reviewer's reading · not yet confirmed.**
 
-It does not change how stored files are read. A quantity of zero in an older HBJSON keeps its legacy meaning under D4a. A rating in an older file keeps its stored value and is flagged under D7a. D5d still governs older readers and older files. Loads already saved in an HBJSON keep their watts. Independently authored loads stay as authored.
-
-See [A13](ACCEPTANCE.md). Prefer one result-changing release per package, so a saved project changes once.
+- Stored files are read as before. A quantity of zero in an older HBJSON keeps its legacy meaning under D4a. A rating in an older file keeps its stored value and is flagged under D7a. D5d still governs older readers and files. Loads already saved in an HBJSON keep their watts. Independently authored loads stay as authored.
+- Each worker keeps accepting the positional arguments of the component scripts saved in existing definitions. New inputs are optional and follow them. See [A13](ACCEPTANCE.md).
+- A saved custom refrigeration rating with no period now falls under D7a. The audited multifamily canvases are wired that way. R14 decides whether that case stops the component or warns.
+- One result-changing release per package would let a saved project change once.
 
 ## D9b · Household facts on Set Dwelling
 
-**Accepted by the maintainer · 2027-01-01 · R2, option a.** Set Dwelling takes the unit count, the bedroom count and an optional resident override, one value per branch. A branch is one Dwelling. Set Dwelling is the only component that writes a Dwelling record. It also generates the residential People for its branch under D2a and D2d, because a branch always holds every member Room. The other components read units, bedrooms and residents from each Room's Dwelling.
+**Amended by [D9e](#d9e--a-saved-set-res-occupancy-stops) · 2027-01-01.** Set Res Occupancy stays installed only to tell the modeler to use Set Dwelling.
 
-This gives multifamily models a People generator and ends the per-Room entry of a household total. A component wired to one Room can size a load, because the Room carries its Dwelling. Set Res Occupancy leaves the toolbar. Its worker stays so that saved definitions run under D9a.
+**Accepted by the maintainer · 2027-01-01 · R2, option a.** Set Dwelling takes units, bedrooms and an optional resident override, one value per branch. It is the only writer of a Dwelling record, and it generates People by floor area, because a branch always holds every member Room. Set Res Occupancy stays for legacy canvases. The other components, including Add Process Equipment, Bldg Segment and the REVIVE components, read units, bedrooms and residents from the Dwelling.
 
-Still open under this decision: what a saved Set Res Occupancy does with its per-Room lists, how a unit mix is entered under D1, and how a modeler keeps independently authored People on a member Room. See [R16](REVIEW.md#open-questions). R5 covers the duplicate count inputs on the other components.
+The other options were to keep bedrooms and the override on a new Set Res Occupancy, or to add a Create Dwelling component.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- Multifamily models gain a People generator. A component wired to one Room can size a load, because the Room carries its Dwelling.
+- A saved Set Dwelling script passes units and Rooms only. Its Dwelling has no bedrooms and no residents, so it cannot generate People. On a saved canvas the bedrooms and people reach Set Res Occupancy alone. D9e settles what that component does.
+- How a unit mix is entered under D1, and how a modeler keeps independently authored People on a member Room, are in R16. R5 covers the duplicate count inputs on the other components.
 
 ## D9c · Equipment assignments on Add Process Equipment
 
-**Accepted by the maintainer · 2027-01-01 · R3, option a.** Add Process Equipment is where a modeler assigns equipment. The Rooms wired in are the recipients. New inputs set the count basis under D7b, optional shares under D7d, and whether the installation is private or shared under D3a. Each Room's Dwelling supplies units, bedrooms and residents, so the three count inputs leave the component. A shared installation belongs to the Segment that holds its recipient Rooms.
+**Accepted by the maintainer · 2027-01-01 · R3, option a.** The modeler enters equipment assignments on Add Process Equipment. The Rooms wired in are the recipients. New inputs set the count basis, shares and private or shared ownership. Counts come from each Room's Dwelling, so the three count inputs go away. Shared equipment serves every Dwelling in the recipients' Segment, resolved at export. For a kitchen appliance wire the kitchen Room alone. For a common laundry wire the laundry Room and mark it shared.
 
-The kitchen case needs only the kitchen Room wired. A component can replace records only on the Rooms it receives. The assignment therefore travels on each generated load with a link to its owner, and assembly and PHX consolidate it by identity. It is not written into the Dwelling or Segment record. See F4 and [A2g](ACCEPTANCE.md).
+The other options were to put the count basis on the equipment object, or to add a Create Equipment Assignment component.
 
-Still open: the EnergyPlus load of shared equipment whose use follows occupants needs the served households on the canvas, and the Segment is assigned later. See [R7](REVIEW.md#open-questions). R17 covers the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- A component can replace records only on the Rooms it receives. The assignment should therefore travel on each generated load with a link to its owner, and assembly and PHX should consolidate it by identity. Writing it into the Dwelling or Segment record would give one Room a different record. See F4 and [A2g](ACCEPTANCE.md).
+- Resolving the served households at export is too late to size the EnergyPlus load of shared equipment whose use follows occupants. That part of this answer needs [R7](REVIEW.md#open-questions).
+- A saved script still passes the three count values. R5 covers what the worker does with them. R17 covers the count basis when none is given and the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
 
 ## D9d · Final check and enforced component order
 
-**Accepted by the maintainer · 2027-01-01 · R4, option a.** Add one report-only check. It lists each Dwelling's facts, the EnergyPlus design People on its member Rooms, and the scheduled kWh of each assignment and budget against its source. It warns where they differ and names the step to rerun. A Grasshopper component exposes it. The PH writers run the same check, and Set Resiliency Program runs it when Honeybee-PH is installed. Honeybee-PH holds the shared helper.
+**Accepted by the maintainer · 2027-01-01 · R4, option a.** A new report-only component lists each Dwelling's facts, its EnergyPlus design People and the kWh by end use against the budgets, with warnings. The PH writers and Set Resiliency Program run the same check. Components require their upstream step, for example Set Dwelling before SET, and say what to move. Nothing regenerates silently.
 
-Components enforce their order. A component that needs an upstream step says which one is missing. No component regenerates another component's loads. A Room copied or subdivided after sizing is corrected by rerunning the upstream components, and the check reports it until then.
+The other options were a required resolve component that regenerates every generated share, or no new component.
 
-This supersedes automatic reconciliation where D5b, D7f and the [PLAN](PLAN.md) recommendations implied it. It also changes the A2 expectation. One shared dishwasher integrates to 269 kWh/year with Set Dwelling first. The reverse order gives a message and never a silent 807. The check depends on the mark on generated loads in F20. R14 sets which findings stop a component.
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- This supersedes automatic reconciliation where D5b, D7f and the [PLAN](PLAN.md) recommendations implied it. A Room copied or subdivided after sizing is corrected by rerunning the upstream components, and the check reports it until then.
+- The A2 expectation changes. One shared dishwasher integrates to 269 kWh/year with Set Dwelling first. The reverse order gives a message and never a silent 807.
+- Honeybee-PH should hold the shared helper. Set Resiliency Program can run it only when Honeybee-PH is installed, because D8 keeps plain Honeybee support.
+- The check depends on the mark on generated loads in F20. R14 sets which findings stop a component, including a missing upstream step.
+
+## D9e · A saved Set Res Occupancy stops
+
+**Accepted by the maintainer · 2027-01-01 · R16, first part, option b.** After the update a saved Set Res Occupancy gives an error that tells the modeler to enter bedrooms and residents on Set Dwelling. Household facts have one entry path. Every saved canvas that uses the component must be edited before it solves again: replace Set Dwelling and move the bedroom and people wires to it.
+
+The question arose where D9a and D9b meet. A saved Set Dwelling script has no bedroom input, so on a saved canvas the bedrooms and people reach Set Res Occupancy alone. The other options kept the component working under the new rules, either hidden or supported. This amends D9b: the component stays installed only to give this message.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- No component writes per-Room bedroom or resident counts any more. Older files that carry them are still read, and the counts are summed per Dwelling under D4b and D4c.
+- The mean-based sizing in A5 ends with the component. No release carries both sizing rules.
+- A per-Room list on a saved canvas becomes one value per branch on Set Dwelling. Today a unit-count tree that does not match the Rooms tree gives one unit without a message. A mismatched units, bedrooms or override tree needs a message. See [A14](ACCEPTANCE.md).
+- The rest of R16 stays open.
 
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4 and amend the entries they name. R5–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, and each amends the entries it names. R5–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 

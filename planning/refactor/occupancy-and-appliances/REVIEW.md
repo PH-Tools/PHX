@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Occupancy and appliances · review outline
 
-[PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates [19 open work items](STATUS.md#issue-map) across seven repositories. Q1, Q2 and Q3 are settled. A [second review](#second-review--2027-01-01) found that the Grasshopper authoring interface was undefined. The maintainer answered R1–R4 the same day as [D9a–D9d](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R5–R17 remain open, and R7, R9 and R12 gate the phase 02 prototype. Implementation and releases await authorization.
+[PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates [19 open work items](STATUS.md#issue-map) across seven repositories. Q1, Q2 and Q3 are settled. A [second review](#second-review--2027-01-01) found that the Grasshopper authoring interface was undefined. The maintainer answered R1–R4 and the first part of R16 the same day as [D9a–D9e](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R5–R17 remain open, and R7, R9 and R12 gate the phase 02 prototype. Implementation and releases await authorization.
 
 ## What we are fixing
 
@@ -61,7 +61,7 @@ The owner split holds. D5a has a working precedent. Building Segments and Founda
 
 | ID | Finding | Evidence | Effect |
 | --- | --- | --- | --- |
-| F1 | **No approved component interface.** Set Dwelling takes a unit count only. Bedrooms and people are per-Room lists on Set Res Occupancy. No component accepts a resident override, a unit mix, a count basis, shares, a shared owner, or the nonresidential Room settings in D6b, D6c and D6f. PLAN prototypes storage in phase 02 and defines authoring in phase 04, but the inputs decide the fields. See the [component inventory](PLAN.md#grasshopper-component-inventory). | code | Sequence. D9a–D9d set the interface. R5, R7 and R15–R17 finish it |
+| F1 | **No approved component interface.** Set Dwelling takes a unit count only. Bedrooms and people are per-Room lists on Set Res Occupancy. No component accepts a resident override, a unit mix, a count basis, shares, a shared owner, or the nonresidential Room settings in D6b, D6c and D6f. PLAN prototypes storage in phase 02 and defines authoring in phase 04, but the inputs decide the fields. See the [component inventory](PLAN.md#grasshopper-component-inventory). | code | Sequence. D9a–D9e set the interface. R5, R7 and R15–R17 finish it |
 | F2 | **"Legacy definition" has no mechanism.** A component is a short script saved inside each `.gh` file. It calls a shared worker in the installed package. After an update every saved canvas runs the new worker on its next recompute. D2c, D7a, D7b, D7c and D7d each promise unchanged results until an explicit migration. None says what marks a legacy call or what migration means on a canvas. | code | Decided as D9a. Test A13 |
 | F3 | **One fact has up to five inputs.** Units: Set Dwelling, Add Process Equipment, Bldg Segment (`num_dwelling_units`, which PHX never reads), Create REVIVE Residential Program and Set Resiliency Program (33 W per unit in an outage). Bedrooms: Set Res Occupancy, Add Process Equipment and Create REVIVE Residential Program. People: Set Res Occupancy and Add Process Equipment. Floor area: the REVIVE iCFA input, PH Spaces and Honeybee floor area. Two audited single-family canvases fed the bedroom count into the appliance occupant input with no warning. "One editable source" is decided for storage. The fate of each duplicate input is not. | code, field | Decision R5. Test A2h |
 | F4 | **A shared record cannot be edited from one branch.** Add Process Equipment tells the modeler to wire only the recipient Room. If the installation is written into the Dwelling or Segment record, that Room then holds a different record under the same identifier and D4c blocks the export. The installation has to travel on the load with an owner link and be consolidated at assembly, or be entered where the whole group is wired. The same holds for any component that edits a Dwelling for some of its Rooms. | inferred | Constrains the phase 02 shape. D9c adopts it. Test A2g |
@@ -97,7 +97,7 @@ The owner split holds. D5a has a working precedent. Building Segments and Founda
 
 ### Open questions
 
-These need the maintainer. The first option is the reviewer's recommendation. R1–R4 were answered on 2027-01-01. The rest are open and none is approved. R7, R9 and R12 gate phase 02, because each decides a stored field.
+These need the maintainer. The first option is the reviewer's recommendation. R1–R4 and the first part of R16 were answered on 2027-01-01. The rest are open and none is approved. R7, R9 and R12 gate phase 02, because each decides a stored field.
 
 | ID | Question | Options | Follows from |
 | --- | --- | --- | --- |
@@ -114,9 +114,9 @@ These need the maintainer. The first option is the reviewer's recommendation. R1
 | R11 | What does a Room multiplier above one mean for a Dwelling member? | (a) Refuse it in this batch and name the Room. (b) Define units and residents as entered values times the multiplier. | F13 |
 | R12 | What do standalone Rooms do if older readers cannot refuse them? | (a) Format 3 for Models. A standalone Room writes the new record and the legacy fields wherever a Room-level People exists, documented as lossy in older readers. (b) Disable standalone output of the new data. | F16 |
 | R13 | Where does PHX enforce A12? | (a) On the raw declarations at the HBJSON boundary. The PHX model keeps its totals and the list of sources, and A12 drops direct construction. (b) Add Dwelling and installation objects to the PHX model. | F18 |
-| R14 | Which findings stop a Grasshopper component? | (a) Stop on a contradiction of one fact, a new rating with no unit, a positive budget with zero hours, and invalid shares or counts. Warn and continue on everything else. | F19 |
+| R14 | Which findings stop a Grasshopper component? | (a) Stop on a contradiction of one fact, a missing upstream step, a custom rating with no period, a positive budget with zero hours, and invalid shares or counts. Warn and continue on everything else. (b) The same, except that a saved definition with no rating period warns for one release first. | F19, D9a, D9d |
 | R15 | Which component sets the nonresidential Room choices in D6b, D6c and D6f? | (a) One new component that writes all three to the Room's PH properties. (b) New inputs on existing components. | F1 |
-| R16 | What completes Set Dwelling under D9b? | Three details. A saved Set Res Occupancy records its per-Room lists as legacy contributions and sizes People by D2a and D2d, and D4c applies if they contradict the Dwelling. A list of bedroom counts on one branch gives the unit mix under D1. A switch on Set Dwelling leaves independently authored People untouched. | D9a, D9b |
-| R17 | Do the two MF SETs keep their equipment inputs? | (a) No. Appliances go through Add Process Equipment only, and the MF SETs carry budgets. (b) Yes, each with the count basis input from D9c. | D9c |
+| R16 | What completes Set Dwelling under D9b? | **First part answered · [D9e](DECISIONS.md#d9e--a-saved-set-res-occupancy-stops).** A saved Set Res Occupancy stops and points to Set Dwelling. Still open: (a) A list of bedroom counts on one branch gives the unit mix under D1. A switch on Set Dwelling leaves independently authored People untouched. Set Residential Program leaves People to Set Dwelling. | D9a, D9b |
+| R17 | What count basis applies when none is given, and do the two MF SETs keep their equipment inputs? | (a) Each component keeps what it does today. Add Process Equipment defaults to Fixed Total. The MF SETs keep their equipment inputs and default to Per Dwelling Unit. (b) New MF SETs drop the equipment input. A saved one still applies what it is given, because its script passes it. | D7b, D9a, D9c |
 
 [Delivery details](PLAN.md) · [Acceptance cases](ACCEPTANCE.md) · [Coordinator handoff](COORDINATOR.md)
