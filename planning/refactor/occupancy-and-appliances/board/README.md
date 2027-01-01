@@ -44,6 +44,9 @@ The office shows the current form of `existing.canvas`:
 - `label` puts a title in large text on each row, like the ones the maintainer added.
 - `origin`, `row_height` and `variant_height` place the rows. Without them a scenario goes 1600 below the one before.
 - A pin's `width` makes its panel wider.
+- A pin with `late` exists only after its component has solved once, as the pins of Create PH Equipment do once `_type` is set. It is wired after the first solution.
+
+To draw one row and leave the other alone, load the script's text, cut the plan's `rows` down to the row you want, and run that. The office's variant row was redrawn that way after the maintainer had rearranged its Existing row. The two equipment components were then added to the Existing row as single objects.
 
 The Rhino MCP server cannot read a Room: it shows only `Room: Open office`. To compare the canvas with the measurement, add a GhPython component for a moment, wire it to the end of the real row, let it print the Room's values, read its `out`, and remove it. For the office every value equals the measurement.
 
@@ -109,13 +112,14 @@ Scenarios use invented buildings. Never put a client's project here.
 - **Energy in variant A.** The apartment's lighting, equipment and Process energy reads "not worked out yet". Only the household, the People and the devices are typed.
 - **Program of an apartment Room.** The measured apartments keep the generic office Program, whose lighting and equipment stay in EnergyPlus beside the Phius loads. Confirm what Program a real apartment Room has.
 - The house's Existing row on the canvas was placed by hand and has one Room. The spec's house has three.
-- **The office's Existing row is a guess.** Programs, Rooms, Spaces, Phius Certification and Bldg Segment, and nothing typed for people, lighting or plug loads. The maintainer has not said whether he builds a non-residential model that way, or where real lighting power and plug loads go in.
+- **The office's Existing row follows the maintainer's answer of 2027-01-01:** the library Programs for people and lighting, plus Create PH Equipment items through Add Process Equipment for plug loads. The item on the board is invented: one custom electric item of 1,000 kWh a year, wired to all four Rooms, with bedrooms 0, occupants 0 and dwellings 1. He has not yet said which items he adds, which Rooms he wires, or what he types into the three counts.
 - **The office, measured against the Phius rules.** These are findings to look at, and none is decided:
   - *Design people.* 32.83, of which 21.53 are the meeting room's. The Guidebook gives a conference room no occupancy entry (1.4.4.10, p. 108).
   - *Building count.* PHX sends 6.93, written as 7. The Occupancy Estimator's method, applied by hand to the same Programs, gives 10.11, rounded up to 11, or 6 without the meeting room. PHX multiplies by 250 / 365 and rounds to the nearest. The estimator does neither.
   - *Absence.* The open office Program says factor 1, which is no absence. PHX writes an absence of 0.542. The pattern keeps the 7–18 window and the factor also carries 11 / 24.
   - *Lighting hours.* One Program gives three totals: 4,015 h in EnergyPlus (8,358 kWh), 1,260 full-load h in the PHX rows (2,624 kWh), and 11 h × 250 d = 2,750 h by the pattern itself (5,725 kWh, worked out by hand). PHX sets the full-load hours on purpose: its comments say that follows discussions with Phius. The Guidebook enters no full-load hours. Ask the maintainer what Phius said before proposing a change.
-  - *Plug loads.* 7,811 kWh in EnergyPlus and in PHX alike, from the Programs' W / m². Phius enters plug loads as counted devices or as annual kWh, and asks for no W / m².
-- **Variant A for the office** holds only what the packet decided. It says "the packet is silent" for the lighting rows and for PHPP.
+  - *Plug loads.* The Programs' own W / m² give 7,811 kWh in EnergyPlus and in PHX alike. Phius enters plug loads as counted devices or as annual kWh, and asks for no W / m².
+  - *The equipment item.* One item of 1,000 kWh wired to four Rooms arrives four times: 4,000 kWh in EnergyPlus and in PHX, on an Always On schedule, beside the Programs' 7,811 kWh. PHX ends with seven process-load rows and 11,811 kWh. The name "Workstations" is not in the rows. PHX logs that the item is not exported as an appliance. No component warns.
+- **Variant A for the office** holds only what the packet decided. Add Process Equipment loses its three counts and shares the item once over its Rooms by floor area. It says "the packet is silent" for the lighting rows, the process-load rows, who owns equipment where there is no Dwelling, and PHPP.
 - **People are sized by two rules today.** In the house the peak equals the residents (4 at the peak, 2.88 on average). In the apartment the average does (16.65 at the peak, 12 on average). Variant A uses the peak in both, so the apartment's average falls to 8.65. Nobody has asked the maintainer which is right.
 - CI does not run the board's tests. That needs a change outside `planning/`.

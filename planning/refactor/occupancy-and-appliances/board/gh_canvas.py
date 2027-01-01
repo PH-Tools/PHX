@@ -191,8 +191,20 @@ for row in PLAN["rows"]:
     by_row.append({spec["id"]: made[spec["id"]] for spec in row["components"]})
     waiting += [(group, pin) for pin in late]
 doc.NewSolution(True)
-for group, pin in waiting:
-    for panel in wire(*pin):
+grown = {}  # -- a component whose pins were renamed by the first solution is wider: its left edge has moved
+for group, (obj, pin, objects, left, top, height) in waiting:
+    key = str(obj.InstanceGuid)
+    if key not in grown:
+        obj.Attributes.ExpireLayout()
+        obj.Attributes.PerformLayout()
+        grown[key] = obj.Attributes.Bounds.Left - left
+        for param in obj.Params.Input:
+            for source in param.Sources:
+                if isinstance(source, GH_Panel):
+                    was = source.Attributes.Bounds
+                    source.Attributes.Pivot = PointF(was.X + grown[key], was.Y)
+                    source.Attributes.Bounds = RectangleF(was.X + grown[key], was.Y, was.Width, was.Height)
+    for panel in wire(obj, pin, objects, left + grown[key], top, height):
         group.AddObject(panel.InstanceGuid)
 if waiting:
     doc.NewSolution(True)
