@@ -16,9 +16,15 @@ Each item says how it is known:
 
 _Updated 2027-01-01, session 4._
 
-- The task in hand: add the non-residential scenario to the board and to the Grasshopper canvas (Rhino on port 10500,
-  document `test.gh`), then work through its design with the maintainer.
-- See the session log at the foot for what is done and what is next.
+- Done: the non-residential scenario (a small office) is on the board, measured, and drawn on the Grasshopper canvas
+  (Rhino on port 10500, document `test.gh`, not saved by an agent) as an Existing row and a variant A row.
+- Next: work through the office's design with the maintainer, one question per picture. The first question, put to
+  him at the end of session 4: is the Existing row the one he builds, and where do real lighting power and plug loads
+  go in? His answer is in the session log if he gave one.
+- After that, in this order unless he says otherwise: what the office's four measured differences mean for the design
+  (README, open items), then variants B and C. Do not start a variant alone.
+- Read "Questions still open from the earlier sessions" below before asking him anything: some are years old in
+  session terms and were never answered.
 
 ## Canvas rules
 
@@ -28,11 +34,15 @@ _Updated 2027-01-01, session 4._
 - After the maintainer moves a new row, do not redraw that whole scenario either. Change single objects.
 - Before drawing, check every library name and pin name in a read-only script. `gh_canvas.py` raises in the middle of
   a row on a wrong name and leaves objects that belong to no group, which a rerun cannot find.
-- The canvas on 2027-01-01, before the non-residential rows, by group and bounds (x, y):
+- The canvas on 2027-01-01, by group and bounds (x, y):
   - unnamed group, the house's Existing row placed by hand: (42, 33) to (1848, 462)
   - `MOCK A single-family`: (50, 518) to (1819, 736)
   - `EXISTING apartment`: (48, 996) to (2993, 1839)
   - `MOCK A apartment`: (54, 1873) to (2693, 2642). It holds its own solids, Program finders and Room components.
+  - `EXISTING non-residential`, drawn in session 4: about (55, 2688) to (1746, 3331)
+  - `MOCK A non-residential`, drawn in session 4: about (55, 3355) to (1756, 3951). It stands alone too.
+- The maintainer titles each row with a Scribble in Microsoft Sans Serif 25: "SINGLE-UNIT | EXISTING",
+  "MULTI-UNIT | PROPOSED". The script now adds one to a row whose spec has a `label`.
 
 ## Non-residential · what the frozen packet says
 
@@ -498,6 +508,61 @@ what was not yet in the repository. Session 1's results are the packet. **mainta
 8. Layout was checked by reading object bounds for overlaps, not by eye.
 9. No Rhino slot in the list means the maintainer has not started the MCP server in Rhino.
 
+## Non-residential · what the board measured
+
+**measured** on 2027-01-01 from the checkouts (GH PH 33899a3, Honeybee-PH 647dab0, PHX 4936ba2), in
+`measured/non-residential.json`. The office: Open office 200 m², Meeting room 40 m², Corridor 40 m², Restroom 20 m².
+The real components on the canvas give the same Room values to every digit.
+
+- No component warns. No modeler types a person, an hour or a watt. Every value comes from the four Programs.
+- The Segment holds 1 unit, although the input was left empty.
+
+| | Open office | Meeting room | Corridor | Restroom |
+| --- | --- | --- | --- | --- |
+| People / m² | 0.0565 | 0.5382 | 0 | 0 |
+| Design people | 11.30 | 21.53 | 0 | 0 |
+| Occupancy schedule, h / yr in EnergyPlus | 4,015 | 2,007.5 | 803 | 401.5 |
+| Occupancy PH pattern | 7–18 h, 250 d, factor 1 | factor 0.5 | factor 0.2 | factor 0.1 |
+| Absence in the PHX people row | 0.542 | 0.771 | 0.908 | 0.954 |
+| Absence in Table N-8 (**rule**) | 0 | 0.5 | 0.8 | 0.9 |
+| Lighting W / m² | 6.566 | 10.441 | 5.382 | 6.781 |
+| Lighting schedule, h / yr in EnergyPlus | 4,015 | 4,015 | 4,015 | 4,015 |
+| Lighting PH pattern | 6.5–17.5 h, 250 d, factor 1 | the same | the same | the same |
+| Full-load h in the PHX lighting row | 1,260 | 1,260 | 1,260 | 1,260 |
+| Equipment W / m² | 7.642 | 3.983 | 0 | 2.906 |
+| Equipment schedule, h / yr | 4,487 | 4,487 | 2,153 | 4,096 |
+
+| Total | EnergyPlus | PHX model, for METr and WUFI |
+| --- | --- | --- |
+| Design people | 32.83 | 32.83 in four people rows |
+| People on average | 10.11 | building count 6.93, written as 7 |
+| Lighting kWh / yr | 8,358 | 2,624 from the rows |
+| Equipment kWh / yr | 7,811 | 7,811 in three process-load rows |
+
+What the numbers show. None of this is a decision, and none is called a bug here: no METr or WUFI file was written
+and no round trip was run.
+
+1. **The absence PHX writes is 1 − (the library factor × 11 / 24).** The pattern keeps its 7–18 window, so the daily
+   hours count twice. The factor the library holds, turned into an absence, equals Table N-8 exactly for all four
+   Rooms. This confirms hazard 1 of the code read, in the PHX model on the checkouts.
+2. **Lighting has three totals from one Program.** EnergyPlus runs it 11 h on all 365 days: 4,015 h. The PHX row has
+   11 h × 250 d × 11 / 24 = 1,260 h. The pattern alone says 11 h × 250 d = 2,750 h, which would be 5,725 kWh (worked
+   out by hand, not measured). This confirms hazards 1 and 2.
+3. **The building count.** PHX: Σ design people × factor × 11 / 24 × 250 / 365 = 6.93, rounded to the nearest, 7. The
+   Phius estimator's formula on the same inputs: 11.30 × 11 / 24 × 1 + 21.53 × 11 / 24 × 0.5 = 5.18 + 4.93 = 10.11,
+   rounded up, 11. With no entry for the meeting room, as the Guidebook says: 5.18, rounded up, 6.
+4. **The meeting room holds two thirds of the design people.** The Guidebook gives a conference room no entry.
+5. **Equipment agrees:** the same 7,811 kWh on both sides. It comes from W / m² in the Programs, which Phius does not
+   ask for.
+
+### Variant A for the office
+
+It holds only what the packet decided: the same components and pins, Bldg Segment with no unit input (D9j), the
+building count by the estimator (D6d, typed as 10.11 and 11 from the formula above), the absence from the PH pattern
+alone (D6c, typed as 0, 0.5, 0.8, 0.9) and the activity from the Program (D9z). For the lighting rows and for PHPP it
+says "the packet is silent". The packet changes almost nothing a modeler sees in this scenario: its changes are in the
+Program library and in PHX.
+
 ## Session log
 
 ### 2027-01-01 · session 4
@@ -506,3 +571,21 @@ what was not yet in the repository. Session 1's results are the packet. **mainta
   so the design work stays in one session, and write everything down as it is learned. That is why this file exists.
 - **maintainer** · Next step: add a non-residential case to the Grasshopper canvas.
 - Two subagents read the packet and the code for non-residential. Their reports are the two sections above.
+- Two more subagents read the Phius rules and the transcripts of sessions 2 and 3. Their reports are above.
+- Added the office to `measure_existing.py` and measured it. Only `non-residential` was run, so the other two
+  measurements and their commit stamps are untouched. Run the script with a scenario name, never with none.
+- `measure_existing.py` now records the schedule hours and PH patterns of a Room's loads, and the rows of the
+  non-residential Case, for a scenario whose Recorder asks for them (`Recorder(patterns=True)`).
+- EnergyPlus people of a model with no Dwelling now count as "Design people", not as "common Rooms".
+- `board.py` and `gh_canvas.py`: a variant row can stand alone (`front`, `drawn`), a row can carry a title (`label`),
+  and the printout at the end lists each row's own components. That fixes tooling lesson 1 for new drawings.
+- Drew the office on the canvas: 30 objects, no warning on any component, nothing of the maintainer's moved or removed.
+  The two rows were then moved 90 px right to line up with the rows above, and the spec's `origin` was set to match.
+- Tooling lessons from this session:
+  - The script that Rhino runs is Python 3.9. `zip(strict=True)` fails there.
+  - One Program Finder takes a list of names in one panel and gives one Program for each. The names
+    `Office_Workspace_Open`, `Office_Meeting`, `Hallway` and `Restroom_Public` each find exactly one Program. "Office"
+    alone finds four.
+  - Phius Certification takes the panel values "2" and "4" for the category and the use.
+  - A GhPython probe component can read what the Rhino MCP server cannot: see README, "See it in Grasshopper".
+  - A subagent can read the transcript of an earlier session with `t3_thread_read`, given the thread id.

@@ -7,6 +7,8 @@
 
 The board replaces long text as the place where this design is worked out. The [packet beside it](../README.md) is frozen. Nothing on the board is approved until the maintainer says so.
 
+**Read [NOTES.md](NOTES.md) next.** It holds everything learned so far, how each item is known, what the maintainer said, and where the last session stopped. Add to it as you learn, not at the end of a session.
+
 ## What it shows
 
 Open `board.html` in a browser. It is one file and needs no server.
@@ -33,6 +35,17 @@ Running the script again replaces that scenario's rows and touches nothing else.
 After drawing, compare the real row with the measurement: the script prints each component's warnings, and the calculator totals on the canvas must equal those in `measured/`. For the apartment they do, to every digit.
 
 With a fourth argument, the id of a canvas object that holds Rooms, the script draws the variant only, fed by that object. The house was drawn that way, under a row the maintainer placed by hand.
+
+**The maintainer has arranged the canvas by hand. Do not run `canvas` for the house or the apartment again:** a run removes that scenario's rows and draws them at the script's positions. Draw a scenario once, and after that change single objects. NOTES.md has the canvas rules and where each row sits.
+
+The office shows the current form of `existing.canvas`:
+
+- `front` lists the real components that a variant leaves as they are: the solids, the Program finder, the Rooms, Phius Certification. The variant row gets its own copy of them, so it stands alone with no wire to the Existing row. A variant component with `drawn` names the front component that stands for it, and gets no mock.
+- `label` puts a title in large text on each row, like the ones the maintainer added.
+- `origin`, `row_height` and `variant_height` place the rows. Without them a scenario goes 1600 below the one before.
+- A pin's `width` makes its panel wider.
+
+The Rhino MCP server cannot read a Room: it shows only `Room: Open office`. To compare the canvas with the measurement, add a GhPython component for a moment, wire it to the end of the real row, let it print the Room's values, read its `out`, and remove it. For the office every value equals the measurement.
 
 ## Read it without a browser
 
@@ -78,9 +91,12 @@ A flag is a finding to look at. It does not fail `check`. The checks favor no de
 
 The checks carry weight on the Existing row, because it is measured. On a variant they only show that the typed values agree with each other. A variant with no flags is not a proven design.
 
+All four checks are about the household, so for the office they read "there is no Dwelling". No check looks at a non-residential Case yet. What such a check should compare is the maintainer's to decide: see the open items.
+
 ## What is measured and what is not
 
-- **Measured:** every value in the Existing row, except the PHPP output. The code is the sibling checkouts of the PH-Tools repositories. Their commits are at the foot of the page.
+- **Measured:** every value in the Existing row, except the PHPP output and the activity code. The code is the sibling checkouts of the PH-Tools repositories. Their commits are at the foot of the page.
+- **Measured for the office only:** the yearly hours of each Room's schedules, the PH pattern each schedule carries, and the rows of the non-residential Case in the PHX model: the building count, the people rows, the lighting rows and the process loads. The writers take those rows as they are. No METr or WUFI file was written.
 - **Not shown yet:** the appliance energy that METr and WUFI receive. Targets are compared on units, bedrooms and residents only.
 - **Read from code:** the PHPP output. No workbook was run.
 - **Written by hand:** every variant. A dotted underline marks a value that was typed into the spec.
@@ -93,5 +109,13 @@ Scenarios use invented buildings. Never put a client's project here.
 - **Energy in variant A.** The apartment's lighting, equipment and Process energy reads "not worked out yet". Only the household, the People and the devices are typed.
 - **Program of an apartment Room.** The measured apartments keep the generic office Program, whose lighting and equipment stay in EnergyPlus beside the Phius loads. Confirm what Program a real apartment Room has.
 - The house's Existing row on the canvas was placed by hand and has one Room. The spec's house has three.
-- The non-residential scenario is not drawn.
+- **The office's Existing row is a guess.** Programs, Rooms, Spaces, Phius Certification and Bldg Segment, and nothing typed for people, lighting or plug loads. The maintainer has not said whether he builds a non-residential model that way, or where real lighting power and plug loads go in.
+- **The office, measured against the Phius rules.** These are findings to look at, and none is decided:
+  - *Design people.* 32.83, of which 21.53 are the meeting room's. The Guidebook gives a conference room no occupancy entry (1.4.4.10, p. 108).
+  - *Building count.* PHX sends 6.93, written as 7. The Occupancy Estimator's formula on the same Programs gives 10.11, rounded up to 11, or 6 without the meeting room. PHX multiplies by 250 / 365 and rounds to the nearest. The estimator does neither.
+  - *Absence.* The open office Program says factor 1, which is no absence, as Table N-8 does. PHX writes an absence of 0.542. The pattern keeps the 7–18 window and the factor also carries 11 / 24.
+  - *Lighting hours.* One Program gives three totals: 4,015 h in EnergyPlus (8,358 kWh), 1,260 full-load h in the PHX rows (2,624 kWh), and 11 h × 250 d = 2,750 h by the pattern itself (5,725 kWh, worked out by hand).
+  - *Plug loads.* 7,811 kWh in EnergyPlus and in PHX alike, from the Programs' W / m². Phius enters plug loads as counted devices or as annual kWh, and asks for no W / m².
+- **Variant A for the office** holds only what the packet decided. It says "the packet is silent" for the lighting rows and for PHPP.
+- **People are sized by two rules today.** In the house the peak equals the residents (4 at the peak, 2.88 on average). In the apartment the average does (16.65 at the peak, 12 on average). Variant A uses the peak in both, so the apartment's average falls to 8.65. Nobody has asked the maintainer which is right.
 - CI does not run the board's tests. That needs a change outside `planning/`.

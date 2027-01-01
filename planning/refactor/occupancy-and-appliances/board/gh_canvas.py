@@ -176,7 +176,8 @@ for row in PLAN["rows"]:
     made = draw(row, made)
     by_row.append({spec["id"]: made[spec["id"]] for spec in row["components"]})
 doc.NewSolution(True)
-for row, objects in zip(PLAN["rows"], by_row):
+for index, row in enumerate(PLAN["rows"]):
+    objects = by_row[index]
     print(row["tag"])
     for spec in row["components"]:
         obj = objects[spec["id"]]
