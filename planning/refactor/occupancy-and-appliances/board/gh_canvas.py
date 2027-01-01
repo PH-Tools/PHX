@@ -6,6 +6,8 @@ This file runs inside Rhino, through the Rhino MCP tool ``run_python``. Do not r
 
 and pass what it prints to ``run_python``, or save it and pass ``exec(open(path).read())``. Running it again replaces
 the mocks of that variant and touches nothing else on the canvas.
+
+Each mock sits in a small group that carries its name. One large group holds the whole variant.
 """
 
 import json
@@ -22,9 +24,36 @@ TAG = "MOCK {} · ".format(PLAN["variant"])
 STEP_X, PANEL_X, PANEL_STEP = 360, 270, 40
 
 doc = Grasshopper.Instances.ActiveCanvas.Document
-for old in [o for o in doc.Objects if o.NickName.startswith(TAG)]:
-    doc.RemoveObject(old, False)
 
+
+def remove_earlier_mocks():
+    """Everything an earlier run of this variant drew: the members of its large group, and that group."""
+    names = [spec["name"] for spec in PLAN["components"]]
+    for group in [o for o in doc.Objects if isinstance(o, GH_Group) and o.NickName.startswith(TAG)]:
+        for guid in list(group.ObjectIDs):
+            member = doc.FindObject(guid, True)
+            if member is not None:
+                doc.RemoveObject(member, False)
+        doc.RemoveObject(group, False)
+    # -- Mocks from before the groups carried the membership, and name groups left with nothing in them.
+    for old in [o for o in doc.Objects if o.NickName.startswith(TAG)]:
+        doc.RemoveObject(old, False)
+    for group in [o for o in doc.Objects if isinstance(o, GH_Group) and o.NickName in names]:
+        if not [guid for guid in group.ObjectIDs if doc.FindObject(guid, True) is not None]:
+            doc.RemoveObject(group, False)
+
+
+def add_group(name, members, color):
+    group = GH_Group()
+    group.NickName = name
+    group.Colour = color
+    for member in members:
+        group.AddObject(member.InstanceGuid)
+    doc.AddObject(group, False)
+    return group
+
+
+remove_earlier_mocks()
 rooms = doc.FindObject(System.Guid(PLAN["rooms_from"]["id"]), True)
 rooms_out = next(p for p in rooms.Params.Output if p.NickName == PLAN["rooms_from"]["output"])
 x0, y0 = rooms.Attributes.Pivot.X, rooms.Attributes.Pivot.Y + PLAN["drop"]
@@ -48,7 +77,7 @@ for i, spec in enumerate(PLAN["components"]):
             param.AddSource(outputs[pin["from"]])
         elif pin.get("value"):
             panel = GH_Panel()
-            panel.NickName = TAG + pin["name"]
+            panel.NickName = pin["name"]
             panel.UserText = pin["value"]
             panel.CreateAttributes()
             top = y0 - 18 + PANEL_STEP * (n - (len(spec["inputs"]) - 1) / 2.0)
@@ -63,19 +92,14 @@ for i, spec in enumerate(PLAN["components"]):
     out.Name = out.NickName = spec["outputs"][0]
     passed = next((pin["name"] for pin in spec["inputs"] if pin.get("from")), None)
     note = "{} {}".format(spec.get("note", ""), " ".join(spec.get("decisions", []))).strip()
-    comp.Name = comp.NickName = TAG + spec["name"]
+    comp.Name = comp.NickName = spec["name"]
     comp.Description = "Design mock. No implementation. " + note
     comp.Code = '"""Design mock. No implementation."""\nprint({!r})\n{} = {}\n'.format(note, spec["outputs"][0], passed)
     pins.VariableParameterMaintenance()
     comp.Params.OnParametersChanged()
     outputs[spec["id"]] = out
-    made.append(comp)
+    made += [comp, add_group(spec["name"], [comp], Color.FromArgb(150, 255, 255, 255))]
 
-group = GH_Group()
-group.NickName = TAG + PLAN["title"]
-group.Colour = Color.FromArgb(70, 60, 110, 220)
-for obj in made:
-    group.AddObject(obj.InstanceGuid)
-doc.AddObject(group, False)
+add_group(TAG + PLAN["title"], made, Color.FromArgb(70, 60, 110, 220))
 doc.NewSolution(True)
-print("drew", [obj.NickName for obj in made if not isinstance(obj, GH_Panel)])
+print("drew", [obj.NickName for obj in made if not isinstance(obj, (GH_Panel, GH_Group))])
