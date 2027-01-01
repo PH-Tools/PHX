@@ -80,6 +80,8 @@
   .sec { font-family: var(--b-mono); font-size: 10px; color: var(--b-dim); margin: 7px 0 2px; }
   .row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 4px; font-size: 12px; }
   .row .v { font-family: var(--b-mono); font-size: 11.5px; text-align: right; }
+  .row.long { flex-direction: column; gap: 1px; }
+  .row.long .v { text-align: left; }
   .row.hit { background: var(--b-hit-bg); }
   .row.flag { background: var(--b-warn-bg); }
   .row.flag .k::after { content: " ⚠"; color: var(--b-warn); }
@@ -168,7 +170,8 @@ function cardHTML(holder, rows) {
     const fact = DATA.facts[row.fact];
     const name = fact.section || "";
     if (name !== section) { section = name; if (name) html += `<div class="sec">${esc(name)}</div>`; }
-    html += `<div class="row ${row.cls}" title="${esc(row.tip || "")}"><span class="k">${esc(fact.label)}</span><span class="v">${row.value}</span></div>`;
+    const long = row.value.length > 60 && !row.value.includes("<span") ? " long" : "";
+    html += `<div class="row ${row.cls}${long}" title="${esc(row.tip || "")}"><span class="k">${esc(fact.label)}</span><span class="v">${row.value}</span></div>`;
     if (fact.rule && (holder.kind === "Dwelling" || holder.kind === "Calculator")) html += `<div class="rule">${esc(fact.rule)}</div>`;
   }
   const area = holder.area_m2 ? ` · ${holder.area_m2} m²` : "";
