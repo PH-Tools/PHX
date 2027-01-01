@@ -193,17 +193,17 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         name = dwelling.split(":")[1]
         return [h for h, v in end.items() if name in (v.get("dwelling"), v.get("people.ph.dwelling"))]
 
-    def held_in(household: str, holders: list[str]) -> dict[str, list[str]]:
-        found_in = {h: [f for f in end.get(h, {}) if facts[f].get("household") == household] for h in holders}
+    def held_in(group: str, holders: list[str]) -> dict[str, list[str]]:
+        found_in = {h: [f for f in end.get(h, {}) if facts[f].get("compare_as") == group] for h in holders}
         return {holder: names for holder, names in found_in.items() if names}
 
-    def model_value(household: str, dwelling: str) -> float | None:
-        """The count the model holds for one Dwelling: its own if it has one, else added up over its Rooms."""
-        held = held_in(household, [dwelling]) or held_in(household, rooms_of(dwelling))
+    def model_value(group: str, dwelling: str) -> float | None:
+        """The count the model holds for the Rooms that share one Dwelling object: added up over every place that holds it."""
+        held = held_in(group, [dwelling] + rooms_of(dwelling))
         numbers = [_number(end[holder][fact]) for holder, names in held.items() for fact in names]
         return sum(n for n in numbers if n is not None) if any(n is not None for n in numbers) else None
 
-    # -- 1. Every target gets the household that the model holds. EnergyPlus has people at the peak and on average.
+    # -- 1. Every target gets the units, bedrooms and occupants that the model holds. EnergyPlus has people at the peak and on average.
     def close(one: float | None, other: float | None) -> bool:
         return one is not None and other is not None and abs(one - other) <= 0.01
 
@@ -214,13 +214,13 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
             match
         )
 
-    for household, sources in (
+    for group, sources in (
         ("residents", [("output:METr / WUFI", "residents")]),
         ("bedrooms", [("output:METr / WUFI", "bedrooms")]),
         ("units", [("output:METr / WUFI", "units"), ("output:PHPP", "units")]),
     ):
         values: dict[str, float] = {}
-        in_model = [model_value(household, dwelling) for dwelling in dwellings]
+        in_model = [model_value(group, dwelling) for dwelling in dwellings]
         if in_model and all(value is not None for value in in_model):
             values["model"] = sum(value for value in in_model if value is not None)
         for holder, fact in sources:
@@ -230,11 +230,11 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         said = ", ".join(f"{name} {round(value, 2):g}" for name, value in values.items()) or "no value to compare"
         agree = len(values) > 1 and max(values.values()) - min(values.values()) <= 0.01
         energyplus = end.get("output:EnergyPlus", {})
-        if household == "residents" and _number(energyplus.get("people.design")) is not None:
+        if group == "residents" and _number(energyplus.get("people.design")) is not None:
             text, match = people_text(energyplus["people.design"], energyplus["people.mean"], values.get("model"))
             said, agree = f"{said}. EnergyPlus has {text}", agree and match
         level = "ok" if agree else ("flag" if len(values) > 1 else "n/a")
-        found.append(Flag("Targets agree", level, f"{facts[household]['label']}: {said}."))
+        found.append(Flag("Targets agree", level, f"{facts[group]['label']}: {said}."))
 
     # -- 2. The People of a Dwelling's Rooms add up to its residents, at the peak or on average.
     if not dwellings:
@@ -470,10 +470,10 @@ def canvas_script(scenario_id: str, variant: str | None = None, rooms_from: str 
             below = top + drawn.get("row_height", 1250) + drawn.get("variant_height", 900) * VARIANTS.index(variant)
             if drawn.get("front"):
                 prefix = variant.lower() + "_"
-                mocks = _mock_row(scenario, variant, [left, below], [prefix + room for room in drawn["rooms"]], prefix)
+                mocks = _mock_row(scenario, variant, [left, below], [prefix + room for room in drawn.get("rooms", [])], prefix)
                 mocks["components"] = _front(drawn, prefix) + mocks["components"]
             else:
-                mocks = _mock_row(scenario, variant, [left + 500, below], drawn["rooms"])
+                mocks = _mock_row(scenario, variant, [left + 500, below], drawn.get("rooms", []))
             if label:
                 mocks["label"] = label + " | PROPOSED " + variant
             plan["rows"].append(mocks)

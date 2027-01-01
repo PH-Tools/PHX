@@ -175,7 +175,7 @@ function cardHTML(holder, rows) {
     if (name !== section) { section = name; if (name) html += `<div class="sec">${esc(name)}</div>`; }
     const long = (row.value.length > 60 && !row.value.includes("<span")) || row.value.includes("\n") ? " long" : "";
     html += `<div class="row ${row.cls}${long}" title="${esc(row.tip || "")}"><span class="k">${esc(fact.label)}</span><span class="v">${row.value}</span></div>`;
-    if (fact.rule && (holder.kind === "Dwelling" || holder.kind === "Calculator" || (holder.kind === "Output" && fact.section))) html += `<div class="rule">${esc(fact.rule)}</div>`;
+    if (fact.rule) html += `<div class="rule">${esc(fact.rule)}</div>`;
   }
   const area = holder.area_m2 ? ` · ${holder.area_m2} m²` : "";
   return `<div class="card"><h3><small>${esc(holder.kind)}</small> ${esc(holder.label)}<small>${area}</small></h3>${html}</div>`;

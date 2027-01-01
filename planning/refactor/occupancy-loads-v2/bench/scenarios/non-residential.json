@@ -209,16 +209,6 @@
       ],
       "row_height": 620,
       "variant_height": 620,
-      "rooms": [
-        "rooms_office"
-      ],
-      "front": [
-        "solids_office",
-        "program_office",
-        "rooms_office",
-        "phius_cert",
-        "equip_office"
-      ],
       "components": [
         {
           "id": "solids_office",

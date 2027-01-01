@@ -52,7 +52,7 @@ On people in a non-residential model:
 
 > My instinct is that we should jsut use the Program. Why isn't that right?
 
-This was a question, and it has not been answered with the occupancy calculator in hand.
+This was a question. It has not been answered.
 
 On existing canvases:
 

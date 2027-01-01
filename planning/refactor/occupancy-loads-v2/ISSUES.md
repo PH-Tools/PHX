@@ -50,7 +50,7 @@ revision in its edit history if a detail matters. "Older" means the issue was fi
 
 | Issue | Older | Carries the earlier attempt | The problem |
 | --- | --- | --- | --- |
-| [#1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) Household counts through Programs export | no | most | No observed failure. A concern from reading code: household facts in a PH-Composer export may be lost if a receiving tool replaces People. |
+| [#1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) Unit, bedroom and occupant counts through Programs export | no | most | No observed failure. A concern from reading code: the unit, bedroom and occupant counts in a PH-Composer export may be lost if a receiving tool replaces People. |
 | [#785](https://github.com/ph-composer/ph-composer-skp/issues/785) Phius multifamily lighting and plug loads | yes | none | As filed, PH-Composer applied single-family device rules to multifamily buildings, so users retyped calculator results after each change. Since built. Six checks in SketchUp, the workbook and METr remain. |
 | [#968](https://github.com/ph-composer/ph-composer-skp/issues/968) Generated Phius Program files | yes | none | No problem statement. A work item of a separate library project. It notes that the Phius values in Honeybee-PH cite older editions. |
 

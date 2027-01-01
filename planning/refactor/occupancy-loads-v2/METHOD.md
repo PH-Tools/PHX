@@ -49,12 +49,14 @@ What the bench is:
 - `scenarios/*.json` describe each building's row. `measured/*.json` hold the measurements. `facts.json` names the
   facts shown.
 - `board.py` builds `board.html`, prints text views, and runs two checks that only compare numbers: whether the
-  targets received the units, bedrooms and occupants the model holds, and whether the People of a household's Rooms
-  add up to its occupants. They compare head counts only, not energy, and every one passes on rows that [PROBLEM.md](PROBLEM.md) lists
+  targets received the units, bedrooms and occupants the model holds, and whether the People of the Rooms that share a
+  Dwelling object add up to its occupants. They compare head counts only, not energy, and every one passes on rows that [PROBLEM.md](PROBLEM.md) lists
   observations about: a pass is not a verdict. The PHPP values they compare are typed in the scenario from a code
   reading, not measured. They are instruments left from earlier work. Change or drop them freely.
 - A scenario can carry up to three design rows, named A, B and C, under `variants`. All are empty. A design row lists
-  its components, their pins, and what each writes. The code for it is in `board.py`; read it before writing one.
+  its components, their pins, and what each writes. It may start from today's measured row or from nothing. The code
+  for it is in `board.py`; read it before writing one, and change it to suit the design. To draw a design row on the canvas,
+  name in the scenario's `existing.canvas.rooms` the objects of the real row that hand over the Rooms.
 - `gh_canvas.py` is the part that runs inside Rhino.
 
 Known limits:
@@ -65,8 +67,6 @@ Known limits:
 - The part of `gh_canvas.py` that moves panels after a component renames its pins has not run in Rhino.
 - `board.py canvas single-family` has nothing to draw: that row was placed on the canvas by hand.
 - The bench's tests are not run by CI.
-- The head-count check looks for a count on the Dwelling object first and then on its Rooms. Today the Dwelling
-  holds only the unit count. That order is the tool's habit, not a finding.
 
 ## The Grasshopper canvas
 

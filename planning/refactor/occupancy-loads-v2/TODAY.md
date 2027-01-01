@@ -82,7 +82,7 @@ No component was found that sets people or lighting for one Space.
 
 | Fact | Where | How it is saved |
 | --- | --- | --- |
-| Dwelling units of a household | A dwelling object shared by the household's Rooms, on each Room's People load (`HE/properties/load/people.py`) | Written inside each People load, and grouped again by its identifier on reload |
+| Dwelling units | A dwelling object shared by the Rooms of one Set Dwelling branch, on each Room's People load (`HE/properties/load/people.py`) | Written inside each People load, and grouped again by its identifier on reload |
 | Bedrooms and occupants | The same People load: `number_bedrooms`, `number_people` | The same |
 | People for EnergyPlus | `People.people_per_area` with its schedule. A Room with no People of its own uses its Program's. | Honeybee's own format |
 | Appliances, miscellaneous loads, exterior and garage lighting, multifamily lighting | PH equipment on a Process load. One Process object can be on several Rooms. | Inside each Process |
@@ -120,7 +120,7 @@ average over a 24-hour day (`HE/library/programtypes.py`).
   them, otherwise 0–24 on 365 days with the annual mean (`FH/create_schedules.py`). **read**: with PH data, the
   pattern's factor is set to the whole-day average.
 - **People for each Space.** Density × Room area, shared by Space area (`FH/create_rooms.py`). In a residential case
-  the density is read only if nobody in the household has a people count.
+  the density is read only if no Room sharing that dwelling object has a people count.
 - **Building occupant count, non-residential.** An annual average over the Rooms' People and schedules, used only if
   no people count is set, then rounded to the nearest whole number (`FH/create_building.py`, `PHX/model/building.py`).
   A residential count is cut down to a whole number.

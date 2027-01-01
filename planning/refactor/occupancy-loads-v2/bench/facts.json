@@ -2,17 +2,17 @@
   "units": {
     "label": "Dwelling units",
     "section": "",
-    "household": "units"
+    "compare_as": "units"
   },
   "bedrooms": {
     "label": "Bedrooms",
     "section": "",
-    "household": "bedrooms"
+    "compare_as": "bedrooms"
   },
   "residents": {
     "label": "Occupants",
     "section": "",
-    "household": "residents",
+    "compare_as": "residents",
     "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.8, pp. 97-100"
   },
   "category": {
@@ -69,12 +69,12 @@
   "people.ph.bedrooms": {
     "label": "number_bedrooms",
     "section": "People.properties.ph",
-    "household": "bedrooms"
+    "compare_as": "bedrooms"
   },
   "people.ph.residents": {
     "label": "number_people",
     "section": "People.properties.ph",
-    "household": "residents"
+    "compare_as": "residents"
   },
   "people.ph.dwelling": {
     "label": "dwellings",

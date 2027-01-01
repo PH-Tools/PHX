@@ -120,7 +120,7 @@
         "outputs": [
           "hb_rooms_"
         ],
-        "note": "One branch for each group of apartments. Each gets a Dwelling record that holds its unit count only."
+        "note": "One branch for each group of apartments. Each gets a Dwelling record that holds its unit count."
       },
       {
         "id": "set_res_occupancy",
@@ -142,7 +142,7 @@
         "outputs": [
           "hb_rooms_"
         ],
-        "note": "The modeler adds up the bedrooms of each group and works out the people by hand. It sizes the People so that the typed number is present on average."
+        "note": "The modeler types the bedrooms and the people of each group. It sizes the People so that the typed number is present on average."
       },
       {
         "id": "get_mf_res",
@@ -271,10 +271,6 @@
       }
     ],
     "canvas": {
-      "rooms": [
-        "story_apts",
-        "rooms_common"
-      ],
       "components": [
         {
           "id": "solids_apts",
