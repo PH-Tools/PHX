@@ -7,9 +7,9 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Occupancy and appliances
 
-**[Start with the review outline](REVIEW.md).** It explains the failures, the agreed division of responsibilities and the three resolved product questions. [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates 19 work items across seven repositories.
+**[Start with the review outline](REVIEW.md).** It explains the failures, the agreed division of responsibilities, the three resolved product questions and the open questions from the second review. [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates 19 work items across seven repositories.
 
-The design review is complete. Q1, Q2 and Q3 are recorded in [D2d](DECISIONS.md#d2d--residential-people-by-floor-area), [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set) and [D8](DECISIONS.md#d8--residential-revive-outage-population). The packet has 29 approved decisions. D3b remains deferred. Technical choices still require compatibility and target evidence. Phase 00 awaits authorization. No implementation or release is assigned.
+The first design review is complete. Q1, Q2 and Q3 are recorded in [D2d](DECISIONS.md#d2d--residential-people-by-floor-area), [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set) and [D8](DECISIONS.md#d8--residential-revive-outage-population). The packet has 29 approved decisions and 45 acceptance cases. D3b remains deferred. A [second review](REVIEW.md#second-review--2027-01-01) on 2027-01-01 found that the Grasshopper authoring interface is undefined. It logged 23 findings and open questions R1–R15. R1–R4 and R12 gate phase 02. Technical choices still require compatibility and target evidence. Phase 00 awaits authorization. No implementation or release is assigned.
 
 ## Read in order
 

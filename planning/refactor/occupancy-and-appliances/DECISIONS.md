@@ -242,6 +242,8 @@ Verify [A10 and A10b](ACCEPTANCE.md) in [GH REVIVE #5](https://github.com/PH-Too
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 changed no entry above. It logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. Record each answer here as its own entry. Until then the options listed there are recommendations.
+
 ## Package and file-format decision
 
 Target an additive **minor** release for new compatible public capabilities. Use patch releases for isolated compatible fixes. Assign versions by package. Do not bump every consumer because one library changes. Do not decide a release number from the size of the diff.

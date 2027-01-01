@@ -7,17 +7,46 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Delivery order
 
-Work in one phase at a time. Each phase starts when the previous phase supplies its required inputs. Integrate small reversible PRs. An automatically published merge must be safe for the existing installed stack on its own.
+Work in one phase at a time, except where the [gates](#gates-from-the-second-review) say otherwise. Each phase starts when the previous phase supplies its required inputs. Integrate small reversible PRs. An automatically published merge must be safe for the existing installed stack on its own.
 
 | Phase | Owner and work | Exit evidence |
 | --- | --- | --- |
 | 00 · Baseline | Coordinator inventories current issues and release pins. GH PH and Composer reproduce A1–A5. PHX traces #591 and records private or unavailable prerequisites. | Reproducers with before values, synthetic inputs and pinned environments. Distinguish existing failures from regressions. Hold the golden until justified. |
-| 01 · Decisions and probes | Apply [D1–D8](DECISIONS.md) except deferred D3b. Verify D2d with A5d in both producers. Verify D7i with A9e in GH. Use D8 for A10b in GH REVIVE. Run the [target checks](ACCEPTANCE.md#evidence-by-boundary) for #596, #549, GH #76, #165 and Composer MF05. | Agreed calculations and failing examples, with a separate result per target. Missing evidence blocks the affected change. |
-| 02 · Compatibility prototype | Honeybee-PH and schema owners test the agreed Room PH link, Model registry and standalone records on a branch. GH and Composer supply standalone and assembled examples. PHX and REVIVE read the candidate. | D5d compatibility matrix, conflicts, API comparison, installed pin constraints, migration and rollback reviewed. No default writer switch. |
-| 03 · Readers and shared logic | Land compatible Honeybee-PH data helpers, schema coverage and PHX reading first. PHX checks inputs before merging and enforces model rules across imports and direct construction under A12. Test the REVIVE extension with both stacks. Fix #588 normalization at all entry points. Keep #105 a distinct import PR with unchanged HBJSON exports. | Released or otherwise reproducibly installable readers. Legacy files and GH API still work. Import presence and typed values verified before touching shared writer behavior. |
-| 04 · Authoring and scenarios | GH PH matches and checks assignments at component execution under #242 and #240. Composer does the same during export under #1108 and #785. REVIVE GH and core exercise A10 and A10b. After reader availability, enable only approved new representations. | Compare equivalent inputs across producers, reloaded HBJSON, standalone EnergyPlus and outage results. No double expansion of Composer quantities. Installed components and bundled pins accounted for. |
+| 01 · Decisions and probes | Apply [D1–D8](DECISIONS.md) except deferred D3b. Settle the [open questions](REVIEW.md#open-questions) and record the approved Grasshopper interface in the [component inventory](#grasshopper-component-inventory). Verify D2d with A5d in both producers. Verify D7i with A9e in GH. Use D8 for A10b in GH REVIVE. Run the [target checks](ACCEPTANCE.md#evidence-by-boundary) for #596, #549, GH #76, #165 and Composer MF05. | An approved component interface, with R1–R4 and R12 recorded as decisions. Agreed calculations and failing examples, with a separate result per target. Missing evidence blocks the affected change. |
+| 02 · Compatibility prototype | Honeybee-PH and schema owners test the agreed Room PH link, Model registry and standalone records on a branch. Include the mark on generated loads (F20), the standalone Room policy (R12) and the PH encoding of a distributed budget (F15). GH and Composer supply standalone and assembled examples. PHX, REVIVE and PH-Navigator read the candidate. | D5d compatibility matrix, conflicts, API comparison, installed pin constraints, migration and rollback reviewed. No default writer switch. |
+| 03 · Readers and shared logic | Land compatible Honeybee-PH data helpers, schema coverage and PHX reading first. Move the PH-Navigator pin before any format change. PHX checks inputs before merging and enforces model rules across imports and direct construction under A12, within the scope R13 sets. Test the REVIVE extension with both stacks. Fix #588 normalization at all entry points. Keep #105 a distinct import PR with unchanged HBJSON exports. | Released or otherwise reproducibly installable readers. Legacy files and GH API still work. Import presence and typed values verified before touching shared writer behavior. |
+| 04 · Authoring and scenarios | GH PH matches and checks assignments at component execution under #242 and #240. Composer does the same during export under #1108 and #785. REVIVE GH and core exercise A10 and A10b. After reader availability, enable only approved new representations. | Compare equivalent inputs across producers, reloaded HBJSON, standalone EnergyPlus and outage results. A saved canvas behaves as R1 decides (A13). No double expansion of Composer quantities. Installed components and bundled pins accounted for. |
 | 05 · Targets | PHX validates assignments independently of the producer and exposes consistent model totals to target writers. Separate PRs for #596, #549 and #542/#580. Revisit #591 with evidence. Complete any target validation deferred in phase 01. | Import regression suite intact. Repeatable target calculations, Excel checks, field validation and explicit per-target limits. Keep blocked work open. |
 | 06 · Installed integration | Coordinator checks releases, dependency floors and ceilings, clean installs and upgrades. Finish PHX #112, GH #74/#76, Composer native cases and REVIVE. | All in-scope issue criteria met with linked evidence. Documentation, release and rollback records updated. Any scope reduction needs explicit approval and an owner. |
+
+## Gates from the second review
+
+Added 2027-01-01 from [F1, F17 and F21](REVIEW.md#second-review--2027-01-01). These change the order of work. They approve nothing.
+
+- **Interface before storage.** Phase 02 waits for R1–R4 and R12. The inputs a modeler can enter decide the fields the prototype needs. The Dwelling record also has to survive a component that receives only one of its Rooms (F4).
+- **Native probes gate phase 05 only.** The METr, WUFI-Passive and Excel checks in phase 01 run beside phases 02–04. A missing host holds the target writers. It does not hold the household contract or the Grasshopper work.
+- **Split the large issues in phase 00.** GH #242, Honeybee-PH #305 and Composer #1108 become stage issues that one worker can finish, each with its cases from [ACCEPTANCE](ACCEPTANCE.md). Add issues for the nonresidential Room settings, Bldg Segment and Create PH Equipment. Add a PH-Navigator reader item.
+- **Work that needs no new stored data can start after phase 00,** under its own issue. Candidates: the zero and missing People failures in Set Resiliency Program (A10b baseline), the division by zero in the annual wattage helper (A2f), text counts under #588, the #591 trace, a warning on a custom refrigeration value with no period (D7a), and a warning when a SET falls back from Space area to gross Room area (F12). Anything that changes a result on a saved canvas waits for R1.
+
+## Grasshopper component inventory
+
+Read from GH PH 16754f8 and GH REVIVE bde3e8f on 2027-01-01. This table becomes the approved interface once the open questions are settled. The last column names what is still open.
+
+| Component | Inputs today | What it writes today | Decisions | Open |
+| --- | --- | --- | --- | --- |
+| Set Dwelling | Units per branch. Rooms per branch | A new Dwelling identifier on every solve, attached to each Room's People. Creates a zero People load where none exists | D1, D2d, D4b, D5a–D5c | R2 |
+| Set Res Occupancy | Bedrooms and people as per-Room lists. Schedule switch | PH counts on each Room's People. Density sized to the annual mean and pooled by Dwelling | D2a, D2c, D2d, D4b | R1, R2 |
+| Get Occupancy | Rooms | Sums of the per-Room PH counts and the unit count | D4b | R4 |
+| Set Residential Program | Rooms | People at the design count. Native Lighting with a PH device. Zero ElectricEquipment. The Phius default Processes in equal shares. Hot water from bedrooms. Setpoints, ventilation and infiltration. Sizes one unit per Dwelling | D2a, D2d, D7c–D7i | R6, R10 |
+| Get Phius MF Room Loads, residential and non-residential | Rooms | Calculator totals. The modeler copies them into the SET inputs by hand | none | none |
+| Set Phius MF Residential Room Loads | Equipment. Four annual totals. Rooms | Appliance Processes per Dwelling times units, with the per-unit count in `user_data`. MEL and three lighting Processes in equal shares over every Room. No People and no hot water | D4a, D7b–D7i | R2, R6 |
+| Set Phius MF Non-Residential Room Loads | Equipment. Two annual totals. Rooms | Every Process on every Room in equal shares, sized from the PH occupants of those Rooms. Inherited Program loads stay | D3a | R6, R7 |
+| Create PH Equipment | Type, quantity, rating and rating period | One PH device | D4a, D7a, D7b | R3 |
+| Add Process Equipment | Equipment. Bedrooms, occupants and units for the input Rooms. Rooms | The whole set on every Room at full watts | D7b–D7e, D7g | R3, R5, R6 |
+| Bldg Segment | Unit count, certification settings, Rooms | The Segment on each Room. PHX does not read the unit count | D3a, D6a | R3, R5 |
+| No component yet | | Nonresidential participation, PH activity and PH utilization on a Room | D6b, D6c, D6f | R15 |
+| Create REVIVE Residential Program | iCFA, units, bedrooms, base Program | Lighting and MEL W/m² as annual kWh divided by the entered iCFA, without the schedule hours | D7e | R5 |
+| Set Resiliency Program | Model, unit count, equipment, Program, two periods | One People density over every Room from design People. 33 W per unit. No Processes | D8 | R8 |
 
 ## Engineering recommendations
 
