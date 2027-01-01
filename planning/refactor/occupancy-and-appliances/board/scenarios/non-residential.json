@@ -2,8 +2,482 @@
   "id": "non-residential",
   "order": 3,
   "title": "Non-residential",
-  "summary": "Not drawn yet.",
-  "holders": [],
-  "existing": null,
-  "variants": {"A": null, "B": null, "C": null}
+  "summary": "One office with no Dwelling. Four Rooms, each with a Phius non-residential Program: Open office 200 m², Meeting room 40 m², Corridor 40 m², Restroom 20 m².",
+  "holders": [
+    {
+      "id": "room:Open office",
+      "label": "Open office",
+      "kind": "Room",
+      "area_m2": 200
+    },
+    {
+      "id": "room:Meeting room",
+      "label": "Meeting room",
+      "kind": "Room",
+      "area_m2": 40
+    },
+    {
+      "id": "room:Corridor",
+      "label": "Corridor",
+      "kind": "Room",
+      "area_m2": 40
+    },
+    {
+      "id": "room:Restroom",
+      "label": "Restroom",
+      "kind": "Room",
+      "area_m2": 20
+    },
+    {
+      "id": "segment:Office",
+      "label": "Office",
+      "kind": "Segment"
+    },
+    {
+      "id": "output:EnergyPlus",
+      "label": "EnergyPlus",
+      "kind": "Output"
+    },
+    {
+      "id": "output:METr / WUFI",
+      "label": "METr / WUFI",
+      "kind": "Output"
+    },
+    {
+      "id": "output:PHPP",
+      "label": "PHPP",
+      "kind": "Output"
+    }
+  ],
+  "existing": {
+    "measured": "non-residential",
+    "components": [
+      {
+        "id": "hb_rooms",
+        "name": "HB Rooms",
+        "inputs": [
+          {
+            "name": "_geo",
+            "value": "4 boxes"
+          },
+          {
+            "name": "_program_",
+            "value": "Office_Workspace_Open, Office_Meeting, Hallway, Restroom_Public"
+          }
+        ],
+        "outputs": [
+          "rooms"
+        ],
+        "note": "Four new Rooms. Phius Program Finder gives each its Program and HB Room from Solid takes it. The Program brings the People, the lighting and the equipment, each with a schedule that carries a PH pattern."
+      },
+      {
+        "id": "create_spaces",
+        "name": "Create Spaces",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "hb_rooms"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Gives each Room one Space on its floor."
+      },
+      {
+        "id": "phius_certification",
+        "name": "Phius Certification",
+        "inputs": [
+          {
+            "name": "building_category_type_",
+            "value": "2"
+          },
+          {
+            "name": "building_use_type_",
+            "value": "4"
+          }
+        ],
+        "outputs": [
+          "phius_certification_"
+        ],
+        "note": "Category 2 is non-residential and use 4 is office. It takes no Rooms and writes nothing on them."
+      },
+      {
+        "id": "bldg_segment",
+        "name": "Bldg Segment",
+        "inputs": [
+          {
+            "name": "_segment_name_",
+            "value": "Office"
+          },
+          {
+            "name": "phius_certification_",
+            "from": "phius_certification"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "create_spaces"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Carries the category to every Room. PHX reads only this category to choose the non-residential conversion. The unit count is left empty and the Segment holds 1."
+      },
+      {
+        "id": "hb_model",
+        "name": "HB Model",
+        "inputs": [
+          {
+            "name": "rooms",
+            "from": "bldg_segment"
+          }
+        ],
+        "outputs": [
+          "model"
+        ],
+        "note": "What leaves the canvas, by target. No modeler typed a person, an hour or a watt: every value comes from the four Programs.",
+        "writes": {
+          "output:METr / WUFI": {
+            "nonres.activity": "3 on every row"
+          },
+          "output:PHPP": {
+            "units": 1,
+            "phpp.nonres": "not written"
+          }
+        },
+        "basis": "The PHPP values and the activity code are from reading the PHX code. No workbook was run."
+      }
+    ],
+    "canvas": {
+      "label": "NON-RES",
+      "origin": [
+        280,
+        2900
+      ],
+      "row_height": 620,
+      "variant_height": 620,
+      "rooms": [
+        "rooms_office"
+      ],
+      "front": [
+        "solids_office",
+        "program_office",
+        "rooms_office",
+        "phius_cert"
+      ],
+      "components": [
+        {
+          "id": "solids_office",
+          "name": "Office solids",
+          "col": 0,
+          "lane": 0,
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              10,
+              20,
+              3
+            ],
+            [
+              12,
+              0,
+              0,
+              5,
+              8,
+              3
+            ],
+            [
+              12,
+              10,
+              0,
+              4,
+              10,
+              3
+            ],
+            [
+              18,
+              0,
+              0,
+              4,
+              5,
+              3
+            ]
+          ]
+        },
+        {
+          "id": "program_office",
+          "library": "HBPH - Phius Program Finder",
+          "col": 0,
+          "lane": 1,
+          "inputs": [
+            {
+              "name": "_name_",
+              "value": "Office_Workspace_Open\nOffice_Meeting\nHallway\nRestroom_Public",
+              "list": true,
+              "width": 170
+            },
+            {
+              "name": "protocol_",
+              "value": "PHIUS_NonRes",
+              "width": 170
+            }
+          ]
+        },
+        {
+          "id": "rooms_office",
+          "library": "HB Room from Solid",
+          "col": 1,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_geo",
+              "from": "solids_office"
+            },
+            {
+              "name": "_name_",
+              "value": "Open office\nMeeting room\nCorridor\nRestroom",
+              "list": true,
+              "width": 110
+            },
+            {
+              "name": "_program_",
+              "from": "program_office",
+              "out": "programs_"
+            }
+          ]
+        },
+        {
+          "id": "spaces_office",
+          "library": "HBPH - Create Spaces from HB-Rooms",
+          "col": 2,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "rooms_office"
+            }
+          ]
+        },
+        {
+          "id": "phius_cert",
+          "library": "HBPH - Phius Certification",
+          "col": 2,
+          "lane": 1.3,
+          "inputs": [
+            {
+              "name": "building_category_type_",
+              "value": "2"
+            },
+            {
+              "name": "building_use_type_",
+              "value": "4"
+            }
+          ]
+        },
+        {
+          "id": "bldg_segment",
+          "library": "HBPH - Bldg Segment",
+          "col": 3,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_segment_name_",
+              "value": "Office"
+            },
+            {
+              "name": "phius_certification_",
+              "from": "phius_cert",
+              "out": "phius_certification_"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "spaces_office"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "variants": {
+    "A": {
+      "title": "The frozen packet's design",
+      "note": "Under review. Nothing here is settled. The packet changes almost nothing a modeler sees here: its changes are in the Program library and in PHX.",
+      "start": {
+        "measured": "non-residential",
+        "step": "hb_rooms",
+        "drop": [
+          "people.ph.bedrooms",
+          "people.ph.residents"
+        ]
+      },
+      "components": [
+        {
+          "id": "hb_rooms",
+          "name": "HB Rooms",
+          "decisions": [
+            "D2b",
+            "D9z"
+          ],
+          "inputs": [
+            {
+              "name": "_geo",
+              "value": "4 boxes"
+            },
+            {
+              "name": "_program_",
+              "value": "Office_Workspace_Open, Office_Meeting, Hallway, Restroom_Public"
+            }
+          ],
+          "outputs": [
+            "rooms"
+          ],
+          "note": "Same components and pins as today. Occupancy stays on the Program. Each library Program gains an activity entry, and the finder gets no new input. Open in the packet: whether the meeting room Program keeps its People."
+        },
+        {
+          "id": "create_spaces",
+          "name": "Create Spaces",
+          "col": 2,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "hb_rooms"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "Same as today.",
+          "as_today": [
+            {
+              "step": "create_spaces",
+              "facts": [
+                "spaces.floor_m2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "phius_certification",
+          "name": "Phius Certification",
+          "drawn": "phius_cert",
+          "inputs": [
+            {
+              "name": "building_category_type_",
+              "value": "2"
+            },
+            {
+              "name": "building_use_type_",
+              "value": "4"
+            }
+          ],
+          "outputs": [
+            "phius_certification_"
+          ],
+          "note": "Same as today. The packet says nothing about this component."
+        },
+        {
+          "id": "bldg_segment",
+          "name": "Bldg Segment",
+          "change": "changed",
+          "col": 3,
+          "lane": 0,
+          "decisions": [
+            "D6a",
+            "D9j"
+          ],
+          "inputs": [
+            {
+              "name": "_segment_name_",
+              "value": "Office"
+            },
+            {
+              "name": "phius_certification_",
+              "from": "phius_certification"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "create_spaces"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "No unit input. Its Phius category still selects the non-residential Case. The packet names no pin for the category.",
+          "as_today": [
+            {
+              "step": "bldg_segment",
+              "facts": [
+                "segment",
+                "category",
+                "use"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hb_model",
+          "name": "HB Model",
+          "decisions": [
+            "D6c",
+            "D6d",
+            "D9z"
+          ],
+          "inputs": [
+            {
+              "name": "rooms",
+              "from": "bldg_segment"
+            }
+          ],
+          "outputs": [
+            "model"
+          ],
+          "note": "The changes are in PHX. Building count by the Phius estimator: sum, then round up once. On today's Programs that is 5.18 + 4.93 = 10.11, so 11. The absence comes from the PH pattern alone. The activity comes from the Program. The packet gives no rule for the lighting hours or for PHPP.",
+          "writes": {
+            "output:METr / WUFI": {
+              "nonres.occupants": 10.1137,
+              "nonres.occupants_written": 11,
+              "nonres.people_rows": "Corridor: 0.00 people, absence 0.800\nMeeting room: 21.53 people, absence 0.500\nOpen office: 11.30 people, absence 0.000\nRestroom: 0.00 people, absence 0.900",
+              "nonres.activity": "each Program's activity, 3 when unset",
+              "nonres.lighting_rows": "the packet is silent"
+            },
+            "output:PHPP": {
+              "phpp.nonres": "the packet is silent"
+            }
+          },
+          "as_today": [
+            {
+              "step": "hb_model",
+              "holders": [
+                "output:EnergyPlus"
+              ],
+              "facts": [
+                "people.design",
+                "people.mean",
+                "lighting.kwh",
+                "equipment.kwh",
+                "process.kwh"
+              ]
+            },
+            {
+              "step": "hb_model",
+              "holders": [
+                "output:METr / WUFI"
+              ],
+              "facts": [
+                "nonres.design_people",
+                "nonres.process_rows",
+                "nonres.process_kwh"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "B": null,
+    "C": null
+  }
 }

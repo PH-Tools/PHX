@@ -282,6 +282,8 @@ def find_flags(scenario: dict[str, Any], flow: str, facts: dict[str, dict[str, A
         found.append(Flag("Targets agree", level, f"{facts[household]['label']}: {said}."))
 
     # -- 4. The People of a Dwelling's Rooms add up to its residents, at the peak or on average.
+    if not dwellings:
+        found.append(Flag("People add up to the residents", "n/a", "There is no Dwelling."))
     for dwelling in dwellings:
         rooms = rooms_of(dwelling)
         peak = sum(_number(end[room].get("people.design")) or 0.0 for room in rooms)
@@ -426,12 +428,19 @@ def flags_text(scenario_id: str | None) -> str:
 NOT_MOCKED = ("hb_rooms", "hb_model")
 
 
-def _mock_row(scenario: dict[str, Any], variant: str, origin: list[int], rooms: list[str]) -> dict[str, Any]:
-    """A variant as mock components. Pins that come from the Rooms are wired from the 'rooms' objects."""
+def _mock_row(
+    scenario: dict[str, Any], variant: str, origin: list[int], rooms: list[str], prefix: str = ""
+) -> dict[str, Any]:
+    """A variant as mock components. Pins that come from the Rooms are wired from the 'rooms' objects.
+
+    A component with 'drawn' is not mocked: it names a real component of the row's front, which the variant leaves
+    as it is today, and pins wired from it go to that real component.
+    """
     spec = scenario["variants"][variant]
+    real = {component["id"]: prefix + component["drawn"] for component in spec["components"] if "drawn" in component}
     components = []
     for component in spec["components"]:
-        if component["id"] in NOT_MOCKED:
+        if component["id"] in NOT_MOCKED or component["id"] in real:
             continue
         kept = {
             k: component[k] for k in ("id", "name", "outputs", "note", "decisions", "col", "lane") if k in component
@@ -440,10 +449,36 @@ def _mock_row(scenario: dict[str, Any], variant: str, origin: list[int], rooms: 
         for pin in component["inputs"]:
             merged = pins.setdefault(pin["name"], {k: v for k, v in pin.items() if k != "from"})
             if "from" in pin:
-                merged.setdefault("sources", []).extend(rooms if pin["from"] == NOT_MOCKED[0] else [pin["from"]])
+                source = [real.get(pin["from"], pin["from"])]
+                merged.setdefault("sources", []).extend(rooms if pin["from"] == NOT_MOCKED[0] else source)
         components.append({**kept, "inputs": list(pins.values())})
     tag = f"MOCK {variant} {scenario['id']} · "
     return {"mock": True, "tag": tag, "title": spec["title"], "origin": origin, "components": components}
+
+
+def _front(drawn: dict[str, Any], prefix: str) -> list[dict[str, Any]]:
+    """Copies of the Existing row's 'front', the real components a variant leaves as they are, under new ids.
+
+    With them a variant row stands alone: it has its own solids, Programs and Rooms, and no wire to the Existing row.
+    """
+    ids = set(drawn["front"])
+
+    def renamed(pin: dict[str, Any]) -> dict[str, Any]:
+        pin = dict(pin)
+        if pin.get("from") in ids:
+            pin["from"] = prefix + pin["from"]
+        if "sources" in pin:
+            pin["sources"] = [prefix + source if source in ids else source for source in pin["sources"]]
+        return pin
+
+    copies = []
+    for component in drawn["components"]:
+        if component["id"] in ids:
+            copy_ = {**component, "id": prefix + component["id"]}
+            if "inputs" in component:
+                copy_["inputs"] = [renamed(pin) for pin in component["inputs"]]
+            copies.append(copy_)
+    return copies
 
 
 def canvas_script(scenario_id: str, variant: str, rooms_from: str | None) -> str:
@@ -457,6 +492,7 @@ def canvas_script(scenario_id: str, variant: str, rooms_from: str | None) -> str
         raise SpecError(f"There is no variant '{variant}' in scenario '{scenario_id}'.")
     drawn = (scenario["existing"] or {}).get("canvas")
     top = 1600 * (scenario["order"] - 1)
+    label = (drawn or {}).get("label")  # -- a title in large text at the top of each row, as the maintainer adds
     if rooms_from:
         plan = {
             "existing_objects": {"rooms": rooms_from},
@@ -464,15 +500,24 @@ def canvas_script(scenario_id: str, variant: str, rooms_from: str | None) -> str
         }
     elif drawn:
         tag = f"EXISTING {scenario['id']} · "
+        left, top = drawn.get("origin", [0, top])
         existing = {
             "mock": False,
             "tag": tag,
             "title": scenario["title"],
-            "origin": [0, top],
+            "origin": [left, top],
             "components": drawn["components"],
         }
-        below = top + 1250 + 900 * VARIANTS.index(variant)
-        plan = {"rows": [existing, _mock_row(scenario, variant, [500, below], drawn["rooms"])]}
+        below = top + drawn.get("row_height", 1250) + drawn.get("variant_height", 900) * VARIANTS.index(variant)
+        if drawn.get("front"):
+            prefix = variant.lower() + "_"
+            mocks = _mock_row(scenario, variant, [left, below], [prefix + room for room in drawn["rooms"]], prefix)
+            mocks["components"] = _front(drawn, prefix) + mocks["components"]
+        else:
+            mocks = _mock_row(scenario, variant, [left + 500, below], drawn["rooms"])
+        if label:
+            existing["label"], mocks["label"] = label + " | EXISTING", label + " | PROPOSED " + variant
+        plan = {"rows": [existing, mocks]}
     else:
         raise SpecError(
             f"Scenario '{scenario_id}' has no 'existing.canvas'. Give the id of the object that holds the Rooms."

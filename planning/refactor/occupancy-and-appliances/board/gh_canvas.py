@@ -19,7 +19,7 @@ import Rhino
 import System
 from Grasshopper.Kernel import GH_DataMapping, GH_ParameterSide, IGH_VariableParameterComponent
 from Grasshopper.Kernel.Parameters import Param_Brep
-from Grasshopper.Kernel.Special import GH_Group, GH_Panel
+from Grasshopper.Kernel.Special import GH_Group, GH_Panel, GH_Scribble
 from Grasshopper.Kernel.Types import GH_Brep
 from System.Drawing import Color, PointF, RectangleF
 
@@ -115,12 +115,22 @@ def output_of(obj, name):
     return found[0] if found else obj.Params.Output[obj.Params.Output.Count - 1]
 
 
+def is_real(spec):
+    """Solids and library components are real. Anything else in a variant's row is a mock."""
+    return "boxes" in spec or "library" in spec
+
+
 def draw(row, made_before):
     """One row. 'made_before' holds the objects of the rows drawn earlier, which a later row may wire from."""
     is_mock = row["mock"]
-    remove_earlier(row["tag"], [spec["name"] for spec in row["components"] if is_mock])
+    remove_earlier(row["tag"], [spec["name"] for spec in row["components"] if is_mock and not is_real(spec)])
     objects, members = dict(made_before), []
     x0, y0 = row["origin"]
+    if row.get("label"):
+        title = place(GH_Scribble(), x0 - 220, y0 - 150)
+        title.Text = row["label"]
+        title.Font = System.Drawing.Font("Microsoft Sans Serif", 25)
+        members.append(title)
     for i, spec in enumerate(row["components"]):
         x, y = x0 + STEP_X * spec.get("col", i), y0 + LANE_Y * spec.get("lane", 0)
         obj = solids(spec, x, y) if "boxes" in spec else library(spec, x, y) if "library" in spec else mock(spec, x, y)
@@ -142,15 +152,16 @@ def draw(row, made_before):
             for source in pin.get("sources", [pin["from"]] if pin.get("from") else []):
                 param.AddSource(output_of(objects[source], pin.get("out")))
             if pin.get("value"):
-                panel = place(GH_Panel(), left - 120, top)
+                width = pin.get("width", 80)  # -- a wider panel for a long value
+                panel = place(GH_Panel(), left - width - 40, top)
                 panel.NickName = pin["name"]
                 panel.UserText = pin["value"]
                 panel.Properties.Multiline = not pin.get("list")
-                panel.Attributes.Bounds = RectangleF(left - 120, top, 80, heights[pin["name"]])
+                panel.Attributes.Bounds = RectangleF(left - width - 40, top, width, heights[pin["name"]])
                 top += heights[pin["name"]] + 8
                 param.AddSource(panel)
                 members.append(panel)
-        if is_mock:
+        if is_mock and not is_real(spec):
             members.append(add_group(spec["name"], [obj], Color.FromArgb(150, 255, 255, 255)))
     color = Color.FromArgb(70, 60, 110, 220) if is_mock else Color.FromArgb(60, 120, 120, 120)
     add_group(row["tag"] + row["title"], members, color)
@@ -160,12 +171,15 @@ def draw(row, made_before):
 made = {}
 for key, found in PLAN.get("existing_objects", {}).items():
     made[key] = doc.FindObject(System.Guid(found), True)
+by_row = []  # -- each row's own objects. Two rows may use one id, so 'made' alone would report the later row twice.
 for row in PLAN["rows"]:
     made = draw(row, made)
+    by_row.append({spec["id"]: made[spec["id"]] for spec in row["components"]})
 doc.NewSolution(True)
-for row in PLAN["rows"]:
+for row, objects in zip(PLAN["rows"], by_row):
+    print(row["tag"])
     for spec in row["components"]:
-        obj = made[spec["id"]]
+        obj = objects[spec["id"]]
         level = str(obj.RuntimeMessageLevel)
         said = (
             [str(m) for m in obj.RuntimeMessages(obj.RuntimeMessageLevel)] if level not in ("Blank", "Remark") else []

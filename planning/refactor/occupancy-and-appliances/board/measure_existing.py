@@ -49,6 +49,7 @@ from honeybee.model import Model  # noqa: E402
 from honeybee.room import Room  # noqa: E402
 from honeybee_energy.lib.programtypes import office_program  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.building_segment import GHCompo_BuildingSegment  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.cert.Phius import GHCompo_PhiusCertification  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.program.find_phius_program import GHCompo_FindPhiusProgram  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_nonres_data import (  # noqa: E402
     GHCompo_GetPhiusMFNonResidentialLoadData,
@@ -98,7 +99,35 @@ def _annual_hours(schedule: Any) -> float:
     return float(sum(schedule.values())) if schedule is not None else 0.0
 
 
-def room_state(room: Room, dwelling_names: dict[str, str]) -> dict[str, Any]:
+def _pattern(schedule: Any) -> str | None:
+    """The PH utilization pattern that a schedule carries beside its hourly values: the window, the days, the factor."""
+    ph = getattr(schedule.properties, "ph", None) if schedule is not None else None
+    if ph is None or not ph.daily_operating_periods:
+        return None
+    period, days = ph.first_operating_period, ph.operating_days_year
+    return f"{period.start_hour:g}–{period.end_hour:g} h, {days:.0f} d, factor {period.operation_fraction:g}"
+
+
+def pattern_state(room: Room) -> dict[str, Any]:
+    """The hours of a Room's loads, as EnergyPlus reads them and as the PH pattern on the same schedule gives them."""
+    energy = room.properties.energy
+    state: dict[str, Any] = {}
+    loads = (
+        ("people", energy.people, lambda load: load.occupancy_schedule),
+        ("lighting", energy.lighting, lambda load: load.schedule),
+        ("equipment", energy.electric_equipment, lambda load: load.schedule),
+    )
+    for name, load, schedule_of in loads:
+        if load is None:
+            continue
+        state[name + ".hours"] = _annual_hours(schedule_of(load))
+        state[name + ".ph.pattern"] = _pattern(schedule_of(load)) or "none"
+    if energy.lighting is not None:
+        state["lighting.ph.lux"] = energy.lighting.properties.ph.target_lux
+    return state
+
+
+def room_state(room: Room, dwelling_names: dict[str, str], patterns: bool = False) -> dict[str, Any]:
     """The facts of one Room that the occupancy and appliance components read or write."""
     energy = room.properties.energy
     area = room.floor_area
@@ -141,6 +170,8 @@ def room_state(room: Room, dwelling_names: dict[str, str]) -> dict[str, Any]:
     segment = room.properties.ph.ph_bldg_segment
     if segment is not None and segment.display_name != "Unnamed_Bldg_Segment":
         state["segment"] = segment.display_name
+    if patterns:
+        state.update(pattern_state(room))
     return {key: _round(value) for key, value in state.items()}
 
 
@@ -151,7 +182,7 @@ def is_dwelling(room: Room) -> bool:
     return found is not None and bool(found.num_dwellings)
 
 
-def snapshot(rooms: Rooms) -> dict[str, dict[str, Any]]:
+def snapshot(rooms: Rooms, patterns: bool = False) -> dict[str, dict[str, Any]]:
     """Every holder's facts. Dwelling identifiers change on each run, so they are named D1, D2 in order."""
     dwellings: dict[str, Any] = {}
     for room in rooms:
@@ -167,12 +198,16 @@ def snapshot(rooms: Rooms) -> dict[str, dict[str, Any]]:
         holders["dwelling:" + names[identifier]] = {"units": found.num_dwellings}
     segments: dict[str, Any] = {}
     for room in rooms:
-        holders["room:" + room.display_name] = room_state(room, names)
+        holders["room:" + room.display_name] = room_state(room, names, patterns)
         segment = room.properties.ph.ph_bldg_segment
         if segment is not None and segment.display_name != "Unnamed_Bldg_Segment":
             segments[segment.display_name] = segment
     for name, segment in segments.items():
         holders["segment:" + name] = {"units": segment.num_dwelling_units}
+        if patterns:
+            certification = segment.phius_certification
+            holders["segment:" + name]["category"] = certification.building_category_type.value
+            holders["segment:" + name]["use"] = certification.building_use_type.value
     return holders
 
 
@@ -185,9 +220,10 @@ def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
         "equipment.kwh": 0.0,
         "process.kwh": 0.0,
     }
+    no_dwellings = not any(is_dwelling(room) for room in rooms)
     for room in rooms:
         state = room_state(room, {})
-        if is_dwelling(room):
+        if is_dwelling(room) or no_dwellings:
             energyplus["people.design"] += state.get("people.design", 0.0)
             energyplus["people.mean"] += state.get("people.mean", 0.0)
         else:
@@ -212,24 +248,57 @@ def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
         "devices.count": len(devices),
         "devices.list": ", ".join(f"{name} ×{quantity}" for name, quantity in sorted(devices.items())),
     }
+    if any(zone.non_res_occupant_quantity is not None for zone in zones):
+        phx.update(non_residential_outputs(zones))
     return {
         "output:EnergyPlus": {key: _round(value) for key, value in energyplus.items()},
         "output:METr / WUFI": {key: _round(value) for key, value in phx.items()},
     }
 
 
+def non_residential_outputs(zones: list[Any]) -> dict[str, Any]:
+    """What the PHX model holds for a non-residential Case: the building count, and the rows of each Space.
+
+    The writers take these values as they are. A people row is the design count of a Space with the absence of its
+    pattern. A lighting row is the installed power with its full-load hours. Equipment is one process-load row each.
+    """
+    spaces = [space for zone in zones for space in zone.spaces]
+    people_rows, lighting_rows, design_people, lighting_kwh = [], [], 0.0, 0.0
+    for space in sorted(spaces, key=lambda space: space.display_name):
+        name = space.display_name.strip("-").replace("_default_space", "")
+        people = space.load_row_quantity * space.peak_occupancy
+        absence = 1.0 - space.occupancy.schedule.relative_utilization_factor
+        design_people += people
+        people_rows.append(f"{name}: {people:.2f} people, absence {absence:.3f}")
+        power, hours = space.lighting.load.installed_w_per_m2, space.lighting.schedule.full_load_lighting_hours
+        lighting_kwh += power * space.load_row_quantity * space.floor_area * hours / 1000
+        lighting_rows.append(f"{name}: {power:.2f} W/m², {hours:.0f} full-load h")
+    process = [load for zone in zones for load in zone.process_loads]
+    return {
+        "nonres.occupants": sum(zone.non_res_occupant_quantity or 0.0 for zone in zones),
+        "nonres.occupants_written": sum(zone.occupant_quantity for zone in zones),
+        "nonres.design_people": design_people,
+        "nonres.people_rows": "\n".join(people_rows),
+        "nonres.lighting_rows": "\n".join(lighting_rows),
+        "nonres.lighting_kwh": lighting_kwh,
+        "nonres.process_rows": len(process),
+        "nonres.process_kwh": sum(load.annual_energy_kwh * load.quantity for load in process),
+    }
+
+
 class Recorder:
     """The model after each component, with what the component said."""
 
-    def __init__(self) -> None:
+    def __init__(self, patterns: bool = False) -> None:
         self.steps: list[dict[str, Any]] = []
         self.extra: dict[str, dict[str, Any]] = {}
+        self.patterns = patterns  # -- also record the hours and the PH pattern of each Room's loads
 
     def add(
         self, component: str, rooms: Rooms, igh: Any = None, extra: dict[str, dict[str, Any]] | None = None
     ) -> None:
         self.extra.update(extra or {})
-        state = {**snapshot(rooms), **self.extra}
+        state = {**snapshot(rooms, self.patterns), **self.extra}
         said = (igh.warnings, igh.errors) if igh else ([], [])
         self.steps.append({"component": component, "state": state, "warnings": said[0], "errors": said[1]})
 
@@ -317,7 +386,37 @@ def apartment() -> list[dict[str, Any]]:
     return record.steps
 
 
-SCENARIOS = {"single-family": single_family, "apartment": apartment}
+def non_residential() -> list[dict[str, Any]]:
+    """A small office with no Dwelling: an open office, a meeting room, a corridor and a restroom."""
+    record, new = Recorder(patterns=True), _conftest.FakeIGH
+    rooms = boxes(
+        [("Open office", 10, 20, "1"), ("Meeting room", 5, 8, "1"), ("Corridor", 4, 10, "1"), ("Restroom", 4, 5, "1")]
+    )
+    # -- 'Phius Program Finder' gives each Room's Program. 'HB Room from Solid' takes them at '_program_'.
+    igh = new()
+    for room, name in zip(
+        rooms, ("Office_Workspace_Open", "Office_Meeting", "Hallway", "Restroom_Public"), strict=True
+    ):
+        found = GHCompo_FindPhiusProgram(igh, name, None, "PHIUS_NonRes", None).run()
+        assert len(found) == 1, f"'{name}' finds {len(found)} Programs. The finder matches parts of names."
+        room.properties.energy.program_type = found[0]
+    record.add("hb_rooms", rooms, igh)
+    igh = new()
+    rooms = GHCompo_CreatePHSpacesFromHBRooms(igh, rooms).run()
+    record.add("create_spaces", rooms, igh)
+    # -- Category 2 is non-residential and use 4 is office. Without the category PHX converts the Rooms as a home.
+    igh = new()
+    certification = GHCompo_PhiusCertification(igh, None, 2, 4, None, None, None, None, None, None, None).run()
+    record.add("phius_certification", rooms, igh)
+    igh = new()
+    inputs = [igh, "Office", 1, None, None, [], [], certification, None, "20C", "25C", "20C", rooms]
+    rooms = GHCompo_BuildingSegment(*inputs).run()[0]
+    record.add("bldg_segment", rooms, igh)
+    record.add("hb_model", rooms, None, outputs(rooms))
+    return record.steps
+
+
+SCENARIOS = {"single-family": single_family, "apartment": apartment, "non-residential": non_residential}
 
 
 def measure(scenario: str) -> dict[str, Any]:

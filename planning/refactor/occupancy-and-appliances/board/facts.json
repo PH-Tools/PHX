@@ -23,6 +23,14 @@
     "household": "residents",
     "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.8, pp. 97-100: bedrooms + 1 per dwelling unit"
   },
+  "category": {
+    "label": "Phius category",
+    "section": ""
+  },
+  "use": {
+    "label": "Phius use",
+    "section": ""
+  },
   "program": {
     "label": "Program",
     "section": "Room.properties.energy"
@@ -62,6 +70,15 @@
     "label": "Design people, common Rooms",
     "section": "People"
   },
+  "people.hours": {
+    "label": "Schedule hours / yr",
+    "section": "People",
+    "derived": true
+  },
+  "people.ph.pattern": {
+    "label": "PH pattern on the schedule",
+    "section": "People"
+  },
   "people.ph.bedrooms": {
     "label": "number_bedrooms",
     "section": "People.properties.ph",
@@ -86,6 +103,19 @@
     "section": "Lighting",
     "derived": true
   },
+  "lighting.hours": {
+    "label": "Schedule hours / yr",
+    "section": "Lighting",
+    "derived": true
+  },
+  "lighting.ph.pattern": {
+    "label": "PH pattern on the schedule",
+    "section": "Lighting"
+  },
+  "lighting.ph.lux": {
+    "label": "Target lux",
+    "section": "Lighting"
+  },
   "equipment.w_m2": {
     "label": "W / m²",
     "section": "Electric equipment"
@@ -94,6 +124,15 @@
     "label": "kWh / yr",
     "section": "Electric equipment",
     "derived": true
+  },
+  "equipment.hours": {
+    "label": "Schedule hours / yr",
+    "section": "Electric equipment",
+    "derived": true
+  },
+  "equipment.ph.pattern": {
+    "label": "PH pattern on the schedule",
+    "section": "Electric equipment"
   },
   "process.count": {
     "label": "Loads",
@@ -115,6 +154,54 @@
   "devices.list": {
     "label": "Devices × quantity",
     "section": ""
+  },
+  "nonres.occupants": {
+    "label": "Building occupants, calculated",
+    "section": "Non-residential Case",
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 107: the average number of occupants in all spaces over a 24-hour period, from the Occupancy Estimator"
+  },
+  "nonres.occupants_written": {
+    "label": "Building occupants, written",
+    "section": "Non-residential Case"
+  },
+  "nonres.design_people": {
+    "label": "Design people, all rows",
+    "section": "Non-residential Case",
+    "derived": true,
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: the design (maximum) occupancy for major space types. No entry for auxiliary spaces such as conference rooms"
+  },
+  "nonres.people_rows": {
+    "label": "People rows",
+    "section": "Non-residential Case",
+    "rule": "Phius 2024 Guidebook v26.1.2, Table N-8.0, pp. 279-280: relative absence 0 for an office of 7+ workstations, 0.5 meeting, 0.8 corridors, 0.9 restrooms"
+  },
+  "nonres.activity": {
+    "label": "Activity of occupants",
+    "section": "Non-residential Case",
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, p. 108: Kid 0-10 years, Adult sitting, or Adult standing or light work"
+  },
+  "nonres.lighting_rows": {
+    "label": "Lighting rows",
+    "section": "Non-residential Case",
+    "rule": "Phius 2024 Guidebook v26.1.2, 1.4.4.10, pp. 112-113: installed W/ft² per space type with its pattern. Full Load Hours should be left blank"
+  },
+  "nonres.lighting_kwh": {
+    "label": "Lighting kWh / yr, from the rows",
+    "section": "Non-residential Case",
+    "derived": true
+  },
+  "nonres.process_rows": {
+    "label": "Process-load rows",
+    "section": "Non-residential Case"
+  },
+  "nonres.process_kwh": {
+    "label": "Process loads kWh / yr",
+    "section": "Non-residential Case",
+    "derived": true
+  },
+  "phpp.nonres": {
+    "label": "Non-residential sheets",
+    "section": "Non-residential Case"
   },
   "calc.mel_kwh": {
     "label": "MEL kWh / yr",
