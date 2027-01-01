@@ -1,21 +1,21 @@
 ---
 DATE: 2027-01-01
-STATUS: In review
+STATUS: Scoped
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
 
 # Occupancy and appliances
 
-**[Start with the review outline](REVIEW.md).** It explains the failures, the agreed division of responsibilities and one remaining product question. [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates 19 work items across seven repositories.
+**[Start with the review outline](REVIEW.md).** It explains the failures, the agreed division of responsibilities and the three resolved product questions. [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates 19 work items across seven repositories.
 
-Review is underway. Q1 is settled under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 is settled under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). D1 through D7i are approved except D3b, which is deferred. The recommendations in the outline and delivery plan remain provisional. No implementation, deployment or release is assigned.
+The design review is complete. Q1, Q2 and Q3 are recorded in [D2d](DECISIONS.md#d2d--residential-people-by-floor-area), [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set) and [D8](DECISIONS.md#d8--residential-revive-outage-population). The packet has 29 approved decisions. D3b remains deferred. Technical choices still require compatibility and target evidence. Phase 00 awaits authorization. No implementation or release is assigned.
 
 ## Read in order
 
 1. [Status and issue map](STATUS.md) identifies the next action, work owners and outstanding evidence.
 2. [Behavior contract](PRD.md) defines ownership and the limits of this batch.
-3. [Decisions](DECISIONS.md) separates working direction, open choices and the compatibility test.
+3. [Decisions](DECISIONS.md) records approvals, the deferred scope and the compatibility test.
 4. [Acceptance cases](ACCEPTANCE.md) gives the shared examples and the checks for each target.
 5. [Delivery order](PLAN.md) names what each phase consumes and produces.
 6. [Coordinator brief](COORDINATOR.md) is the reusable starting prompt and handoff procedure.

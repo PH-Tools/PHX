@@ -1,11 +1,11 @@
 ---
 DATE: 2027-01-01
-STATUS: In review
+STATUS: Scoped
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
 
-# Behavior contract for review
+# Behavior contract
 
 ## Failure to prevent
 
@@ -52,6 +52,10 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 - Under [D6f](DECISIONS.md#d6f--nonresidential-activity-categories), allow a nonresidential Room to carry an explicit PH activity category. Keep the EnergyPlus activity schedule unchanged. Preserve imported categories and verify each target mapping.
 - Preserve source occupancy and lighting rows on import. A generated residential omission must never erase evidence from a file being round-tripped. Keep Room ventilation independent.
 - EnergyPlus sizing must be correct before PHX runs. Recompute only generated loads whose inputs can be recovered. Report unresolved order or conflicts before overwriting user work. Distinguish peak people, annual person-hours, PH residents and outage design occupants.
+
+### Residential REVIVE outages
+
+Under [D8](DECISIONS.md#d8--residential-revive-outage-population), use each included Dwelling's residents once at full presence for both outage periods. If there are no Dwellings, use annual Honeybee Energy design People. Warn and continue on a discrepancy or fallback. Keep annual inputs unchanged and provide no separate outage count control.
 
 ### Equipment
 

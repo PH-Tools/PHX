@@ -1,6 +1,6 @@
 ---
 DATE: 2027-01-01
-STATUS: In review
+STATUS: Scoped
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
@@ -225,9 +225,22 @@ In [A9d](ACCEPTANCE.md), native equipment alone gave the intended scheduled ener
 
 Keeping a covered override can double the annual allowance. Stopping for confirmation on every such assignment would make SET depend on the incoming Program history. Apply D7g and D7h to the selected Rooms only. Preserve unrelated loads, independent ADD supplements and the shared Program. A prior SET's own generated values are not user overrides. This decision leaves legacy definitions, Composer and the PHX checks for conflicting PH facts unchanged. See [A9e](ACCEPTANCE.md) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
 
-## Review items
+## D8 · Residential REVIVE outage population
 
-D2d resolves Q1 and D7i resolves Q2. [Q3](REVIEW.md#three-questions-for-review) covers residential outage population. Record the answer here before enabling that behavior. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
+**Accepted by the maintainer · 2027-01-01 · Q3.** For new residential Set Resiliency Program runs, sum the resolved residents of each included Dwelling once. Respect an explicit zero and keep an aggregate total intact. Do not add amenity users, count a household per member Room or multiply its resident total by the unit count again. When there are no Dwellings, retain the effective Honeybee Energy design population from People density and Room area. Avoid mixing the two sources for the same scope. Add no outage count input.
+
+Use full presence throughout the winter and summer outage copies. Use the chosen count for occupant gains and occupancy-dependent ventilation. Leave annual People, schedules, loads and costs intact. Preserve saved definitions until migration. [The protocol](REVIEW.md#three-questions-for-review) specifies the occupancy schedule. The source priority is our modeling decision.
+
+**Nonblocking warning.** Give one useful Grasshopper warning per affected model when the annual design count differs from the chosen residential count, or when falling back to People. Identify the source, counts when available and what to check. Continue and return the scenario. Keep matching counts quiet, including differences caused by numerical roundoff. Compare design counts, never scheduled annual averages. An absent People object must not crash the worker. Preserve a real zero, avoid per-person division at zero and identify missing data separately.
+
+- “Both outages use 4 residents from the Dwelling. The annual model has 8 design occupants. Check Dwelling membership and resident counts if unexpected.”
+- “No Dwellings found. Using 6 annual design occupants for both outages. Check Room People or assign Dwellings.”
+
+Verify [A10 and A10b](ACCEPTANCE.md) in [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5) and check copy and cost preservation in [REVIVE #19](https://github.com/PH-Tools/honeybee_REVIVE/issues/19). Keep plain Honeybee support independent of Honeybee-PH.
+
+## Review outcome
+
+D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
 ## Package and file-format decision
 

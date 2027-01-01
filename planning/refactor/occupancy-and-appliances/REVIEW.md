@@ -1,13 +1,13 @@
 ---
 DATE: 2027-01-01
-STATUS: In review
+STATUS: Scoped
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
 ---
 
 # Occupancy and appliances · review outline
 
-[PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates [19 open work items](STATUS.md#issue-map) across seven repositories. Planning is ready for review. Implementation and releases await authorization.
+[PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates [19 open work items](STATUS.md#issue-map) across seven repositories. All three product questions are settled. Implementation and releases await authorization.
 
 ## What we are fixing
 
@@ -30,13 +30,13 @@ A residential Case counts each Dwelling’s residents once. A gym can have sched
 
 ## Three questions for review
 
-Q1 is settled under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 is settled under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 remains open.
+Q1 is settled under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 is settled under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 is settled under [D8](DECISIONS.md#d8--residential-revive-outage-population).
 
-| ID | Decision | Decision or recommendation | Check |
+| ID | Decision | Decision | Check |
 | --- | --- | --- | --- |
 | Q1 | How should a new household total populate several Rooms? | **Approved 2027-01-01.** Automatically distribute design residents across all Dwelling member Rooms by Honeybee floor area. Three residents over 40 and 80 m² give one and two design people. A member basement receives its share. Defer exclusions and custom percentages. | A5d · GH #242 and Composer #1108 |
 | Q2 | What should residential SET do with a user-entered Room override for the same demand? | **Approved 2027-01-01 · A.** Replace the covered override and warn without stopping. Use Add Process Equipment downstream for intentional extra equipment. Keep unrelated loads and independent supplements. | A9e · GH #242 |
-| Q3 | For a new residential REVIVE outage, who is sheltering? | **Use an explicit scenario count first, otherwise count residents once per included Dwelling.** Exclude amenity use from this fallback. For ordinary Honeybee models retain the sum of effective People density × Room area. A four-resident house with six annual design people would default to four during an outage. This changes scenario assumptions, so preserve saved runs and verify the applicable REVIVE method before changing defaults. | A10b · GH REVIVE #5 and REVIVE #19 |
+| Q3 | For a new residential REVIVE outage, who is sheltering? | **Approved 2027-01-01.** Use each Dwelling’s residents once at full presence in both outages. Without Dwellings, use annual design People. Warn and continue when the counts differ or the fallback is used. Keep the annual model unchanged. No extra outage override. | A10b · GH REVIVE #5 and REVIVE #19 |
 
 **Q3 evidence.** [Phius REVIVE 2024 v24.1.1, §§6.3.3 and 6.4.3](https://www.phius.org/sites/default/files/2024-09/Phius%20REVIVE%202024%20Standard%20v24.1.1%20%281%29.pdf#page=37) calls for full residential occupancy throughout the winter outage and carries that schedule into summer. These clauses do not choose a Honeybee source for the count. Distinguish an alternative sheltering scenario from the standard full-occupancy run. Test a case with independently authored People, since D2a already aligns the new generated annual design total with residents.
 
