@@ -21,11 +21,18 @@ A link can open one view: `board.html#single-family/A/existing:set_res_program`.
 
 ## See it in Grasshopper
 
-Grasshopper is the better picture of the components: real pins, real wires and the components' own warnings. The spec stays the record, because an agent cannot read, compare or test a `.gh` file without a running Rhino.
+Grasshopper is the picture of the components: real pins, real wires and the components' own warnings. This page shows the data model after each one. The spec stays the record, because an agent cannot read, compare or test a `.gh` file without a running Rhino.
 
-- **Existing row:** the real components on a canvas. Read a live canvas with the Rhino MCP tool `g1_get_canvas_graph`. It gives names, pins, wires and warnings. It does not give the data model after a component, so that view stays on this board.
-- **A variant:** `python board.py canvas <scenario> <variant> <id>:<output>` prints a script for the Rhino MCP tool `run_python`. It draws the variant as mock components below the component `<id>`, fed by that component's Rooms. A mock has the variant's pins, a panel for each typed value, wires and a description. It has no implementation and passes the Rooms through.
-- Running the script again replaces that variant's mocks and touches nothing else. The canvas is generated, so do not track a `.gh` file here.
+`python board.py canvas <scenario> <variant>` prints a script for the Rhino MCP tool `run_python`. Save it and pass `exec(open(path).read())`. It draws two rows on the open canvas:
+
+- **Existing row:** today's real components, placed from the component library and wired as `existing.canvas` in the spec says. Typed values are panels. The Rooms are boxes held in a Brep parameter.
+- **Variant row:** mock components with the variant's pins, a panel for each typed value, wires and a description. A mock has no implementation and passes its Rooms through. Each mock sits in a group that carries its name.
+
+Running the script again replaces that scenario's rows and touches nothing else. The canvas is generated, so do not track a `.gh` file here, and never save the maintainer's document.
+
+After drawing, compare the real row with the measurement: the script prints each component's warnings, and the calculator totals on the canvas must equal those in `measured/`. For the apartment they do, to every digit.
+
+With a fourth argument, the id of a canvas object that holds Rooms, the script draws the variant only, fed by that object. The house was drawn that way, under a row the maintainer placed by hand.
 
 ## Read it without a browser
 
@@ -82,7 +89,9 @@ Scenarios use invented buildings. Never put a client's project here.
 
 ## Open items
 
-- The maintainer's own house canvas has `Create Spaces from HB-Rooms` before Set Dwelling. The measured Existing row does not have it yet. Add it to `measure_existing.py` and to the spec.
-- The canvas script draws variants only. The Existing row on a canvas is still placed by hand.
-- The apartment and non-residential scenarios are not drawn.
+- **Common laundry.** In the apartment, variant A has an Add Process Equipment step for a shared washer and dryer, as the packet decided. Phius 1.4.4.8 says a common laundry does not change the laundry quantity. The maintainer has to say whether that step has anything to do.
+- **Energy in variant A.** The apartment's lighting, equipment and Process energy reads "not worked out yet". Only the household, the People and the devices are typed.
+- **Program of an apartment Room.** The measured apartments keep the generic office Program, whose lighting and equipment stay in EnergyPlus beside the Phius loads. Confirm what Program a real apartment Room has.
+- The house's Existing row on the canvas was placed by hand and has one Room. The spec's house has three.
+- The non-residential scenario is not drawn.
 - CI does not run the board's tests. That needs a change outside `planning/`.

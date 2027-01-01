@@ -269,7 +269,326 @@
         },
         "basis": "The PHPP values are from reading the PHX code. No workbook was run."
       }
-    ]
+    ],
+    "canvas": {
+      "rooms": [
+        "story_apts",
+        "rooms_common"
+      ],
+      "components": [
+        {
+          "id": "solids_apts",
+          "name": "Apartment solids",
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              10,
+              16,
+              3
+            ],
+            [
+              0,
+              0,
+              3,
+              10,
+              20,
+              3
+            ]
+          ],
+          "col": 0,
+          "lane": 0
+        },
+        {
+          "id": "rooms_apts",
+          "library": "HB Room from Solid",
+          "col": 1,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_geo",
+              "from": "solids_apts"
+            },
+            {
+              "name": "_name_",
+              "value": "Apts L1\nApts L2",
+              "list": true
+            }
+          ]
+        },
+        {
+          "id": "story_apts",
+          "library": "HB Set Story",
+          "col": 2,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_rooms",
+              "from": "rooms_apts"
+            },
+            {
+              "name": "_story",
+              "value": "1\n2",
+              "list": true
+            }
+          ]
+        },
+        {
+          "id": "spaces_apts",
+          "library": "HBPH - Create Spaces from HB-Rooms",
+          "col": 3,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "story_apts"
+            }
+          ]
+        },
+        {
+          "id": "set_dwelling",
+          "library": "HBPH - Set Dwelling",
+          "col": 4,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_num_dwellings_",
+              "value": "2\n3",
+              "list": true,
+              "graft": true
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "spaces_apts",
+              "graft": true
+            }
+          ]
+        },
+        {
+          "id": "set_res_occupancy",
+          "library": "HBPH - Set Res Occupancy",
+          "col": 5,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_num_bedrooms",
+              "value": "3\n4",
+              "list": true
+            },
+            {
+              "name": "_num_people",
+              "value": "5\n7",
+              "list": true
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "set_dwelling",
+              "flatten": true
+            }
+          ]
+        },
+        {
+          "id": "get_mf_res",
+          "library": "HBPH - Get Phius Multi-Family Residential Room Loads",
+          "col": 6,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "set_res_occupancy"
+            }
+          ]
+        },
+        {
+          "id": "set_mf_res",
+          "library": "HBPH - Set Phius Multi-Family Residential Room Loads",
+          "col": 7,
+          "lane": 0,
+          "inputs": [
+            {
+              "name": "_total_mel",
+              "from": "get_mf_res",
+              "out": "total_mel_"
+            },
+            {
+              "name": "_total_lighting_int",
+              "from": "get_mf_res",
+              "out": "total_lighting_int_"
+            },
+            {
+              "name": "_total_lighting_ext",
+              "from": "get_mf_res",
+              "out": "total_lighting_ext_"
+            },
+            {
+              "name": "_total_lighting_garage",
+              "from": "get_mf_res",
+              "out": "total_lighting_garage_"
+            },
+            {
+              "name": "_hb_residential_rooms",
+              "from": "get_mf_res",
+              "out": "hb_residential_rooms_"
+            }
+          ]
+        },
+        {
+          "id": "solids_common",
+          "name": "Common solids",
+          "boxes": [
+            [
+              12,
+              0,
+              0,
+              4,
+              10,
+              3
+            ],
+            [
+              12,
+              12,
+              0,
+              4,
+              5,
+              3
+            ]
+          ],
+          "col": 0,
+          "lane": 2
+        },
+        {
+          "id": "program_hall",
+          "library": "HBPH - Phius Program Finder",
+          "col": 0,
+          "lane": 3,
+          "inputs": [
+            {
+              "name": "_name_",
+              "value": "Hallway"
+            },
+            {
+              "name": "protocol_",
+              "value": "PHIUS_NonRes"
+            }
+          ]
+        },
+        {
+          "id": "program_laundry",
+          "library": "HBPH - Phius Program Finder",
+          "col": 0,
+          "lane": 4,
+          "inputs": [
+            {
+              "name": "_name_",
+              "value": "Laundry_Public"
+            },
+            {
+              "name": "protocol_",
+              "value": "PHIUS_NonRes"
+            }
+          ]
+        },
+        {
+          "id": "rooms_common",
+          "library": "HB Room from Solid",
+          "col": 1,
+          "lane": 2,
+          "inputs": [
+            {
+              "name": "_geo",
+              "from": "solids_common"
+            },
+            {
+              "name": "_name_",
+              "value": "Corridor\nLaundry",
+              "list": true
+            },
+            {
+              "name": "_program_",
+              "sources": [
+                "program_hall",
+                "program_laundry"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "spaces_common",
+          "library": "HBPH - Create Spaces from HB-Rooms",
+          "col": 3,
+          "lane": 2,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "rooms_common"
+            }
+          ]
+        },
+        {
+          "id": "get_mf_nonres",
+          "library": "HBPH - Get Phius Multi-Family Non-Residential Room Loads",
+          "col": 6,
+          "lane": 2,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "spaces_common"
+            }
+          ]
+        },
+        {
+          "id": "set_mf_nonres",
+          "library": "HBPH - Set Phius Multi-Family Non-Residential Room Loads",
+          "col": 7,
+          "lane": 2,
+          "inputs": [
+            {
+              "name": "_total_mel",
+              "from": "get_mf_nonres",
+              "out": "total_mel_"
+            },
+            {
+              "name": "_total_lighting",
+              "from": "get_mf_nonres",
+              "out": "total_lighting_"
+            },
+            {
+              "name": "_hb_non_residential_rooms",
+              "from": "get_mf_nonres",
+              "out": "hb_non_residential_rooms_"
+            }
+          ]
+        },
+        {
+          "id": "bldg_segment",
+          "library": "HBPH - Bldg Segment",
+          "col": 8,
+          "lane": 1,
+          "inputs": [
+            {
+              "name": "_segment_name_",
+              "value": "Apartments"
+            },
+            {
+              "name": "num_floor_levels_",
+              "value": "2"
+            },
+            {
+              "name": "num_dwelling_units_",
+              "value": "5"
+            },
+            {
+              "name": "_hb_rooms",
+              "sources": [
+                "set_mf_res",
+                "set_mf_nonres"
+              ]
+            }
+          ]
+        }
+      ]
+    }
   },
   "variants": {
     "A": {
@@ -322,7 +641,9 @@
                 "spaces.floor_m2"
               ]
             }
-          ]
+          ],
+          "col": 0,
+          "lane": 1
         },
         {
           "id": "set_dwelling",
@@ -394,7 +715,9 @@
               "people.design": 7,
               "people.mean": 5.046
             }
-          }
+          },
+          "col": 1,
+          "lane": 0
         },
         {
           "id": "get_mf_res",
@@ -427,7 +750,9 @@
                 "calc.lighting_garage_kwh"
               ]
             }
-          ]
+          ],
+          "col": 2,
+          "lane": 0
         },
         {
           "id": "set_mf_res",
@@ -449,11 +774,13 @@
             },
             {
               "name": "_total_mel",
-              "from": "get_mf_res"
+              "from": "get_mf_res",
+              "out": "totals"
             },
             {
               "name": "_total_lighting (3)",
-              "from": "get_mf_res"
+              "from": "get_mf_res",
+              "out": "totals"
             },
             {
               "name": "_hb_rooms",
@@ -481,7 +808,9 @@
               "process.count": 8,
               "process.kwh": "not worked out yet"
             }
-          }
+          },
+          "col": 3,
+          "lane": 0
         },
         {
           "id": "get_mf_nonres",
@@ -508,7 +837,9 @@
                 "calc.lighting_kwh"
               ]
             }
-          ]
+          ],
+          "col": 2,
+          "lane": 2
         },
         {
           "id": "set_mf_nonres",
@@ -521,11 +852,13 @@
           "inputs": [
             {
               "name": "_total_mel",
-              "from": "get_mf_nonres"
+              "from": "get_mf_nonres",
+              "out": "totals"
             },
             {
               "name": "_total_lighting",
-              "from": "get_mf_nonres"
+              "from": "get_mf_nonres",
+              "out": "totals"
             },
             {
               "name": "_hb_rooms",
@@ -553,7 +886,9 @@
               "process.count": 1,
               "process.kwh": "not worked out yet"
             }
-          }
+          },
+          "col": 3,
+          "lane": 2
         },
         {
           "id": "add_process_equipment",
@@ -592,7 +927,9 @@
           "outputs": [
             "hb_rooms_"
           ],
-          "note": "OPEN. The packet puts the common laundry's washer and dryer here: on the Laundry Room, marked shared, serving the apartments. Phius 1.4.4.8 says a common laundry does not change the laundry quantity, which stays one set for each unit. So this component may have nothing to do in this building."
+          "note": "OPEN. The packet puts the common laundry's washer and dryer here: on the Laundry Room, marked shared, serving the apartments. Phius 1.4.4.8 says a common laundry does not change the laundry quantity, which stays one set for each unit. So this component may have nothing to do in this building.",
+          "col": 4,
+          "lane": 2
         },
         {
           "id": "bldg_segment",
@@ -620,7 +957,9 @@
             "room:*": {
               "segment": "Apartments"
             }
-          }
+          },
+          "col": 5,
+          "lane": 1
         },
         {
           "id": "hb_model",

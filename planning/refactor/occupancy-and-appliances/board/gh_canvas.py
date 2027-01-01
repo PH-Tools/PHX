@@ -1,43 +1,45 @@
-"""Draw a variant on the open Grasshopper canvas as mock components: pins, wires and a description, no implementation.
+"""Draw a scenario on the open Grasshopper canvas: today's real components, and a variant as mock components.
 
 This file runs inside Rhino, through the Rhino MCP tool ``run_python``. Do not run it directly. Get the full script from
 
-    python board.py canvas <scenario> <variant> <id of the component that gives the Rooms>:<its output>
+    python board.py canvas <scenario> <variant>
 
-and pass what it prints to ``run_python``, or save it and pass ``exec(open(path).read())``. Running it again replaces
-the mocks of that variant and touches nothing else on the canvas.
+save what it prints, and pass ``exec(open(path).read())`` to ``run_python``. Running it again replaces what an earlier
+run drew for that scenario and touches nothing else on the canvas. Never save the maintainer's document.
 
-Each mock sits in a small group that carries its name. One large group holds the whole variant.
+A real component is placed from the component library by its name. A mock is a GhPython component with the variant's
+pins, a panel for each typed value, wires and a description. It has no implementation and passes its Rooms through.
+Each mock sits in a small group that carries its name. One large group holds each row.
 """
 
 import json
 
 import Grasshopper
+import Rhino
 import System
-from Grasshopper.Kernel import GH_ParameterSide, IGH_VariableParameterComponent
+from Grasshopper.Kernel import GH_DataMapping, GH_ParameterSide, IGH_VariableParameterComponent
+from Grasshopper.Kernel.Parameters import Param_Brep
 from Grasshopper.Kernel.Special import GH_Group, GH_Panel
+from Grasshopper.Kernel.Types import GH_Brep
 from System.Drawing import Color, PointF, RectangleF
 
 PLAN = json.loads(r"""__PLAN__""")
 GH_PYTHON = System.Guid("410755b1-224a-4c1e-a407-bf32fb45ea7e")  # -- 'GhPython Script', the kind HBPH components are
-TAG = "MOCK {} · ".format(PLAN["variant"])
-STEP_X, PANEL_X, PANEL_STEP = 360, 270, 40
+STEP_X, LANE_Y, PANEL_X, PANEL_STEP = 430, 230, 235, 40
 
 doc = Grasshopper.Instances.ActiveCanvas.Document
+server = Grasshopper.Instances.ComponentServer
+to_doc_units = Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Meters, __rhino_doc__.ModelUnitSystem)  # noqa: F821
 
 
-def remove_earlier_mocks():
-    """Everything an earlier run of this variant drew: the members of its large group, and that group."""
-    names = [spec["name"] for spec in PLAN["components"]]
-    for group in [o for o in doc.Objects if isinstance(o, GH_Group) and o.NickName.startswith(TAG)]:
+def remove_earlier(tag, names):
+    """Everything an earlier run drew under this tag: the members of its large group, and that group."""
+    for group in [o for o in doc.Objects if isinstance(o, GH_Group) and o.NickName.startswith(tag)]:
         for guid in list(group.ObjectIDs):
             member = doc.FindObject(guid, True)
             if member is not None:
                 doc.RemoveObject(member, False)
         doc.RemoveObject(group, False)
-    # -- Mocks from before the groups carried the membership, and name groups left with nothing in them.
-    for old in [o for o in doc.Objects if o.NickName.startswith(TAG)]:
-        doc.RemoveObject(old, False)
     for group in [o for o in doc.Objects if isinstance(o, GH_Group) and o.NickName in names]:
         if not [guid for guid in group.ObjectIDs if doc.FindObject(guid, True) is not None]:
             doc.RemoveObject(group, False)
@@ -53,53 +55,113 @@ def add_group(name, members, color):
     return group
 
 
-remove_earlier_mocks()
-rooms = doc.FindObject(System.Guid(PLAN["rooms_from"]["id"]), True)
-rooms_out = next(p for p in rooms.Params.Output if p.NickName == PLAN["rooms_from"]["output"])
-x0, y0 = rooms.Attributes.Pivot.X, rooms.Attributes.Pivot.Y + PLAN["drop"]
+def place(obj, x, y):
+    obj.CreateAttributes()
+    obj.Attributes.Pivot = PointF(x, y)
+    doc.AddObject(obj, False)
+    return obj
 
-made, outputs = [], {PLAN["rooms_id"]: rooms_out}
-for i, spec in enumerate(PLAN["components"]):
-    comp = Grasshopper.Instances.ComponentServer.EmitObject(GH_PYTHON)
-    comp.CreateAttributes()
-    comp.Attributes.Pivot = PointF(x0 + STEP_X * (i + 1), y0)
-    doc.AddObject(comp, False)
+
+def solids(spec, x, y):
+    """A Brep parameter that holds boxes of (x, y, z, width, depth, height) in meters."""
+    param = place(Param_Brep(), x, y)
+    param.NickName = spec["name"]
+    for bx, by, bz, w, d, h in spec["boxes"]:
+        corner = [v * to_doc_units for v in (bx, by, bz, bx + w, by + d, bz + h)]
+        box = Rhino.Geometry.BoundingBox(corner[0], corner[1], corner[2], corner[3], corner[4], corner[5])
+        param.PersistentData.Append(GH_Brep(Rhino.Geometry.Box(box).ToBrep()))
+    return param
+
+
+def library(spec, x, y):
+    proxy = next(p for p in server.ObjectProxies if p.Desc.Name == spec["library"] and not p.Obsolete)
+    return place(proxy.CreateInstance(), x, y)
+
+
+def mock(spec, x, y):
+    comp = place(server.EmitObject(GH_PYTHON), x, y)
     pins = IGH_VariableParameterComponent(comp)
-    for n, pin in enumerate(spec["inputs"]):
-        if n < comp.Params.Input.Count:
-            param = comp.Params.Input[n]
-        else:
-            param = pins.CreateParameter(GH_ParameterSide.Input, n)
-            comp.Params.RegisterInputParam(param, n)
-        param.Name = param.NickName = pin["name"]
-        param.Description = "NEW in this variant." if pin.get("new") else ""
-        if pin.get("from"):
-            param.AddSource(outputs[pin["from"]])
-        elif pin.get("value"):
-            panel = GH_Panel()
-            panel.NickName = pin["name"]
-            panel.UserText = pin["value"]
-            panel.CreateAttributes()
-            top = y0 - 18 + PANEL_STEP * (n - (len(spec["inputs"]) - 1) / 2.0)
-            panel.Attributes.Pivot = PointF(x0 + STEP_X * (i + 1) - PANEL_X, top)
-            panel.Attributes.Bounds = RectangleF(panel.Attributes.Pivot.X, top, 70, 36)
-            doc.AddObject(panel, False)
-            param.AddSource(panel)
-            made.append(panel)
-    while comp.Params.Input.Count > max(len(spec["inputs"]), 1):
+    names = []
+    for pin in spec["inputs"]:
+        if pin["name"] not in names:
+            names.append(pin["name"])
+    for n, name in enumerate(names):
+        if n >= comp.Params.Input.Count:
+            comp.Params.RegisterInputParam(pins.CreateParameter(GH_ParameterSide.Input, n), n)
+        comp.Params.Input[n].Name = comp.Params.Input[n].NickName = name
+    while comp.Params.Input.Count > max(len(names), 1):
         comp.Params.UnregisterInputParameter(comp.Params.Input[comp.Params.Input.Count - 1], True)
-    out = comp.Params.Output[comp.Params.Output.Count - 1]
-    out.Name = out.NickName = spec["outputs"][0]
-    passed = next((pin["name"] for pin in spec["inputs"] if pin.get("from")), None)
+    for n, name in enumerate(spec["outputs"]):
+        if n + 1 >= comp.Params.Output.Count:
+            comp.Params.RegisterOutputParam(pins.CreateParameter(GH_ParameterSide.Output, n + 1), n + 1)
+        comp.Params.Output[n + 1].Name = comp.Params.Output[n + 1].NickName = name
+    passed = next((pin["name"] for pin in spec["inputs"] if pin.get("from") and not pin.get("out")), None)
     note = "{} {}".format(spec.get("note", ""), " ".join(spec.get("decisions", []))).strip()
     comp.Name = comp.NickName = spec["name"]
     comp.Description = "Design mock. No implementation. " + note
-    comp.Code = '"""Design mock. No implementation."""\nprint({!r})\n{} = {}\n'.format(note, spec["outputs"][0], passed)
+    comp.Code = '"""Design mock. No implementation."""\nprint({!r})\n{} = {}\n'.format(
+        note, spec["outputs"][-1], passed
+    )
     pins.VariableParameterMaintenance()
     comp.Params.OnParametersChanged()
-    outputs[spec["id"]] = out
-    made += [comp, add_group(spec["name"], [comp], Color.FromArgb(150, 255, 255, 255))]
+    return comp
 
-add_group(TAG + PLAN["title"], made, Color.FromArgb(70, 60, 110, 220))
+
+def output_of(obj, name):
+    if not hasattr(obj, "Params"):
+        return obj  # -- a parameter is its own output
+    found = [p for p in obj.Params.Output if p.NickName == name]
+    return found[0] if found else obj.Params.Output[obj.Params.Output.Count - 1]
+
+
+def draw(row, made_before):
+    """One row. 'made_before' holds the objects of the rows drawn earlier, which a later row may wire from."""
+    is_mock = row["mock"]
+    remove_earlier(row["tag"], [spec["name"] for spec in row["components"] if is_mock])
+    objects, members = dict(made_before), []
+    x0, y0 = row["origin"]
+    for i, spec in enumerate(row["components"]):
+        x, y = x0 + STEP_X * spec.get("col", i), y0 + LANE_Y * spec.get("lane", 0)
+        obj = solids(spec, x, y) if "boxes" in spec else library(spec, x, y) if "library" in spec else mock(spec, x, y)
+        objects[spec["id"]] = obj
+        members.append(obj)
+        typed = [pin for pin in spec.get("inputs", []) if pin.get("value")]
+        for pin in spec.get("inputs", []):
+            param = next(p for p in obj.Params.Input if p.NickName == pin["name"])
+            param.Description = "NEW in this variant." if pin.get("new") else param.Description
+            if pin.get("graft"):
+                param.DataMapping = GH_DataMapping.Graft
+            if pin.get("flatten"):
+                param.DataMapping = GH_DataMapping.Flatten
+            for source in pin.get("sources", [pin["from"]] if pin.get("from") else []):
+                param.AddSource(output_of(objects[source], pin.get("out")))
+            if pin.get("value"):
+                top = y - 18 + PANEL_STEP * (typed.index(pin) - (len(typed) - 1) / 2.0)
+                panel = place(GH_Panel(), x - PANEL_X, top)
+                panel.NickName = pin["name"]
+                panel.UserText = pin["value"]
+                panel.Properties.Multiline = not pin.get("list")
+                panel.Attributes.Bounds = RectangleF(x - PANEL_X, top, 80, 20 + 16 * len(pin["value"].split("\n")))
+                param.AddSource(panel)
+                members.append(panel)
+        if is_mock:
+            members.append(add_group(spec["name"], [obj], Color.FromArgb(150, 255, 255, 255)))
+    color = Color.FromArgb(70, 60, 110, 220) if is_mock else Color.FromArgb(60, 120, 120, 120)
+    add_group(row["tag"] + row["title"], members, color)
+    return objects
+
+
+made = {}
+for key, found in PLAN.get("existing_objects", {}).items():
+    made[key] = doc.FindObject(System.Guid(found), True)
+for row in PLAN["rows"]:
+    made = draw(row, made)
 doc.NewSolution(True)
-print("drew", [obj.NickName for obj in made if not isinstance(obj, (GH_Panel, GH_Group))])
+for row in PLAN["rows"]:
+    for spec in row["components"]:
+        obj = made[spec["id"]]
+        level = str(obj.RuntimeMessageLevel)
+        said = (
+            [str(m) for m in obj.RuntimeMessages(obj.RuntimeMessageLevel)] if level not in ("Blank", "Remark") else []
+        )
+        print("{:<9} {:<34} {}".format(level, spec.get("name", spec.get("library", ""))[:34], " | ".join(said)[:300]))

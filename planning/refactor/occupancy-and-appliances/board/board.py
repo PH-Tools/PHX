@@ -4,9 +4,9 @@
     python board.py build                               write board.html from the specs and the measurements
     python board.py flags [scenario]                    what the checks find in each flow
     python board.py show <scenario> <flow> [component]  the data model after a component, as text
-    python board.py canvas <scenario> <variant> <id>:<output>
-                                                        a script that draws the variant on a Grasshopper canvas as
-                                                        mock components, fed by the Rooms of the component <id>
+    python board.py canvas <scenario> <variant> [id]    a script that draws the scenario on a Grasshopper canvas: today's
+                                                        real components, and the variant as mock components. With the
+                                                        [id] of a canvas object that holds Rooms, the variant only.
 
 A flow is "existing" or a variant letter. The Existing flow is measured by ``measure_existing.py``. A variant is
 written by hand in ``scenarios/<scenario>.json``. Read ``README.md`` first.
@@ -410,24 +410,57 @@ def flags_text(scenario_id: str | None) -> str:
 NOT_MOCKED = ("hb_rooms", "hb_model")
 
 
-def canvas_script(scenario_id: str, variant: str, rooms_from: str) -> str:
-    """The script for the Rhino MCP tool 'run_python' that draws a variant as mock components. See gh_canvas.py."""
+def _mock_row(scenario: dict[str, Any], variant: str, origin: list[int], rooms: list[str]) -> dict[str, Any]:
+    """A variant as mock components. Pins that come from the Rooms are wired from the 'rooms' objects."""
+    spec = scenario["variants"][variant]
+    components = []
+    for component in spec["components"]:
+        if component["id"] in NOT_MOCKED:
+            continue
+        kept = {
+            k: component[k] for k in ("id", "name", "outputs", "note", "decisions", "col", "lane") if k in component
+        }
+        pins: dict[str, dict[str, Any]] = {}
+        for pin in component["inputs"]:
+            merged = pins.setdefault(pin["name"], {k: v for k, v in pin.items() if k != "from"})
+            if "from" in pin:
+                merged.setdefault("sources", []).extend(rooms if pin["from"] == NOT_MOCKED[0] else [pin["from"]])
+        components.append({**kept, "inputs": list(pins.values())})
+    tag = f"MOCK {variant} {scenario['id']} · "
+    return {"mock": True, "tag": tag, "title": spec["title"], "origin": origin, "components": components}
+
+
+def canvas_script(scenario_id: str, variant: str, rooms_from: str | None) -> str:
+    """The script for the Rhino MCP tool 'run_python' that draws a scenario on a Grasshopper canvas. See gh_canvas.py.
+
+    With 'rooms_from' (an object id on the canvas) only the variant is drawn, fed by that object. Without it the
+    scenario's own Existing row is drawn too, from 'existing.canvas' in its spec.
+    """
     scenario = next((s for s in load_scenarios() if s["id"] == scenario_id), None)
-    spec = scenario["variants"].get(variant) if scenario else None
-    if spec is None or ":" not in rooms_from:
+    if scenario is None or not scenario["variants"].get(variant):
+        raise SpecError(f"There is no variant '{variant}' in scenario '{scenario_id}'.")
+    drawn = (scenario["existing"] or {}).get("canvas")
+    top = 1600 * (scenario["order"] - 1)
+    if rooms_from:
+        plan = {
+            "existing_objects": {"rooms": rooms_from},
+            "rows": [_mock_row(scenario, variant, [500, top + 900], ["rooms"])],
+        }
+    elif drawn:
+        tag = f"EXISTING {scenario['id']} · "
+        existing = {
+            "mock": False,
+            "tag": tag,
+            "title": scenario["title"],
+            "origin": [0, top],
+            "components": drawn["components"],
+        }
+        below = top + 1250 + 900 * VARIANTS.index(variant)
+        plan = {"rows": [existing, _mock_row(scenario, variant, [500, below], drawn["rooms"])]}
+    else:
         raise SpecError(
-            f"There is no variant '{variant}' in scenario '{scenario_id}', or '{rooms_from}' is not id:output."
+            f"Scenario '{scenario_id}' has no 'existing.canvas'. Give the id of the object that holds the Rooms."
         )
-    component_id, output = rooms_from.split(":", 1)
-    keep = ("id", "name", "inputs", "outputs", "note", "decisions")
-    plan = {
-        "variant": variant,
-        "title": spec["title"],
-        "rooms_from": {"id": component_id, "output": output},
-        "rooms_id": NOT_MOCKED[0],
-        "drop": 700 + 450 * VARIANTS.index(variant),
-        "components": [{k: c[k] for k in keep if k in c} for c in spec["components"] if c["id"] not in NOT_MOCKED],
-    }
     template = (BOARD / "gh_canvas.py").read_text(encoding="utf-8")
     return template.replace("__PLAN__", json.dumps(plan, ensure_ascii=False))
 
@@ -444,8 +477,8 @@ def main(arguments: list[str]) -> int:
             return 1 if problems else 0
         elif command == "flags":
             print(flags_text(arguments[1] if len(arguments) > 1 else None))
-        elif command == "canvas" and len(arguments) == 4:
-            print(canvas_script(arguments[1], arguments[2], arguments[3]))
+        elif command == "canvas" and len(arguments) in (3, 4):
+            print(canvas_script(arguments[1], arguments[2], arguments[3] if len(arguments) == 4 else None))
         elif command == "show" and len(arguments) >= 3:
             print(show(arguments[1], arguments[2], arguments[3] if len(arguments) > 3 else None))
         else:
