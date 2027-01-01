@@ -179,7 +179,7 @@ Verify group membership, design totals, pattern references and native gains sepa
 
 ## D7a · Refrigeration rating period
 
-**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before. Whether a saved definition with no period stops or warns is R14.
+**Amended by [D9a](#d9a--saved-canvases-adopt-the-new-rules) · 2027-01-01.** A saved Grasshopper definition follows this rule on its next recompute. The clause below that preserves saved definitions until migration is superseded. Stored files are read as before. Under [D9n](#d9n--what-stops-a-component) a custom rating with no period stops the component, on a saved canvas as well.
 
 **Accepted by the maintainer · 2026-12-31.** A new custom refrigerator, freezer or combination rating must specify kWh/day or kWh/year per appliance. Keep the unit visible and attached to the value. A labeled input or a period selection can supply the unit. Reject missing or invalid periods before sizing or export. Preserve preset units and saved definitions. Flag ambiguous legacy ratings for review without guessing from magnitude or changing past results.
 
@@ -278,12 +278,14 @@ The question arose because a component is a short script stored in the `.gh` fil
 
 - Stored files are read as before. A quantity of zero in an older HBJSON keeps its legacy meaning under D4a. A rating in an older file keeps its stored value and is flagged under D7a. D5d still governs older readers and files. Loads already saved in an HBJSON keep their watts. Independently authored loads stay as authored.
 - Each worker keeps accepting the positional arguments of the component scripts saved in existing definitions. New inputs are optional and follow them. See [A13](ACCEPTANCE.md).
-- A saved custom refrigeration rating with no period now falls under D7a. The audited multifamily canvases are wired that way. R14 decides whether that case stops the component or warns.
+- A saved custom refrigeration rating with no period now falls under D7a. The audited multifamily canvases are wired that way. Under D9n that case stops the component.
 - One result-changing release per package would let a saved project change once.
 
 ## D9b · Household facts on Set Dwelling
 
 **Amended by [D9e](#d9e--a-saved-set-res-occupancy-stops) · 2027-01-01.** Set Res Occupancy stays installed only to tell the modeler to use Set Dwelling.
+
+**Amended by [D9k](#d9k--create-revive-residential-program-keeps-its-typed-inputs) · 2027-01-01.** Create REVIVE Residential Program receives no Rooms, so it keeps its typed inputs and reads no Dwelling.
 
 **Accepted by the maintainer · 2027-01-01 · R2, option a.** Set Dwelling takes units, bedrooms and an optional resident override, one value per branch. It is the only writer of a Dwelling record, and it generates People by floor area, because a branch always holds every member Room. Set Res Occupancy stays for legacy canvases. The other components, including Add Process Equipment, Bldg Segment and the REVIVE components, read units, bedrooms and residents from the Dwelling.
 
@@ -293,7 +295,7 @@ The other options were to keep bedrooms and the override on a new Set Res Occupa
 
 - Multifamily models gain a People generator. A component wired to one Room can size a load, because the Room carries its Dwelling.
 - A saved Set Dwelling script passes units and Rooms only. Its Dwelling has no bedrooms and no residents, so it cannot generate People. On a saved canvas the bedrooms and people reach Set Res Occupancy alone. D9e settles what that component does.
-- How a unit mix is entered under D1, and how a modeler keeps independently authored People on a member Room, are in R16. R5 covers the duplicate count inputs on the other components.
+- How a unit mix is entered under D1, and how a modeler keeps independently authored People on a member Room, are in R16. D9j and D9k settle the duplicate count inputs on the other components.
 
 ## D9c · Equipment assignments on Add Process Equipment
 
@@ -307,7 +309,7 @@ The other options were to put the count basis on the equipment object, or to add
 
 - A component can replace records only on the Rooms it receives. The assignment should therefore travel on each generated load with a link to its owner, and assembly and PHX should consolidate it by identity. Writing it into the Dwelling or Segment record would give one Room a different record. See F4 and [A2g](ACCEPTANCE.md).
 - Resolving the served households at export is too late to size the EnergyPlus load of shared equipment whose use follows occupants. D9f settles that part.
-- A saved script still passes the three count values. R5 covers what the worker does with them. R17 covers the count basis when none is given and the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
+- A saved script still passes the three count values. D9j says what the worker does with them. D9m sets the count basis when none is given and the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
 
 ## D9d · Final check and enforced component order
 
@@ -320,7 +322,7 @@ The other options were a required resolve component that regenerates every gener
 - This supersedes automatic reconciliation where D5b, D7f and the [PLAN](PLAN.md) recommendations implied it. A Room copied or subdivided after sizing is corrected by rerunning the upstream components, and the check reports it until then.
 - The A2 expectation changes. One shared dishwasher integrates to 269 kWh/year with Set Dwelling first. The reverse order gives a message and never a silent 807.
 - Honeybee-PH should hold the shared helper. Set Resiliency Program can run it only when Honeybee-PH is installed, because D8 keeps plain Honeybee support.
-- The check depends on the mark on generated loads in F20. R14 sets which findings stop a component, including a missing upstream step.
+- The check depends on the mark on generated loads in F20. D9n sets which findings stop a component, including a missing upstream step.
 
 ## D9e · A saved Set Res Occupancy stops
 
@@ -407,11 +409,89 @@ The other options were to write the new record with derived per-Room bedroom and
 
 See [A11 and A11b](ACCEPTANCE.md).
 
+## D9j · Typed counts give way to the Dwelling
+
+**Accepted by the maintainer · 2027-01-01 · R5, option a.** The Dwelling wins. Where a Room has a Dwelling, a typed unit, bedroom or occupant count on a saved Add Process Equipment, Bldg Segment or Set Resiliency Program is ignored, with a warning that names both values when they differ. A Room with no Dwelling still uses the typed count. The new Add Process Equipment and Bldg Segment have no count inputs. Set Resiliency Program keeps its input as the fallback.
+
+The question arose because D9b and D9c move the counts to the Dwelling while saved component scripts still pass typed ones (F3). Source check at GH PH 16754f8, Honeybee-PH f7b38a5 and GH REVIVE bde3e8f: Add Process Equipment requires all three counts today, and with one missing it warns and returns its Rooms unchanged. No equipment type reads the unit count. The Bldg Segment unit count is stored on the Segment, and no reader was found in PHX, PH-Navigator, Composer, GH REVIVE or HBPH+. Set Resiliency Program receives Rooms or a Model, so it can read the Dwellings. The other options were to stop on a difference, or to stop every saved component that still passes a count.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The workers keep accepting the typed counts by position (A13). The new Add Process Equipment script passes none.
+- The audited single-family canvases feed the bedroom count into the occupant input. They now get this warning, and the appliances are sized from the Dwelling's residents.
+- When the wired Rooms span several Dwellings, a typed total is compared with the sum over those Dwellings.
+- For a Room with no Dwelling, a saved Add Process Equipment sizes from the typed counts as it does today. A new one takes occupants and bedrooms from the Dwellings in `served_rooms_` (D9f). With neither, an item that needs them gives a message.
+- The new Bldg Segment has no unit input. The stored Segment field stays readable in older files. What a new file writes there is phase 02 work.
+- Set Resiliency Program takes the units for the 33 W allowance from the Dwellings. It uses the typed input only when the model has no Dwelling, which includes a plain Honeybee model with no PH extension. R8 still decides the partly tagged model.
+
+See [A2h](ACCEPTANCE.md).
+
+## D9k · Create REVIVE Residential Program keeps its typed inputs
+
+**Accepted by the maintainer · 2027-01-01 · R5, REVIVE part.** Keep the typed inputs. The component is unchanged. Its help text says to match Set Dwelling. Nothing can compare its typed values with the Dwellings, and A2h drops it. It is recorded as a known duplicate.
+
+The question arose because the component inventory and R5a said the REVIVE components read units and bedrooms from the Dwelling. Source check at GH REVIVE bde3e8f: this component takes iCFA, units, bedrooms and a base Program. It receives no Rooms and returns a ProgramType, so it cannot see a Dwelling. The other options were a read-only Rooms input, which would put Set Dwelling upstream of the Program that is then applied to the same Rooms, or to defer with no help-text change. This amends D9b.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The Program's People density comes from the typed values. On member Rooms Set Dwelling replaces those People downstream (D9b). The typed units and bedrooms then affect only the Program's lighting and MEL.
+- The final check in D9d cannot see the typed values. It still reports the kWh by end use on the Rooms against the budgets.
+- The Program sets lighting and MEL as annual kWh divided by the entered iCFA, without the schedule hours. That stays a separate item under GH REVIVE #5.
+- Overlap between this Program's lighting and MEL and a SET or the "100" default set is R6.
+
+See [A2h](ACCEPTANCE.md).
+
+## D9m · Default count basis and the multifamily equipment inputs
+
+**Accepted by the maintainer · 2027-01-01 · R17.** The Residential SET keeps its equipment input and the Non-Residential SET drops it. The defaults stay as today: Add Process Equipment is Fixed Total, and Set Phius MF Residential Room Loads is Per Dwelling Unit. The new Set Phius MF Non-Residential Room Loads has no equipment input. A saved one still applies what it is given as one Fixed Total assignment and warns to use Add Process Equipment.
+
+The question arose because D7b asks for a visible count basis and D9c moves assignments to Add Process Equipment. Source check at GH PH 16754f8: Add Process Equipment sizes from the quantity as entered. The Residential SET multiplies the quantity by the unit count and stores the quantity per unit. The Non-Residential SET sizes from the quantity as entered and puts each item on every wired Room at full watts. Its Rooms have no Dwelling, so Per Dwelling Unit cannot apply there, and R17a as first written was wrong on that point. The other options were to keep the equipment input on both SETs, to drop it from both new SETs, or to require a count basis with no default.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The Residential SET has no count basis input. Its equipment is always "the equipment of one dwelling unit". A Fixed Total item in a residential Room goes through Add Process Equipment.
+- The count basis input on Add Process Equipment is optional and shows Fixed Total as its default. Per Dwelling Unit there multiplies by the units of the Dwellings of the recipient Rooms.
+- On a saved Non-Residential SET the equipment is spread once over its wired Rooms by floor area under D7c and D7d. A dryer or cooktop there cannot name its served Rooms. It keeps today's result, which is zero occupants, and the warning says so.
+- The MEL and lighting budgets on both SETs are not changed by this entry. R6 covers their overlap with Program loads.
+- No entry is named D9l. The letter reads like D9i.
+
+See [A2c and A13](ACCEPTANCE.md).
+
+## D9n · What stops a component
+
+**Accepted by the maintainer · 2027-01-01 · R14, option a.** A component stops, red and with no output, on six findings. Everything else warns and continues. Canvases with a custom refrigeration rating and no period stop until the period is wired.
+
+| Finding | Level | From |
+| --- | --- | --- |
+| Two records of one Dwelling disagree | Stop | D4c |
+| A required upstream step is missing, for example a SET before Set Dwelling | Stop | D9d |
+| A units, bedrooms or override tree does not match the Rooms tree | Stop | D9e, A14 |
+| A custom refrigeration rating has no period | Stop | D7a |
+| A positive annual budget has zero schedule hours | Stop | D7e |
+| Shares do not total 100%, or a count is negative or fractional | Stop | D4a, D7d |
+| A saved count input differs from the Dwelling | Warn | D9j |
+| A SET replaced a Room override | Warn | D7i |
+| The outage count differs, or falls back to People | Warn | D8 |
+| Space area fell back to gross Room area | Warn | F12 |
+| Anything the final check reports | Warn | D9d |
+
+The question arose because D4c blocks while D7i and D8 warn, and no policy said which applies elsewhere (F19). Source check in `gh_io.py` of PH_GH_Component_IO: a component has three levels. A raise turns it red with no output. `IGH.error` turns it red and still passes the output. `IGH.warning` turns it orange. Today a component with a missing required input warns and passes its Rooms through unchanged. A worker cannot tell a saved component from a new one, so a one-release grace period for saved canvases would have been a warning release for everyone. The other options were that grace period for the rating with no period, or red with the output still passed for all six.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- Stop means the worker raises. Downstream components then do not run on partial Rooms. The message names the object, both values where there are two, and the fix.
+- The audited multifamily canvases feed an annual value with no period, so their Create PH Equipment components stop until the period is wired.
+- A component that lacks its upstream step no longer passes its Rooms through unchanged. A component with nothing to do, for example no equipment wired, still does.
+- The middle level, red with the output passed, is not used for these findings.
+- The final check reports and never stops. What the PH writers do with a conflict is R13 and A12.
+
+See [A1b, A2b, A13 and A14](ACCEPTANCE.md).
+
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, and each amends the entries it names. R5, R6, R8, R10, R11 and R13–R17 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, D9j and D9k answer R5, D9m answers R17, D9n answers R14, and each amends the entries it names. R6, R8, R10, R11, R13, R15 and the rest of R16 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 

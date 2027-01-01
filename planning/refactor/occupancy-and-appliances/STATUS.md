@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R4, R7, R9, R12 and the first part of R16 are accepted as [D9a–D9i](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R5, R6, R8, R10, R11 and R13–R17 are open. No open question gates phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
+**Scoped · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Q3 accepted under [D8](DECISIONS.md#d8--residential-revive-outage-population). First product review complete. The [second review](REVIEW.md#second-review--2027-01-01) opened R1–R17. R1–R5, R7, R9, R12, R14, R17 and the first part of R16 are accepted as [D9a–D9n](DECISIONS.md#d9a--saved-canvases-adopt-the-new-rules). R6, R8, R10, R11, R13, R15 and the rest of R16 are open. No open question gates phase 02. Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -46,16 +46,18 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9i accepted. D3b deferred. R5, R6, R8, R10, R11 and R13–R17 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
+| 01 | Requested | Unassigned | D1, D2a–D2d, D3a, D4a–D4c and D9a–D9n accepted. D3b deferred. R6, R8, R10, R11, R13, R15 and the rest of R16 open. The rest of the Grasshopper interface and the in-scope target probes remain open. |
 | 02 | Requested | Unassigned | D5a–D5d and D9g–D9i accepted. Format 3 Model record with units, bedrooms and the override, no rule selector and no per-Room counts. A11 prototype, the member Room refusal in A11b, generated-load mark, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds including PH-Navigator, and import checks |
-| 04 | Requested | Unassigned | D7a–D7i, D8 and D9a–D9f accepted. Reader availability, host and simulation checks. A13 result-change list for the release notes |
+| 04 | Requested | Unassigned | D7a–D7i, D8, D9a–D9f, D9j, D9k, D9m and D9n accepted. Reader availability, host and simulation checks. A13 result-change list for the release notes |
 | 05 | Requested | Unassigned | D6a–D6f and D9h accepted. Native evidence by target and imported-row regressions pending. Excel check of the occupant cell on PHPP 9 and 10. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
 
 Reading this log: each 2026-12-31 entry names the decision just approved and then reports the baseline probe for the next case. The evidence for a decision therefore sits in the entry below its approval. Search by case ID.
+
+2027-01-01 · R5 accepted as D9j and D9k, R17 as D9m, R14 as D9n. The Dwelling wins: a typed count on a saved Add Process Equipment, Bldg Segment or Set Resiliency Program is ignored where the Room has a Dwelling, with a warning on a difference, and a Room with no Dwelling still uses it. Create REVIVE Residential Program keeps its typed inputs. Count basis defaults stay as today, the Residential SET keeps its equipment input and the new Non-Residential SET has none. A component stops on six findings and warns on the rest, with no grace release for a rating with no period. Three corrections from the source read at GH PH 16754f8, GH REVIVE bde3e8f and PH_GH_Component_IO: Create REVIVE Residential Program receives no Rooms, so it cannot read a Dwelling. The Non-Residential SET's Rooms have no Dwelling, so Per Dwelling Unit cannot apply there. `IGH.error` turns a component red and still passes its output. Nothing run. D7a and D9b carry an amendment line. A1b, A2b, A2c, A2h, A13 and A14 have frozen expectations. 42 approved decisions and 46 cases. No entry is named D9l. Next: R6, R8, R10, R11, R13, R15 and the rest of R16, then the unconfirmed consequences, then the issue bodies.
 
 2027-01-01 · R9 accepted as D9g and D9h, R12 as D9i. Bedrooms plus units is the only generated resident rule, calculated on Set Dwelling unless the override is wired, and no rule selector is stored. PHX warns when a Dwelling override is not passed to PHPP and writes nothing new. Models use format 3. A member Room saved alone stops with a message to save the HB Model, and no per-Room legacy counts are written. The reviewer's first option for R12 was (a). A source check found that older readers sum per-Room counts, so (a) needed a per-Room share that goes stale on a Room copy. Source read at GH PH 16754f8, Honeybee-PH f7b38a5, honeybee-core and PHX b97c379. Nothing run. D4b and D5c carry an amendment line. A5b, A11 and A11b have new expectations and A11b is no longer pending. 38 approved decisions and 46 cases. Phase 02 is no longer blocked. One observation is logged under [Found outside this stage](#found-outside-this-stage). Next: R5, R14 and R17, then R6, R8, R10, R11, R13, R15 and the rest of R16, then the unconfirmed consequences in D9a–D9i, then the issue bodies.
 
