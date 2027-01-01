@@ -470,7 +470,9 @@ def canvas_script(scenario_id: str, variant: str | None = None, rooms_from: str 
             below = top + drawn.get("row_height", 1250) + drawn.get("variant_height", 900) * VARIANTS.index(variant)
             if drawn.get("front"):
                 prefix = variant.lower() + "_"
-                mocks = _mock_row(scenario, variant, [left, below], [prefix + room for room in drawn.get("rooms", [])], prefix)
+                mocks = _mock_row(
+                    scenario, variant, [left, below], [prefix + room for room in drawn.get("rooms", [])], prefix
+                )
                 mocks["components"] = _front(drawn, prefix) + mocks["components"]
             else:
                 mocks = _mock_row(scenario, variant, [left + 500, below], drawn.get("rooms", []))
