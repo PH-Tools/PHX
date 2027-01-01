@@ -60,4 +60,7 @@ Next, clarify how the maintainer wants to divide inputs between Grasshopper and 
 
 ## Found outside this stage
 
-Nothing yet.
+2027-01-01 · The full PHX run reached the private PHPP replay failure tracked in
+[#591](https://github.com/PH-Tools/PHX/issues/591). The failing test was
+`test_aperture_export_replay_matches_golden_cell_state`. No cause investigated in this office walkthrough.
+5,093 passed, 4 skipped, 1 deselected, 1 failed. All 129 bench and repository rule checks passed separately.
