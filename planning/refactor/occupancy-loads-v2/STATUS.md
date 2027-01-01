@@ -41,8 +41,8 @@ starts a new session from this folder.
    components; the Programs library's own values; files saved by older versions.
 3. **Whether the three bench rows are how he models.** He has confirmed the office's row in part. The house and the
    apartment building are not confirmed.
-4. **The issues.** Seven issue bodies are mostly the earlier attempt. Until they are cleaned, a new session reads
-   [ISSUES.md](ISSUES.md) and not those bodies.
+4. **The issues.** Settled and done 2027-01-01: 20 issue bodies were put back to their problem text, and the earlier
+   attempt's text is kept in one marked comment on each. See [ISSUES.md](ISSUES.md). The titles were left as they are.
 5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
    index. Do not open it.
 6. **The canvas.** Settled 2027-01-01: the new session removes the earlier attempt's three rows the first time it

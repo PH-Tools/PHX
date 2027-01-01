@@ -31,8 +31,8 @@ An earlier attempt at this design exists. The maintainer set it aside on 2027-01
 it, so that a new design is not steered by the old one.
 
 - Do not open `../occupancy-and-appliances/` or anything in it.
-- Do not read the bodies or comments of the issues that [ISSUES.md](ISSUES.md) marks "most" or "all". Use the
-  problem text in that file.
+- On the GitHub issues, do not read a comment headed "Version 1 design". The issue bodies were put back to their
+  problem text on 2027-01-01 and are safe to read. [ISSUES.md](ISSUES.md) explains.
 - Do not open the private `_project-notes/` folder beside the repositories.
 - Two other plans in this repository link into it: `planning/bug-fix/wufi-import-space-reconciliation/STATUS.md` and
   `planning/refactor/dwelling-zone-decoupling.md`. They are earlier, separate work. Do not follow those links.
