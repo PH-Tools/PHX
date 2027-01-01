@@ -217,6 +217,8 @@ Apply this rule when generating or deliberately regenerating annual loads. Prese
 
 ## D7f · Load ownership and validation
 
+**Amended by [D9v](#d9v--phx-checks-declarations-at-the-hbjson-boundary) · 2027-01-01.** PHX checks the declarations at the HBJSON boundary. The clauses below that extend the checks to direct construction and edits of a PHX model are superseded.
+
 **Amended by [D9d](#d9d--final-check-and-enforced-component-order) · 2027-01-01.** Generated shares are corrected by rerunning the upstream components, and the final check reports the difference. Nothing regenerates them automatically.
 
 **Accepted by the maintainer · 2026-12-31.** Prefer native Honeybee Energy People, Lighting, ElectricEquipment and Process loads. Use their PH extensions for applicable PH-specific properties. Each input has one editable source. Keep facts that span Rooms or outlive a replaceable load on the Dwelling or Segment under D3a and D5a. For example, the Dwelling supplies the inputs for calculating residents. It has no second People object or presence schedule.
@@ -228,6 +230,8 @@ Apply this rule when generating or deliberately regenerating annual loads. Prese
 This sets the scope of earlier decisions about edits and conflicts. Preserve normal authoring operations and compatibility checks. An intentional difference between a PH rating and scheduled energy is valid. A9c demonstrates independent values on one object. It does not require detection of every possible later edit. See [A12](ACCEPTANCE.md), [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [PHX #589](https://github.com/PH-Tools/PHX/issues/589).
 
 ## D7g · SET and ADD components
+
+**Amended by [D9o](#d9o--the-non-residential-set-replaces-program-loads), [D9p](#d9p--add-of-a-complete-budget-warns) and [D9q](#d9q--interior-lighting-is-native-lighting-in-both-residential-sets) · 2027-01-01.** Set Phius MF Non-Residential Room Loads replaces in the same way. ADD of a complete budget over an existing one warns. Both residential SETs write interior lighting as native Lighting.
 
 **Accepted by the maintainer · 2026-12-31.** In the new residential workflow, **Set Residential Program** and **Set Phius MF Residential Room Loads** own and replace the residential loads they supply on the selected Rooms. A complete MEL or interior lighting budget replaces the matching inherited allowance. Applying SET again updates the covered loads once. Keep the shared Program, other Rooms and unrelated loads intact.
 
@@ -295,7 +299,7 @@ The other options were to keep bedrooms and the override on a new Set Res Occupa
 
 - Multifamily models gain a People generator. A component wired to one Room can size a load, because the Room carries its Dwelling.
 - A saved Set Dwelling script passes units and Rooms only. Its Dwelling has no bedrooms and no residents, so it cannot generate People. On a saved canvas the bedrooms and people reach Set Res Occupancy alone. D9e settles what that component does.
-- How a unit mix is entered under D1, and how a modeler keeps independently authored People on a member Room, are in R16. D9j and D9k settle the duplicate count inputs on the other components.
+- D9w says how a unit mix is entered under D1, and D9x how a modeler keeps independently authored People on a member Room. D9j and D9k settle the duplicate count inputs on the other components.
 
 ## D9c · Equipment assignments on Add Process Equipment
 
@@ -309,7 +313,7 @@ The other options were to put the count basis on the equipment object, or to add
 
 - A component can replace records only on the Rooms it receives. The assignment should therefore travel on each generated load with a link to its owner, and assembly and PHX should consolidate it by identity. Writing it into the Dwelling or Segment record would give one Room a different record. See F4 and [A2g](ACCEPTANCE.md).
 - Resolving the served households at export is too late to size the EnergyPlus load of shared equipment whose use follows occupants. D9f settles that part.
-- A saved script still passes the three count values. D9j says what the worker does with them. D9m sets the count basis when none is given and the equipment inputs on the two MF SETs. R6 covers the "100" and "200" default sets.
+- A saved script still passes the three count values. D9j says what the worker does with them. D9m sets the count basis when none is given and the equipment inputs on the two MF SETs. D9p covers the "100" and "200" default sets.
 
 ## D9d · Final check and enforced component order
 
@@ -335,7 +339,7 @@ The question arose where D9a and D9b meet. A saved Set Dwelling script has no be
 - No component writes per-Room bedroom or resident counts any more. Older files that carry them are still read, and the counts are summed per Dwelling under D4b and D4c.
 - The mean-based sizing in A5 ends with the component. No release carries both sizing rules.
 - A per-Room list on a saved canvas becomes one value per branch on Set Dwelling. Today a unit-count tree that does not match the Rooms tree gives one unit without a message. A mismatched units, bedrooms or override tree needs a message. See [A14](ACCEPTANCE.md).
-- The rest of R16 stays open.
+- D9w, D9x and D9y settle the rest of R16.
 
 ## D9f · Served Rooms for shared equipment
 
@@ -422,7 +426,7 @@ The question arose because D9b and D9c move the counts to the Dwelling while sav
 - When the wired Rooms span several Dwellings, a typed total is compared with the sum over those Dwellings.
 - For a Room with no Dwelling, a saved Add Process Equipment sizes from the typed counts as it does today. A new one takes occupants and bedrooms from the Dwellings in `served_rooms_` (D9f). With neither, an item that needs them gives a message.
 - The new Bldg Segment has no unit input. The stored Segment field stays readable in older files. What a new file writes there is phase 02 work.
-- Set Resiliency Program takes the units for the 33 W allowance from the Dwellings. It uses the typed input only when the model has no Dwelling, which includes a plain Honeybee model with no PH extension. R8 still decides the partly tagged model.
+- Set Resiliency Program takes the units for the 33 W allowance from the Dwellings. It uses the typed input only when the model has no Dwelling, which includes a plain Honeybee model with no PH extension. D9s decides the partly tagged model.
 
 See [A2h](ACCEPTANCE.md).
 
@@ -437,7 +441,7 @@ The question arose because the component inventory and R5a said the REVIVE compo
 - The Program's People density comes from the typed values. On member Rooms Set Dwelling replaces those People downstream (D9b). The typed units and bedrooms then affect only the Program's lighting and MEL.
 - The final check in D9d cannot see the typed values. It still reports the kWh by end use on the Rooms against the budgets.
 - The Program sets lighting and MEL as annual kWh divided by the entered iCFA, without the schedule hours. That stays a separate item under GH REVIVE #5.
-- Overlap between this Program's lighting and MEL and a SET or the "100" default set is R6.
+- Overlap between this Program's lighting and MEL and a SET or the "100" default set follows D7g and D9p.
 
 See [A2h](ACCEPTANCE.md).
 
@@ -452,12 +456,14 @@ The question arose because D7b asks for a visible count basis and D9c moves assi
 - The Residential SET has no count basis input. Its equipment is always "the equipment of one dwelling unit". A Fixed Total item in a residential Room goes through Add Process Equipment.
 - The count basis input on Add Process Equipment is optional and shows Fixed Total as its default. Per Dwelling Unit there multiplies by the units of the Dwellings of the recipient Rooms.
 - On a saved Non-Residential SET the equipment is spread once over its wired Rooms by floor area under D7c and D7d. A dryer or cooktop there cannot name its served Rooms. It keeps today's result, which is zero occupants, and the warning says so.
-- The MEL and lighting budgets on both SETs are not changed by this entry. R6 covers their overlap with Program loads.
+- The MEL and lighting budgets on both SETs are not changed by this entry. D9o covers their overlap with Program loads.
 - No entry is named D9l. The letter reads like D9i.
 
 See [A2c and A13](ACCEPTANCE.md).
 
 ## D9n · What stops a component
+
+**Amended by [D9u](#d9u--a-multiplied-room-cannot-be-a-dwelling-member) and [D9w](#d9w--a-bedroom-list-is-the-unit-mix) · 2027-01-01.** Two stops are added: a Dwelling member Room with a multiplier above one, and a bedroom list whose length is neither one nor the unit count.
 
 **Accepted by the maintainer · 2027-01-01 · R14, option a.** A component stops, red and with no output, on six findings. Everything else warns and continues. Canvases with a custom refrigeration rating and no period stop until the period is wired.
 
@@ -483,15 +489,183 @@ The question arose because D4c blocks while D7i and D8 warn, and no policy said 
 - The audited multifamily canvases feed an annual value with no period, so their Create PH Equipment components stop until the period is wired.
 - A component that lacks its upstream step no longer passes its Rooms through unchanged. A component with nothing to do, for example no equipment wired, still does.
 - The middle level, red with the output passed, is not used for these findings.
-- The final check reports and never stops. What the PH writers do with a conflict is R13 and A12.
+- The final check reports and never stops. D9v says what PHX does with a conflict.
 
 See [A1b, A2b, A13 and A14](ACCEPTANCE.md).
+
+## D9o · The Non-Residential SET replaces Program loads
+
+**Accepted by the maintainer · 2027-01-01 · R6, first part.** Replace, as D7g. Set Phius MF Non-Residential Room Loads owns MEL and interior lighting on its Rooms. A complete budget replaces the inherited Program allowance on those Rooms. A matching Room override is replaced with a warning, as D7i does. Reapplying the SET does not add a second copy.
+
+The question arose because D7g to D7i stop at the two residential SETs (F7). Source check at GH PH 16754f8: the worker appends one MEL and one lighting Process to every Room it receives and sets nothing to zero, so a common Room keeps its Program lighting and equipment beside the budgets. The audited multifamily canvases show both. The other options were to keep adding with a warning, or to defer.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- MEL follows D7h: one active PH-tagged Process per share, with the inherited ElectricEquipment set to zero on that Room. Interior lighting follows D9q and becomes native Lighting with a PH device.
+- The Program's People, ventilation, setpoints and schedules stay. The shared Program and the Rooms that are not wired are unchanged.
+- Under D9a the budgets are shared by floor area over the wired Rooms (D7d), and no longer in equal parts.
+- A common Room loses the lighting schedule of its Program for this end use. The budget is sized on the SET's own schedule under D7e.
+
+See [A9h](ACCEPTANCE.md).
+
+## D9p · ADD of a complete budget warns
+
+**Accepted by the maintainer · 2027-01-01 · R6, second part.** Warn and add. Add Process Equipment still supplements, as D7g says. When a complete MEL or interior lighting budget lands on a Room that already has that end use, the component warns and names both sources, so that the modeler removes one. Saved canvases keep solving.
+
+The question arose because "ADD supplements" leaves a complete budget doubled (F7). Source check at GH PH 16754f8: the "100" default set holds five appliances and the Phius MEL, interior lighting and exterior lighting budgets. The "200" set holds appliances only. Both audited single-family canvases add the "100" set over an annual Program that already supplies lighting and MEL, and the two sources follow different standards with different totals. The other options were to replace the inherited allowance, which picks one source silently, or to refuse, which stops every canvas that uses the "100" set.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- "Already has that end use" means a positive inherited or Room-level Lighting or ElectricEquipment load, or a MEL or lighting budget that a SET generated.
+- The warning names the Room, the end use and both sources. It says to remove the budget from the ADD, or to use a residential SET, which replaces the Program allowance.
+- The final check in D9d shows the same overlap as kWh by end use against the budget.
+- An appliance, and a partial supplement such as a single workstation, gives no warning.
+
+See [A9i](ACCEPTANCE.md).
+
+## D9q · Interior lighting is native Lighting in both residential SETs
+
+**Accepted by the maintainer · 2027-01-01 · R6, third part.** Native Lighting in both. Set Residential Program and Set Phius MF Residential Room Loads each write a Room-level Honeybee Lighting load with a PH device. It replaces the inherited Lighting by definition, and EnergyPlus reports it as lighting. The MF SET changes.
+
+The question arose because the two SETs differ and D7g's replacement depends on the choice (F7). Source check at GH PH 16754f8: Set Residential Program writes native Lighting with the Phius interior lighting device and its radiant and visible fractions. The MF SET writes a Process with all fractions at zero. PHX reads a PH device on both. The other options were a Process in both with the inherited Lighting set to zero, or no change.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- Interior lighting needs no zero override. D7h still makes MEL a Process.
+- The MF SET result changes on a saved canvas: the lighting gains get radiant and visible fractions, and EnergyPlus reports them under interior lighting. List it for the release notes (A13).
+- Each member Room's Lighting carries its share of the budget. The PH encoding of that share is the phase 02 item in F15.
+- PHX merges Lighting across Rooms. Phase 03 checks that one PH lighting device per budget survives the merge.
+- The Non-Residential SET writes its interior lighting the same way under D9o.
+
+See [A9b, A9c and A9e](ACCEPTANCE.md).
+
+## D9r · Exterior and garage lighting heat no Room unless one is named
+
+**Accepted by the maintainer · 2027-01-01 · R6, fourth part.** No Room unless named. Exterior and garage lighting are metered and give no heat to any Room. A garage budget heats a garage only when the modeler wires that Room as the recipient.
+
+The question arose because A9f tests these gains and no decision placed them (F7). Source check at GH PH 16754f8: every Process is created with a lost fraction of zero, so exterior and garage lighting heat the dwelling Rooms they are attached to. The other options were to keep that, or to lose the exterior gains only.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- Honeybee Energy has no exterior lights object. The representation is a Process with a lost fraction of one on a host Room.
+- The SETs get no new input for this. To heat a modeled garage, the modeler assigns the garage lighting item to the garage Room with Add Process Equipment, where the wired Rooms are the recipients (D9c).
+- The PH device and its conditioned-space flag do not change.
+- The dwelling gains drop by the exterior and garage watts on a saved canvas. List it for the release notes (A13).
+
+See [A9f](ACCEPTANCE.md).
+
+## D9s · Outage residents go to member Rooms, from Dwellings only
+
+**Accepted by the maintainer · 2027-01-01 · R8.** Member Rooms, Dwellings only. Outage residents go to each Dwelling's member Rooms by floor area. When the model has any Dwelling, a Room with no Dwelling gets none, and one warning names each such Room that carries People. This matches D8 and A10b: amenity users are not added.
+
+The question arose because D8 left the placement and the partly tagged model open (F10). Source check at GH REVIVE bde3e8f: Set Resiliency Program sums design People over every Room it receives, spreads them over the total floor area, corridors included, and resets every Room to that one Program. The 33 W per unit is spread the same way. The reviewer's first option kept design People on the untagged Rooms. The worker cannot tell an untagged apartment from a gym, so that option counted amenity users against D8. The third option kept one density over every Room.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The unit count for the equipment allowance comes from the Dwellings under D9j. The allowance goes to the same member Rooms by floor area.
+- Ventilation per person follows the placed residents. A Room with no outage residents gets none.
+- With no Dwelling in the model, today's behavior stays: design People over every Room, with the D8 fallback warning.
+- The worker sets a Room-level People density for each Dwelling after it resets the Rooms to the outage Program.
+
+See [A10b and A10c](ACCEPTANCE.md).
+
+## D9t · Service hot water, existing generator only
+
+**Accepted by the maintainer · 2027-01-01 · R10.** In, for the existing generator only. Set Residential Program reads bedrooms from the Dwelling and keeps the Dwelling's daily hot water volume fixed through subdivision and copies. A5e tests it. Set Phius MF Residential Room Loads still sets none.
+
+The question arose because the packet left EnergyPlus hot water out (F8). Source check at GH PH 16754f8: Set Residential Program sizes the daily volume from the bedrooms of the Dwelling group and spreads it by floor area. The MF SET sets none. After D9b no component writes per-Room bedrooms, so the worker has to read the Dwelling in any case. The other options were to make the MF SET generate hot water too, or to leave hot water out with the limit recorded.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The volume is spread over the member Rooms by floor area, as today.
+- A Dwelling of several units is still sized as one unit with the existing warning. Hot water for a multi-unit Dwelling is outside this batch.
+- The final check in D9d does not compare hot water. A Room copied after sizing is corrected by rerunning the SET.
+- A multifamily model takes its EnergyPlus hot water from its Program or from the modeler.
+
+See [A5e](ACCEPTANCE.md).
+
+## D9u · A multiplied Room cannot be a Dwelling member
+
+**Accepted by the maintainer · 2027-01-01 · R11, option a.** Refuse and name the Room. Set Dwelling stops on a member Room with a multiplier above one. Repeated apartments are entered with the unit count. Revisit when a project needs multipliers.
+
+The question arose because the packet says to check multipliers in five places and decides nothing (F13). Source check at GH PH 16754f8, Honeybee-PH f7b38a5, GH REVIVE bde3e8f and PHX b97c379: no household or appliance code reads the Room multiplier, and PHX reads no Room multiplier at all, so the envelope is not multiplied either. EnergyPlus multiplies the whole zone. A multiplier of three gives three times the people and appliance gains in EnergyPlus and one times in the PH export, with no message. The other options were to multiply units, residents and appliance energy by it, or to warn only.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- This adds a stop to the list in D9n.
+- PHX also refuses a Model from another producer that has a multiplied member Room, at the HBJSON boundary (D9v).
+- A Room with no Dwelling keeps its multiplier. PHX ignoring it there is an existing limit outside this batch.
+- The multiplier checks named in D7d, A2e, A2f and A5d reduce to one: member Rooms have a multiplier of one.
+
+See [A5f](ACCEPTANCE.md).
+
+## D9v · PHX checks declarations at the HBJSON boundary
+
+**Accepted by the maintainer · 2027-01-01 · R13, option a.** At the HBJSON boundary. PHX checks the raw declarations before it merges Rooms and stops the conversion on a conflict, naming both sources. The PHX model keeps its three totals. A12 drops direct construction and edits, which narrows D7f.
+
+The question arose because A12 asks PHX to enforce the rules across direct construction and edits, and no object in the PHX model holds them (F18). Source check at PHX b97c379: `PhxZone` holds residents, bedrooms and units as three totals, and a WUFI import fills them with no identities. The other option was to add Dwelling and installation objects to the PHX model, which an import could fill only with one anonymous Dwelling.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- PHX stops on a conflict under D4c, an unresolved Dwelling link and a multiplied member Room (D9u). The other findings of the shared check in D9d are warnings, and the export continues.
+- PHX keeps the list of sources behind each total for its messages.
+- A WUFI or METr import takes its totals as given, with no Dwelling check.
+- The check is the Honeybee-PH helper from D9d, so PHX and Grasshopper report the same finding in the same words.
+
+See [A12](ACCEPTANCE.md).
+
+## D9w · A bedroom list is the unit mix
+
+**Accepted by the maintainer · 2027-01-01 · R16, unit mix, option a.** A list is the mix. One bedroom value on a branch is a total. A list is one count per unit, and its length must equal the unit count. Any other length stops with a message, so an old per-Room list is never read as a mix.
+
+The question arose because D1 keeps a supplied unit mix and D9b gives Set Dwelling one value per branch. Source check at GH PH 16754f8: a saved Set Res Occupancy feeds bedrooms as a per-Room list, and D9e tells the modeler to move that wire to Set Dwelling. Nothing in this batch calculates from the mix, because bedrooms plus units gives the same residents either way. The other options were totals only with the mix input deferred, or to sum the list, which can store a per-Room list as a wrong mix by coincidence.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- This adds a stop to the list in D9n.
+- The unit count never comes from the length of the list. A mix needs the unit count wired.
+- The total is the sum of the list. The Dwelling record holds the mix as an optional field, which phase 02 names.
+- The resident override stays one value per branch. A list there stops.
+- The stop message tells a migrating modeler to enter the sum of the old per-Room list.
+
+See [A3 and A14](ACCEPTANCE.md).
+
+## D9x · A switch on Set Dwelling keeps authored People
+
+**Accepted by the maintainer · 2027-01-01 · R16, authored People, option a.** A switch on Set Dwelling. `generate_people_` defaults to True. Set to False, Set Dwelling writes the Dwelling and leaves each Room's People as they are.
+
+The question arose because D2a preserves independently authored People while D9b makes Set Dwelling generate People for every member Room. The other option was no switch, with custom People applied downstream and a warning from the final check on every run.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The switch is one value for the component.
+- When it generates, Set Dwelling sets the design density and also the Honeybee-PH residential presence and activity schedules, as Set Res Occupancy does by default today. To keep a custom schedule, switch generation off or apply the schedule downstream, which keeps the design count under D2c.
+- With the switch off, the final check lists the design People beside the residents for that Dwelling and gives no warning, because D4c allows the two to differ.
+- Set Resiliency Program still uses the Dwelling residents under D8, whatever the annual People.
+- With the switch off, a member Room that has no People of its own gets none.
+
+See [A5 and A5d](ACCEPTANCE.md).
+
+## D9y · Set Residential Program leaves People to Set Dwelling
+
+**Accepted by the maintainer · 2027-01-01 · R16, Set Residential Program, option a.** It leaves People alone. Set Dwelling is the only writer of residential People. Set Residential Program keeps lighting, MEL, appliances, hot water, setpoints and ventilation.
+
+The question arose because two components would otherwise write the same People. Source check at GH PH 16754f8: Set Residential Program writes the density from the resident count and sets the residential presence and activity schedules. The other option kept that, and would overwrite People kept with the D9x switch.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- It no longer sets the presence and activity schedules. They come from Set Dwelling under D9x.
+- Its fallback that takes residents from Honeybee People when the PH count is missing goes away. It reads the Dwelling.
+- When none of its Rooms has a Dwelling it stops and names Set Dwelling (D9d, D9n). When some have one, a Room without one still gets the empty program and the existing warning, which is right for a crawlspace.
+- It still sizes one unit per Dwelling and warns on more.
+
+See [A5b and A14](ACCEPTANCE.md).
 
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, D9j and D9k answer R5, D9m answers R17, D9n answers R14, and each amends the entries it names. R6, R8, R10, R11, R13, R15 and the rest of R16 remain open. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, D9j and D9k answer R5, D9m answers R17, D9n answers R14, D9o–D9r answer R6, D9s answers R8, D9t answers R10, D9u answers R11, D9v answers R13, D9w–D9y answer the rest of R16, and each amends the entries it names. R15 remains open: the maintainer chose inputs on existing components, and which components is still to settle. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 
