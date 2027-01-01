@@ -19,6 +19,14 @@ Open `board.html` in a browser. It is one file and needs no server.
 
 A link can open one view: `board.html#single-family/A/existing:set_res_program`.
 
+## See it in Grasshopper
+
+Grasshopper is the better picture of the components: real pins, real wires and the components' own warnings. The spec stays the record, because an agent cannot read, compare or test a `.gh` file without a running Rhino.
+
+- **Existing row:** the real components on a canvas. Read a live canvas with the Rhino MCP tool `g1_get_canvas_graph`. It gives names, pins, wires and warnings. It does not give the data model after a component, so that view stays on this board.
+- **A variant:** `python board.py canvas <scenario> <variant> <id>:<output>` prints a script for the Rhino MCP tool `run_python`. It draws the variant as mock components below the component `<id>`, fed by that component's Rooms. A mock has the variant's pins, a panel for each typed value, wires and a description. It has no implementation and passes the Rooms through.
+- Running the script again replaces that variant's mocks and touches nothing else. The canvas is generated, so do not track a `.gh` file here.
+
 ## Read it without a browser
 
 Run these with the PHX environment, from this folder.
@@ -71,3 +79,10 @@ The checks carry weight on the Existing row, because it is measured. On a varian
 - **Written by hand:** every variant. A dotted underline marks a value that was typed into the spec.
 
 Scenarios use invented buildings. Never put a client's project here.
+
+## Open items
+
+- The maintainer's own house canvas has `Create Spaces from HB-Rooms` before Set Dwelling. The measured Existing row does not have it yet. Add it to `measure_existing.py` and to the spec.
+- The canvas script draws variants only. The Existing row on a canvas is still placed by hand.
+- The apartment and non-residential scenarios are not drawn.
+- CI does not run the board's tests. That needs a change outside `planning/`.

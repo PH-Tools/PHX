@@ -4,6 +4,9 @@
     python board.py build                               write board.html from the specs and the measurements
     python board.py flags [scenario]                    what the checks find in each flow
     python board.py show <scenario> <flow> [component]  the data model after a component, as text
+    python board.py canvas <scenario> <variant> <id>:<output>
+                                                        a script that draws the variant on a Grasshopper canvas as
+                                                        mock components, fed by the Rooms of the component <id>
 
 A flow is "existing" or a variant letter. The Existing flow is measured by ``measure_existing.py``. A variant is
 written by hand in ``scenarios/<scenario>.json``. Read ``README.md`` first.
@@ -392,6 +395,32 @@ def flags_text(scenario_id: str | None) -> str:
     return "\n".join(lines)
 
 
+# -- The components of Ladybug Tools that every row shares. They are real on the canvas, so they get no mock.
+NOT_MOCKED = ("hb_rooms", "hb_model")
+
+
+def canvas_script(scenario_id: str, variant: str, rooms_from: str) -> str:
+    """The script for the Rhino MCP tool 'run_python' that draws a variant as mock components. See gh_canvas.py."""
+    scenario = next((s for s in load_scenarios() if s["id"] == scenario_id), None)
+    spec = scenario["variants"].get(variant) if scenario else None
+    if spec is None or ":" not in rooms_from:
+        raise SpecError(
+            f"There is no variant '{variant}' in scenario '{scenario_id}', or '{rooms_from}' is not id:output."
+        )
+    component_id, output = rooms_from.split(":", 1)
+    keep = ("id", "name", "inputs", "outputs", "note", "decisions")
+    plan = {
+        "variant": variant,
+        "title": spec["title"],
+        "rooms_from": {"id": component_id, "output": output},
+        "rooms_id": NOT_MOCKED[0],
+        "drop": 700 + 450 * VARIANTS.index(variant),
+        "components": [{k: c[k] for k in keep if k in c} for c in spec["components"] if c["id"] not in NOT_MOCKED],
+    }
+    template = (BOARD / "gh_canvas.py").read_text(encoding="utf-8")
+    return template.replace("__PLAN__", json.dumps(plan, ensure_ascii=False))
+
+
 def main(arguments: list[str]) -> int:
     command = arguments[0] if arguments else "check"
     try:
@@ -404,6 +433,8 @@ def main(arguments: list[str]) -> int:
             return 1 if problems else 0
         elif command == "flags":
             print(flags_text(arguments[1] if len(arguments) > 1 else None))
+        elif command == "canvas" and len(arguments) == 4:
+            print(canvas_script(arguments[1], arguments[2], arguments[3]))
         elif command == "show" and len(arguments) >= 3:
             print(show(arguments[1], arguments[2], arguments[3] if len(arguments) > 3 else None))
         else:
