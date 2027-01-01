@@ -211,7 +211,7 @@ This sets the scope of earlier decisions about edits and conflicts. Preserve nor
 
 **Add Process Equipment** intentionally supplements the existing loads. It leaves the base assignment intact. D7c still governs distribution of a single assignment. ADD does not imply one installation per recipient. Test SET followed by ADD and the treatment of independent supplements when SET is reapplied.
 
-[A9b](ACCEPTANCE.md) exposed overlapping allowances. [A9c](ACCEPTANCE.md) showed that a native load alone does not guarantee a residential PH export. This decision establishes component behavior. D7h settles MEL representation. Q2 covers ambiguous user overrides. D5d governs compatibility. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+[A9b](ACCEPTANCE.md) exposed overlapping allowances. [A9c](ACCEPTANCE.md) showed that a native load alone does not guarantee a residential PH export. This decision establishes component behavior. D7h settles MEL representation. D7i covers explicit Room overrides. D5d governs compatibility. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
 
 ## D7h · Residential MEL in Grasshopper
 
@@ -219,9 +219,15 @@ This sets the scope of earlier decisions about edits and conflicts. Preserve nor
 
 In [A9d](ACCEPTANCE.md), native equipment alone gave the intended scheduled energy and no residential PH row. Activating both loads doubled scheduled energy. Using a zero-watt Process merely to carry a second description adds an unnecessary dependency. Verify the annual model before outage replacement under [GH REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5). This decision applies to [GH PH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). It does not change saved definitions, nonresidential assignments or Composer's implementation.
 
+## D7i · Explicit Room overrides in residential SET
+
+**Accepted by the maintainer · 2027-01-01 · Q2, option A.** In the new Grasshopper workflow, Set Residential Program and Set Phius MF Residential Room Loads replace matching Room overrides for the end uses they supply, even when a user assigned those overrides deliberately. Issue a nonblocking Grasshopper warning identifying the affected Room and end use. Direct the author to Add Process Equipment downstream for intentional extra equipment.
+
+Keeping a covered override can double the annual allowance. Stopping for confirmation on every such assignment would make SET depend on the incoming Program history. Apply D7g and D7h to the selected Rooms only. Preserve unrelated loads, independent ADD supplements and the shared Program. A prior SET's own generated values are not user overrides. This decision leaves legacy definitions, Composer and the PHX checks for conflicting PH facts unchanged. See [A9e](ACCEPTANCE.md) and [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+
 ## Review items
 
-D2d resolves Q1. [Q2 and Q3](REVIEW.md#three-questions-for-review) cover ambiguous overrides and residential outage population. Record each answer here before enabling the affected behavior. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
+D2d resolves Q1 and D7i resolves Q2. [Q3](REVIEW.md#three-questions-for-review) covers residential outage population. Record the answer here before enabling that behavior. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
 ## Package and file-format decision
 

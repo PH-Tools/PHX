@@ -67,7 +67,7 @@ Under [D7d](DECISIONS.md#d7d--room-distribution-weights), weight multiple select
 
 Under [D7e](DECISIONS.md#d7e--annual-electricity-and-design-watts), allocate a generated annual electricity budget in kWh. Size each recipient’s design watts using its own equipment schedule. Report positive demand with zero scheduled hours. Preserve independently authored fixed wattages and outage substitutions.
 
-Under [D7g](DECISIONS.md#d7g--set-and-add-components), both residential SET components replace the loads they supply on the selected Rooms, including matching inherited allowances. Reapplying SET must not accumulate another copy. Add Process Equipment supplements existing loads. Preserve unrelated end uses, the shared Program and unselected Rooms.
+Under [D7g](DECISIONS.md#d7g--set-and-add-components), both residential SET components replace the loads they supply on the selected Rooms, including matching inherited allowances. Under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set), a matching explicit Room override is replaced with a nonblocking warning identifying the Room and end use. Reapplying SET must not accumulate another copy. Add Process Equipment supplements existing loads. Preserve unrelated end uses, the shared Program and unselected Rooms.
 
 Under [D7h](DECISIONS.md#d7h--residential-mel-in-grasshopper), represent each new residential MEL share in both GH SET components with one PH-tagged Process. Suppress matching inherited ElectricEquipment locally with a zero override when replacing the complete allowance. Test interior Lighting and appliance Processes separately. This choice leaves Composer free to deliver equivalent results through its own export path.
 

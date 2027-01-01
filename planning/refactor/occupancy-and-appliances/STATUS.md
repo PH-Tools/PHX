@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**In review · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Review [Q2 and Q3](REVIEW.md#three-questions-for-review) and record answers in [Decisions](DECISIONS.md). Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
+**In review · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 accepted under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). Review [Q3](REVIEW.md#three-questions-for-review) and record the answer in [Decisions](DECISIONS.md). Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -46,12 +46,14 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
-| 05 | Requested | Unassigned | D6a–D6f and D7a–D7h accepted. Native evidence by target and imported-row regressions pending. |
+| 05 | Requested | Unassigned | D6a–D6f and D7a–D7i accepted. Native evidence by target and imported-row regressions pending. |
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
 
-2027-01-01 · Q1 accepted as D2d. A5d now checks automatic floor-area distribution through Room subdivision. Exclusions and explicit residential People shares deferred. Next decision is Q2, an ambiguous local override when running SET.
+2027-01-01 · Q2 accepted as D7i. A9e distinguishes explicit Room overrides, inherited allowances, the previous SET and intentional ADD supplements. Next decision is Q3, the residential REVIVE outage population.
+
+2027-01-01 · Q1 accepted as D2d. A5d now checks automatic floor-area distribution through Room subdivision. Exclusions and explicit residential People shares deferred. Q2 addressed separately under D7i.
 
 2026-12-31 · Planning checks on PHX 2415db4 plus this packet. 576 focused tests passed covering repo rules, equipment, Zone, HBJSON creation and cleanup, Space exports, METr schema and WUFI import. Checked packet links, issue count and public files. These checks establish a baseline only. They include no new implementation or native acceptance.
 

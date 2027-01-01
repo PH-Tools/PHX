@@ -7,9 +7,9 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Occupancy and appliances
 
-**[Start with the review outline](REVIEW.md).** It explains the failures, the agreed division of responsibilities and two remaining product questions. [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates 19 work items across seven repositories.
+**[Start with the review outline](REVIEW.md).** It explains the failures, the agreed division of responsibilities and one remaining product question. [PHX #589](https://github.com/PH-Tools/PHX/issues/589) coordinates 19 work items across seven repositories.
 
-Review is underway. Q1 is settled under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). D1 through D7h are approved except D3b, which is deferred. The recommendations in the outline and delivery plan remain provisional. No implementation, deployment or release is assigned.
+Review is underway. Q1 is settled under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 is settled under [D7i](DECISIONS.md#d7i--explicit-room-overrides-in-residential-set). D1 through D7i are approved except D3b, which is deferred. The recommendations in the outline and delivery plan remain provisional. No implementation, deployment or release is assigned.
 
 ## Read in order
 
