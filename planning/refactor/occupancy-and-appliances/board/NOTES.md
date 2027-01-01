@@ -269,6 +269,235 @@ Not confirmed by a round trip. Do not call one a bug until the board measures it
 Merging Rooms with different Programs is safe here: the Space rows and the process loads read the source Rooms, not
 the merged one.
 
+## Non-residential · what Phius requires
+
+Source: a subagent read the `phius-rules` corpus on 2027-01-01. All of it is **rule**: ruleset `phius-2024-r2`,
+Guidebook v26.1.2 (October 2026). Pages are PDF pages. Where the corpus has nothing, it says "not found in corpus".
+
+Numbering: v25.1.0 had this section as 1.4.4.9 and the patterns table as N-8. Table N-10 is the Phius 2021 (v3.2)
+number for the same table. The N-8 values did not change from v25.1.0 to v26.1.2. METr follows 1.4.4.10, except that
+"Utilization patterns are defined under `Shared Objects`" (1.4.6.9, p. 165).
+
+### Occupancy
+
+There are two separate entries, both from the Occupancy Estimator (1.4.4.10, p. 107):
+
+- **Whole building:** "should reflect the average number of occupants in all spaces over a 24-hour period." It drives
+  hot water, tap openings and the supply air due to persons. It "does not influence the internal heat gains" (p. 107).
+- **Occupancy group:** "The design (maximum) occupancy for major space types." This one drives the gains, with the
+  Relative Absence (p. 108).
+
+- One group per N-8 space type. Add more only if a space type holds several groups, such as teachers and students
+  (p. 107).
+- No occupancy entry for: "stairwells, restrooms, storage spaces, or auxiliary spaces serving the 'main' occupied
+  areas, such as conference rooms, print/copy rooms" (p. 108). Corridors are not named there.
+- The Guidebook's example: 20 desks plus two conference rooms = 20 occupants, with no conference entry (p. 108).
+- The basis is the realistic maximum. A fire-code or ASHRAE area density "is not generally recommended", and Phius
+  "requires a narrative" (p. 108).
+- Exception, unfinished shell space: the group quantity = 70% of the IBC 2021 Table 1004.5 occupancy (1.4.4.12,
+  pp. 121-122).
+
+### The Occupancy Estimator v25.1.0
+
+A workbook. The formulas are from the corpus `rules.md`.
+
+- Pattern inputs, 8 at most: name, annual utilization days.
+- Room inputs, 39 at most: pattern, start hour, end hour, weeks a year, relative absence, maximum occupancy for each
+  weekday.
+- Formulas:
+  - S = the mean of the daily maxima above 0. Q = occupied days a week. R = hours a day × Q.
+  - Average per room: U = (Q × weeks ÷ annual days) × (hours ÷ 24 × S) × (1 − absence)
+  - Building average = ROUNDUP(ΣU, 0), summing only U > 0 (`Occupancy!C4`)
+  - Design per room: V = R ÷ mean(R in the pattern) × S. Pattern design = ROUNDUP(ΣV, 0)
+  - Pattern begin = the earliest start. End = the latest end. Absence = the S-weighted mean.
+- The example the workbook ships with (both rooms 7–18, 5 days, 50 weeks, 250 days):
+
+| Room | Daily maximum | Absence | U | Design |
+| --- | --- | --- | --- | --- |
+| Office 101 | 5, 2, 2, 5, 5 (S = 3.8) | 0.3 | 1.219 | 4 |
+| Meeting Room 102 | 10 each day | 0.5 | 2.292 | 10 |
+
+  Building average: 3.51, rounded up to 4.
+- Traps: the `Occupancy` sheet repeats the pattern total on every room row, so enter it once per pattern. Overnight
+  hours (end before start) drop out of the building average.
+
+### Utilization patterns
+
+- The N-8 values are typical defaults. For hours and days, "Custom values may be used, or use typical values from N-8"
+  (1.4.4.10, p. 106). Days: 250, 300 or 365 for 5, 6 or 7 days a week.
+- Absence and the lighting part-use factor: "Use typical values" from N-8 (p. 107).
+- Lux applies only if the lighting power densities "are not yet known" (p. 106).
+- "Optional Data" stays blank (p. 107).
+- Table N-8.0 (pp. 279-280):
+
+| Space | Start–end | Days | Lux | Plane, ft | Absence | Lighting factor |
+| --- | --- | --- | --- | --- | --- | --- |
+| Office, 7+ workstations | 7–18 | 250 | 500 | 2.6 | 0 | 1 |
+| Office, 1–6 workstations | 7–18 | 250 | 500 | 2.6 | 0.3 | 0.7 |
+| Meeting / conference | 7–18 | 250 | 500 | 2.6 | 0.5 | 1 |
+| Corridors | 7–18 | 250 | 100 | 0 | 0.8 | 1 |
+| Restrooms | 7–18 | 250 | 200 | 2.6 | 0.9 | 1 |
+
+"Open office" is not an N-8 name. "Office, 7+ workstations" is the subagent's nearest match.
+
+### Activity
+
+- Three choices: `Kid, 0-10 years`; `Adult, sitting` ("i.e. typical office"); `Adult, standing or light work`
+  ("i.e. kitchen staff") (1.4.4.10, p. 108).
+- Which is the default: not found in corpus. Watts per person: not found in corpus.
+- Evaporation stays at 51.2 Btu/hr per person: "Do not change this value" (p. 108).
+
+### Lighting
+
+- One line per space type: the utilization pattern, the fraction of iCFA (to the nearest 0.01), the installed W / ft²
+  (1.4.4.10, pp. 112-113). Efficacy is not an input.
+- Use the Non-Residential Lighting Calculator (p. 112). In v26.1.1, the room LPD = Σ(fixture W × quantity) ÷ room
+  area, × 0.9 with an occupancy sensor, then area-weighted by space type (`Lighting!J30:K30`).
+- Installed power overrides lux. Full Load Hours "should be left blank" (p. 113).
+- Control is `Manually`. Check Motion Detector only if sensors are installed and not already credited in the calculator
+  (p. 113).
+- The daylighting inputs are fixed. Instead, take up to 10% off the LPD for windowed rooms with daylight controls, or
+  more with a comparative simulation (pp. 112-113).
+- Design unknown: use the N-8 lux (p. 106). Certification needs lighting plans plus a fixture schedule or cut sheets
+  (p. 113).
+- A default W / ft² table: not found in corpus. Non-residential exterior lighting: not found in corpus (N-7 covers
+  multifamily only).
+
+### Plug and process loads
+
+- **Office equipment** (p. 109): type (PC / Monitor, Copier / Printer, Server, Telephone, User defined), pattern,
+  quantity, inside the envelope or not, watts. The first three also need the watts in saving mode. Take the watts from
+  I-3.10 (pp. 252-256).
+- **User-defined equipment:** enter the annual kWh as "W" and 1000 hrs / yr (p. 109).
+- **Annual hours:** the energy-saving hours are automatic (p. 109). The full operating-hours formula for predefined
+  equipment: not found in corpus.
+- **Kitchen** (pp. 110-111): one cooktop line and one dishwasher line, by meals a day (defaults 0.25 and 0.055 kWh a
+  meal); refrigerators by count and kWh a day.
+- **Process loads** (p. 113): quantity and kWh / yr, always included in source energy. "Office and retail spaces do
+  not qualify for an additional source energy allowance."
+- A required default density: not found in corpus. I-3.10 Table 11 lists office load factors (0.34–1.53 W / ft²), but
+  1.4.4.10 does not call for W / ft².
+- Elevators, non-residential: not found in corpus (N-7 is multifamily).
+
+### Residential or non-residential
+
+- Non-residential limits apply to "spaces that mainly serve non-resident clientele". Residential limits cover dwelling
+  units and the common areas serving residents (1.3.4.1, p. 37).
+- Dorms split at a 30-day stay. Hotels are commercial (0.5.4.1, p. 19).
+- Common spaces "that primarily serve the residents should be included in a residential energy model" (0.5.3.2,
+  p. 16). Their lighting and MELs use the Multifamily calculator (1.4.4.8, p. 99; N-7).
+- Mixed use: "separate energy models are required", even under one certification (0.5.3.2, p. 16).
+- The occupancy type is `Office/Administrative building` for every defined non-school program. Number of units = 1
+  (1.4.4.4, pp. 75-83).
+
+### Internal gains
+
+- Finished spaces are calculated from the entries: design occupancy × absence, per pattern (pp. 107-108), and the
+  equipment marked as inside the envelope (pp. 109-110). An explicit statement that lighting adds to the gains: not
+  found in corpus.
+- Unfinished spaces use a fixed value: "automatically assumes 1 Btu/hr.ft2" (1.4.4.12, p. 121).
+
+### Where the corpus disagrees with itself
+
+- **Meeting rooms.** The Estimator's shipped example gives one its own occupancy. Page 108 forbids that when it serves
+  the same staff. It still needs a utilization pattern for lighting (p. 112).
+- **Occupancy for targets.** 1.4.2.6 (p. 58) and Appendix A use the design (maximum). 1.4.4.12 (p. 121) uses the
+  average for unfinished space.
+- **The unfinished example.** The text says the average = 30% of design (14 → 4.2), but the example computes
+  20 × 0.3 = 6 (p. 122).
+- **A stale reference.** The Lighting Calculator still cites 1.4.4.9, the v25.1.0 number.
+
+### What the rules mean for this design · first reading, not discussed with the maintainer
+
+- Phius wants two numbers that today's model does not separate by name: a design count per major space type, and one
+  whole-building average. The library Programs carry a density per m², which the Guidebook "does not generally
+  recommend" as the basis.
+- The library gives the meeting room Program 0.538 people / m² and restrooms and hallways 0. The Guidebook gives
+  conference rooms no occupancy entry. The library Programs were built from the Phius 2021 table (N-10, v3.02).
+- Phius enters plug loads as counted devices with watts and a pattern, or as annual kWh. The library Programs carry an
+  equipment W / m² with an annual factor. Nothing in 1.4.4.10 asks for W / m².
+- Phius enters lighting as installed W / ft² per space type, with the full-load hours left blank.
+
+## Recovered from the earlier sessions
+
+Source: a subagent read the transcripts of sessions 2 and 3 and of session 3's retrospective on 2027-01-01, and listed
+what was not yet in the repository. Session 1's results are the packet. **maintainer** where quoted.
+
+### What the maintainer said about the design
+
+- On non-residential: "I don't understand? Why does Non-Res program need occupancy at all? Shouldn't that all be part
+  of the Program already?" Then: "absolutely - we'll just add in `activity` to the program library." On the same
+  people in two Rooms: "I don't think this matters - its not how occupancy works - check the Phius-rules corpus and
+  the non-res occupancy calculator for reference". These became D9z.
+- On the three tabs: "tabs for 'single-family-home', 'apartment' and 'non-res' showing the three primary scenarios
+  (these are the three, right?)". An agent proposed that Set Phius MF Non-Residential Room Loads belongs on the
+  apartment tab and that the third tab is a building with no dwellings, such as an office. He did not object and did
+  not confirm it.
+- On served Rooms for shared equipment (D9f): "does the user need to somehow break out the 'served rooms' though?
+  That might be difficult in some scenarios?" The answer is in D9f. His worry about the burden on the modeler is not.
+- On updating components (D9a): "its ok to require users to update their Grasshopper components. prefer not to - but
+  it is acceptable".
+- He said to review "all the relevant items (occupancy, dwellings, appliances, ....) using this new method… before we
+  really start to think about any actual implementation".
+- Most packet answers were multiple-choice clicks on the option marked "Recommended": 18 of 20 in session 3 by the
+  retrospective's count. Treat them as weak evidence of what he wants.
+- How he builds: he said nothing in words. His own house row on the canvas runs Box → HB Room from Solid → Create
+  Spaces from HB-Rooms → Set Dwelling → Set Res Occupancy → Set Residential Program → Bldg Segment. It has no Add
+  Process Equipment, and it was a simple example on purpose.
+
+### What the maintainer said about how to work
+
+- "we keep swinging from specific edge-case to specific edge-case and changing the domain model shape in ways that they
+  cause us to circle back over and over."
+- The tool must show "both the Grasshopper component flow, and the data-model states over time".
+- The board: Existing on top, Proposed "right under it", three tabs, viewable "(large) outside the confines of the T3
+  session". It must persist "across several sessions / agents", be "easily read, quieried, tested, and referenced",
+  and let the agent "test A/B/C variants".
+- On the canvas: "In combination with out webpage to show the way the data-model changes, I think this is effective."
+  He wants component names "in a 'group' so I can easily see what they are".
+- "I can't keep track of the design when we work in giant walls of text… **EVERY** time you ask me about design
+  questions, I want you to render diagrams… Priority on diagrams over text".
+
+### Advice from session 3's retrospective, never discussed with the maintainer
+
+- One question per picture, three at most in a sitting. Finish each scenario before the next.
+- Agents settle anything that changes neither an input nor a result.
+- Do not walk him through the 122 unconfirmed bullets.
+- Decisions it marked as suspect: D5d, D6e, D9h, D9i, D9u, D9v with A12, D9w, A11b. Remove D6b and the Room-level part
+  of D6f.
+- D9c, D9d, D9f, D9o and D9s are sound in direction but should be drawn again first.
+
+### Questions still open from the earlier sessions
+
+- Which Program do real apartment Rooms carry? (README open items)
+- Is the common-laundry step wanted at all? (README open items)
+- Set the meeting-room Program to zero People? (D9z)
+- Should `activity` also set the EnergyPlus W / person? D9z assumes no. He was asked and did not answer.
+- Is the house's Existing row the one he would build, or does he normally add Add Process Equipment? Not answered.
+- Shared equipment: Fixed Total only, one Segment, no name filter? Unconfirmed in D9f.
+- **A finding with no open item until now.** People are sized by different rules today. House: the peak equals the
+  residents (4 at the peak, 2.88 on average). Apartment: the average equals the residents (16.65 at the peak, 12 on
+  average). Variant A uses the peak in both, so the apartment's average falls to 8.65. The numbers are on the board.
+  Nobody has asked the maintainer which is right.
+- He has not reacted to the apartment result on the board or the canvas.
+
+### Tooling lessons
+
+1. **A live defect in `gh_canvas.py`: the Existing row's warnings can be hidden.** It keys objects by spec id, and the
+   mock row overwrites the Existing row's entry. In the apartment six ids are shared (`set_dwelling`, `get_mf_res`,
+   `set_mf_res`, `get_mf_nonres`, `set_mf_nonres`, `bldg_segment`), so the printout at the end reports the mocks'
+   status for those six. Give Existing and mock components different ids, or read the status by group.
+2. A failed draw leaves objects behind. Wrap the `exec` in try / except, compare the object ids before and after, and
+   remove the new objects on an error.
+3. HB Set Story needs `_story` typed. Without it, Create Spaces errors.
+4. The Program Finder's protocol is `PHIUS_NonRes`, not `PHIUS_NR`.
+5. The measurement stand-ins differ from Rhino. The fake tree had no `Branch`, so Set Dwelling silently used one unit.
+   Both workarounds are commented in `measure_existing.py`. Check each new component for a silent fallback like that.
+6. The Rhino MCP server shows wires and warnings, not the data model. Rooms read only as `Room: Room_1`.
+7. A mock cannot pick one Room from a list. The laundry mock shows both common Rooms wired.
+8. Layout was checked by reading object bounds for overlaps, not by eye.
+9. No Rhino slot in the list means the maintainer has not started the MCP server in Rhino.
+
 ## Session log
 
 ### 2027-01-01 · session 4
