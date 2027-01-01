@@ -141,6 +141,8 @@ See [A6 and A7](ACCEPTANCE.md) and [#596](https://github.com/PH-Tools/PHX/issues
 
 ## D6b · Nonresidential Room participation
 
+**Amended by [D9z](#d9z--nonresidential-occupancy-stays-on-the-program) · 2027-01-01.** There is no Room setting. A Room whose people are already counted elsewhere gets a Program with no People, so it has none in EnergyPlus either. The clauses below that add a Room setting and keep that Room's EnergyPlus People are superseded.
+
 **Accepted by the maintainer · 2026-12-31.** For a finished nonresidential Case, allow an optional Room setting that controls participation in generated PH occupancy. Use the effective Honeybee Energy People density and Room floor area for design people. Check the assumed density and area basis. Use the utilization inputs for presence. A utilization pattern alone supplies no headcount. PHX derives the separate building count under D2b.
 
 A meeting room used only by staff already counted in the office can be excluded. It adds neither a generated PH people row nor a second contribution to the PH building count. Keep its EnergyPlus People and schedules, lighting, equipment, ventilation, area and Case membership. Include independently occupied rooms when appropriate. Preserve explicit and imported data. Never infer participation from a Room name.
@@ -172,6 +174,8 @@ In [A7e](ACCEPTANCE.md), 20 people for eight hours plus five for four hours rema
 Verify group membership, design totals, pattern references and native gains separately under [#596](https://github.com/PH-Tools/PHX/issues/596). D6f covers how activity is supplied. Numerical code mappings and implementation remain open.
 
 ## D6f · Nonresidential activity categories
+
+**Amended by [D9z](#d9z--nonresidential-occupancy-stays-on-the-program) · 2027-01-01.** The PH activity category comes from the Program library and travels with the Program's People. The clauses below that put it on the Room and carry it through a People replacement are superseded.
 
 **Accepted by the maintainer · 2026-12-31.** Allow an explicit PH activity category on a nonresidential Room alongside its PH occupancy participation setting. Preserve the Honeybee Energy activity schedule in W/person independently. An activity rate alone cannot identify age or posture. Keep groups with different PH activities separate even when they share one utilization pattern. Preserve imported activity choices.
 
@@ -661,11 +665,31 @@ The question arose because two components would otherwise write the same People.
 
 See [A5b and A14](ACCEPTANCE.md).
 
+## D9z · Nonresidential occupancy stays on the Program
+
+**Accepted by the maintainer · 2027-01-01 · R15.** Program only. There is no new component and there are no Room inputs. The Program carries the People density, the schedule and the PH utilization pattern, as it does today. An `activity` entry is added to the Program library for the PH activity category. A Room whose people are already counted elsewhere gets a Program with no People.
+
+The maintainer first chose new inputs on existing components, and then asked why a nonresidential Program needs occupancy inputs at all. Source check at Honeybee-PH f7b38a5, honeybee-energy and PHX b97c379: each of the 44 Phius library Programs carries a People density and an occupancy schedule with a start hour, an end hour, annual days and a utilization factor. The library builder puts that pattern on the schedule's PH properties, and PHX reads it ahead of the hourly schedule. Honeybee Energy People has an activity schedule in W/person and no category. The builder passes no activity schedule, so every library Program gets the Honeybee default of a seated adult. Both PH writers emit activity code 3 on every row. The library's meeting room Program has its own density, so with the library Programs as they are the staff of an office count twice. The other options were one new component, inputs on Phius Program Finder or on Set Phius MF Non-Residential Room Loads, or to defer. This amends D6b and D6f.
+
+**Consequences · reviewer's reading · not yet confirmed.**
+
+- The category is stored on the PH extension of the Program's People, because Honeybee Energy People has no field for it. Replacing People replaces the category with it.
+- The Honeybee activity schedule in W/person stays independent, as D6f says. Library Programs keep the Honeybee default in EnergyPlus.
+- PHX writes the category in place of the fixed code, and 3 when none is set, as today. The codes and labels of each target are verified under #596 before a mapping ships.
+- Each of the 44 library Programs needs a category assigned. Phase 00 gives that an issue.
+- In the excluded Room EnergyPlus has no people. The staff stay in the schedule of their main Room, so the building total of person-hours is unchanged.
+- Phius Program Finder needs no new input. No component enters a custom PH pattern or a category on a Program from another source. Both are outside this batch.
+- Phase 02 adds no Room field for D6b, D6c or D6f. It adds one field on the PH properties of People.
+- An older reader that loads a standalone nonresidential Room drops the category and writes 3, which is today's result.
+- Composer supplies the same field through its own Programs path under #1108.
+
+See [A7b and A7f](ACCEPTANCE.md).
+
 ## Review outcome
 
 D2d, D7i and D8 resolve [Q1–Q3](REVIEW.md#three-questions-for-review). D3b remains deferred. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
-The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, D9j and D9k answer R5, D9m answers R17, D9n answers R14, D9o–D9r answer R6, D9s answers R8, D9t answers R10, D9u answers R11, D9v answers R13, D9w–D9y answer the rest of R16, and each amends the entries it names. R15 remains open: the maintainer chose inputs on existing components, and which components is still to settle. Record each answer here as its own entry. Until then the options listed there are recommendations.
+The [second review](REVIEW.md#second-review--2027-01-01) of 2027-01-01 logged open questions R1–R15, mostly about the Grasshopper interface these decisions assume. D9a–D9d answer R1–R4, D9e answers the first part of R16, D9f answers R7, D9g and D9h answer R9, D9i answers R12, D9j and D9k answer R5, D9m answers R17, D9n answers R14, D9o–D9r answer R6, D9s answers R8, D9t answers R10, D9u answers R11, D9v answers R13, D9w–D9y answer the rest of R16, D9z answers R15, and each amends the entries it names. Every question R1–R17 is answered. The consequences marked as not yet confirmed still need the maintainer. Record each answer here as its own entry. Until then the options listed there are recommendations.
 
 ## Package and file-format decision
 
