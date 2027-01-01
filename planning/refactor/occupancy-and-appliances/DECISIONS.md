@@ -141,7 +141,7 @@ See [A6 and A7](ACCEPTANCE.md) and [#596](https://github.com/PH-Tools/PHX/issues
 
 ## D6b · Nonresidential Room participation
 
-**Amended by [D9z](#d9z--nonresidential-occupancy-stays-on-the-program) · 2027-01-01.** There is no Room setting. A Room whose people are already counted elsewhere gets a Program with no People, so it has none in EnergyPlus either. The clauses below that add a Room setting and keep that Room's EnergyPlus People are superseded.
+**Amended by [D9z](#d9z--nonresidential-occupancy-stays-on-the-program) · 2027-01-01.** There is no Room setting. Under the Phius guidebook an auxiliary space such as a conference room carries no occupancy, so its Program has no People and it has none in EnergyPlus either. The clauses below that add a Room setting and keep that Room's EnergyPlus People are superseded.
 
 **Accepted by the maintainer · 2026-12-31.** For a finished nonresidential Case, allow an optional Room setting that controls participation in generated PH occupancy. Use the effective Honeybee Energy People density and Room floor area for design people. Check the assumed density and area basis. Use the utilization inputs for presence. A utilization pattern alone supplies no headcount. PHX derives the separate building count under D2b.
 
@@ -667,7 +667,11 @@ See [A5b and A14](ACCEPTANCE.md).
 
 ## D9z · Nonresidential occupancy stays on the Program
 
-**Accepted by the maintainer · 2027-01-01 · R15.** Program only. There is no new component and there are no Room inputs. The Program carries the People density, the schedule and the PH utilization pattern, as it does today. An `activity` entry is added to the Program library for the PH activity category. A Room whose people are already counted elsewhere gets a Program with no People.
+**Accepted by the maintainer · 2027-01-01 · R15.** Program only. There is no new component and there are no Room inputs. The Program carries the People density, the schedule and the PH utilization pattern, as it does today. An `activity` entry is added to the Program library for the PH activity category.
+
+**Added by the maintainer · 2027-01-01.** The same people in two Rooms is not a case to design for. Phius occupancy does not work that way.
+
+Rules check in the Phius Certification Guidebook v26.1.2, §1.4.4.10, pp. 106–114, Table N-8, pp. 279–281, and the Non-Residential Occupancy Estimator v25.1.0. Occupancy is entered as occupancy groups, in general one per space type, with a design count for the major space types. Transient spaces, and auxiliary spaces that serve the main occupied areas such as conference rooms, get no occupancy pattern. The guidebook's example is an office of 20 desks with two conference rooms. The design count is a project number with a narrative, and the guidebook advises against code or ASHRAE densities for a known tenant. Table N-8 supplies patterns and no densities. The guidebook lists three activity choices: a child up to ten years, an adult sitting, and an adult standing or at light work.
 
 The maintainer first chose new inputs on existing components, and then asked why a nonresidential Program needs occupancy inputs at all. Source check at Honeybee-PH f7b38a5, honeybee-energy and PHX b97c379: each of the 44 Phius library Programs carries a People density and an occupancy schedule with a start hour, an end hour, annual days and a utilization factor. The library builder puts that pattern on the schedule's PH properties, and PHX reads it ahead of the hourly schedule. Honeybee Energy People has an activity schedule in W/person and no category. The builder passes no activity schedule, so every library Program gets the Honeybee default of a seated adult. Both PH writers emit activity code 3 on every row. The library's meeting room Program has its own density, so with the library Programs as they are the staff of an office count twice. The other options were one new component, inputs on Phius Program Finder or on Set Phius MF Non-Residential Room Loads, or to defer. This amends D6b and D6f.
 
@@ -677,7 +681,9 @@ The maintainer first chose new inputs on existing components, and then asked why
 - The Honeybee activity schedule in W/person stays independent, as D6f says. Library Programs keep the Honeybee default in EnergyPlus.
 - PHX writes the category in place of the fixed code, and 3 when none is set, as today. The codes and labels of each target are verified under #596 before a mapping ships.
 - Each of the 44 library Programs needs a category assigned. Phase 00 gives that an issue.
-- In the excluded Room EnergyPlus has no people. The staff stay in the schedule of their main Room, so the building total of person-hours is unchanged.
+- An auxiliary space such as a conference room carries a Program with no People, as the guidebook requires. It keeps its utilization pattern for lighting. Nothing moves people between Rooms.
+- The library's office meeting room Program carries a People density of 0.538 per m² from its Honeybee base Program. The corridor, restroom, storage and server room Programs carry zero. Whether the library sets the meeting room to zero is open.
+- The `activity` entry takes one of the guidebook's three choices.
 - Phius Program Finder needs no new input. No component enters a custom PH pattern or a category on a Program from another source. Both are outside this batch.
 - Phase 02 adds no Room field for D6b, D6c or D6f. It adds one field on the PH properties of People.
 - An older reader that loads a standalone nonresidential Room drops the category and writes 3, which is today's result.
