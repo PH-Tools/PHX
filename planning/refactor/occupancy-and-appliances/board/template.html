@@ -42,38 +42,20 @@
   .lane { margin-bottom: 14px; }
   .lane .lab b { color: var(--b-fg); letter-spacing: .06em; }
   .lane .lab span { text-transform: none; letter-spacing: 0; }
-  .canvas { overflow-x: auto; border: 1px solid var(--b-line); background: var(--b-card); margin-top: 6px; }
-  .nodes { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; align-items: center;
-    column-gap: 38px; width: max-content; padding: 16px 18px 12px; }
-  .wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-  .wires path { fill: none; stroke: var(--b-fg); stroke-opacity: .55; stroke-width: 2; }
-  .wires path.gone { stroke-dasharray: 4 4; stroke-opacity: .3; }
-  .slot { display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; z-index: 1; }
-
-  /* A Grasshopper component: inputs, the dark name band, the output. */
-  .comp { display: flex; align-items: stretch; padding: 0; background: var(--background, #fff); border: 1.5px solid var(--b-fg);
-    border-radius: 7px; min-height: 58px; text-align: left; }
-  .comp.sel { outline: 3px solid var(--b-primary); outline-offset: 2px; }
-  .comp.gone { border-style: dashed; opacity: .6; }
-  .comp.changed { border-color: var(--b-primary); }
-  .comp.new { border-color: var(--b-add); }
-  .ins { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 7px 8px 7px 0; }
-  .outs { display: flex; flex-direction: column; justify-content: center; width: 12px; }
-  .pin { display: flex; align-items: center; gap: 5px; font-family: var(--b-mono); font-size: 10.5px; white-space: nowrap; }
-  .pin.open { color: var(--b-dim); }
-  .pin.new .pn { color: var(--b-add); font-weight: 700; }
-  .pin.gone .pn, .pin.gone .panel { text-decoration: line-through; opacity: .6; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--background, #fff); border: 1.5px solid var(--b-fg); margin-left: -4.5px; flex: none; }
-  .dot.out { margin-left: 0; margin-right: -4.5px; align-self: flex-end; }
-  .panel { background: #f7e9a0; color: #2a2400; border: 1px solid #c9b54a; padding: 0 5px; font-size: 10.5px; }
-  .band { background: var(--b-fg); color: var(--background, #fff); display: flex; align-items: center; justify-content: center;
-    padding: 8px 3px; min-width: 22px; }
-  .band span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; font-weight: 650; white-space: nowrap; letter-spacing: .02em; }
-  .cap { font-size: 10.5px; color: var(--b-dim); text-align: center; max-width: 190px; min-height: 15px; }
-  .cap .tag { font-weight: 650; }
-  .cap .tag.changed { color: var(--b-primary); }
-  .cap .tag.new { color: var(--b-add); }
-  .cap code { font-family: var(--b-mono); font-size: 10px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .step { border: 1px solid var(--b-line); background: var(--b-card); padding: 5px 9px; font-size: 12px; text-align: left; }
+  .step b { color: var(--b-dim); font-weight: 400; margin-right: 3px; }
+  .step.sel { border-color: var(--b-primary); background: var(--b-hit-bg); }
+  .step.gone { border-style: dashed; opacity: .6; }
+  .step small { display: block; font-size: 10px; color: var(--b-dim); }
+  .step small.changed { color: var(--b-primary); font-weight: 650; }
+  .step small.new { color: var(--b-add); font-weight: 650; }
+  .pins { border-collapse: collapse; margin: 6px 0 0; font-size: 12px; }
+  .pins td { padding: 1px 12px 1px 0; vertical-align: top; }
+  .pins .pn { font-family: var(--b-mono); font-size: 11.5px; }
+  .pins .new .pn { color: var(--b-add); font-weight: 700; }
+  .pins .gone { text-decoration: line-through; color: var(--b-dim); }
+  .panel { background: #f7e9a0; color: #2a2400; border: 1px solid #c9b54a; padding: 0 5px; font-family: var(--b-mono); font-size: 11px; }
   .empty { padding: 26px 18px; color: var(--b-dim); }
 
   .checks { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
@@ -133,33 +115,21 @@ const flowOf = (key) => scenario().flows[key === "existing" ? "existing" : S.v];
 const byId = (flow) => Object.fromEntries((flow ? flow.components : []).map((c) => [c.id, c]));
 const lastStep = (flow) => flow.steps[flow.components[flow.components.length - 1].id];
 
-function compHTML(c, key, other) {
+function stepHTML(c, key, other, n) {
   const gone = key === "existing" && other && !other[c.id];
   const selected = S.flow === key && S.comp === c.id;
-  const pins = c.inputs.map((p) => {
-    const twin = key === "existing" && other && other[c.id];
-    const pinGone = twin && !twin.inputs.some((q) => q.name === p.name);
-    const open = "value" in p && p.value === "";
-    const panel = "value" in p && p.value !== "" ? `<span class="panel">${esc(p.value)}</span>` : "";
-    return `<span class="pin ${p.new ? "new" : ""} ${pinGone ? "gone" : ""} ${open ? "open" : ""}" data-from="${esc(p.from || "")}">` +
-      `<i class="dot"></i><span class="pn">${p.new ? "+ " : ""}${esc(p.name)}</span>${panel}</span>`;
-  }).join("");
-  const tag = gone ? `<span class="tag">not in ${esc(S.v)}</span>` : c.change ? `<span class="tag ${c.change}">${c.change}</span>` : "";
-  const decisions = (c.decisions || []).length ? ` <code>${c.decisions.join(" ")}</code>` : "";
-  return `<div class="slot"><button class="comp ${gone ? "gone" : ""} ${c.change || ""} ${selected ? "sel" : ""}" ` +
-    `data-flow="${key}" data-comp="${esc(c.id)}" title="${esc(c.note || "")}">` +
-    `<span class="ins">${pins}</span><span class="band"><span>${esc(c.name)}</span></span>` +
-    `<span class="outs"><i class="dot out"></i></span></button><div class="cap">${tag}${decisions}</div></div>`;
+  const tag = gone ? `<small>not in ${esc(S.v)}</small>` : c.change ? `<small class="${c.change}">${c.change}</small>` : "";
+  return `<button class="step ${gone ? "gone" : ""} ${selected ? "sel" : ""}" data-flow="${key}" data-comp="${esc(c.id)}" ` +
+    `title="${esc(c.note || "")}"><b>${n}</b>${esc(c.name)}${tag}</button>`;
 }
 
 function laneHTML(key) {
   const flow = flowOf(key);
   const isExisting = key === "existing";
-  const versions = scenario().versions || {};
   const head = isExisting
     ? `<b>Existing</b> <span>· measured by running today's components</span>`
     : `<b>Proposed · variant ${esc(S.v)}</b> <span>${flow ? "· " + esc(flow.title) + (flow.note ? ". " + esc(flow.note) : "") : ""}</span>`;
-  if (!flow) return `<div class="lane"><div class="lab">${head}</div><div class="canvas"><div class="empty">Not drawn yet.</div></div></div>`;
+  if (!flow) return `<div class="lane"><div class="lab">${head}</div><div class="empty">Not drawn yet.</div></div>`;
   const other = isExisting ? (flowOf("variant") ? byId(flowOf("variant")) : null) : null;
   const flags = flow.flags.filter((f) => f.level === "flag");
   const passed = flow.flags.filter((f) => f.level === "ok").length;
@@ -167,9 +137,21 @@ function laneHTML(key) {
     ? `<li class="okay">${passed} of ${flow.flags.length} checks pass</li>`
     : `<li class="typed">As typed, ${passed} of ${flow.flags.length} checks are consistent. This row is not measured.</li>`;
   const checks = flags.map((f) => `<li class="flag">${esc(f.text)}</li>`).join("") + tally;
-  return `<div class="lane"><div class="lab">${head}</div><div class="canvas"><div class="nodes" data-lane="${key}">` +
-    `<svg class="wires"></svg>${flow.components.map((c) => compHTML(c, key, other)).join("")}</div></div>` +
+  return `<div class="lane"><div class="lab">${head}</div>` +
+    `<div class="steps">${flow.components.map((c, i) => stepHTML(c, key, other, i + 1)).join("")}</div>` +
     `<ul class="checks">${checks}</ul></div>`;
+}
+
+function pinsHTML(comp, key) {
+  const names = byId(flowOf(key)), twinFlow = flowOf(key === "existing" ? "variant" : "existing");
+  const twin = twinFlow ? byId(twinFlow)[comp.id] : null;
+  const rows = comp.inputs.map((p) => {
+    const gone = key === "existing" && twin && !twin.inputs.some((q) => q.name === p.name);
+    const source = p.from ? `← ${esc(names[p.from] ? names[p.from].name : p.from)}` : p.value ? `<span class="panel">${esc(p.value)}</span>` : "empty";
+    return `<tr class="${p.new ? "new" : ""} ${gone ? "gone" : ""}"><td class="pn">${p.new ? "+ " : ""}${esc(p.name)}</td><td>${source}</td>` +
+      `<td>${p.new ? "new" : gone ? "not in " + esc(S.v) : ""}</td></tr>`;
+  }).join("");
+  return rows ? `<table class="pins">${rows}</table>` : "";
 }
 
 function rowsFor(holder, state) {
@@ -185,7 +167,7 @@ function cardHTML(holder, rows) {
     const name = fact.section || "";
     if (name !== section) { section = name; if (name) html += `<div class="sec">${esc(name)}</div>`; }
     html += `<div class="row ${row.cls}" title="${esc(row.tip || "")}"><span class="k">${esc(fact.label)}</span><span class="v">${row.value}</span></div>`;
-    if (fact.rule && holder.kind === "Dwelling") html += `<div class="rule">${esc(fact.rule)}</div>`;
+    if (fact.rule && (holder.kind === "Dwelling" || holder.kind === "Calculator")) html += `<div class="rule">${esc(fact.rule)}</div>`;
   }
   const area = holder.area_m2 ? ` · ${holder.area_m2} m²` : "";
   return `<div class="card"><h3><small>${esc(holder.kind)}</small> ${esc(holder.label)}<small>${area}</small></h3>${html}</div>`;
@@ -226,7 +208,8 @@ function modelHTML() {
     const step = flow.steps[comp.id], tips = flagTips(flow);
     const warns = step.warnings.length ? `<div class="warns">${step.warnings.map((w) => "Component message: " + esc(w)).join("<br>")}</div>` : "";
     about = `<div class="about"><b>${key === "existing" ? "Existing" : "Variant " + esc(S.v)} · ${esc(comp.name)}.</b> ${esc(comp.note || "")}` +
-      `${comp.basis ? " " + esc(comp.basis) : ""}${warns}</div>`;
+      `${comp.basis ? " " + esc(comp.basis) : ""}${(comp.decisions || []).length ? " <code>" + comp.decisions.join(" ") + "</code>" : ""}` +
+      `${pinsHTML(comp, key)}${warns}</div>`;
     legend = `<i style="background:var(--b-hit-bg)">shaded</i> written by this component <i>⚠</i> flagged by a check ` +
       `<i style="text-decoration:underline dotted">dotted</i> typed in the spec, not measured`;
     cards = scenario().holders.map((holder) => cardHTML(holder, rowsFor(holder, step.state).map((fact) => {
@@ -241,27 +224,6 @@ function modelHTML() {
     `<div class="basis">Existing is measured: ${esc(versions)}. A variant is written by hand. Where it keeps today's rule, its value is copied from the measurement.</div></div>`;
 }
 
-function drawWires() {
-  for (const nodes of app.querySelectorAll(".nodes")) {
-    const svg = nodes.querySelector(".wires"), base = nodes.getBoundingClientRect();
-    svg.setAttribute("width", nodes.scrollWidth); svg.setAttribute("height", nodes.scrollHeight);
-    let paths = "";
-    for (const pin of nodes.querySelectorAll(".pin[data-from]")) {
-      const from = pin.dataset.from;
-      if (!from) continue;
-      const source = nodes.querySelector(`.comp[data-comp="${from}"] .dot.out`);
-      if (!source) continue;
-      const s = source.getBoundingClientRect(), t = pin.querySelector(".dot").getBoundingClientRect();
-      const x1 = s.left + s.width / 2 - base.left, y1 = s.top + s.height / 2 - base.top;
-      const x2 = t.left + t.width / 2 - base.left, y2 = t.top + t.height / 2 - base.top;
-      const dx = Math.max(18, (x2 - x1) / 2);
-      const gone = pin.closest(".comp").classList.contains("gone") || source.closest(".comp").classList.contains("gone");
-      paths += `<path class="${gone ? "gone" : ""}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"/>`;
-    }
-    svg.innerHTML = paths;
-  }
-}
-
 function render() {
   const sc = scenario();
   const tabs = DATA.scenarios.map((s, i) => `<button class="tab ${i === S.sc ? "on" : ""}" data-tab="${i}">${esc(s.title)}</button>`).join("");
@@ -271,8 +233,8 @@ function render() {
   }).join("");
   app.innerHTML = `<div class="tabs">${tabs}</div><div class="summary">${esc(sc.summary)}</div>` +
     `<div class="frame"><div class="rail"><div class="lab">Proposed</div>${rail}</div>` +
-    `<div>${laneHTML("existing")}${laneHTML("variant")}</div></div>${modelHTML()}`;
-  drawWires();
+    `<div>${laneHTML("existing")}${laneHTML("variant")}` +
+    `<div class="legend">The components, pins and wires are on the Grasshopper canvas. Click a step to see the data model after it.</div></div></div>${modelHTML()}`;
   try { history.replaceState(null, "", "#" + [sc.id, S.v, S.flow ? S.flow + ":" + S.comp : "end"].join("/")); } catch (e) {}
 }
 
@@ -300,8 +262,6 @@ app.addEventListener("click", (event) => {
   if ((flow === "existing" || flow === "variant") && flowOf(flow) && flowOf(flow).steps[comp]) { S.flow = flow; S.comp = comp; }
 })();
 render();
-window.addEventListener("resize", drawWires);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawWires);
 </script>
 </body>
 </html>

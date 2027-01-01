@@ -9,6 +9,10 @@
     "section": "",
     "household": "bedrooms"
   },
+  "unit_mix": {
+    "label": "Bedrooms per unit",
+    "section": ""
+  },
   "resident_override": {
     "label": "Resident override",
     "section": ""
@@ -32,6 +36,10 @@
     "label": "Segment",
     "section": "Room.properties.ph"
   },
+  "spaces.floor_m2": {
+    "label": "Floor of Spaces, m²",
+    "section": "Room.properties.ph"
+  },
   "people.source": {
     "label": "Held by",
     "section": "People"
@@ -49,6 +57,10 @@
     "label": "Mean people present",
     "section": "People",
     "derived": true
+  },
+  "people.other": {
+    "label": "Design people, common Rooms",
+    "section": "People"
   },
   "people.ph.bedrooms": {
     "label": "number_bedrooms",
@@ -98,6 +110,31 @@
   },
   "devices.count": {
     "label": "PH devices",
+    "section": ""
+  },
+  "devices.list": {
+    "label": "Devices × quantity",
+    "section": ""
+  },
+  "calc.mel_kwh": {
+    "label": "MEL kWh / yr",
+    "section": "",
+    "rule": "Phius 2024 Guidebook v26.1.2, N-7, pp. 275-279, and 1.4.4.8, pp. 97-100: the Multifamily Lighting & Misc Load Calculator"
+  },
+  "calc.lighting_int_kwh": {
+    "label": "Lighting, interior kWh / yr",
+    "section": ""
+  },
+  "calc.lighting_ext_kwh": {
+    "label": "Lighting, exterior kWh / yr",
+    "section": ""
+  },
+  "calc.lighting_garage_kwh": {
+    "label": "Lighting, garage kWh / yr",
+    "section": ""
+  },
+  "calc.lighting_kwh": {
+    "label": "Lighting kWh / yr",
     "section": ""
   }
 }

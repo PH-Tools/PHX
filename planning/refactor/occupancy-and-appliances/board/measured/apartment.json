@@ -1,0 +1,837 @@
+{
+  "scenario": "apartment",
+  "versions": {
+    "honeybee_grasshopper_ph": "33899a3",
+    "honeybee_ph": "647dab0",
+    "PHX": "4936ba2",
+    "PH_units": "eaa801d",
+    "PH_GH_Component_IO": "c7787f2",
+    "honeybee-energy": "1.128.16",
+    "honeybee-core": "1.64.93"
+  },
+  "steps": [
+    {
+      "component": "hb_rooms",
+      "state": {
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 9.04,
+          "people.mean": 2.6086,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 11.3,
+          "people.mean": 3.2607,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "create_spaces",
+      "state": {
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 9.04,
+          "people.mean": 2.6086,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 11.3,
+          "people.mean": 3.2607,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_dwelling",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0565,
+          "people.design": 9.04,
+          "people.mean": 2.6086,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0565,
+          "people.design": 11.3,
+          "people.mean": 3.2607,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_res_occupancy",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "get_mf_res",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        },
+        "calc:MF residential": {
+          "calc.mel_kwh": 4859.4056,
+          "calc.lighting_int_kwh": 1789.7318,
+          "calc.lighting_ext_kwh": 138.7501,
+          "calc.lighting_garage_kwh": 100.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_mf_res",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "process.count": 9,
+          "process.kwh": 6288.6393,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "process.count": 9,
+          "process.kwh": 7593.3775,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        },
+        "calc:MF residential": {
+          "calc.mel_kwh": 4859.4056,
+          "calc.lighting_int_kwh": 1789.7318,
+          "calc.lighting_ext_kwh": 138.7501,
+          "calc.lighting_garage_kwh": 100.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "get_mf_nonres",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "process.count": 9,
+          "process.kwh": 6288.6393,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "process.count": 9,
+          "process.kwh": 7593.3775,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        },
+        "calc:MF residential": {
+          "calc.mel_kwh": 4859.4056,
+          "calc.lighting_int_kwh": 1789.7318,
+          "calc.lighting_ext_kwh": 138.7501,
+          "calc.lighting_garage_kwh": 100.0
+        },
+        "calc:MF non-residential": {
+          "calc.mel_kwh": 4839.8043,
+          "calc.lighting_kwh": 1863.8347
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "set_mf_nonres",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "process.count": 9,
+          "process.kwh": 6288.6393,
+          "spaces.floor_m2": 160.0
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "process.count": 9,
+          "process.kwh": 7593.3775,
+          "spaces.floor_m2": 200.0
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 2,
+          "process.kwh": 3351.8195,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "process.count": 2,
+          "process.kwh": 3351.8195,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0
+        },
+        "calc:MF residential": {
+          "calc.mel_kwh": 4859.4056,
+          "calc.lighting_int_kwh": 1789.7318,
+          "calc.lighting_ext_kwh": 138.7501,
+          "calc.lighting_garage_kwh": 100.0
+        },
+        "calc:MF non-residential": {
+          "calc.mel_kwh": 4839.8043,
+          "calc.lighting_kwh": 1863.8347
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "bldg_segment",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "process.count": 9,
+          "process.kwh": 6288.6393,
+          "spaces.floor_m2": 160.0,
+          "segment": "Apartments"
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "process.count": 9,
+          "process.kwh": 7593.3775,
+          "spaces.floor_m2": 200.0,
+          "segment": "Apartments"
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 2,
+          "process.kwh": 3351.8195,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0,
+          "segment": "Apartments"
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "process.count": 2,
+          "process.kwh": 3351.8195,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0,
+          "segment": "Apartments"
+        },
+        "segment:Apartments": {
+          "units": 5
+        },
+        "calc:MF residential": {
+          "calc.mel_kwh": 4859.4056,
+          "calc.lighting_int_kwh": 1789.7318,
+          "calc.lighting_ext_kwh": 138.7501,
+          "calc.lighting_garage_kwh": 100.0
+        },
+        "calc:MF non-residential": {
+          "calc.mel_kwh": 4839.8043,
+          "calc.lighting_kwh": 1863.8347
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "component": "hb_model",
+      "state": {
+        "dwelling:D1": {
+          "units": 2
+        },
+        "dwelling:D2": {
+          "units": 3
+        },
+        "room:Apts L1": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0434,
+          "people.design": 6.9364,
+          "people.mean": 5.0,
+          "people.ph.bedrooms": 3,
+          "people.ph.residents": 5,
+          "people.ph.dwelling": "D1",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 4313.5005,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 6770.674,
+          "process.count": 9,
+          "process.kwh": 6288.6393,
+          "spaces.floor_m2": 160.0,
+          "segment": "Apartments"
+        },
+        "room:Apts L2": {
+          "program": "Generic Office Program",
+          "people.source": "Room",
+          "people.per_m2": 0.0486,
+          "people.design": 9.711,
+          "people.mean": 7.0,
+          "people.ph.bedrooms": 4,
+          "people.ph.residents": 7,
+          "people.ph.dwelling": "D2",
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 5391.8757,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 8463.3425,
+          "process.count": 9,
+          "process.kwh": 7593.3775,
+          "spaces.floor_m2": 200.0,
+          "segment": "Apartments"
+        },
+        "room:Corridor": {
+          "program": "PHIUS_NonRes::Hallway",
+          "people.source": "Program",
+          "people.per_m2": 0.0,
+          "people.design": 0.0,
+          "people.mean": 0.0,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.382,
+          "lighting.kwh": 864.342,
+          "equipment.w_m2": 0.0,
+          "equipment.kwh": 0.0,
+          "process.count": 2,
+          "process.kwh": 3351.8195,
+          "hot_water.l_h": 0.0,
+          "spaces.floor_m2": 40.0,
+          "segment": "Apartments"
+        },
+        "room:Laundry": {
+          "program": "PHIUS_NonRes::Laundry Public",
+          "people.source": "Program",
+          "people.per_m2": 0.1076,
+          "people.design": 2.1528,
+          "people.mean": 2.1528,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 5.7049,
+          "lighting.kwh": 999.4927,
+          "equipment.w_m2": 61.6771,
+          "equipment.kwh": 4839.8043,
+          "process.count": 2,
+          "process.kwh": 3351.8195,
+          "hot_water.l_h": 151.9236,
+          "spaces.floor_m2": 20.0,
+          "segment": "Apartments"
+        },
+        "segment:Apartments": {
+          "units": 5
+        },
+        "calc:MF residential": {
+          "calc.mel_kwh": 4859.4056,
+          "calc.lighting_int_kwh": 1789.7318,
+          "calc.lighting_ext_kwh": 138.7501,
+          "calc.lighting_garage_kwh": 100.0
+        },
+        "calc:MF non-residential": {
+          "calc.mel_kwh": 4839.8043,
+          "calc.lighting_kwh": 1863.8347
+        },
+        "output:EnergyPlus": {
+          "people.design": 16.6474,
+          "people.mean": 12.0,
+          "lighting.kwh": 11569.2109,
+          "equipment.kwh": 20073.8208,
+          "process.kwh": 20585.6558,
+          "people.other": 2.1528
+        },
+        "output:METr / WUFI": {
+          "units": 5,
+          "bedrooms": 7,
+          "residents": 12.0,
+          "devices.count": 11,
+          "devices.list": "ClothesDryer \u00d75, ClothesWasher \u00d75, Cooktop \u00d75, CustomLighting LIGHTS_Ext_Dwelling \u00d71, CustomLighting LIGHTS_Garage \u00d71, CustomLighting LIGHTS_Int_Comm \u00d71, CustomLighting LIGHTS_Int_Dwelling \u00d71, CustomMEL MEL_Comm \u00d71, CustomMEL MEL_Dwelling \u00d71, Dishwasher \u00d75, FridgeFreezer \u00d75"
+        }
+      },
+      "warnings": [],
+      "errors": []
+    }
+  ]
+}

@@ -57,6 +57,55 @@
       "errors": []
     },
     {
+      "component": "create_spaces",
+      "state": {
+        "room:Kitchen": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 1.13,
+          "people.mean": 0.3261,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 539.1876,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 846.3343,
+          "spaces.floor_m2": 20.0
+        },
+        "room:Living": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 2.26,
+          "people.mean": 0.6521,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1078.3751,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 1692.6685,
+          "spaces.floor_m2": 40.0
+        },
+        "room:Bedrooms": {
+          "program": "Generic Office Program",
+          "people.source": "Program",
+          "people.per_m2": 0.0565,
+          "people.design": 3.39,
+          "people.mean": 0.9782,
+          "people.ph.bedrooms": 0,
+          "people.ph.residents": 0.0,
+          "lighting.w_m2": 10.55,
+          "lighting.kwh": 1617.5627,
+          "equipment.w_m2": 10.33,
+          "equipment.kwh": 2539.0028,
+          "spaces.floor_m2": 60.0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
       "component": "set_dwelling",
       "state": {
         "dwelling:D1": {
@@ -74,7 +123,8 @@
           "lighting.w_m2": 10.55,
           "lighting.kwh": 539.1876,
           "equipment.w_m2": 10.33,
-          "equipment.kwh": 846.3343
+          "equipment.kwh": 846.3343,
+          "spaces.floor_m2": 20.0
         },
         "room:Living": {
           "program": "Generic Office Program",
@@ -88,7 +138,8 @@
           "lighting.w_m2": 10.55,
           "lighting.kwh": 1078.3751,
           "equipment.w_m2": 10.33,
-          "equipment.kwh": 1692.6685
+          "equipment.kwh": 1692.6685,
+          "spaces.floor_m2": 40.0
         },
         "room:Bedrooms": {
           "program": "Generic Office Program",
@@ -102,7 +153,8 @@
           "lighting.w_m2": 10.55,
           "lighting.kwh": 1617.5627,
           "equipment.w_m2": 10.33,
-          "equipment.kwh": 2539.0028
+          "equipment.kwh": 2539.0028,
+          "spaces.floor_m2": 60.0
         }
       },
       "warnings": [],
@@ -126,7 +178,8 @@
           "lighting.w_m2": 10.55,
           "lighting.kwh": 539.1876,
           "equipment.w_m2": 10.33,
-          "equipment.kwh": 846.3343
+          "equipment.kwh": 846.3343,
+          "spaces.floor_m2": 20.0
         },
         "room:Living": {
           "program": "Generic Office Program",
@@ -140,7 +193,8 @@
           "lighting.w_m2": 10.55,
           "lighting.kwh": 1078.3751,
           "equipment.w_m2": 10.33,
-          "equipment.kwh": 1692.6685
+          "equipment.kwh": 1692.6685,
+          "spaces.floor_m2": 40.0
         },
         "room:Bedrooms": {
           "program": "Generic Office Program",
@@ -154,7 +208,8 @@
           "lighting.w_m2": 10.55,
           "lighting.kwh": 1617.5627,
           "equipment.w_m2": 10.33,
-          "equipment.kwh": 2539.0028
+          "equipment.kwh": 2539.0028,
+          "spaces.floor_m2": 60.0
         }
       },
       "warnings": [],
@@ -181,7 +236,8 @@
           "equipment.kwh": 0.0,
           "process.count": 8,
           "process.kwh": 1088.1428,
-          "hot_water.l_h": 1.8191
+          "hot_water.l_h": 1.8191,
+          "spaces.floor_m2": 20.0
         },
         "room:Living": {
           "program": "Generic Office Program",
@@ -198,7 +254,8 @@
           "equipment.kwh": 0.0,
           "process.count": 8,
           "process.kwh": 1088.1428,
-          "hot_water.l_h": 3.6382
+          "hot_water.l_h": 3.6382,
+          "spaces.floor_m2": 40.0
         },
         "room:Bedrooms": {
           "program": "Generic Office Program",
@@ -215,7 +272,8 @@
           "equipment.kwh": 0.0,
           "process.count": 8,
           "process.kwh": 1088.1428,
-          "hot_water.l_h": 5.4573
+          "hot_water.l_h": 5.4573,
+          "spaces.floor_m2": 60.0
         }
       },
       "warnings": [],
@@ -243,6 +301,7 @@
           "process.count": 8,
           "process.kwh": 1088.1428,
           "hot_water.l_h": 1.8191,
+          "spaces.floor_m2": 20.0,
           "segment": "House"
         },
         "room:Living": {
@@ -261,6 +320,7 @@
           "process.count": 8,
           "process.kwh": 1088.1428,
           "hot_water.l_h": 3.6382,
+          "spaces.floor_m2": 40.0,
           "segment": "House"
         },
         "room:Bedrooms": {
@@ -279,6 +339,7 @@
           "process.count": 8,
           "process.kwh": 1088.1428,
           "hot_water.l_h": 5.4573,
+          "spaces.floor_m2": 60.0,
           "segment": "House"
         },
         "segment:House": {
@@ -310,6 +371,7 @@
           "process.count": 8,
           "process.kwh": 1088.1428,
           "hot_water.l_h": 1.8191,
+          "spaces.floor_m2": 20.0,
           "segment": "House"
         },
         "room:Living": {
@@ -328,6 +390,7 @@
           "process.count": 8,
           "process.kwh": 1088.1428,
           "hot_water.l_h": 3.6382,
+          "spaces.floor_m2": 40.0,
           "segment": "House"
         },
         "room:Bedrooms": {
@@ -346,6 +409,7 @@
           "process.count": 8,
           "process.kwh": 1088.1428,
           "hot_water.l_h": 5.4573,
+          "spaces.floor_m2": 60.0,
           "segment": "House"
         },
         "segment:House": {
@@ -362,7 +426,8 @@
           "units": 1,
           "bedrooms": 3,
           "residents": 4.0,
-          "devices.count": 9
+          "devices.count": 9,
+          "devices.list": "ClothesDryer \u00d71, ClothesWasher \u00d71, Cooktop \u00d71, Dishwasher \u00d71, FridgeFreezer \u00d71, LightingExterior \u00d71, LightingGarage \u00d71, LightingInterior \u00d71, MEL \u00d71"
         }
       },
       "warnings": [],

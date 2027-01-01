@@ -21,7 +21,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 BOARD = Path(__file__).resolve().parent
 TOOLS = BOARD.parents[4]
@@ -49,9 +49,21 @@ from honeybee.model import Model  # noqa: E402
 from honeybee.room import Room  # noqa: E402
 from honeybee_energy.lib.programtypes import office_program  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.building_segment import GHCompo_BuildingSegment  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.program.find_phius_program import GHCompo_FindPhiusProgram  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_nonres_data import (  # noqa: E402
+    GHCompo_GetPhiusMFNonResidentialLoadData,
+)
+from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_res_data import (  # noqa: E402
+    GHCompo_GetPhiusMFResidentialLoadData,
+)
 from honeybee_ph_rhino.gh_compo_io.program.set_dwelling import GHCompo_SetDwelling  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.program.set_phius_mf_nonres import (  # noqa: E402
+    GHCompo_SetPhiusMFNonResidentialRoomLoads,
+)
+from honeybee_ph_rhino.gh_compo_io.program.set_phius_mf_res import GHCompo_SetPhiusMFResidentialRoomLoads  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.program.set_res_occupancy import GHCompo_SetResOccupancy  # noqa: E402
 from honeybee_ph_rhino.gh_compo_io.program.set_res_program import GHCompo_CreatePHProgramSingleFamilyHome  # noqa: E402
+from honeybee_ph_rhino.gh_compo_io.space_create_from_hb_rooms import GHCompo_CreatePHSpacesFromHBRooms  # noqa: E402
 from ladybug_geometry.geometry3d.pointvector import Point3D  # noqa: E402
 
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject  # noqa: E402
@@ -59,13 +71,24 @@ from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model  # 
 
 Rooms = list[Room]
 
+# -- In Rhino this is a function that gives the unit of the document. The test stand-in is text, so give the worker
+# -- a function: the measured model is in meters.
+sys.modules[GHCompo_CreatePHSpacesFromHBRooms.__module__].units_abbreviation = lambda: "m"  # type: ignore[attr-defined]
+
 
 def _round(value: Any) -> Any:
     return round(value, 4) if isinstance(value, float) else value
 
 
+class _Tree(DataTree):  # type: ignore[misc, valid-type]
+    """The test stand-in for a Grasshopper tree has no 'Branch'. Without it Set Dwelling falls back to one unit."""
+
+    def Branch(self, index: int) -> list[Any]:
+        return self.Branches[index]
+
+
 def _tree(branches: list[list[Any]]) -> Any:
-    tree = DataTree[object]()
+    tree = _Tree()
     for i, branch in enumerate(branches):
         tree.AddRange(branch, GH_Path(i))
     return tree
@@ -112,10 +135,20 @@ def room_state(room: Room, dwelling_names: dict[str, str]) -> dict[str, Any]:
     if hot_water is not None:
         state["hot_water.l_h"] = hot_water.flow_per_area * area
 
+    spaces = room.properties.ph.spaces
+    if spaces:
+        state["spaces.floor_m2"] = sum(space.weighted_net_floor_area for space in spaces)
     segment = room.properties.ph.ph_bldg_segment
     if segment is not None and segment.display_name != "Unnamed_Bldg_Segment":
         state["segment"] = segment.display_name
     return {key: _round(value) for key, value in state.items()}
+
+
+def is_dwelling(room: Room) -> bool:
+    """A Room that Set Dwelling was used on. Any other Room has a default record of its own with zero units."""
+    people = room.properties.energy.people
+    found = people.properties.ph.dwellings if people is not None else None
+    return found is not None and bool(found.num_dwellings)
 
 
 def snapshot(rooms: Rooms) -> dict[str, dict[str, Any]]:
@@ -152,18 +185,32 @@ def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
         "equipment.kwh": 0.0,
         "process.kwh": 0.0,
     }
-    for state in (room_state(room, {}) for room in rooms):
-        for key in energyplus:
+    for room in rooms:
+        state = room_state(room, {})
+        if is_dwelling(room):
+            energyplus["people.design"] += state.get("people.design", 0.0)
+            energyplus["people.mean"] += state.get("people.mean", 0.0)
+        else:
+            # -- People of a corridor or a laundry are not residents. They are shown on a row of their own.
+            energyplus["people.other"] = energyplus.get("people.other", 0.0) + state.get("people.design", 0.0)
+        for key in ("lighting.kwh", "equipment.kwh", "process.kwh"):
             energyplus[key] += state.get(key, 0.0)
 
     hbjson = json.loads(json.dumps(Model("board", rooms).to_dict()))
     project = convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(hbjson))
     zones = [zone for variant in project.variants for zone in variant.building.zones]
+    devices: dict[str, int] = {}
+    for zone in zones:
+        for device in zone.elec_equipment_collection:
+            name = type(device).__name__.replace("PhxDevice", "")
+            name = f"{name} {device.comment}" if name.startswith("Custom") else name
+            devices[name] = devices.get(name, 0) + device.get_quantity()
     phx: dict[str, Any] = {
         "units": sum(zone.res_number_dwellings for zone in zones),
         "bedrooms": sum(zone.res_number_bedrooms for zone in zones),
         "residents": sum(zone.res_occupant_quantity for zone in zones),
-        "devices.count": sum(len(zone.elec_equipment_collection) for zone in zones),
+        "devices.count": len(devices),
+        "devices.list": ", ".join(f"{name} ×{quantity}" for name, quantity in sorted(devices.items())),
     }
     return {
         "output:EnergyPlus": {key: _round(value) for key, value in energyplus.items()},
@@ -171,53 +218,110 @@ def outputs(rooms: Rooms) -> dict[str, dict[str, Any]]:
     }
 
 
-Step = Callable[[Any, Rooms], Rooms]
+class Recorder:
+    """The model after each component, with what the component said."""
+
+    def __init__(self) -> None:
+        self.steps: list[dict[str, Any]] = []
+        self.extra: dict[str, dict[str, Any]] = {}
+
+    def add(
+        self, component: str, rooms: Rooms, igh: Any = None, extra: dict[str, dict[str, Any]] | None = None
+    ) -> None:
+        self.extra.update(extra or {})
+        state = {**snapshot(rooms), **self.extra}
+        said = (igh.warnings, igh.errors) if igh else ([], [])
+        self.steps.append({"component": component, "state": state, "warnings": said[0], "errors": said[1]})
 
 
-def _set_dwelling(igh: Any, rooms: Rooms) -> Rooms:
-    return GHCompo_SetDwelling(igh, _tree([[1]]), _tree([rooms])).run().Branches[0]
+def boxes(sizes: list[tuple[str, float, float, str]]) -> Rooms:
+    """New Rooms of (name, width, depth, story). 'HB Room from Solid' gives each the generic office Program."""
+    rooms = [
+        Room.from_box(name.replace(" ", "_"), w, d, 3, origin=Point3D(30 * i, 0, 0))
+        for i, (name, w, d, _) in enumerate(sizes)
+    ]
+    for room, size in zip(rooms, sizes, strict=False):
+        room.display_name, room.story = size[0], size[3]
+        room.properties.energy.program_type = office_program
+    return rooms
 
 
-def _set_res_occupancy(igh: Any, rooms: Rooms) -> Rooms:
-    return GHCompo_SetResOccupancy(igh, [0, 0, 3], [0, 0, 4], None, rooms).run()
+def single_family() -> list[dict[str, Any]]:
+    """One house: one Dwelling with three bedrooms, in three Rooms."""
+    record, new = Recorder(), _conftest.FakeIGH
+    rooms = boxes([("Kitchen", 4, 5, "1"), ("Living", 5, 8, "1"), ("Bedrooms", 6, 10, "1")])
+    record.add("hb_rooms", rooms)
+    igh = new()
+    rooms = GHCompo_CreatePHSpacesFromHBRooms(igh, rooms).run()
+    record.add("create_spaces", rooms, igh)
+    igh = new()
+    rooms = GHCompo_SetDwelling(igh, _tree([[1]]), _tree([rooms])).run().Branches[0]
+    record.add("set_dwelling", rooms, igh)
+    igh = new()
+    rooms = GHCompo_SetResOccupancy(igh, [0, 0, 3], [0, 0, 4], None, rooms).run()
+    record.add("set_res_occupancy", rooms, igh)
+    igh = new()
+    rooms = [room for branch in GHCompo_CreatePHProgramSingleFamilyHome(igh, rooms).run().Branches for room in branch]
+    record.add("set_res_program", rooms, igh)
+    igh = new()
+    rooms = GHCompo_BuildingSegment(igh, "House", 1, 1, None, [], [], None, None, "20C", "25C", "20C", rooms).run()[0]
+    record.add("bldg_segment", rooms, igh)
+    record.add("hb_model", rooms, None, outputs(rooms))
+    return record.steps
 
 
-def _set_res_program(igh: Any, rooms: Rooms) -> Rooms:
-    branches = GHCompo_CreatePHProgramSingleFamilyHome(igh, rooms).run().Branches
-    return [room for branch in branches for room in branch]
+def apartment() -> list[dict[str, Any]]:
+    """Two groups of apartments, each one Room that holds several units, with a corridor and a common laundry."""
+    record, new = Recorder(), _conftest.FakeIGH
+    rooms = boxes(
+        [("Apts L1", 10, 16, "1"), ("Apts L2", 10, 20, "2"), ("Corridor", 4, 10, "1"), ("Laundry", 4, 5, "1")]
+    )
+    # -- 'Phius Program Finder' gives the Programs of the common Rooms. 'HB Room from Solid' takes them at '_program_'.
+    igh = new()
+    for room, name in zip(rooms[2:], ("Hallway", "Laundry_Public"), strict=False):
+        room.properties.energy.program_type = GHCompo_FindPhiusProgram(igh, name, None, "PHIUS_NonRes", None).run()[0]
+    record.add("hb_rooms", rooms, igh)
+    igh = new()
+    rooms = GHCompo_CreatePHSpacesFromHBRooms(igh, rooms).run()
+    record.add("create_spaces", rooms, igh)
+    apartments, common = rooms[:2], rooms[2:]
+    igh = new()
+    tree = GHCompo_SetDwelling(igh, _tree([[2], [3]]), _tree([[room] for room in apartments])).run()
+    apartments = [room for branch in tree.Branches for room in branch]
+    record.add("set_dwelling", apartments + common, igh)
+    igh = new()
+    apartments = GHCompo_SetResOccupancy(igh, [3, 4], [5, 7], None, apartments).run()
+    record.add("set_res_occupancy", apartments + common, igh)
+    igh = new()
+    found = GHCompo_GetPhiusMFResidentialLoadData(igh, apartments + common).run()
+    names = ("calc.mel_kwh", "calc.lighting_int_kwh", "calc.lighting_ext_kwh", "calc.lighting_garage_kwh")
+    totals = dict(zip(names, (_round(float(value)) for value in found[2:6]), strict=False))
+    record.add("get_mf_res", apartments + common, igh, {"calc:MF residential": totals})
+    igh = new()
+    apartments = GHCompo_SetPhiusMFResidentialRoomLoads(igh, [], *found[2:6], found[6]).run()
+    record.add("set_mf_res", apartments + common, igh)
+    igh = new()
+    found = GHCompo_GetPhiusMFNonResidentialLoadData(igh, apartments + common).run()
+    totals = dict(
+        zip(("calc.mel_kwh", "calc.lighting_kwh"), (_round(float(value)) for value in found[3:5]), strict=False)
+    )
+    record.add("get_mf_nonres", apartments + common, igh, {"calc:MF non-residential": totals})
+    igh = new()
+    common = GHCompo_SetPhiusMFNonResidentialRoomLoads(igh, [], *found[3:5], found[5]).run()
+    record.add("set_mf_nonres", apartments + common, igh)
+    igh = new()
+    inputs = [igh, "Apartments", 2, 5, None, [], [], None, None, "20C", "25C", "20C", apartments + common]
+    rooms = GHCompo_BuildingSegment(*inputs).run()[0]
+    record.add("bldg_segment", rooms, igh)
+    record.add("hb_model", rooms, None, outputs(rooms))
+    return record.steps
 
 
-def _bldg_segment(igh: Any, rooms: Rooms) -> Rooms:
-    inputs = [igh, "House", 1, 1, None, [], [], None, None, "20C", "25C", "20C", rooms]
-    return GHCompo_BuildingSegment(*inputs).run()[0]
-
-
-# -- One house: one Dwelling with three bedrooms, in three Rooms. Each Room is (name, width, depth) in meters.
-SINGLE_FAMILY_ROOMS = [("Kitchen", 4, 5), ("Living", 5, 8), ("Bedrooms", 6, 10)]
-SINGLE_FAMILY_CHAIN: list[tuple[str, Step]] = [
-    ("set_dwelling", _set_dwelling),
-    ("set_res_occupancy", _set_res_occupancy),
-    ("set_res_program", _set_res_program),
-    ("bldg_segment", _bldg_segment),
-]
-SCENARIOS = {"single-family": (SINGLE_FAMILY_ROOMS, SINGLE_FAMILY_CHAIN)}
+SCENARIOS = {"single-family": single_family, "apartment": apartment}
 
 
 def measure(scenario: str) -> dict[str, Any]:
-    boxes, chain = SCENARIOS[scenario]
-    rooms = [Room.from_box(name, w, d, 3, origin=Point3D(20 * i, 0, 0)) for i, (name, w, d) in enumerate(boxes)]
-    for room in rooms:
-        # -- 'HB Room from Solid' gives a Room the generic office Program when none is wired.
-        room.properties.energy.program_type = office_program
-    steps = [{"component": "hb_rooms", "state": snapshot(rooms), "warnings": [], "errors": []}]
-    for component, run in chain:
-        igh = _conftest.FakeIGH()
-        rooms = run(igh, rooms)
-        steps.append({"component": component, "state": snapshot(rooms), "warnings": igh.warnings, "errors": igh.errors})
-    steps.append(
-        {"component": "hb_model", "state": {**snapshot(rooms), **outputs(rooms)}, "warnings": [], "errors": []}
-    )
-    return {"scenario": scenario, "versions": versions(), "steps": steps}
+    return {"scenario": scenario, "versions": versions(), "steps": SCENARIOS[scenario]()}
 
 
 def versions() -> dict[str, str]:

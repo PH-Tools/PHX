@@ -2,8 +2,682 @@
   "id": "apartment",
   "order": 2,
   "title": "Multi-unit apartment",
-  "summary": "Not drawn yet.",
-  "holders": [],
-  "existing": null,
-  "variants": {"A": null, "B": null, "C": null}
+  "summary": "Five apartments in two Room groups: L1 holds 2 units (1 and 2 bedrooms), L2 holds 3 units (1, 1 and 2 bedrooms). A corridor and a common laundry.",
+  "holders": [
+    {
+      "id": "dwelling:D1",
+      "label": "D1",
+      "kind": "Dwelling"
+    },
+    {
+      "id": "dwelling:D2",
+      "label": "D2",
+      "kind": "Dwelling"
+    },
+    {
+      "id": "room:Apts L1",
+      "label": "Apts L1",
+      "kind": "Room",
+      "area_m2": 160
+    },
+    {
+      "id": "room:Apts L2",
+      "label": "Apts L2",
+      "kind": "Room",
+      "area_m2": 200
+    },
+    {
+      "id": "room:Corridor",
+      "label": "Corridor",
+      "kind": "Room",
+      "area_m2": 40
+    },
+    {
+      "id": "room:Laundry",
+      "label": "Laundry",
+      "kind": "Room",
+      "area_m2": 20
+    },
+    {
+      "id": "segment:Apartments",
+      "label": "Apartments",
+      "kind": "Segment"
+    },
+    {
+      "id": "calc:MF residential",
+      "label": "MF residential",
+      "kind": "Calculator"
+    },
+    {
+      "id": "calc:MF non-residential",
+      "label": "MF non-residential",
+      "kind": "Calculator"
+    },
+    {
+      "id": "output:EnergyPlus",
+      "label": "EnergyPlus",
+      "kind": "Output"
+    },
+    {
+      "id": "output:METr / WUFI",
+      "label": "METr / WUFI",
+      "kind": "Output"
+    },
+    {
+      "id": "output:PHPP",
+      "label": "PHPP",
+      "kind": "Output"
+    }
+  ],
+  "existing": {
+    "measured": "apartment",
+    "components": [
+      {
+        "id": "hb_rooms",
+        "name": "HB Rooms",
+        "inputs": [
+          {
+            "name": "_geo",
+            "value": "4 boxes"
+          },
+          {
+            "name": "_program_",
+            "value": "Hallway, Laundry_Public"
+          }
+        ],
+        "outputs": [
+          "rooms"
+        ],
+        "note": "Four new Rooms. The apartments keep the generic office Program that HB Room from Solid gives. Phius Program Finder gives the corridor and the laundry their Programs."
+      },
+      {
+        "id": "create_spaces",
+        "name": "Create Spaces",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "hb_rooms"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Gives each Room one Space on its floor. The multifamily calculators stop without Spaces."
+      },
+      {
+        "id": "set_dwelling",
+        "name": "Set Dwelling",
+        "inputs": [
+          {
+            "name": "_num_dwellings_",
+            "value": "2 | 3"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "create_spaces"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "One branch for each group of apartments. Each gets a Dwelling record that holds its unit count only."
+      },
+      {
+        "id": "set_res_occupancy",
+        "name": "Set Res Occupancy",
+        "inputs": [
+          {
+            "name": "_num_bedrooms",
+            "value": "3, 4"
+          },
+          {
+            "name": "_num_people",
+            "value": "5, 7"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "set_dwelling"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "The modeler adds up the bedrooms of each group and works out the people by hand. The unit mix is not entered anywhere. It sizes the People so that the typed number is present on average."
+      },
+      {
+        "id": "get_mf_res",
+        "name": "Get Phius MF Res Room Loads",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "set_res_occupancy"
+          }
+        ],
+        "outputs": [
+          "totals",
+          "res_hb_rooms_"
+        ],
+        "note": "Calculates the four annual totals for the dwelling units. The modeler wires them into the next component."
+      },
+      {
+        "id": "set_mf_res",
+        "name": "Set Phius MF Res Room Loads",
+        "inputs": [
+          {
+            "name": "_equipment",
+            "value": ""
+          },
+          {
+            "name": "_total_mel",
+            "from": "get_mf_res"
+          },
+          {
+            "name": "_total_lighting (3)",
+            "from": "get_mf_res"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "get_mf_res"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Adds one set of appliances for each unit, and the totals as Process loads in equal shares. It leaves the People alone, and the office Program's lighting and equipment stay on the Rooms."
+      },
+      {
+        "id": "get_mf_nonres",
+        "name": "Get Phius MF NonRes Room Loads",
+        "inputs": [
+          {
+            "name": "_hb_rooms",
+            "from": "create_spaces"
+          }
+        ],
+        "outputs": [
+          "totals",
+          "nonres_hb_rooms_"
+        ],
+        "note": "Calculates the two annual totals for the common Rooms from their Programs."
+      },
+      {
+        "id": "set_mf_nonres",
+        "name": "Set Phius MF NonRes Room Loads",
+        "inputs": [
+          {
+            "name": "_equipment",
+            "value": ""
+          },
+          {
+            "name": "_total_mel",
+            "from": "get_mf_nonres"
+          },
+          {
+            "name": "_total_lighting",
+            "from": "get_mf_nonres"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "get_mf_nonres"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "Adds both totals to every common Room in equal shares. The Program's own lighting and equipment stay."
+      },
+      {
+        "id": "bldg_segment",
+        "name": "Bldg Segment",
+        "inputs": [
+          {
+            "name": "num_dwelling_units_",
+            "value": "5"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "set_mf_res"
+          },
+          {
+            "name": "_hb_rooms",
+            "from": "set_mf_nonres"
+          }
+        ],
+        "outputs": [
+          "hb_rooms_"
+        ],
+        "note": "The unit count is typed again here, as the building total."
+      },
+      {
+        "id": "hb_model",
+        "name": "HB Model",
+        "inputs": [
+          {
+            "name": "rooms",
+            "from": "bldg_segment"
+          }
+        ],
+        "outputs": [
+          "model"
+        ],
+        "note": "What leaves the canvas, by target.",
+        "writes": {
+          "output:PHPP": {
+            "units": 5,
+            "residents": "PHPP's own figure"
+          }
+        },
+        "basis": "The PHPP values are from reading the PHX code. No workbook was run."
+      }
+    ]
+  },
+  "variants": {
+    "A": {
+      "title": "The frozen packet's design",
+      "note": "Under review. Nothing here is settled.",
+      "start": {
+        "measured": "apartment",
+        "step": "hb_rooms",
+        "drop": [
+          "people.ph.bedrooms",
+          "people.ph.residents"
+        ]
+      },
+      "components": [
+        {
+          "id": "hb_rooms",
+          "name": "HB Rooms",
+          "inputs": [
+            {
+              "name": "_geo",
+              "value": "4 boxes"
+            },
+            {
+              "name": "_program_",
+              "value": "Hallway, Laundry_Public"
+            }
+          ],
+          "outputs": [
+            "rooms"
+          ],
+          "note": "Same as today."
+        },
+        {
+          "id": "create_spaces",
+          "name": "Create Spaces",
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "hb_rooms"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "Same as today.",
+          "as_today": [
+            {
+              "step": "create_spaces",
+              "facts": [
+                "spaces.floor_m2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "set_dwelling",
+          "name": "Set Dwelling",
+          "change": "changed",
+          "decisions": [
+            "D5a",
+            "D2d",
+            "D9b",
+            "D9g",
+            "D9w",
+            "D9x"
+          ],
+          "inputs": [
+            {
+              "name": "_num_dwellings",
+              "value": "2 | 3"
+            },
+            {
+              "name": "_num_bedrooms",
+              "value": "1, 2 | 1, 1, 2",
+              "new": true
+            },
+            {
+              "name": "num_residents_",
+              "value": "",
+              "new": true
+            },
+            {
+              "name": "generate_people_",
+              "value": "True",
+              "new": true
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "create_spaces"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "The only place the household is typed. The bedroom list is the unit mix, one count for each unit. Residents are calculated: bedrooms + units. It writes the People of each group at that count, spread by floor area.",
+          "writes": {
+            "dwelling:D1": {
+              "units": 2,
+              "unit_mix": "1, 2",
+              "bedrooms": 3,
+              "resident_override": "not set",
+              "residents": 5
+            },
+            "dwelling:D2": {
+              "units": 3,
+              "unit_mix": "1, 1, 2",
+              "bedrooms": 4,
+              "resident_override": "not set",
+              "residents": 7
+            },
+            "room:Apts L1": {
+              "dwelling": "D1",
+              "people.source": "Room",
+              "people.per_m2": 0.0313,
+              "people.design": 5,
+              "people.mean": 3.6043
+            },
+            "room:Apts L2": {
+              "dwelling": "D2",
+              "people.source": "Room",
+              "people.per_m2": 0.035,
+              "people.design": 7,
+              "people.mean": 5.046
+            }
+          }
+        },
+        {
+          "id": "get_mf_res",
+          "name": "Get Phius MF Res Room Loads",
+          "change": "changed",
+          "decisions": [
+            "D9b"
+          ],
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "set_dwelling"
+            }
+          ],
+          "outputs": [
+            "totals",
+            "res_hb_rooms_"
+          ],
+          "note": "Reads units and bedrooms from the Dwelling. The totals are as today.",
+          "as_today": [
+            {
+              "step": "get_mf_res",
+              "holders": [
+                "calc:MF residential"
+              ],
+              "facts": [
+                "calc.mel_kwh",
+                "calc.lighting_int_kwh",
+                "calc.lighting_ext_kwh",
+                "calc.lighting_garage_kwh"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "set_mf_res",
+          "name": "Set Phius MF Res Room Loads",
+          "change": "changed",
+          "decisions": [
+            "D7d",
+            "D7g",
+            "D9b",
+            "D9d",
+            "D9m",
+            "D9q",
+            "D9r"
+          ],
+          "inputs": [
+            {
+              "name": "_equipment",
+              "value": ""
+            },
+            {
+              "name": "_total_mel",
+              "from": "get_mf_res"
+            },
+            {
+              "name": "_total_lighting (3)",
+              "from": "get_mf_res"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "get_mf_res"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "Replaces the Program's lighting and equipment on these Rooms. Interior lighting becomes a Lighting load, shared by floor area. One set of appliances for each unit, as today.",
+          "writes": {
+            "room:Apts L1": {
+              "equipment.w_m2": 0,
+              "equipment.kwh": 0,
+              "lighting.w_m2": "from the total",
+              "lighting.kwh": 795.44,
+              "process.count": 8,
+              "process.kwh": "not worked out yet"
+            },
+            "room:Apts L2": {
+              "equipment.w_m2": 0,
+              "equipment.kwh": 0,
+              "lighting.w_m2": "from the total",
+              "lighting.kwh": 994.3,
+              "process.count": 8,
+              "process.kwh": "not worked out yet"
+            }
+          }
+        },
+        {
+          "id": "get_mf_nonres",
+          "name": "Get Phius MF NonRes Room Loads",
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "create_spaces"
+            }
+          ],
+          "outputs": [
+            "totals",
+            "nonres_hb_rooms_"
+          ],
+          "note": "Same as today.",
+          "as_today": [
+            {
+              "step": "get_mf_nonres",
+              "holders": [
+                "calc:MF non-residential"
+              ],
+              "facts": [
+                "calc.mel_kwh",
+                "calc.lighting_kwh"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "set_mf_nonres",
+          "name": "Set Phius MF NonRes Room Loads",
+          "change": "changed",
+          "decisions": [
+            "D9m",
+            "D9o"
+          ],
+          "inputs": [
+            {
+              "name": "_total_mel",
+              "from": "get_mf_nonres"
+            },
+            {
+              "name": "_total_lighting",
+              "from": "get_mf_nonres"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "get_mf_nonres"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "No equipment input. Replaces the Program's lighting and equipment on the common Rooms with the two totals.",
+          "writes": {
+            "room:Corridor": {
+              "equipment.w_m2": 0,
+              "equipment.kwh": 0,
+              "lighting.w_m2": "from the total",
+              "lighting.kwh": "not worked out yet",
+              "process.count": 1,
+              "process.kwh": "not worked out yet"
+            },
+            "room:Laundry": {
+              "equipment.w_m2": 0,
+              "equipment.kwh": 0,
+              "lighting.w_m2": "from the total",
+              "lighting.kwh": "not worked out yet",
+              "process.count": 1,
+              "process.kwh": "not worked out yet"
+            }
+          }
+        },
+        {
+          "id": "add_process_equipment",
+          "name": "Add Process Equipment",
+          "change": "new",
+          "decisions": [
+            "D9c",
+            "D9f",
+            "D9m"
+          ],
+          "inputs": [
+            {
+              "name": "_equipment",
+              "value": "washer, dryer"
+            },
+            {
+              "name": "count_basis_",
+              "value": "Fixed Total",
+              "new": true
+            },
+            {
+              "name": "shared_",
+              "value": "True",
+              "new": true
+            },
+            {
+              "name": "served_rooms_",
+              "from": "set_mf_res",
+              "new": true
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "set_mf_nonres"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "OPEN. The packet puts the common laundry's washer and dryer here: on the Laundry Room, marked shared, serving the apartments. Phius 1.4.4.8 says a common laundry does not change the laundry quantity, which stays one set for each unit. So this component may have nothing to do in this building."
+        },
+        {
+          "id": "bldg_segment",
+          "name": "Bldg Segment",
+          "change": "changed",
+          "decisions": [
+            "D9b",
+            "D9j"
+          ],
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "set_mf_res"
+            },
+            {
+              "name": "_hb_rooms",
+              "from": "add_process_equipment"
+            }
+          ],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "No unit input. It reads the units from the Dwellings.",
+          "writes": {
+            "room:*": {
+              "segment": "Apartments"
+            }
+          }
+        },
+        {
+          "id": "hb_model",
+          "name": "HB Model",
+          "inputs": [
+            {
+              "name": "rooms",
+              "from": "bldg_segment"
+            }
+          ],
+          "outputs": [
+            "model"
+          ],
+          "note": "PHX reads each Dwelling once for the counts.",
+          "writes": {
+            "output:METr / WUFI": {
+              "units": 5,
+              "bedrooms": 7,
+              "residents": 12,
+              "devices.count": 11
+            },
+            "output:PHPP": {
+              "units": 5,
+              "residents": "PHPP's own figure"
+            },
+            "output:EnergyPlus": {
+              "people.design": 12,
+              "people.mean": 8.6502,
+              "lighting.kwh": "not worked out yet",
+              "equipment.kwh": "not worked out yet",
+              "process.kwh": "not worked out yet"
+            }
+          },
+          "as_today": [
+            {
+              "step": "hb_model",
+              "holders": [
+                "output:EnergyPlus"
+              ],
+              "facts": [
+                "people.other"
+              ]
+            },
+            {
+              "step": "hb_model",
+              "holders": [
+                "output:METr / WUFI"
+              ],
+              "facts": [
+                "devices.list"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "B": null,
+    "C": null
+  }
 }
