@@ -1,0 +1,65 @@
+---
+DATE: 2027-01-01
+STATUS: In progress
+AUTHOR: Codex
+ISSUE: none yet. The restart has no coordinating issue.
+---
+
+# Office occupancy · who uses the meeting room?
+
+**Assumed.** The 300 m² office has 16 staff. They occupy the building from 07:00 to 18:00 Monday through Friday
+for 50 weeks, with no absence during that window. Meetings draw from those same 16 people. No outside visitors.
+The staff count and shared use are test inputs. The existing row contains neither fact.
+
+## Worked calculation
+
+**Rule.** `phius-2024-r2`, Guidebook v26.1.2, §1.4.4.10 (PDF pp. 106–114), §1.4.6.9 (p. 165) and N-8
+(pp. 279–281). Count this staff once for people gains. Moving to the meeting room adds no people. The meeting
+room still has lighting and equipment. The separate building entry affects DHW and person-based supply air.
+
+**Run.** Recalculated a scratch copy of the official [Non-Residential Occupancy Estimator v25.1.0](https://www.phius.org/non-residential-occupancy-estimator-v2510)
+in Excel 16.118.1. Replaced the sample inputs with one office pattern and one occupied group. The corpus port agreed.
+
+- One group of **16**. The group spends 16 × 11 = 176 person-hours in the building per operating day.
+- Over that day's 24 hours, 176 ÷ 24 = 7.33 people. The estimator rounds up to **8** for the building.
+- Over the year the assumption gives 176 × 250 = **44,000 person-hours**. It says nothing about which hours
+  individual people spend in the meeting room.
+
+## Follow the existing wire
+
+**Run.** Read the real row in Grasshopper. Captured duplicates of the four Rooms after Bldg Segment as a Honeybee
+model with a temporary probe, then removed it. Used that HBJSON for both PHX writers and the Honeybee IDF.
+This compares two descriptions of the same office. The Program densities are the current defaults. The estimator
+uses the assumed staffing, which was never entered on this wire.
+
+```text
+Phius Program Finder → HB Room from Solid → Create Spaces → Add Process Equipment → Bldg Segment
+                       │
+                       ├─ 200 m² open office     11.30 people from the Program
+                       ├─  40 m² meeting room    21.53 additional people from its own Program
+                       ├─  40 m² corridor         0
+                       └─  20 m² restroom         0
+```
+
+| Destination | What arrived | Evidence |
+| --- | --- | --- |
+| EnergyPlus 24.1 | Office 5.18 plus meeting 4.93 every hour, including nights. 88,595 person-hours per year. | **Run** · All 8,760 hourly zone occupant counts. One distinct set of values. |
+| METr | Building 7. Office 11.30 and meeting 21.53 with 54.17% and 77.08% absence. Two zero rows. | **Written, run** · JSON readback and the same values in METr after local load. |
+| WUFI-Passive | Same building, group counts and absences as METr. | **Written** · XML readback only. |
+| PHPP | No non-residential occupancy groups written by these methods. | **Read** · [PHPP writers](../../../PHX/PHPP/phpp_app.py#L1856). No workbook run. PHI 10c §2.5.4 (p. 62) ties occupancy to the project use profile. |
+
+**Read.** Two effects overlap. The Programs give each Room its own density. They also spread the operating hours
+across a full day. For the open office, 11 ÷ 24 gives a constant 45.83% presence. EnergyPlus uses that fraction
+all year. PHX keeps the 11-hour window and writes its complement as absence inside that window. For the building
+entry PHX weights the two Rooms by days per year, giving 10.1136 × 250 ÷ 365 = 6.93, rounded to 7.
+The difference between 7 and 8 alone hides both the different populations and the different averaging periods.
+
+Sources inspected at PHX `13add70` and Honeybee-PH `f7b38a5`. See
+[building average](../../../PHX/from_HBJSON/create_building.py#L560),
+[pattern](../../../PHX/from_HBJSON/create_schedules.py#L370), [rounding](../../../PHX/model/building.py#L178),
+`honeybee_energy_ph/library/programtypes.py` and `honeybee_energy_ph/properties/ruleset.py`.
+
+**Run limits.** EnergyPlus used its Chicago weather and heating and cooling design days for this schedule check.
+The first attempt without sizing failed during HVAC initialization. The sized run finished with 29 warnings and
+no severe errors. No thermal results were evaluated. METr flagged missing envelope and climate inputs.
+No energy calculation in METr or WUFI-Passive was verified.

@@ -1,14 +1,14 @@
 ---
 DATE: 2027-01-01
-STATUS: Requested
+STATUS: In progress
 AUTHOR: Claude
 ISSUE: none yet
 ---
 
 # Status
 
-**Requested · 2027-01-01.** The base is prepared. No design work has started. The next step is the maintainer's: he
-starts a new session from this folder.
+**In progress · 2027-01-01.** [Office occupancy](OFFICE.md) is the first worked example. Next, hear how the
+maintainer models the same staff using desks and a meeting room. No component design has been chosen.
 
 ## What is here
 
@@ -20,8 +20,7 @@ starts a new session from this folder.
 ## What is not here
 
 - No design, no chosen components, pins or fields, and no plan.
-- No worked example against a Phius calculator, and so no expected value for any of the three buildings. The first
-  one is the new session's work.
+- No worked calculator example for the other loads or either residential building.
 - No description of PH-Composer's export. A checkout exists at `ph-composer/ph-composer-skp`; one subagent saw that it
   writes the same dwelling and equipment objects, and traced no further.
 - No teardown of the multifamily, non-residential lighting, hot-water or criteria calculators. See
@@ -45,8 +44,8 @@ starts a new session from this folder.
    attempt's text is kept in one marked comment on each. See [ISSUES.md](ISSUES.md). The titles were left as they are.
 5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
    index. Do not open it.
-6. **The canvas.** Settled 2027-01-01: the new session removes the earlier attempt's three rows the first time it
-   connects to Rhino. See [METHOD.md](METHOD.md).
+6. **The canvas.** Removed the three old mock rows in memory. All 64 existing objects retained their IDs. Added
+   a separate office annotation group. The document remains unsaved. See [METHOD.md](METHOD.md).
 7. **A coordinating issue** for this restart, if he wants one.
 
 ## Not verified
@@ -54,7 +53,8 @@ starts a new session from this folder.
 - Most of [TODAY.md](TODAY.md) is traced by subagents and not checked line by line.
 - The issue digests were written by a subagent from `gh`.
 - Several of the maintainer's quotes came through a review of transcripts.
-- Nothing has been loaded in WUFI-Passive, METr, Excel or EnergyPlus.
+- WUFI-Passive application behavior, METr calculation and PHPP output remain unverified. The office check covers
+  Excel, EnergyPlus occupant counts, METr load and XML readback only.
 
 ## Found outside this stage
 

@@ -82,8 +82,8 @@ An empty slot list means he has not started it.
   on it: read the canvas first.
 - Before drawing, read the canvas: groups, bounds and titles. Draw a scenario once. If a row is there, add or change
   single objects, and do not draw it again.
-- **The canvas as last read, 2027-01-01**, document `test.gh`, not saved by any agent. Rhino was not reachable when
-  this file was finished, so whether the document still holds these rows is not known.
+- **The canvas as last read, 2027-01-01**, document `test.gh`. All three existing rows verified in Grasshopper.
+  Changes are in memory only.
 
   | Row title | Group name begins | Bounds (x, y) | How it got there |
   | --- | --- | --- | --- |
@@ -91,17 +91,16 @@ An empty slot list means he has not started it.
   | MULTI-UNIT \| EXISTING | `EXISTING apartment ·` | (48, 996) to (2993, 1839) | Drawn by script, then arranged by the maintainer |
   | NON-RES \| EXISTING | `EXISTING non-residential ·` | (72, 2718) to (2639, 3312) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
 
-  Three more rows sit between and below these, in groups whose names begin with `MOCK`. They are the earlier attempt's.
+  The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
 - The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.
 - The MCP server cannot read a Honeybee Room: it shows only a name. To read values off the canvas, add a GhPython
   component for a moment, wire it to the end of the row, let it print, read its `out`, and remove it.
 - End a script with prints that cannot fail.
-- **Remove the `MOCK` rows first.** The maintainer asked on 2027-01-01 that the new session remove those three groups
-  and everything in them the first time it connects to Rhino, and leave the EXISTING rows untouched. Do not read
-  what they hold. Remove them by group name, check that no EXISTING row's object went with them, and tell him it
-  is done.
+- **Cleanup completed in memory.** The three original `MOCK` rows were removed by group membership without
+  reading their contents. All 64 objects in the existing rows remained. The saved file can still contain the old
+  rows. Do not read their contents or repeat the removal on new design work.
 
 ## The checkouts
 

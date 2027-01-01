@@ -1,6 +1,6 @@
 ---
 DATE: 2027-01-01
-STATUS: Requested
+STATUS: In progress
 AUTHOR: Claude
 ISSUE: none yet. The maintainer has not opened a coordinating issue for this restart.
 ---
@@ -51,6 +51,7 @@ carried into this folder. What it decided has not, and neither have his clicks o
 5. [ISSUES.md](ISSUES.md) — the GitHub issues, each reduced to what it reports.
 6. [RULES.md](RULES.md) — the Phius and PHI sections and calculators, where they are, and how far each is prepared.
 7. [METHOD.md](METHOD.md) — how to work: the Grasshopper canvas, the board page, the tools, the checkouts.
+8. [OFFICE.md](OFFICE.md) — the first worked example, including the assumptions that the current row lacks.
 
 [bench/](bench/) holds the tools. [test_base.py](test_base.py) keeps this folder free of the earlier attempt.
 
@@ -68,6 +69,7 @@ every line under it. Do not build on a weaker mark as if it were a stronger one.
 | **reported** | Stated in a GitHub issue, with the evidence the issue gives |
 | **rule** | Read in the rules corpus by the author of this folder, with the section |
 | **maintainer** | Typed by the maintainer in his own words |
+| **run** | Observed in the named application on the synthetic example |
+| **assumed** | An input chosen for the example, pending the maintainer's review |
 
-Apart from what an issue itself reports, no statement here comes from loading a file in WUFI-Passive, METr, Excel or
-EnergyPlus. What those programs calculate from the files has not been seen.
+The bench measurements describe inputs and files. [OFFICE.md](OFFICE.md) distinguishes them from host results.

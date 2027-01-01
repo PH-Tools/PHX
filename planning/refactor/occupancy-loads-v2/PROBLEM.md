@@ -17,8 +17,8 @@ PHX then carries those facts to four places that each want them in a different s
 on each Room (used directly, and by REVIVE), a METr case, a WUFI-Passive case, and the PHPP worksheets. Phius and PHI
 each say how the numbers are to be determined, and Phius publishes calculators for several of them.
 
-The issues report that one building can arrive as different buildings in those places. No output has yet been set
-beside a Phius calculator run on the same inputs.
+The issues report that one building can arrive as different buildings in those places.
+[Office occupancy](OFFICE.md) compares the current row with a Phius calculation and identifies the extra inputs.
 
 ## What is observed
 
@@ -141,13 +141,11 @@ beside a Phius calculator run on the same inputs.
 ### 8. Not yet confirmed anywhere
 
 - **reported** (PHX #112) · Exported dwelling counts have not been confirmed in Rhino with the released components.
-- No finding in this file comes from a run of WUFI-Passive, METr, PHPP or EnergyPlus.
-- No finding compares an output with a Phius calculator run on the same inputs. The Non-Residential Occupancy
-  Estimator has a tested port; see [RULES.md](RULES.md).
+- The office check stops at WUFI XML and loading the file in METr. Neither application's calculated gains
+  have been verified. No PHPP result was measured.
 
 ## What this file cannot tell you
 
 - **Which of these are faults.** Several may be intended. The maintainer has said so for one: see item 5.
-- **What the right numbers are.** No expected value for the three buildings has been worked out from the rules and
-  calculators.
+- **What the right numbers are beyond the worked office assumptions.** The other loads and buildings remain open.
 - **The goals and the scope.** Both are the maintainer's to set. [STATUS.md](STATUS.md) has his draft goals.
