@@ -1,5 +1,5 @@
 ---
-DATE: 2026-12-31
+DATE: 2027-01-01
 STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
@@ -42,6 +42,12 @@ A classroom can have the same annual person-hours as a space used on more days w
 **Accepted by the maintainer · 2026-12-31.** Editing only a presence schedule keeps the Honeybee Energy design density and Dwelling facts fixed. Allow scheduled presence and annual person-hours to change. Do not resize to recover the previous annual mean. Nonresidential target calculations may still depend on the revised schedule under D2b.
 
 Preserve existing sizing behavior when a legacy definition runs until the user explicitly migrates it. In [A5](ACCEPTANCE.md), a downstream schedule edit kept three design people through a Room JSON round trip. Rerunning the legacy Set Res Occupancy component with the half-presence schedule and a mean target of three sized it to six. These are different operations. See [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242). D5d sets the compatibility policy. Phase 02 must prove recognition and migration of old definitions. Independent authored loads and REVIVE scenario substitutions remain separate.
+
+## D2d · Residential People by floor area
+
+**Accepted by the maintainer · 2027-01-01 · Q1.** When generating residential Honeybee Energy People under D2a, distribute the Dwelling's design residents automatically across all member Rooms in proportion to Honeybee floor area. Use one design density for the Dwelling. Each Room's presence schedule determines its time-varying gains. Keep the Dwelling total fixed through subdivision. A zero entered as one Room's contribution to the household total does not exclude that Room.
+
+A basement in the Dwelling receives its area share. The simplicity of one household input outweighs the added controls for now. Defer Room exclusions and explicit percentages until a project needs them. Preserve legacy sizing under D2c, independently authored People, nonresidential participation under D6b and appliance distribution under D7d. See [A5d](ACCEPTANCE.md), [GH #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and [Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108).
 
 ## D3a · Shared appliances within one Building Segment
 
@@ -215,7 +221,7 @@ In [A9d](ACCEPTANCE.md), native equipment alone gave the intended scheduled ener
 
 ## Review items
 
-[Q1–Q3](REVIEW.md#three-questions-for-review) cover distribution of design people, ambiguous overrides and residential outage population. Record each answer here before enabling the affected behavior. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
+D2d resolves Q1. [Q2 and Q3](REVIEW.md#three-questions-for-review) cover ambiguous overrides and residential outage population. Record each answer here before enabling the affected behavior. [Engineering recommendations](PLAN.md#engineering-recommendations) are subject to the named tests. Native target behavior and file compatibility require evidence.
 
 ## Package and file-format decision
 

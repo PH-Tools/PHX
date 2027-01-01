@@ -1,5 +1,5 @@
 ---
-DATE: 2026-12-31
+DATE: 2027-01-01
 STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
@@ -41,7 +41,7 @@ One Dwelling record may represent unlike units in one HB Room. Accept aggregate 
 
 - Keep a resident-serving gym or corridor in its residential Segment without requiring a Dwelling. Keep its EnergyPlus loads. Calculate residential PH headcount once from the household facts. Under [D6a](DECISIONS.md#d6a--metr-occupancy-groups-by-building-segment), omit generated Space people rows for verified residential METr Cases. Keep nonresidential occupancy groups and all shared pattern references intact. Verify WUFI separately.
 - Calculate residents from the Dwelling under the selected rule unless an explicit override is present. Zero is a valid override. Clearing it restores the calculation. Warn about unsupported certification values. Keep legacy Room contributions separate from the override. See [D4b](DECISIONS.md#d4b--dwelling-resident-overrides).
-- Generate new residential Honeybee Energy People using the resident count at full presence. Preserve the distinction between that design input, scheduled presence and each target's certification count.
+- Generate new residential Honeybee Energy People using the resident count at full presence. Under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area), apply one design density across all Dwelling member Rooms using their Honeybee floor areas. No Room exclusions or manual shares in this workflow. Preserve the distinction between that design input, scheduled presence and each target's certification count.
 - On a schedule-only edit, keep design density and household facts fixed. Allow annual presence to change. Keep legacy sizing calculations until explicit migration. See [D2c](DECISIONS.md#d2c--schedule-edits-and-legacy-sizing).
 - Give independent retail its own nonresidential Segment when included. Do not infer building use from a Program name or an absent Dwelling.
 - For finished nonresidential Cases, use the Room's own or inherited Honeybee Energy People and schedule. Preserve design people, space distribution and utilization patterns. PHX derives each target's building count. Where the schedule is insufficient, request missing assumptions or a supported explicit result. Flag conflicting legacy headcounts. See [D2b](DECISIONS.md#d2b--nonresidential-occupancy).

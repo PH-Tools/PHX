@@ -1,5 +1,5 @@
 ---
-DATE: 2026-12-31
+DATE: 2027-01-01
 STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
@@ -30,11 +30,11 @@ A residential Case counts each Dwelling’s residents once. A gym can have sched
 
 ## Three questions for review
 
-These recommendations apply to new workflows. The [accepted decisions](DECISIONS.md) stand. Record the answer against each ID before enabling that behavior.
+Q1 is settled under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Q2 and Q3 remain proposals for new workflows.
 
-| ID | Decision | Recommended answer and consequence | Check |
+| ID | Decision | Decision or recommendation | Check |
 | --- | --- | --- | --- |
-| Q1 | How should a new household total populate several Rooms? | **Default to uniform design density across the selected household Rooms.** Three residents over 40 and 80 m² give one and two design people. Allow explicit shares, including zero. A zero in a legacy bedroom or resident list says nothing about where someone spends time. This retains the convenience of one household entry and requires an explicit selection to exclude a basement. | A5d · GH #242 and Composer #1108 |
+| Q1 | How should a new household total populate several Rooms? | **Approved 2027-01-01.** Automatically distribute design residents across all Dwelling member Rooms by Honeybee floor area. Three residents over 40 and 80 m² give one and two design people. A member basement receives its share. Defer exclusions and custom percentages. | A5d · GH #242 and Composer #1108 |
 | Q2 | What should SET do with a user-entered Room override that may already cover the same demand? | **Stop that assignment and show the overlap.** Offer explicit replacement or a separate ADD for an intentional supplement. This adds a step on ambiguous canvases and avoids silently deleting a custom schedule or charging twice. Inherited allowances and a previous SET of known scope are already settled by D7g. | A9e · GH #242 |
 | Q3 | For a new residential REVIVE outage, who is sheltering? | **Use an explicit scenario count first, otherwise count residents once per included Dwelling.** Exclude amenity use from this fallback. For ordinary Honeybee models retain the sum of effective People density × Room area. A four-resident house with six annual design people would default to four during an outage. This changes scenario assumptions, so preserve saved runs and verify the applicable REVIVE method before changing defaults. | A10b · GH REVIVE #5 and REVIVE #19 |
 

@@ -1,5 +1,5 @@
 ---
-DATE: 2026-12-31
+DATE: 2027-01-01
 STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
@@ -7,7 +7,7 @@ ISSUE: https://github.com/PH-Tools/PHX/issues/589
 
 # Batch ledger
 
-**In review · 2026-12-31** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Review [three recommendations](REVIEW.md#three-questions-for-review) and record answers in [Decisions](DECISIONS.md). Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
+**In review · 2027-01-01** · [PHX #589](https://github.com/PH-Tools/PHX/issues/589) · Q1 accepted under [D2d](DECISIONS.md#d2d--residential-people-by-floor-area). Review [Q2 and Q3](REVIEW.md#three-questions-for-review) and record answers in [Decisions](DECISIONS.md). Planning only. No implementation assigned. On authorization, begin [phase 00](PLAN.md) by refreshing issues, pins and baselines.
 
 ## Issue map
 
@@ -42,7 +42,7 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | Phase | State | Owner | Next evidence or blocker |
 | --- | --- | --- | --- |
 | 00 | Scoped | Unassigned | Authorization, current pins and reproductions |
-| 01 | Requested | Unassigned | D1, D2a–D2c, D3a and D4a–D4c accepted. D3b deferred. In-scope target probes remain open. |
+| 01 | Requested | Unassigned | D1, D2a–D2d, D3a and D4a–D4c accepted. D3b deferred. In-scope target probes remain open. |
 | 02 | Requested | Unassigned | D5a–D5d accepted. A11 prototype, migration, API and release evidence pending. |
 | 03 | Requested | Unassigned | Approved contract, reader builds and import checks |
 | 04 | Requested | Unassigned | Reader availability, host and simulation checks |
@@ -50,6 +50,8 @@ Each issue retains its own acceptance criteria and current state. The phase colu
 | 06 | Requested | Unassigned | Installed matrix, release artifacts and closeout |
 
 ## Handoffs and verification
+
+2027-01-01 · Q1 accepted as D2d. A5d now checks automatic floor-area distribution through Room subdivision. Exclusions and explicit residential People shares deferred. Next decision is Q2, an ambiguous local override when running SET.
 
 2026-12-31 · Planning checks on PHX 2415db4 plus this packet. 576 focused tests passed covering repo rules, equipment, Zone, HBJSON creation and cleanup, Space exports, METr schema and WUFI import. Checked packet links, issue count and public files. These checks establish a baseline only. They include no new implementation or native acceptance.
 

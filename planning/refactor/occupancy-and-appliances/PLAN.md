@@ -1,5 +1,5 @@
 ---
-DATE: 2026-12-31
+DATE: 2027-01-01
 STATUS: In review
 AUTHOR: Codex
 ISSUE: https://github.com/PH-Tools/PHX/issues/589
@@ -12,7 +12,7 @@ Work in one phase at a time. Each phase starts when the previous phase supplies 
 | Phase | Owner and work | Exit evidence |
 | --- | --- | --- |
 | 00 · Baseline | Coordinator inventories current issues and release pins. GH PH and Composer reproduce A1–A5. PHX traces #591 and records private or unavailable prerequisites. | Reproducers with before values, synthetic inputs and pinned environments. Distinguish existing failures from regressions. Hold the golden until justified. |
-| 01 · Decisions and probes | Apply [D1–D7h](DECISIONS.md) except deferred D3b. Record the disposition of Q1–Q3 for the relevant producers. Run the [target checks](ACCEPTANCE.md#evidence-by-boundary) for #596, #549, GH #76, #165 and Composer MF05. | Agreed calculations and failing examples, with a separate result per target. Missing evidence blocks the affected change. |
+| 01 · Decisions and probes | Apply [D1–D7h](DECISIONS.md) except deferred D3b. Verify D2d with A5d in both producers. Record the disposition of Q2 and Q3. Run the [target checks](ACCEPTANCE.md#evidence-by-boundary) for #596, #549, GH #76, #165 and Composer MF05. | Agreed calculations and failing examples, with a separate result per target. Missing evidence blocks the affected change. |
 | 02 · Compatibility prototype | Honeybee-PH and schema owners test the agreed Room PH link, Model registry and standalone records on a branch. GH and Composer supply standalone and assembled examples. PHX and REVIVE read the candidate. | D5d compatibility matrix, conflicts, API comparison, installed pin constraints, migration and rollback reviewed. No default writer switch. |
 | 03 · Readers and shared logic | Land compatible Honeybee-PH data helpers, schema coverage and PHX reading first. PHX checks inputs before merging and enforces model rules across imports and direct construction under A12. Test the REVIVE extension with both stacks. Fix #588 normalization at all entry points. Keep #105 a distinct import PR with unchanged HBJSON exports. | Released or otherwise reproducibly installable readers. Legacy files and GH API still work. Import presence and typed values verified before touching shared writer behavior. |
 | 04 · Authoring and scenarios | GH PH matches and checks assignments at component execution under #242 and #240. Composer does the same during export under #1108 and #785. REVIVE GH and core exercise A10. After reader availability, enable only approved new representations. | Compare equivalent inputs across producers, reloaded HBJSON, standalone EnergyPlus and outage results. No double expansion of Composer quantities. Installed components and bundled pins accounted for. |
