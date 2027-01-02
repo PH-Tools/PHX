@@ -207,6 +207,15 @@ consequence. Distinguish the Room leaving the dwelling from losing the household
 while another Room remains linked. See [the two mocks](RESIDENTIAL.md#replace-people-in-one-room).
 The question leaves the choice open.
 
+Asked whether later dwelling calculations exclude a Room after clearing or replacing its People.
+
+> yes, that seems reasonable to me. If the user clears the People, I'd expect the Dwelling to go too. I think that seems fine? Compare this against the known GitHub issues regarding occupancy though? Are we leaving a failure case open that I'm not thinking about?
+
+**Maintainer.** Use the People link in the walkthrough. The Room loses its membership when its
+People is cleared. Other linked Rooms keep the shared dwelling. See the
+[remaining failure cases](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).
+What to do with previously generated loads remains open.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

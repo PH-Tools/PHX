@@ -154,7 +154,7 @@ example, resetting Level 1 left only Level 2's three units and seven residents.
 **Run.** With no People to start, today's Set Dwelling created a zero-density People load. Its
 dwelling link and zero density survived an HBJSON round trip.
 
-**Open.** Does deliberately replacing the People load also remove the Room from its dwelling?
+**Maintainer.** [Clearing People ends this Room's membership](CONSTRAINTS.md#residential-walkthrough--2027-01-01).
 Keeping membership through arbitrary replacement would require a link independent of the old load.
 The first sketch keeps a single link on People and assumes the Program comes first.
 The [interactive comparison](#replace-people-in-one-room) tests the alternative.
@@ -406,7 +406,8 @@ The combined input removes a separate wiring step. The following behaviors remai
   unit left one of two units and two of four residents. Reversing the Room list before
   HBJSON gave the same results with and without resets. The reported order-dependent unit
   count did not reproduce here. A shared record on People alone cannot keep a reset Room
-  linked when its People is replaced. Whether a full reset ends membership remains open.
+  linked when its People is replaced. The maintainer accepts that consequence.
+  The [conflicting records test](#when-a-room-leaves-the-dwelling) reproduces the order problem separately.
 - [PHX #596](https://github.com/PH-Tools/PHX/issues/596) concerns the receiving calculation.
   Both writers emitted three zero-count Space rows alongside three zone residents in the
   controlled example. The effect in the receiving applications remains unknown.
@@ -449,11 +450,55 @@ Both read one household record once by identifier. Neither changes the actual ex
   a link on Room PH. Both Rooms stayed in Home A in both toggle positions. Both copies
   retained the identifier after HBJSON reload in either order. PHX ignores the marker.
 
-**Open decision.** A full Program overwrite can replace People incidentally while changing
-other loads. B keeps that Room in later household calculations. A treats the overwrite as
-ending that Room's membership. The same headcount in both panels hides that difference.
-Neither option automatically redistributes existing People or appliances. The fact that
-today's export loses the counts does not by itself settle which behavior fits the workflow.
+**Maintainer.** A matches the expected behavior. The Room leaves the dwelling. Clearing
+the final link removes the household from the assigned Rooms. Keeping the data on the
+shared record matters even when the Room that leaves held all of today's per-Room counts.
+
+## When a Room leaves the dwelling
+
+**Run, written.** Rechecked the issue bodies and tested P.01-A on copies in Grasshopper.
+This time Room 1 leaves. Room 2 still holds both legacy PH residents. Used the same replacement
+Program as the toggle above. Both Rooms remain wired into the building. The before-loads case
+passes both Rooms to the installed single-family Program. The following are current worker
+and writer results. The new household storage is still a sketch.
+
+| Room 1 operation | EnergyPlus peak people | Dishwasher electricity, kWh/year | Dishwasher quantity in both files |
+| --- | ---: | ---: | ---: |
+| Keep both Rooms in the dwelling | 2.00 | 269 | 1 |
+| Replace People via Program after loads | 2.00 | 269 | 2 |
+| Replace People via Program before loads | 2.72 | 538 | 2 |
+| Clear only the People override after loads | 6.27 | 269 | 2 |
+
+All four exported one unit and two residents. EnergyPlus 24.1 gave identical hourly occupancy
+in the first two runs. Checked annual electricity by dishwasher Process identifier and read
+back METr JSON and WUFI-Passive XML. These tests establish file quantities only.
+
+- **After loads** ([PHX #589](https://github.com/PH-Tools/PHX/issues/589)). Each Room retains
+  134.5 kWh/year of the same dishwasher. [PHX groups Process loads by current dwelling](../../../PHX/from_HBJSON/cleanup.py#L610).
+  Once Room 1 has no link, it forms a separate group. The shared appliance counts twice.
+- **Before loads** ([Grasshopper #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242)).
+  The [Program falls back to Honeybee People](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/set_res_program.py#L143-L154)
+  for the detached Room. It sizes a separate set of appliances there. Exclusion from Home A
+  alone does not prevent a second set when both Rooms go through this component.
+- **Clearing only People** restores the underlying Program. Here that is Generic Office.
+  EnergyPlus still sees people in the Room. This is specific to the Program on this example.
+- **Last link**. Overwriting both Rooms after loads left zero linked units and zero residents.
+  [PHX's minimum of one](../../../PHX/from_HBJSON/cleanup.py#L258) still gave one unit in
+  both files. The two dishwasher shares still totaled 269 kWh/year and exported as two.
+
+**Separate reproduction of [#305](https://github.com/PH-Tools/honeybee_ph/issues/305).**
+On a synthetic HBJSON copy only, gave the same dwelling identifier unit counts of one
+and two on different Rooms. [The first definition wins](https://github.com/PH-Tools/honeybee_ph/blob/f7b38a5/honeybee_energy_ph/dwellings.py#L146-L159).
+Reversing the Rooms changed both files from one unit to two. Ordinary overwrites did not
+create conflicting records. Test disagreement explicitly when introducing shared definitions.
+
+**Still open.** The People link decision does not resolve how to identify shared generated
+loads after regrouping. A warning before export is one option. Independently entered
+appliances can represent real separate kitchens. The temporary household totals disappear
+on HBJSON reload. [Schema #2](https://github.com/PH-Tools/honeybee-ph-schema/issues/2)
+and [PH-Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/1108) still
+need version and producer round trips. [REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5)
+uses a separate outage count. No outage model or receiving application was run.
 
 ## Check limits
 

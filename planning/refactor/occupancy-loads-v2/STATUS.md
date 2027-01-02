@@ -9,11 +9,12 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at [CHECK #305](RESIDENTIAL.md#replace-people-in-one-room), right of the live comparison.
-The installed HB Apply ProgramType removed membership on overwrite even with identical hourly
-occupancy. Both mocks keep the household totals through Room 1. Green drops Room 2
-when its People is replaced. Blue keeps both Rooms linked. The maintainer sees losing
-the link as reasonable. Whether a later household calculation includes Room 2 is open. See [which count goes where](RULES.md#which-occupancy-number-goes-where)
+Continue at the [dishwasher checks below CHECK #305](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).
+The maintainer accepts the green People link. Clearing People ends membership for that
+Room. Other linked Rooms keep the shared household. Next decision is how to handle generated
+appliances if the group changes. P.01-A exported two dishwashers after one Room left.
+Conflicting unit counts under a single identifier reproduced the separate order issue.
+See [which count goes where](RULES.md#which-occupancy-number-goes-where)
 and the [live occupancy comparison](RESIDENTIAL.md#same-rooms-different-people-loads).
 The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined Set
 Dwelling workflow. The [three fixed examples](RESIDENTIAL.md#one-workflow-across-three-models)
@@ -23,13 +24,13 @@ peak through both paths. The maintainer finds three residents at full presence r
 This is an EnergyPlus choice. Phius uses the same headcount method for ordinary houses
 and apartments. The office uses a separate building average and group design count.
 [Issue checks](RESIDENTIAL.md#what-the-combined-step-covers) still fail for late assignment
-and Program resets. Group storage and membership across People replacement remain open.
+and Program resets. Shared household storage and load updates remain open.
 The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
 In the [single-unit mock](RESIDENTIAL.md#live-two-room-house), the installed downstream
 components read one dwelling, one bedroom and two residents using the current Room fields.
 The [Bldg Segment unit input](RESIDENTIAL.md#unit-count-on-bldg-segment) stopped supplying PHX's
-case count in 2023. Its retirement, the new storage format and full reset behavior remain open.
+case count in 2023. Its retirement, the new storage format and handling of the last link remain open.
 Keep the existing canvas rows. See
 [METHOD.md](METHOD.md) for their layout and check the open document before editing.
 
