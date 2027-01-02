@@ -412,8 +412,8 @@
   },
   "variants": {
     "A": {
-      "title": "Create Phius People and apply Honeybee loads",
-      "note": "One Room goes into Create Phius People. The meeting room gets a separate zero override. The corridor and restroom keep their Programs.",
+      "title": "Set Phius People on the open office",
+      "note": "One Room goes into Set Phius People and a copy comes out with the fixed example load and schedule. The meeting room gets a separate zero override.",
       "start": {
         "measured": "non-residential",
         "step": "create_spaces"
@@ -505,7 +505,7 @@
         },
         {
           "id": "people",
-          "name": "Create Phius People",
+          "name": "Set Phius People",
           "col": 5.45,
           "lane": 0,
           "show_preview": [
@@ -564,9 +564,7 @@
             "names_copy",
             "days_copy",
             "spaces_copy",
-            "room_",
-            "person_count_",
-            "occupancy_sch_"
+            "room_"
           ],
           "preview": {
             "group_people_": "16",
@@ -574,12 +572,11 @@
             "names_copy": "Office",
             "days_copy": "250",
             "spaces_copy": "Open office\tOffice\t7\t18\t50\t0\t16\t16\t16\t16\t16\t0\t0",
-            "person_count_": 16,
-            "occupancy_sch_": {
+            "room_": {
               "sample": "office_staff"
             }
           },
-          "note": "Pass the selected Room and its name through. The count, schedule, estimator results and other Excel fields are fixed office examples.",
+          "note": "Fixed office example. A Room copy gets 16 people and the staff schedule. Only the Room name comes from the model for Excel. Estimator inputs do not recalculate the example.",
           "writes": {
             "review:Office": {
               "office.pattern": "Office · 250 days/year",
@@ -589,65 +586,11 @@
               "office.schedules": "One staff schedule · 2,750 occupied hours",
               "office.estimator": "Group 16 · building 8",
               "office.copy": "Pattern name · annual days · tab-separated space inputs"
-            }
-          },
-          "panel_offset_y": 222
-        },
-        {
-          "id": "absolute",
-          "name": "HB Apply Absolute Load Values",
-          "library": "HB Apply Absolute Load Values",
-          "col": 6.35,
-          "lane": 1.52,
-          "inputs": [
-            {
-              "name": "_rooms",
-              "from": "people",
-              "out": "room_"
             },
-            {
-              "name": "person_count_",
-              "from": "people",
-              "out": "person_count_"
-            }
-          ],
-          "outputs": [
-            "rooms"
-          ],
-          "note": "Override the office count only. Its original schedule still gives 64,240 person-hours at this point.",
-          "writes": {
             "room:Open office": {
               "people.source": "Room override",
               "people.design": 16,
               "people.per_m2": 0.08,
-              "people.mean": 7.3333
-            }
-          }
-        },
-        {
-          "id": "schedules",
-          "name": "HB Apply Room Schedules",
-          "library": "HB Apply Room Schedules",
-          "col": 7.65,
-          "lane": 1.95,
-          "inputs": [
-            {
-              "name": "_room_or_program",
-              "from": "absolute",
-              "out": "rooms"
-            },
-            {
-              "name": "occupancy_sch_",
-              "from": "people",
-              "out": "occupancy_sch_"
-            }
-          ],
-          "outputs": [
-            "mod_obj"
-          ],
-          "note": "Apply the staff schedule to the office alone. The downstream figures come from the separate four-Room test.",
-          "writes": {
-            "room:Open office": {
               "people.mean": 5.0228,
               "people.hours": 2750,
               "people.ph.pattern": "Hourly schedule without PH periods"
@@ -665,7 +608,8 @@
             "output:PHPP": {
               "phpp.nonres": "not written"
             }
-          }
+          },
+          "panel_offset_y": 222
         }
       ]
     },

@@ -79,6 +79,18 @@ After seeing the description of a single `_room` input and a separate meeting ro
 **Reading of the answer.** Show the single-Room version in Mock A. Use the Room name in the Excel row
 and keep the meeting room assignment outside Create Phius People.
 
+He then asked how far the assignment could be combined and whether it needs the Room.
+
+> ok next. I know I directed you to use the existing honeybee-energy components before, but now its seeming clear we could do this all in one component - "Set Phius People" which takes in the room and the attributes, and internally does the 'People' object creation (load and schedule) and assignment - then we could remove the need for the downstream ''HB Apply Absolute Load Values' and "HB Apply Room Schedules". After all, we can do all those same operastions for the user, right? That seems a cleaner design.
+>
+> But: do we even *need* the 'room' to create the People object in the first place? I think yes, since we need the floor area, right? Otherwise I would say the 'create then apply' pattern we use everywhere else would be even better? But if we need the room as input, then thats ok.
+>
+> fix the canvas
+
+**Reading of the answer.** Prefer separate creation and assignment if the People load can be made from
+the headcount alone. For this office, the count needs a floor area to become a density. Show Set Phius
+People on the canvas with the selected Room and leave the separate meeting room override in place.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

@@ -12,10 +12,10 @@ The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count
 The maintainer wants to work in Grasshopper and copy the inputs to Excel for the certification record.
 The modeler owns the wiring. The assignment overrides existing Program People. Two standard Honeybee
 components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
-per Room. In Mock A, Create Phius People now takes the Room and estimator inputs directly and feeds
-both standard components. The pattern name, annual days and occupied weeks are separate inputs on the
-same mock. Its `_room` input takes only the open office. The Excel row reads that Room's name.
-The calculator results are fixed examples. The meeting room has a separate zero override.
+per Room. In Mock A, Set Phius People now returns the open office with the example count and schedule
+assigned. Its People load and hourly values matched the two standard components in Grasshopper.
+The Excel row reads that Room's name. The calculator results are fixed examples.
+The meeting room has a separate zero override.
 Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here

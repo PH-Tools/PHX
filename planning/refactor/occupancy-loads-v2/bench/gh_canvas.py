@@ -8,7 +8,7 @@ save what it prints, and pass ``exec(open(path).read())`` to ``run_python``. Run
 run drew for that scenario and touches nothing else on the canvas. Never save the maintainer's document.
 
 A real component is placed from the component library by its name. A mock is a GhPython component with the variant's
-pins, a panel for each typed value, wires and a description. It has no implementation and passes its Rooms through.
+pins, a panel for each typed value, wires and a description. The office mock puts a fixed example on a Room copy.
 Each mock sits in a small group that carries its name. One large group holds each row.
 """
 
@@ -82,15 +82,21 @@ def preview_code(spec):
     """Static examples only. The office fixture starts on Sunday and contains 50 work weeks."""
     lines = ['"""Design mock. No implementation."""', "print(" + repr(spec.get("note", "")) + ")"]
     for name, value in spec.get("preview", {}).items():
-        if value == {"sample": "office_staff"}:
+        if name == "room_" and value == {"sample": "office_staff"}:
             lines.extend(
                 [
+                    "from ladybug_rhino.config import conversion_to_meters",
                     "from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval",
                     "from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier",
                     "weekday = [0]*7 + [1]*11 + [0]*6",
                     "hours = [0]*24 + (weekday*5 + [0]*48)*50 + [0]*336",
                     "fraction = schedule_type_limit_by_identifier('Fractional')",
-                    "occupancy_sch_ = ScheduleFixedInterval('Office_staff_sample', hours, fraction)",
+                    "room_ = _room.duplicate()",
+                    "energy = room_.properties.energy",
+                    "energy.absolute_people(int(group_people_), conversion_to_meters())",
+                    "staff = energy.people.duplicate()",
+                    "staff.occupancy_schedule = ScheduleFixedInterval('Office_staff_sample', hours, fraction)",
+                    "energy.people = staff",
                 ]
             )
         elif name == "spaces_copy" and "room_" in spec["outputs"]:
@@ -98,8 +104,6 @@ def preview_code(spec):
             lines.append("spaces_copy = _room.display_name + " + repr("\t" + value.split("\t", 1)[1]))
         else:
             lines.append(name + " = " + repr(value))
-    if "room_" in spec["outputs"]:
-        lines.append("room_ = _room")
     if "hb_rooms_" in spec["outputs"]:
         lines.append("hb_rooms_ = _hb_rooms")
     return "\n".join(lines) + "\n"

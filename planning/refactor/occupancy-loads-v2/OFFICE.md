@@ -109,18 +109,17 @@ case still loses the operating window and days.
 **Maintainer.** [Workflow in his words](CONSTRAINTS.md#office-walkthrough--2027-01-01). Author the inputs and
 calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
 
-**Mock.** [Create Phius People](bench/board.html#non-residential/A/variant:people) takes one Room.
-It passes through that Room, reads its name for the Excel row and supplies fixed example values for
-the calculator. The Honeybee components on both branches are real.
+**Mock.** [Set Phius People](bench/board.html#non-residential/A/variant:people) takes one Room.
+It puts the fixed example count and schedule on a Room copy and reads the Room name for Excel.
+Changing the estimator panels does not recalculate the example.
 
 ```text
 List Item 0 → open office ───────┐
-Pattern name and annual days ────┼─→ Create Phius People → group, building and Excel panels
-Hours, weeks, absence ───────────┤          ├─ Room + 16 → HB Apply Absolute Load Values
-Daily maxima, Monday to Sunday ──┘          │                        ↓ rooms
-                                           └─ schedule ─→ HB Apply Room Schedules → open office
+Pattern name and annual days ────┼─→ Set Phius People → open office with 16 people and staff schedule
+Hours, weeks, absence ───────────┤          └─────────→ group, building and Excel panels
+Daily maxima, Monday to Sunday ──┘
 
-List Item 1 → meeting room + 0 ─────────────────────────→ HB Apply Absolute Load Values → meeting room
+List Item 1 → meeting room + 0 ───→ HB Apply Absolute Load Values → meeting room
 ```
 
 **Read, run.** The former Occupied Space mock represented one estimator row. Its output held only the text
@@ -132,10 +131,17 @@ and `_days_per_year` (250 operating days for the pattern). The estimator uses th
 In the calculator port, changing only the weeks to 45 gave a building count of 7. Changing the pattern days
 to 225 as well gave 8 again. The group stayed at 16. The canvas retains the original 50 weeks and 250 days.
 
-**Run.** At `mod_obj` the open office has 16 people and 2,750 occupied hours out of 8,760.
+**Read.** Honeybee Energy can create People from a density without a Room. Its `absolute_people`
+method converts a headcount to density using the Honeybee Room floor area in m². Here the calculation is
+16 ÷ 200 m² = 0.08 people/m². Reusing that density in 40 m² would give 3.2 people. The hourly schedule
+can be created separately.
+
+**Run.** Compared the combined example with the two standard components before removing them from the
+office branch. The People dictionaries and all 8,760 hourly values matched. The original office kept its
+Program and 11.30 design occupants. The `room_` copy has 16 people and 2,750 occupied hours.
 The separate meeting room output has zero people and keeps its original occupancy schedule.
 The corridor and restroom retain their Programs. The two branches end separately on the canvas.
-The [board](bench/board.html#non-residential/A/variant:schedules) shows the separate four-Room export test below.
+The [board](bench/board.html#non-residential/A/variant:people) shows the separate four-Room export test below.
 
 **Run.** Tested the same plain text by hand in Excel 16.118.1 on a disposable copy of the official v25.1.0
 estimator after clearing the sample inputs. The original file's hash was unchanged.
@@ -192,6 +198,6 @@ on load. WUFI-Passive was checked by XML readback. The annual averaging above st
 when present. Even that path [averages building occupants over the year](../../../PHX/from_HBJSON/create_building.py#L560).
 The fixed interval schedule tested here carried only hourly values.
 
-**Mock.** Create Phius People supplies one count and one schedule for the selected Room.
+**Mock.** Set Phius People returns the selected Room with the example People load already assigned.
 The estimator's **8** is a separate building result.
 How the operating period, group and building result reach PHX through HBJSON remains open.
