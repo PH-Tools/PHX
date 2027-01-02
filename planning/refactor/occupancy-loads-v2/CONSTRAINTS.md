@@ -181,6 +181,15 @@ After comparing the three residential models, he asked why the final People load
 against the [open issues](RESIDENTIAL.md#what-the-combined-step-covers) before deciding on storage
 or a schedule convention.
 
+Asked whether three residents in a two-bedroom home means three people when everyone is home,
+with the hourly schedule reducing their presence during the day.
+
+> yes, that makes sense to me. But what does Phius say about that? Check the phius-rules carefully with regard to occupancy - I think it is *diffrerent* for residential vs non-residential.
+
+**Reading of the answer.** Using the household count at full presence makes sense to the
+maintainer. Keep that EnergyPlus interpretation distinct from the
+[Phius certification inputs](RULES.md#which-occupancy-number-goes-where).
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

@@ -9,12 +9,15 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at the [live comparison beside E.02-A](RESIDENTIAL.md#same-rooms-different-people-loads).
+Continue at PHIUS CHECK beside P.02-A. See [which count goes where](RULES.md#which-occupancy-number-goes-where)
+and the [live comparison above it](RESIDENTIAL.md#same-rooms-different-people-loads).
 The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined Set
 Dwelling workflow. The [three fixed examples](RESIDENTIAL.md#one-workflow-across-three-models)
 match today's rows. The single-family Program resets People to a peak. Multifamily loads
 retain the annual mean from Set Res Occupancy. A separate test preserved People sized to
-peak through both paths. Next decision is whether three residents mean three at full presence.
+peak through both paths. The maintainer finds three residents at full presence reasonable.
+This is an EnergyPlus choice. Phius uses the same headcount method for ordinary houses
+and apartments. The office uses a separate building average and group design count.
 [Issue checks](RESIDENTIAL.md#what-the-combined-step-covers) still fail for late assignment
 and Program resets. Group storage and membership across People replacement remain open.
 The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)

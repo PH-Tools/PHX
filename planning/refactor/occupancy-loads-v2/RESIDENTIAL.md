@@ -379,9 +379,11 @@ whenever one was assigned. Without a dwelling at load creation, the workers size
 per Room. Later grouping changed the exported count while leaving the assigned watts intact.
 EnergyPlus electricity summed by dishwasher Process identifier matched the integrated schedules.
 
-**Tested sketch, assumption open.** Give Set Dwelling sole responsibility for People. For these
-copies, size three people at full presence and preserve the assigned People through either load
-component. The experiment restored copies of those People after running each installed worker.
+**Tested sketch.** The [maintainer](CONSTRAINTS.md#residential-walkthrough--2027-01-01) finds
+this interpretation reasonable. The [Phius rule check](RULES.md#which-occupancy-number-goes-where)
+separates the case headcount from this EnergyPlus choice. In the sketch, Set Dwelling alone
+sets People. The test used three people at full presence and preserved that assignment
+through either load component. The experiment restored copies of those People after running each installed worker.
 Both paths then matched all 26,280 Room-hours of the single-family run, with 269 kWh/year for
 the dishwasher. Choosing peak means three residents can all be home together. Choosing mean
 instead requires more than three at full presence. Neither result establishes a certification rule.

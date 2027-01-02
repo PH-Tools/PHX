@@ -21,19 +21,20 @@ Paths are under `rulesets/phius-2024-r2/guidebook/`.
 | Section | Pages | What it covers | Read |
 | --- | --- | --- | --- |
 | `0.5.3.2` Mixed-use approach | 16–19 | When residential and non-residential parts are modeled and certified separately. Where common spaces that serve residents belong. | part: the lines on separate models and common spaces |
-| `1.3.4.1`, `1.3.4.2` | 37–42 | Source energy limits for residential and non-residential. Ventilation sizing and which occupancy figure it uses. | title |
-| `1.4.2.6` Calculations and analyses | 58–65 | Which calculators a submission needs. | title |
-| `1.4.4.4` PH case | 75–83 | Building category, occupancy type and number of units for a residential and a non-residential case. Which calculators feed the case. | part: headings and the lines on category, type and units |
+| `1.3.4.1`, `1.3.4.2` | 37–42 | Source energy limits for residential and non-residential. Ventilation sizing and which occupancy figure it uses. | person-based ventilation and design occupancy in §1.3.4.2 |
+| `1.4.2.6` Calculations and analyses | 58–65 | Which calculators a submission needs. | design occupancy and estimator entries |
+| `1.4.4.4` PH case | 75–83 | Building category, occupancy type and number of units for a residential and a non-residential case. Which calculators feed the case. | category, type, units and DHW utilization days |
 | `1.4.4.8` Residential internal loads and occupancy | 97–100 | How the occupant count follows from bedrooms and units, with its exceptions. What counts as a bedroom. The device list. The reference quantity each appliance type is tied to. How lighting and miscellaneous loads are entered for a single-family home and for a multifamily building. Common kitchens and common laundry. | all |
 | `1.4.4.10` Non-residential internal loads and occupancy | 106–114 | Utilization patterns and what each field affects. The two occupancy entries, whole-building and per group, and what each drives. Which spaces get an occupancy group. Activity of persons. Office equipment, kitchen equipment, lighting and process loads, each with its own inputs. | most: patterns, occupancy, office and kitchen equipment in full; lighting and process loads by their headings |
 | `1.4.4.12` Unfinished space | 121–123 | The fixed pattern and occupancy assumptions for a shell space with an unknown tenant. | first half |
+| `1.4.6.1` METr Shared Objects | 157–159 | Where to enter utilization patterns for internal loads. | Internal Loads tab |
 | `1.4.6.4`, `1.4.6.9` METr | 162–165 | PH cases in METr. Internal loads in METr follow the WUFI-Passive sections, with two stated differences. | `1.4.6.9` all; `1.4.6.4` title |
 | `1.5.2.7` Appliances and electrical load | 190 | What quality assurance checks on site. | title |
 | `I-3.10` Equipment tables | 252–256 | Power ratings for non-residential office equipment. | title |
 | `I-3.15` Non-rated appliances | 262 | Values for appliances the tenant supplies. | title |
 | `N-7` Multi-unit lighting and miscellaneous loads | 275–279 | The normative calculation behind the multifamily calculator: dwelling units, common spaces, large uncommon loads, interior, exterior and garage lighting. | headings |
 | `N-8` Non-residential utilization patterns | 279–281 | The table of typical patterns by space type. Its columns are the start and end time, the annual days, the illuminance, the work-plane height, the relative absence and a lighting factor. It has no column for people. | the table's header row only |
-| Appendix A | 214–218 | How the performance targets are set, and which occupancy figure enters them. | title |
+| Appendix A | 214–218 | How the performance targets are set, and which occupancy figure enters them. | occupancy terms on p. 214 |
 
 `rulesets/phius-2024-r2/INDEX.md` maps topics to sections. `guidebook/outline.json` lists every section.
 
@@ -88,6 +89,39 @@ A map of the inputs, in the author's words, so that a reader knows what to look 
 - Process loads by quantity and annual energy.
 
 **Both in METr (`1.4.6.9`)**: the same protocols, with the differences that section lists.
+
+## Which occupancy number goes where
+
+**Rule.** Checked the pinned `phius-2024-r2` [Guidebook v26.1.2](https://www.phius.org/phius-certification-guidebook)
+against the archived PDF. There is no dedicated occupancy checklist. The following covers
+ordinary dwellings and a finished office on the performance path.
+
+- **Residential case** (§1.4.4.8, p. 97). Count bedrooms plus dwelling units across both
+  house and apartment models. A studio contributes one resident. Dormitories use beds.
+  The [multifamily workbook](RESIDENTIAL.md#five-apartments) is required for the apartment
+  case. Resident-serving common areas stay in the residential model (§0.5.3.2, pp. 16–19).
+- **METr** (§§1.4.6.1 and 1.4.6.9, pp. 159 and 165). Leave the Shared Objects internal-load
+  pattern tab blank for residential. The residential headcount stands on its own. The
+  year-round instruction in §1.4.4.4, p. 77 concerns DHW tap use. It supplies no hourly
+  People schedule.
+- **Finished office** (§1.4.4.10, pp. 106–108). The occupied group's design count, activity,
+  utilization pattern and absence determine people gains. The separate building average
+  feeds DHW and the model's person-based supply air calculation. The [worked office](OFFICE.md#worked-calculation)
+  has 16 staff, one group and a building entry of 8. The same staff using a meeting room add
+  no group. The estimator normalizes over utilization days and rounds the building total up.
+- **Sizing and targets** (§1.3.4.2, p. 41, §1.4.2.6, p. 58 and Appendix A, p. 214).
+  Non-residential ventilation equipment sizing uses design occupancy and applicable code.
+  The target calculation uses the building's peak occupancy for non-residential projects
+  and the bedroom and unit count for homes.
+
+**Run.** With 250 pattern days and 16 people for 11 hours on five weekdays, the estimator
+port gave 8 building occupants at 50 weeks, matching Excel. At 45 weeks the port gave 7.
+The group stayed at 16. All eight port tests passed.
+
+**Interpretation.** The residential rules checked above do not prescribe scaling a Honeybee
+schedule by its annual mean. [Using the residents at full presence](RESIDENTIAL.md#same-rooms-different-people-loads)
+is an EnergyPlus modeling choice. The [office average](OFFICE.md#building-count-recheck-on-the-merged-mock-a-wire)
+also differs from an annual average over 8,760 hours.
 
 ## PHI · sections, manual and worksheets
 

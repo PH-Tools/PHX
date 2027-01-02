@@ -102,6 +102,11 @@ An empty slot list means he has not started it.
   together. The gold panels and `TEST residential occupancy` (3090, 2285 to 4165, 2420)
   below are fixed [test results](RESIDENTIAL.md#same-rooms-different-people-loads).
 
+  The fixed `PHIUS CHECK` below those tests (3085, 2495 to 4195, 3192) compares the
+  [certification inputs](RULES.md#which-occupancy-number-goes-where) with the EnergyPlus
+  assumptions. The house here is the two-bedroom control. The apartment mean uses the
+  illustrated peak convention, excluding common Rooms.
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
