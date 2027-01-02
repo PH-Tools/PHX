@@ -337,10 +337,86 @@ the final peaks are 2 and 4 with annual means of 1.44 and 2.88. In P.02-A the ap
 average 12 and peak at 16.65, excluding the laundry. The combined assignment preserves both
 behaviors. The comparison establishes agreement with the existing rows only.
 
+## Same Rooms, different People loads
+
+**Read, run.** The difference begins in `honeybee_grasshopper_ph`, before HB Model or PHX.
+The same presence schedule reaches 100% and averages 72.0833% in both paths. The change
+is in the number of people present when the schedule reads 100%.
+
+- [Set Res Occupancy](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/set_res_occupancy.py#L105-L124)
+  divides residents by mean presence and floor area. The combined mock calls this worker.
+  Three residents divided by 0.720833 gives a peak of 4.16.
+- [Set Residential Program](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/set_res_program.py#L179-L200)
+  sets People again, dividing residents by floor area alone. Three now means the peak.
+  Mean presence times three gives 2.1625 people.
+- [Set Phius MF Residential Room Loads](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/set_phius_mf_res.py#L280-L295)
+  copies the Rooms and adds appliances, lighting and miscellaneous loads. It preserves People.
+  The two-unit model uses the first Program, so it follows the house even with multiple units.
+
+**Rule.** Phius 2024 r2 §1.4.4.8 establishes residential headcount. The full-year assumption
+in §1.4.4.4 concerns hot-water use. Neither section establishes a different EnergyPlus
+presence calculation for these two residential paths.
+
+**Controlled run.** On copies of the three 100 m² Rooms upstream of P.01-B, tested one
+shared dwelling with two bedrooms and three residents. Used the installed Grasshopper
+workers, then Bldg Segment, HBJSON reload, PHX writers and EnergyPlus 24.1. The combined
+step uses one group and supplies legacy counts on the last Room. The separate steps use
+the bedroom and people lists in [Grasshopper #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242).
+The multifamily worker here tests the same home, outside its usual building context.
+
+| Order | Peak | Annual mean | Person-hours/year | Dishwasher kWh/year |
+| --- | ---: | ---: | ---: | ---: |
+| Combined only | 4.16 | 3.00 | 26,280 | No appliance |
+| Combined → single-family Program | 3.00 | 2.16 | 18,943.5 | 269 |
+| Combined → multifamily loads | 4.16 | 3.00 | 26,280 | 269 |
+| Either load component → combined | 4.16 | 3.00 | 26,280 | 807 |
+| Occupancy → dwelling → single-family Program | 3.00 | 2.16 | 18,943.5 | 269 |
+| Occupancy → single-family Program → dwelling | 3.00 | 2.16 | 18,943.5 | 807 |
+| Dwelling → single-family Program → occupancy | 4.16 | 3.00 | 26,280 | 269 |
+
+**Written.** Each file had one unit and three residents. Both writers counted one dishwasher
+whenever one was assigned. Without a dwelling at load creation, the workers sized one dishwasher
+per Room. Later grouping changed the exported count while leaving the assigned watts intact.
+EnergyPlus electricity summed by dishwasher Process identifier matched the integrated schedules.
+
+**Tested sketch, assumption open.** Give Set Dwelling sole responsibility for People. For these
+copies, size three people at full presence and preserve the assigned People through either load
+component. The experiment restored copies of those People after running each installed worker.
+Both paths then matched all 26,280 Room-hours of the single-family run, with 269 kWh/year for
+the dishwasher. Choosing peak means three residents can all be home together. Choosing mean
+instead requires more than three at full presence. Neither result establishes a certification rule.
+
+## What the combined step covers
+
+**Read, run.** Compared the current GitHub issue bodies with the mock and controlled runs.
+The combined input removes a separate wiring step. The following behaviors remain distinct.
+
+- [Grasshopper #242](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/242) and
+  [PHX #589](https://github.com/PH-Tools/PHX/issues/589) remain open. The tested sketch
+  reconciles People when dwelling assignment comes first. Late assignment still triples
+  dishwasher energy. Regrouping, partial households, independent kitchens, user equipment
+  and a Room outside certification need separate checks.
+- [Honeybee-PH #305](https://github.com/PH-Tools/honeybee_ph/issues/305) remains open.
+  On copies of P.01-A after Bldg Segment, resetting the loads of the Room carrying the
+  legacy counts to its Program removed its dwelling link. The other Room kept the unit,
+  but both exports fell from two residents to zero. In P.01-B, resetting the single-Room
+  unit left one of two units and two of four residents. Reversing the Room list before
+  HBJSON gave the same results with and without resets. The reported order-dependent unit
+  count did not reproduce here. A shared record on People alone cannot keep a reset Room
+  linked when its People is replaced. Whether a full reset ends membership remains open.
+- [PHX #596](https://github.com/PH-Tools/PHX/issues/596) concerns the receiving calculation.
+  Both writers emitted three zero-count Space rows alongside three zone residents in the
+  controlled example. The effect in the receiving applications remains unknown.
+- [Grasshopper #74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74) and
+  [PHX #112](https://github.com/PH-Tools/PHX/issues/112) name separate model checks.
+  All ten controlled runs kept three EnergyPlus zones and three distinct ideal-loads systems.
+  These synthetic runs do not cover the named acceptance models.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these
 residential checks. Used EnergyPlus 24.1 with Chicago weather, design days and hourly zone occupant
-counts for 8,760 hours in each run. The latest six runs used HVAC template expansion and had
-warnings but no severe errors. Only occupant counts were compared in EnergyPlus.
+counts for 8,760 hours in each run. The six paired building runs compared occupant counts. The ten
+controlled runs also checked dishwasher electricity where present. All used HVAC template
+expansion and finished with warnings and no severe errors.
 The mocks are in memory only. The existing rows and production code are unchanged.

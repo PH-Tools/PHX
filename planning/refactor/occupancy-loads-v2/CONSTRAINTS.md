@@ -171,6 +171,16 @@ After seeing the combined Set Dwelling on the two-unit model, he asked to try it
 of units and how the downstream loads use resident counts remain open.
 See [the three live comparisons](RESIDENTIAL.md#one-workflow-across-three-models).
 
+After comparing the three residential models, he asked why the final People loads differ.
+
+> ok, lets dig into that. Why is there a difference between the single-family and multi-family occupancy? That might just be a bug we need to fix in PHX or honeybee-ph.
+>
+> The Grasshopper components seem fine though - combing the 'Set Dwelling' and 'Set Res Occupancy' components into one is fine - I have no issue with that. We should compare this proposed architecture to the GitHub Issue related to occupancy and dwellings to ensure that this actually fixes things though?
+
+**Reading of the answer.** The combined workflow is acceptable. Check the underlying behavior
+against the [open issues](RESIDENTIAL.md#what-the-combined-step-covers) before deciding on storage
+or a schedule convention.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

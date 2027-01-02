@@ -9,12 +9,14 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at [P.02-A below E.02-A](RESIDENTIAL.md#one-workflow-across-three-models).
-The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined
-Set Dwelling workflow. All three live examples match the existing rows in both files and
-every hourly Room occupant count. One branch can cover a home across Rooms or several units
-on a floor. The mocks use fixed inputs. Storage on People for grouped units remains open.
-Next, compare the peak and annual mean on the canvas before settling the schedule convention.
+Continue at the [live comparison beside E.02-A](RESIDENTIAL.md#same-rooms-different-people-loads).
+The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined Set
+Dwelling workflow. The [three fixed examples](RESIDENTIAL.md#one-workflow-across-three-models)
+match today's rows. The single-family Program resets People to a peak. Multifamily loads
+retain the annual mean from Set Res Occupancy. A separate test preserved People sized to
+peak through both paths. Next decision is whether three residents mean three at full presence.
+[Issue checks](RESIDENTIAL.md#what-the-combined-step-covers) still fail for late assignment
+and Program resets. Group storage and membership across People replacement remain open.
 The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
 In the [single-unit mock](RESIDENTIAL.md#live-two-room-house), the installed downstream

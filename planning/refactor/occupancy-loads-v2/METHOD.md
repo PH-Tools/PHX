@@ -95,6 +95,13 @@ An empty slot list means he has not started it.
   | P.02-A · MULTI-UNIT \| MOCK A | `MOCK A apartment ·` | (35, 2415) to (2971, 3310) | Independent copy. [One branch per apartment floor](RESIDENTIAL.md#one-workflow-across-three-models). |
   | NON-RES \| EXISTING | `EXISTING non-residential ·` | (106, 3949) to (2671, 4542) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
 
+  To the right of E.02-A, `CHECK residential occupancy` (3085, 1495 to 4165, 2233) reads
+  the three mock pairs through hidden wires. Each GhPython reader compares the residential
+  Rooms at Set Dwelling and at the load component. It uses the installed schedule mean and
+  the design density times area for peak, valid here because all Rooms reach full presence
+  together. The gold panels and `TEST residential occupancy` (3090, 2285 to 4165, 2420)
+  below are fixed [test results](RESIDENTIAL.md#same-rooms-different-people-loads).
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
