@@ -52,7 +52,8 @@ carried into this folder. What it decided has not, and neither have his clicks o
 6. [RULES.md](RULES.md) — the Phius and PHI sections and calculators, where they are, and how far each is prepared.
 7. [METHOD.md](METHOD.md) — how to work: the Grasshopper canvas, the board page, the tools, the checkouts.
 8. [OFFICE.md](OFFICE.md) — the first worked example, including the assumptions that the current row lacks.
-9. [RESIDENTIAL.md](RESIDENTIAL.md) — the house and apartment counts, Room inputs and hourly results.
+9. [RESIDENTIAL.md](RESIDENTIAL.md) — the house and apartment counts, Room inputs, hourly results,
+   Building Segment PRs and the open Dwelling sketch.
 
 [bench/](bench/) holds the tools. [test_base.py](test_base.py) keeps this folder free of the earlier attempt.
 

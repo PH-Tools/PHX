@@ -104,6 +104,16 @@ After discussing removal of the building output while keeping the group and Exce
 **Reading of the answer.** Remove the building total from this Room mock. Keep the PHX work in planning
 and walk through how the modeler enters residential occupancy.
 
+### Residential walkthrough · 2027-01-01
+
+Asked how he wants to enter the three bedrooms of one house modeled as several Honeybee Rooms.
+
+> right. I think that moving to a true first-class 'Dwelling' object might be required in this case. the fundamental conflict: Phius wants 'whole building' values for things like occupancy which then get used to determine things like appliance energy consumption - but in the Grasshopper honeybee workflow, we only have access to the rooms during our work. There is no 'whole building' object to work with until the very end when we wrap it up into the honeybee 'model'. We might need to solve this in a similar fashion to the way we solved 'Building Segment'? Perhaps look at the PRs from that recfactoring work as we discuss this?
+
+**Reading of the answer.** Examine how a Dwelling can supply occupancy to the components working
+on Rooms before HB Model exists. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
+is an investigation. The object, its location and the component inputs are still open.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

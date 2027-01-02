@@ -64,6 +64,62 @@ give 12 residents. EnergyPlus gave 16.65 at peak and 12 on average in the two ap
 The corridor had zero and the laundry had a separate 2.15 people every hour. That load is outside
 the 12 apartment residents. Whether that common Room represents extra people is still open.
 
+## Building Segment precedent
+
+**Read.** The [maintainer's question](CONSTRAINTS.md#residential-walkthrough--2027-01-01)
+concerns what a component can know while only Rooms are on the wire. The merged changes divide the work.
+
+| Stage | What shipped |
+| --- | --- |
+| [Grasshopper #122](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/122) | Bldg Segment creates one read-only Segment and assigns it to each output Room copy. The current worker uses the component solve and sorted Room names for a stable identifier across recomputes. |
+| [Honeybee-PH #205](https://github.com/PH-Tools/honeybee_ph/pull/205) | The Segment is on the Room's PH properties. Duplicating a Room retains the reference. Grouping the available Rooms by Segment works before HB Model exists. The Model derives membership from its Rooms. |
+| [Honeybee-PH #228](https://github.com/PH-Tools/honeybee_ph/pull/228) and [#240](https://github.com/PH-Tools/honeybee_ph/pull/240) | Format 2 stores Segment definitions once in the Model and links abridged Rooms by identifier. Standalone Rooms can carry a full definition. Older files can have embedded definitions. |
+| [PHX #280](https://github.com/PH-Tools/PHX/pull/280) | PHX groups by Segment for certification and refuses repeated Rooms or conflicting definitions under one identifier. |
+
+**Read.** The existing Set Dwelling already creates one `PhDwellings` per branch. It holds the unit
+count. The path to it runs through `room.properties.energy.people.properties.ph.dwellings`. Bedrooms
+and residents are separate values on each Room's People load. [PHX counts units once per identifier
+but sums bedrooms and residents across Rooms](../../../PHX/from_HBJSON/cleanup.py#L255).
+The default unassigned state has no residential membership. Common Rooms in the apartment example
+illustrate why the Segment's automatic default cannot simply be copied.
+
+**Run.** Replayed the bench with Grasshopper workers at `16754f8`, Honeybee-PH at `f7b38a5` and
+PHX at `0926631`. Used Rhino stand-ins and an in-memory JSON round trip through the PHX HBJSON reader.
+
+- Before HB Model, all three house Rooms leaving Bldg Segment shared one Segment and one dwelling.
+  The saved Model had one Segment definition. On reload, all three Rooms still shared one Segment.
+  They had three separate dwelling objects with the same identifier. PHX counted one unit correctly.
+- On a copy, clearing only the Bedrooms Room's People override restored Program People. The Room kept
+  its Segment but lost its dwelling link. After reload PHX still found one unit through the other Rooms,
+  with zero bedrooms and zero residents. This is a load replacement check, not a new modeling workflow.
+- Set Residential Program already calculates the cooktop load before Bldg Segment. The four-resident
+  input gave **400 kWh/year** summed over the three Rooms. Repeating four on every Room gave
+  **1,200 kWh/year**. These are Process watts times scheduled hours, without a new simulation.
+  [Grasshopper #237](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/237) and
+  [PHX #587](https://github.com/PH-Tools/PHX/pull/587) address appliance quantity. Counting the device
+  once at export cannot correct watts already assigned to Rooms.
+
+## Open sketch for the house
+
+**Under discussion.** One record shared directly by the three Rooms could carry one unit and three
+bedrooms, giving four residents under the ordinary Phius rule. The Room People loads still describe
+where and when people contribute heat. A component with one Room could read the household count.
+Dividing gains by floor area still takes the full set of participating Rooms. A Segment total needs
+each distinct dwelling in its scope. The apartment check is two floor groups representing five units,
+with the laundry and corridor outside those groups.
+
+Two ways to enter the same information, neither selected or drawn on the live canvas yet.
+
+```text
+Together     1 unit + 3 bedrooms + 3 Rooms → Set Dwelling → 3 Rooms sharing one Dwelling
+
+Separately   1 unit + 3 bedrooms → Create Dwelling ─┐
+                                          3 Rooms ─┴→ Apply Dwelling → same 3 Rooms
+```
+
+The next question is where the modeler wants to enter the household information. The peak versus
+mean question, handling a partial set of Rooms, existing files and apartment grouping remain open.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these

@@ -7,11 +7,17 @@ ISSUE: none yet
 
 # Status
 
-**In progress · 2027-01-01.** [Residential occupancy](RESIDENTIAL.md) is next. The live one-Room house
+**Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
+Continue with the [three-Room house](RESIDENTIAL.md#open-sketch-for-the-house). The maintainer asked
+to explore a shared Dwelling like Building Segment. The [PR comparison and round trip](RESIDENTIAL.md#building-segment-precedent)
+are complete. No residential mock or change to production. The open choice is whether to enter
+the dwelling data with its Rooms or create the Dwelling separately and apply it. Keep the existing
+canvas rows. See [METHOD.md](METHOD.md) for their layout and check the open document before editing.
+
+**[Residential occupancy](RESIDENTIAL.md).** The live one-Room house
 has blank counts. In the three-Room bench house, entering 3 bedrooms and 4 people as single values
 gives 12 residents in both files. The lists give 4. Set Residential Program changes the hourly meaning
 of 4 from mean to peak. For the five apartments Excel and both files agree on 12 residents.
-The first open question is how the modeler enters one household across several Rooms.
 
 [Office occupancy](OFFICE.md) now covers the library and custom Program rows.
 The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count is 5 against 8 in Excel.
