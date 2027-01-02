@@ -78,6 +78,28 @@ def library(spec, x, y):
     return place(proxy.CreateInstance(), x, y)
 
 
+def preview_code(spec):
+    """Static examples only. The office fixture starts on Sunday and contains 50 work weeks."""
+    lines = ['"""Design mock. No implementation."""', "print(" + repr(spec.get("note", "")) + ")"]
+    for name, value in spec.get("preview", {}).items():
+        if value == {"sample": "office_staff"}:
+            lines.extend(
+                [
+                    "from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval",
+                    "from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier",
+                    "weekday = [0]*7 + [1]*11 + [0]*6",
+                    "hours = [0]*24 + (weekday*5 + [0]*48)*50 + [0]*336",
+                    "staff = ScheduleFixedInterval('Office_staff_sample', hours, schedule_type_limit_by_identifier('Fractional'))",
+                    "occupancy_sch_ = [staff] + [r.properties.energy.people.occupancy_schedule for r in _hb_rooms[1:]]",
+                ]
+            )
+        else:
+            lines.append(name + " = " + repr(value))
+    if "hb_rooms_" in spec["outputs"]:
+        lines.append("hb_rooms_ = _hb_rooms")
+    return "\n".join(lines) + "\n"
+
+
 def mock(spec, x, y):
     comp = place(server.EmitObject(GH_PYTHON), x, y)
     pins = IGH_VariableParameterComponent(comp)
@@ -100,13 +122,7 @@ def mock(spec, x, y):
     note = spec.get("note", "")
     comp.Name = comp.NickName = spec["name"]
     comp.Description = "Design mock. No implementation. " + note
-    # Fixed examples only. Never calculate a result or modify the model in a mock.
-    lines = ['"""Design mock. No implementation."""', "print(" + repr(note) + ")"]
-    for name, value in spec.get("preview", {}).items():
-        lines.append(name + " = " + repr(value))
-    if "_hb_rooms" in names and "hb_rooms_" in spec["outputs"]:
-        lines.append("hb_rooms_ = _hb_rooms")
-    comp.Code = "\n".join(lines) + "\n"
+    comp.Code = preview_code(spec)
     pins.VariableParameterMaintenance()
     comp.Params.OnParametersChanged()
     return comp
@@ -182,7 +198,7 @@ def draw(row, made_before):
         if is_mock and not is_real(spec):
             members.append(add_group(spec["name"], [obj], Color.FromArgb(150, 255, 255, 255)))
             if spec.get("show_preview"):
-                for n, name in enumerate(spec["preview"]):
+                for n, name in enumerate(spec["show_preview"]):
                     px, py = obj.Attributes.Bounds.Right + 100, y - 120 + n * 83
                     sample = place(GH_Panel(), px, py)
                     sample.NickName = name + " (example)"

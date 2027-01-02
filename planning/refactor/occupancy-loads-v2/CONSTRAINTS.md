@@ -36,6 +36,13 @@ Asked whether the occupancy assignment in the office sketch overrides existing P
 components where they work. A combined calculator and schedule component is open for discussion.
 See the [office test](OFFICE.md#standard-honeybee-components).
 
+After seeing the two standard components tested with the office counts and schedules, he asked for the sketch.
+
+> ok - lets update Mock-A on the canvas to show that workflow
+
+**Reading of the answer.** Show Create Phius People feeding the two standard components in Mock A.
+The request covers the canvas mock only.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

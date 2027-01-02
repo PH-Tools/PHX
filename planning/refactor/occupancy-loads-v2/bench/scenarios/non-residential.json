@@ -213,7 +213,7 @@
         2900
       ],
       "row_height": 2440,
-      "variant_height": 620,
+      "variant_height": 820,
       "components": [
         {
           "id": "solids_office",
@@ -412,8 +412,8 @@
   },
   "variants": {
     "A": {
-      "title": "Grasshopper inputs and a copy for Excel",
-      "note": "Office occupancy only. Static example. Equipment, certification and downstream wiring are omitted from this view.",
+      "title": "Create Phius People and apply Honeybee loads",
+      "note": "Fixed office example. The two Honeybee components are real. The estimator preview and Excel copy text stay fixed when inputs change.",
       "start": {
         "measured": "non-residential",
         "step": "create_spaces"
@@ -531,11 +531,17 @@
           }
         },
         {
-          "id": "apply",
-          "name": "Apply Phius Occupancy",
-          "col": 5.55,
+          "id": "people",
+          "name": "Create Phius People",
+          "col": 5.45,
           "lane": 0,
-          "show_preview": true,
+          "show_preview": [
+            "group_people_",
+            "building_people_",
+            "names_copy",
+            "days_copy",
+            "spaces_copy"
+          ],
           "inputs": [
             {
               "name": "_hb_rooms",
@@ -545,7 +551,8 @@
             {
               "name": "_spaces",
               "from": "space",
-              "out": "space_"
+              "out": "space_",
+              "list": true
             }
           ],
           "outputs": [
@@ -554,50 +561,125 @@
             "names_copy",
             "days_copy",
             "spaces_copy",
-            "hb_rooms_"
+            "hb_rooms_",
+            "person_count_",
+            "occupancy_sch_"
           ],
           "preview": {
             "group_people_": "16",
             "building_people_": "8",
             "names_copy": "Office",
             "days_copy": "250",
-            "spaces_copy": "Open office\tOffice\t7\t18\t50\t0\t16\t16\t16\t16\t16\t0\t0"
+            "spaces_copy": "Open office\tOffice\t7\t18\t50\t0\t16\t16\t16\t16\t16\t0\t0",
+            "person_count_": [
+              16,
+              0,
+              0,
+              0
+            ],
+            "occupancy_sch_": {
+              "sample": "office_staff"
+            }
           },
-          "note": "Static preview only. This sketch takes the wired spaces as the complete list of people groups for the connected Rooms. No omitted group is inferred. The mock passes Rooms through unchanged.",
+          "note": "Fixed office example. Four Rooms, counts and schedules in Room order. The staff use both spaces. Only the open office receives people gains. The building result is for the estimator.",
+          "writes": {
+            "review:Office": {
+              "office.counts": "16, 0, 0, 0 · open office, meeting room, corridor, restroom",
+              "office.schedules": "Staff hours, then three original schedules",
+              "office.estimator": "Group 16 · building 8",
+              "office.copy": "Pattern name · annual days · tab-separated space inputs"
+            }
+          }
+        },
+        {
+          "id": "absolute",
+          "name": "HB Apply Absolute Load Values",
+          "library": "HB Apply Absolute Load Values",
+          "col": 6.35,
+          "lane": 1.52,
+          "inputs": [
+            {
+              "name": "_rooms",
+              "from": "people",
+              "out": "hb_rooms_"
+            },
+            {
+              "name": "person_count_",
+              "from": "people",
+              "out": "person_count_"
+            }
+          ],
+          "outputs": [
+            "rooms"
+          ],
+          "note": "Override the four People counts. The Program schedules still give 64,240 person-hours at this point.",
           "writes": {
             "room:Open office": {
-              "people.source": "Custom Program (mock)",
-              "program": "Office staff",
+              "people.source": "Room override",
               "people.design": 16,
               "people.per_m2": 0.08,
-              "people.mean": 5.0228,
-              "people.hours": 2750,
-              "people.ph.pattern": "07–18 · 250 days · 0% absence"
+              "people.mean": 7.3333
             },
             "room:Meeting room": {
-              "people.source": "Shared staff (mock)",
-              "program": "Staff meeting",
+              "people.source": "Room override",
               "people.design": 0,
               "people.per_m2": 0,
-              "people.mean": 0,
-              "people.hours": 0,
-              "people.ph.pattern": "No separate people group"
+              "people.mean": 0
+            },
+            "room:Corridor": {
+              "people.source": "Room override",
+              "people.design": 0,
+              "people.per_m2": 0,
+              "people.mean": 0
+            },
+            "room:Restroom": {
+              "people.source": "Room override",
+              "people.design": 0,
+              "people.per_m2": 0,
+              "people.mean": 0
+            }
+          }
+        },
+        {
+          "id": "schedules",
+          "name": "HB Apply Room Schedules",
+          "library": "HB Apply Room Schedules",
+          "col": 7.65,
+          "lane": 1.95,
+          "inputs": [
+            {
+              "name": "_room_or_program",
+              "from": "absolute",
+              "out": "rooms"
+            },
+            {
+              "name": "occupancy_sch_",
+              "from": "people",
+              "out": "occupancy_sch_"
+            }
+          ],
+          "outputs": [
+            "mod_obj"
+          ],
+          "note": "Only the first schedule changes. The downstream results below come from the separate office test. The canvas ends at mod_obj.",
+          "writes": {
+            "room:Open office": {
+              "people.mean": 5.0228,
+              "people.hours": 2750,
+              "people.ph.pattern": "Hourly schedule without PH periods"
             },
             "output:EnergyPlus": {
               "people.design": 16,
               "people.mean": 5.0228
             },
             "output:METr / WUFI": {
-              "nonres.occupants": 7.3333,
-              "nonres.occupants_written": 8,
+              "nonres.occupants": 5.0228,
+              "nonres.occupants_written": 5,
               "nonres.design_people": 16,
-              "nonres.people_rows": "One office group · 0% absence"
+              "nonres.people_rows": "Office 16 · 68.61% absence · three zero rows"
             },
             "output:PHPP": {
               "phpp.nonres": "not written"
-            },
-            "review:Office": {
-              "office.copy": "Pattern name · annual days · tab-separated space inputs"
             }
           }
         }

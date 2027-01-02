@@ -104,24 +104,27 @@ PH periods to [an annual mean](../../../PHX/from_HBJSON/create_schedules.py#L341
 to **8**. A change to rounding alone would give 6. A custom Program can match the hourly people while the PH
 case still loses the operating window and days.
 
-## Grasshopper to Excel · first sketch
+## Grasshopper to Excel · Mock A
 
 **Maintainer.** [Workflow in his words](CONSTRAINTS.md#office-walkthrough--2027-01-01). Author the inputs and
 calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
 
-**Mock.** [The office sketch](bench/board.html#non-residential/A/variant:apply) shows the occupancy part of the wire.
-The component names and the division of work between them are still open.
+**Mock.** [Create Phius People](bench/board.html#non-residential/A/variant:people) supplies fixed sample values.
+The two Honeybee components are real. The Excel panels are a separate branch.
 
 ```text
-Four Rooms ──────────────────────────────────────────→ Apply Phius Occupancy → Rooms
-   └─ List Item → open office ─┐                           ↑                 → group and building counts
-                               ├─ Occupied Space ──────────┘                 → three copy outputs
-Office + annual days → Pattern ┘   hours, weeks, absence, daily maxima
+Four Rooms ────────────────────────────────────────→ Create Phius People → group, building and Excel panels
+   └─ List Item → open office ─┐                         ↑       │
+                               ├─ Occupied Space ────────┘       ├─ Rooms + counts → HB Apply Absolute Load Values
+Office + annual days → Pattern ┘                                  │                            ↓ rooms
+                                                                 └─ schedules ─────→ HB Apply Room Schedules → mod_obj
 ```
 
-**Run.** The Grasshopper List Item selects the open office. The last mock passes through all four Rooms.
-Its five sample values are fixed. Changing the panels does not recalculate them or change the exported model.
-The board shows the intended result for this example.
+**Run.** The Grasshopper List Item selects the open office. Create Phius People passes all four Rooms through.
+Changing its upstream panels does not recalculate the sample counts, staff schedule or Excel text.
+At `mod_obj` the Rooms have 16, 0, 0 and 0 people. The first schedule has 2,750 occupied hours out of 8,760.
+The other three schedule identifiers and all four Programs stayed the same. The row ends there.
+The [board](bench/board.html#non-residential/A/variant:schedules) shows the separate downstream test below.
 
 **Run.** Tested the same plain text by hand in Excel 16.118.1 on a disposable copy of the official v25.1.0
 estimator after clearing the sample inputs. The original file's hash was unchanged.
@@ -138,17 +141,17 @@ untested.
 
 **Maintainer.** The modeler is responsible for what is wired. No inference or correction of an omission.
 
-**Mock.** Treat the occupied-space list as complete for the Rooms connected to Apply Phius Occupancy.
-In this example the open office contributes 16 and the other three Rooms contribute no extra people. None
-of their lighting or equipment changes. If a separate visitor group were left out, it would simply be absent.
+**Mock.** Treat the occupied-space list as complete for the Rooms connected to Create Phius People.
+The open office contributes 16 and the other three Rooms contribute no extra people. If a separate visitor
+group were left out, it would simply be absent.
 
 ## Standard Honeybee components
 
 **Maintainer.** The assignment overrides existing Program People. Check whether standard components can apply it.
 
-**Run.** Added a temporary branch to the live office row after Create Spaces. Passed its output through
+**Run.** Before updating Mock A, added a temporary branch to the live office row after Create Spaces. Passed its output through
 Add Process Equipment and Bldg Segment. Removed the branch after capture. All pre-existing objects kept
-their IDs and positions. The static sketch above is unchanged.
+their IDs and positions during the test.
 
 In Room order (open office, meeting room, corridor, restroom), a single 16 on `person_count_` repeated four
 times, giving 64 design occupants. **[16, 0, 0, 0]** set all four Room overrides, including an explicit zero
@@ -173,6 +176,6 @@ on load. WUFI-Passive was checked by XML readback. The annual averaging above st
 when present. Even that path [averages building occupants over the year](../../../PHX/from_HBJSON/create_building.py#L560).
 The fixed interval schedule tested here carried only hourly values.
 
-**Mock.** A combined Create Phius People could supply counts and schedules in the same order as the Rooms.
-The two standard components already apply those values. The estimator's **8** is a separate building result.
+**Mock.** Create Phius People supplies counts and schedules in the same order as the Rooms.
+The estimator's **8** is a separate building result.
 How the operating period, group and building result reach PHX through HBJSON remains open.

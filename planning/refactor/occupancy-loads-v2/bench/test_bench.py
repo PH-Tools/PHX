@@ -74,7 +74,7 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
     nodes = {node["id"]: node for node in office["variants"]["A"]["components"]}
     pattern = {p["name"]: p["value"] for p in nodes["pattern"]["inputs"]}
     space = {p["name"]: p["value"] for p in nodes["space"]["inputs"] if "value" in p}
-    example = nodes["apply"]["preview"]
+    example = nodes["people"]["preview"]
     assert example["names_copy"] == pattern["_name"] == nodes["pattern"]["preview"]["pattern_"]
     assert example["days_copy"] == pattern["_days_per_year"]
     fields = [nodes["space"]["preview"]["space_"], pattern["_name"]]
@@ -87,3 +87,30 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
         "16",
         "8",
     ), "Recheck the synthetic example in Excel and update OFFICE.md before changing these results."
+
+
+def test_office_uses_room_order_and_standard_honeybee_components():
+    board = _board()
+    office = next(s for s in board.load_scenarios() if s["id"] == "non-residential")
+    nodes = {node["id"]: node for node in board._mock_row(office, "A", [0, 0], ["rooms"])["components"]}
+    people = nodes["people"]
+    assert people["preview"]["person_count_"] == [16, 0, 0, 0]
+    assert people["preview"]["occupancy_sch_"] == {"sample": "office_staff"}
+    assert set(people["show_preview"]) == {
+        "group_people_",
+        "building_people_",
+        "names_copy",
+        "days_copy",
+        "spaces_copy",
+    }
+    assert nodes["absolute"]["library"] == "HB Apply Absolute Load Values"
+    assert nodes["schedules"]["library"] == "HB Apply Room Schedules"
+    assert [(p["name"], p["sources"], p["out"]) for key in ("absolute", "schedules") for p in nodes[key]["inputs"]] == [
+        ("_rooms", ["people"], "hb_rooms_"),
+        ("person_count_", ["people"], "person_count_"),
+        ("_room_or_program", ["absolute"], "rooms"),
+        ("occupancy_sch_", ["people"], "occupancy_sch_"),
+    ], "Pass all four Rooms through the two Honeybee components, keeping the counts and schedules in Room order."
+    state = board.flow_steps(office, "A")["schedules"].state
+    assert state["room:Open office"]["people.hours"] == 2750
+    assert state["output:METr / WUFI"]["nonres.occupants_written"] == 5, "Keep the PHX result separate from Excel."

@@ -238,5 +238,17 @@
   "office.copy": {
     "label": "Excel copy outputs",
     "section": "Office example"
+  },
+  "office.counts": {
+    "label": "People by Room",
+    "section": "Office example"
+  },
+  "office.schedules": {
+    "label": "Schedules by Room",
+    "section": "Office example"
+  },
+  "office.estimator": {
+    "label": "Estimator preview",
+    "section": "Office example"
   }
 }

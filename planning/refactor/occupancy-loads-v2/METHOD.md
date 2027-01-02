@@ -94,8 +94,9 @@ An empty slot list means he has not started it.
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (100, 3795 to 3136, 4921) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
-  The new `MOCK A non-residential` group (55, 5175 to 3462, 5790) is the current office sketch. Its first
-  components are real. The three design nodes supply fixed examples and pass the four Rooms through unmodified.
+  The `MOCK A non-residential` group (106, 5050 to 3523, 5782) is the current office sketch. After the real
+  Rooms, three mock components supply fixed examples. The maintainer's HB Apply Absolute Load Values and
+  HB Apply Room Schedules apply those examples to Room copies. The branch ends at `mod_obj`.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
 - The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.

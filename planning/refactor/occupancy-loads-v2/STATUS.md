@@ -12,14 +12,15 @@ The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count
 The maintainer wants to work in Grasshopper and copy the inputs to Excel for the certification record.
 The modeler owns the wiring. The assignment overrides existing Program People. Two standard Honeybee
 components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
-per Room. Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
+per Room. Mock A now connects the fixed Create Phius People example to both standard components.
+Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here
 
 - The problem, the issues reduced to their problems, today's behavior with three measured buildings, the rules and
   calculators with how far each is prepared, the maintainer's own words, and the working method.
 - A bench that measures today's components, writes the files PHX makes, builds a page and draws rows on the canvas.
-- [Office sketch](bench/board.html#non-residential/A/variant:apply) and an Excel paste check for one occupied group.
+- [Office sketch](bench/board.html#non-residential/A/variant:people) and an Excel paste check for one occupied group.
 - A test that keeps the earlier attempt out of this folder.
 
 ## What is not here
