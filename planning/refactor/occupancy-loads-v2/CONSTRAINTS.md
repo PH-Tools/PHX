@@ -246,6 +246,17 @@ On the idea of dividing loads inside Bldg Segment:
 
 **Open.** Compare the inputs to the first Add before choosing where to divide the watts.
 
+After comparing the two separate Adds with a single Add receiving both Rooms:
+
+> Step 2 - but we don't need to know about 134.5? In PHX, when we convert to METr or WUFI, only a single instance of the Dishwasher survives conversion, right? So it doesn't matter how many times the Dishwasher is added in Grasshopper, does it? Remember, the only state that really matters is the final PHX model state.
+
+> and no, I cannot think of any scenario where a single piece of equipment would get spread out over multiple rooms.
+
+**Reading of the answer.** Judge this example by the final PHX equipment list and
+quantity. No modeling case was identified for sharing a physical appliance across
+separate Adds. The [file comparison](RESIDENTIAL.md#final-phx-quantity) separates
+that question from assigning household defaults. The earlier equal split was hypothetical.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

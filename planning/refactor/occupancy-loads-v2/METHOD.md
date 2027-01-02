@@ -137,7 +137,11 @@ An empty slot list means he has not started it.
   `WALKTHROUGH` (6245, 5425 to 7628, 6130) immediately to the right isolates
   the problem before Bldg Segment. Fixed examples in order: kitchen alone, same
   dishwasher in two Adds, both Rooms in one Add. The first Add in rows one and two
-  has identical inputs. Compare today's results with the equal-share targets.
+  has identical inputs. Compare today's results with the earlier hypothetical targets.
+
+  `WALKTHROUGH | Final PHX state` (6245, 6235 to 7631, 6900) directly below it is
+  the current comparison. It shows [fixed file results](RESIDENTIAL.md#final-phx-quantity)
+  and the explicit quantity check. No shared-load step is assumed.
 
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.

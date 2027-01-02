@@ -9,12 +9,12 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Start at [What the first Add can see](RESIDENTIAL.md#what-the-first-add-can-see) on the
-WALKTHROUGH group to the right of MOCK B. The maintainer is open to [Bldg Segment](RESIDENTIAL.md#where-the-rooms-meet)
-but has reservations. First discuss whether sharing needs to work across separate Adds. The maintainer tentatively expects equal shares when two Adds use one created
-dishwasher in one home. The new sketch brings those Rooms together at Bldg Segment.
-The controlled test on copied loads gave 134.5 + 134.5 + 0 kWh/year and one PHX dishwasher.
-Confirm the boundary before generalizing to other cases. No implementation.
+Resume at [Final PHX quantity](RESIDENTIAL.md#final-phx-quantity) on the lower
+WALKTHROUGH group. Step 2 wrote one dishwasher row of quantity two in both formats,
+identical to setting quantity two explicitly. The maintainer prioritizes the final PHX
+state and identified no use case for sharing a physical appliance across Rooms.
+Set aside the earlier split at Bldg Segment. Distinguish one manually selected appliance
+from one household default set when both Rooms enter a single Add. No implementation.
 The maintainer accepts the People link. Clearing People ends membership for that Room.
 Other linked Rooms keep the shared household. [P.01-A exported two dishwashers after one
 Room left](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).

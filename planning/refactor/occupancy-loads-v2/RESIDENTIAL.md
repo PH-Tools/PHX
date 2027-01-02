@@ -628,6 +628,39 @@ a general identity rule for reusable defaults.
 it, adds equipment later or splits the appliance across Segments misses this step.
 The sketch adds no component. No new EnergyPlus run or writer check.
 
+## Final PHX quantity
+
+**Maintainer.** The final PHX state is the test here. No real case was identified
+for dividing one physical appliance across multiple Rooms. Set aside the Bldg Segment
+sketch above. The Room wattage split answers a separate simulation question.
+
+**Run, written.** One dwelling and one Segment. Reused the same created dishwasher
+in the first three tests. Ran the workers through HBJSON reload and PHX conversion.
+Read the dishwasher entries in the METr JSON and WUFI-Passive XML back from disk.
+
+| Assignment | PHX rows × quantity | METr quantity | WUFI quantity |
+| --- | --- | ---: | ---: |
+| 1. Kitchen only | 1 × 1 | 1 | 1 |
+| 2. Separate Adds on kitchen and living room | 1 × 2 | 2 | 2 |
+| 3. One Add with both Rooms | 1 × 1 | 1 | 1 |
+| Explicit quantity two in the kitchen | 1 × 2 | 2 | 2 |
+| One Add with the Phius default set and both Rooms | 1 × 1 | 1 | 1 |
+
+**Written.** In each format the complete dishwasher entry in step 2 matched the
+explicit quantity-two entry. Steps 1 and 3 matched each other. Separate Creates
+followed by separate Adds gave two rows of one. One default set gave eight device
+entries of quantity one. These checks say nothing about how the receiving applications
+calculate energy from the fields.
+
+**Run, written.** As a control only, gave both Processes in step 2 the same Process
+identifier after HBJSON reload, keeping both full Room loads. The resulting dishwasher
+entry matched step 1 in both files. The PHX count can change independently of the
+Room watts. That control is not a design for assigning identifiers.
+
+**Open.** A manual appliance can go in its Room and a default set can cover a whole
+dwelling. The remaining question is what one manual selection sent to multiple Rooms
+in one Add means. Today its PHX count matches the household default in this example.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these
