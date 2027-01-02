@@ -10,11 +10,11 @@ ISSUE: none yet
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 Continue with [two units across three Rooms](RESIDENTIAL.md#two-units-across-three-rooms).
 One Program call after two separate assignments matched the existing row's hourly occupancy.
-The next question is whether reusing one Create Dwelling output gives two independent households
-when set on separate branches, or whether the modeler creates each household separately.
-The maintainer
-[prefers](CONSTRAINTS.md#residential-walkthrough--2027-01-01) Create Dwelling followed by Set Dwelling,
-with a shared PhDwelling on People. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
+The [maintainer confirmed](CONSTRAINTS.md#residential-walkthrough--2027-01-01) that reusing one
+PhDwelling means one dwelling. A combined Set Dwelling is also acceptable. Review the
+[one-component sketch and split household check](RESIDENTIAL.md#dwelling-identity-and-room-branches).
+The final component layout is open. The preference is a shared PhDwelling on People.
+The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
 In the [single-unit mock](RESIDENTIAL.md#live-two-room-house), the installed downstream
 components read one dwelling, one bedroom and two residents using the current Room fields.

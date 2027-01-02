@@ -144,8 +144,15 @@ the following sentence.
 > A has 2-Rooms, and Unit-B has 1-room
 
 **Reading of the example.** Follow the unit names in his description. The Split List output called
-List B feeds Unit A, and List A feeds Unit B. The [two-unit comparison](RESIDENTIAL.md#two-units-across-three-rooms)
-leaves open whether one Create Dwelling output can be reused for two separate households.
+List B feeds Unit A, and List A feeds Unit B. See the [two-unit comparison](RESIDENTIAL.md#two-units-across-three-rooms).
+
+Asked what he expects if the same Create Dwelling output feeds two Set Dwelling components.
+
+> If I wire a single 'PhDwelling' object (the output of a 'Create Dwelling') into two separate 'Set Dwelling' components, I'd expect a single dwelling in the end. If 'Set Dwelling' also creates, that is fine - its basically what the 'HBPH - Set Dwelling' component does - builds a new dwelling based on the inputs. Thats a fine pattern, if that works more cleanly for our examples cases here.
+
+**Reading of the answer.** An existing PhDwelling retains its identity wherever it is assigned.
+Creating and assigning from the inputs together is also acceptable. The final component layout
+is open. This does not require supporting both forms.
 
 ### Earlier statements
 

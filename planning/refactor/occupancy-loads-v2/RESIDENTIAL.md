@@ -241,11 +241,41 @@ leaving the per-Room PH counts in place. PHX still had four residents, but both 
 one unit, METr had one dishwasher, and the Program distributed the peak equally across all three Rooms.
 A correct resident total alone misses that error.
 
-**Open sketch.** One Create Dwelling could describe a one-bedroom home. Each Set Dwelling could
-give the Rooms on its branch a distinct household identifier, shared within that branch. The other
-interpretation makes Create Dwelling identify one particular household. That requires two creations
-here, even though their inputs match. The test above used today's assignments. Neither alternative
-has been implemented or added to the two-unit canvas row.
+## Dwelling identity and Room branches
+
+**Maintainer.** [One PhDwelling output means one dwelling](CONSTRAINTS.md#residential-walkthrough--2027-01-01)
+even across two Set Dwelling components. Separate creations with identical inputs can represent
+separate households. Creating and assigning in one step is also acceptable.
+
+**Sketch only.** One Set Dwelling takes a tree of Rooms. Each branch supplies the inputs for
+one new PhDwelling. The two Rooms on the first branch share the same reference on People.
+This uses the branch grouping of today's component. Entering the bedrooms once per branch and
+deriving the resident count are the new parts. No separate PhDwelling input in this sketch.
+
+```text
+{0} Unit A · 2 Rooms · 1 bedroom ─┐                ┌─ A · 2 residents
+                                 ├─ Set Dwelling ─┤
+{1} Unit B · 1 Room  · 1 bedroom ─┘                └─ B · 2 residents
+
+All three assigned Rooms → Set Residential Program → Bldg Segment
+```
+
+**Run, written.** Recreated the three 100 m² Rooms with the component workers and Rhino stand-ins.
+One call to today's Set Dwelling with two branches produced two distinct identifiers. The first
+two Rooms shared the same dwelling. Used today's Set Res Occupancy with bedroom entries 0, 1, 1
+and resident entries 0, 2, 2. Kept those Rooms fixed and varied which reached each Program call.
+
+| Rooms per Set Residential Program call | Design people by Room | Scheduled cooking, kWh/year | METr dishwasher count |
+| --- | --- | ---: | ---: |
+| All three together | 1, 1, 2 | 400 | 2 |
+| Both A Rooms together, B separately | 1, 1, 2 | 400 | 2 |
+| First A Room alone, second A Room with B | 1, 2, 2 | 500 | 3 |
+
+All three runs still gave two units and four residents in METr JSON and WUFI-Passive XML after
+HBJSON readback. These design people and scheduled kWh are from the Room loads, without another
+EnergyPlus run. The separate calls in the last row each saw only part of A. The result illustrates
+why a shared identifier alone cannot distribute the loads. All Rooms of a household need to meet
+when those loads are calculated. The test used the existing workers and left the canvas unchanged.
 
 ## Check limits
 
