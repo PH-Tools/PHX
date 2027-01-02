@@ -9,11 +9,11 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at [One Create output](RESIDENTIAL.md#one-create-output) on the two MOCK B groups
-below the live dishwasher comparison. The maintainer is exploring one appliance per ID.
-One Create wired to two Adds gave one PHX row with quantity two. One Add with both Rooms
-gave quantity one. Both scheduled 538 kWh/year. Confirm what reusing the same output
-means across two Adds. Neither ownership sketch is settled.
+Continue at [Where the Rooms meet](RESIDENTIAL.md#where-the-rooms-meet) in MOCK B shared
+appliance. The maintainer tentatively expects equal shares when two Adds use one created
+dishwasher in one home. The new sketch brings those Rooms together at Bldg Segment.
+The controlled test on copied loads gave 134.5 + 134.5 + 0 kWh/year and one PHX dishwasher.
+Confirm the boundary before generalizing to other cases. No implementation.
 The maintainer accepts the People link. Clearing People ends membership for that Room.
 Other linked Rooms keep the shared household. [P.01-A exported two dishwashers after one
 Room left](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).

@@ -581,8 +581,39 @@ Creates. A single Add sees all its Rooms and can split the watts. Separate Adds 
 each other's Rooms. Counting once in PHX leaves the full load on each Room in Honeybee.
 A global ID rule also changes the earlier office expectation of one installation per Room.
 
-**Open.** When the same Create output goes to two separate Adds in one home, is that
-one dishwasher or two? If one, where do the Rooms meet to divide the load?
+## Where the Rooms meet
+
+**Maintainer.** Tentatively expects an equal split for two separate Adds fed by the
+same Create in one home. Each Add sees only its own input Rooms. A wire count cannot
+tell it which Rooms reach the final model.
+
+**Read, run.** The three residential mock rows already flatten Rooms into Bldg Segment.
+[That worker](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/building_segment.py#L256-L287)
+collects thermal bridges across the list and returns Room copies. It leaves appliance
+loads alone. The two resulting Process objects still referenced their respective input
+loads. Editing their watts in place also changed the upstream Rooms in a controlled test.
+
+**Run.** Added a third Room without the appliance to the one-home worker example.
+Gave the first two Rooms the same created dishwasher through separate Adds. Tested these
+changes in memory on independent copies of the Process loads after Bldg Segment.
+Integrated schedules after HBJSON reload and read the PHX device quantity.
+
+| Test | Room 1, 2, 3 in kWh/year | PHX quantity |
+| --- | --- | ---: |
+| Today's two Adds | 269, 269, 0 | 2 |
+| Divide watts equally, retain separate Process IDs | 134.5, 134.5, 0 | 2 |
+| Divide watts equally, share the Process ID | 134.5, 134.5, 0 | 1 |
+
+**Mock B.** Use Bldg Segment as the point where the two assignments meet. For this
+one appliance, find the two distinct receiving Rooms by installation identity. Set each
+copy from the original total divided by two, leaving the third Room alone. Send the
+resulting Rooms to HB Model so EnergyPlus sees the shares too. The common Process ID
+tested above exercises today's PHX merge within one dwelling. It does not establish
+a general identity rule for reusable defaults.
+
+**Open.** Is one Bldg Segment a reasonable boundary for sharing? A path that bypasses
+it, adds equipment later or splits the appliance across Segments misses this step.
+The sketch adds no component. No new EnergyPlus run or writer check.
 
 ## Check limits
 

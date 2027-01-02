@@ -231,8 +231,14 @@ He then asked about counting one appliance by identifier.
 
 > In this case, I guess the rule is something like "a single piece of equipment (by ID) can be added to as many rooms as the user wants, but only a single instance of a unique piece of equipment ever makes it through into PHX. If the user wants MORE than one piece of equipment, they need to make unique equipment and distribute it to the rooms" . Does that makes any sense in our scenarios here? Kind of a complicated 'rule', but I suppoise it has some logic to it?
 
-**Open.** This is an idea to test. See [one Create output](RESIDENTIAL.md#one-create-output)
-for the difference between one row and one installed appliance.
+Asked whether two separate Adds receiving the same Create output in one home share
+one dishwasher's energy equally.
+
+> yes, I think so. But how would either component know about the other one?
+
+**Reading of the answer.** Try equal shares for this case. The
+[point where Rooms meet](RESIDENTIAL.md#where-the-rooms-meet) is still under discussion.
+No decision about defaults, separate dwellings or offices.
 
 ### Earlier statements
 

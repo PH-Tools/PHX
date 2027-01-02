@@ -129,6 +129,11 @@ An empty slot list means he has not started it.
   shows one Create output feeding one or two Adds. The components are locked placeholders.
   The two lower Adds share an equipment source and receive separate Room inputs.
 
+  `MOCK B shared appliance` (4500, 5485 to 6161, 6138) continues that second case.
+  The two Add outputs and an extra Room without the dishwasher enter a flattened Bldg
+  Segment input. HB Model takes the Segment output. Locked sketches and [fixed
+  results](RESIDENTIAL.md#where-the-rooms-meet) only.
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
