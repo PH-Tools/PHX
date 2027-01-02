@@ -25,6 +25,36 @@ in Excel 16.118.1. Replaced the sample inputs with one office pattern and one oc
 - Over the year the assumption gives 176 × 250 = **44,000 person-hours**. It says nothing about which hours
   individual people spend in the meeting room.
 
+## Building count recheck on the merged Mock A wire
+
+**Run, written.** The live sketch now uses Split List. The open office gets the fixed staff load, the
+other three Rooms get explicit zeros, and Merge feeds Bldg Segment. Captured copies of all four Rooms
+after that component. The `phius_certification_` input was unwired. The resulting HBJSON had residential
+category and use. The mock's **8** is a sample panel value. It does not feed Bldg Segment.
+
+Converted this HBJSON with PHX at `316ae1a` and read the files back. Both writers took the same
+single zone's [occupant quantity](../../../PHX/model/building.py#L167). The controls changed only
+the named Phius certification fields in copies of the same HBJSON. All three runs retained the office
+group of **16** and three zero rows.
+
+| Phius category and use | PHX non-residential average | [METr loadsZ.nOcc](../../../PHX/to_METr_JSON/metr_schemas.py#L1009) | [WUFI-Passive OccupantQuantityUserDef](../../../PHX/to_WUFI_XML/xml_schemas.py#L295) |
+| --- | --- | --- | --- |
+| As wired · residential, residential | Skipped | 0 | 0 |
+| Category alone changed to non-residential · diagnostic only | 5.02283 | 5 | 5 |
+| Non-residential, office | 5.02283 | 5 | 5 |
+
+**Read, run.** The [category check](../../../PHX/from_HBJSON/create_process_loads.py#L30) controls
+[whether PHX derives the average](../../../PHX/from_HBJSON/create_building.py#L663). In the residential
+case there is no dwelling headcount, so the zone reports zero. In the office case the hourly schedule
+has 2,750 occupied hours over 250 days. The [documented annual average](../../../docs/reference/phx-model-reference.md#L414)
+uses 44,000 ÷ 8,760 = 5.02283 and rounds to the nearest whole person. Both files also describe a
+full-year pattern with 68.61% absence. The mock passes no detailed PH periods with the hourly schedule.
+
+**Run.** Re-entered the mock's one pattern and one space row into a fresh copy of the official estimator
+in Excel. The unrounded building result was 7.33333 over 250 operating days, rounded up to **8**.
+The group was **16**. The difference is already present in PHX before either writer runs.
+This check covers file values only. The separate [library row](#follow-the-existing-wire) still writes 7.
+
 ## Follow the existing wire
 
 **Run.** Read the real row in Grasshopper. Captured duplicates of the four Rooms after Bldg Segment as a Honeybee
@@ -109,7 +139,8 @@ case still loses the operating window and days.
 **Maintainer.** [Workflow in his words](CONSTRAINTS.md#office-walkthrough--2027-01-01). Author the inputs and
 calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
 
-**Mock.** [Set Phius People](bench/board.html#non-residential/A/variant:people) takes one Room.
+**Mock.** The [board sketch](bench/board.html#non-residential/A/variant:people) predates the
+[merged canvas wire](#building-count-recheck-on-the-merged-mock-a-wire). Set Phius People takes one Room.
 It puts the fixed example count and schedule on a Room copy and reads the Room name for Excel.
 Changing the estimator panels does not recalculate the example.
 

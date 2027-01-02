@@ -413,7 +413,7 @@
   "variants": {
     "A": {
       "title": "Set Phius People on the open office",
-      "note": "One Room goes into Set Phius People and a copy comes out with the fixed example load and schedule. The meeting room gets a separate zero override.",
+      "note": "Earlier sketch with separate outputs. The export figures use a non-residential office case. The merged canvas wire with the residential default wrote 0. See OFFICE.md for the recheck.",
       "start": {
         "measured": "non-residential",
         "step": "create_spaces"

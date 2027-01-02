@@ -94,10 +94,10 @@ An empty slot list means he has not started it.
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (100, 3795 to 3136, 4921) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
-  The `MOCK A non-residential` group (106, 5050 to 3523, 5672) is the current office sketch. After the real
-  Rooms, List Item selects the open office for Set Phius People. The mock returns a Room copy with the
-  fixed example count and schedule already assigned. A separate List Item
-  and HB Apply Absolute Load Values set the meeting room count to zero. The two branches end separately.
+  The `MOCK A non-residential` group (112, 5060 to 4107, 5681) has since been rearranged. Split List sends
+  the office to Set Phius People and the remaining Rooms to HB Apply Absolute Load Values with zero people.
+  Merge feeds Bldg Segment. Its Phius certification input was unwired at the recheck. The bench drawing
+  still shows the earlier List Item branches. Preserve the live arrangement.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
 - The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.
