@@ -72,6 +72,33 @@ matched after an HBJSON round trip. Both files then showed 07–18 and **250 day
 remained **5**. The pattern still had 54.17% absence instead of zero, consistent with the separate
 [library schedule observation](#follow-the-existing-wire).
 
+### What PHX can calculate from the Room
+
+**Read, run.** The single office with an explicit 250-day pattern already gives PHX enough information
+for the estimator average. Its 44,000 person-hours divided by 250 × 24 give 7.33. The estimator sums
+the unrounded contributions across rows and rounds the building total up once. The 16-person design
+load and the hourly schedule stay the same.
+
+**Run.** Tested the limit of an hourly schedule alone. Kept the same 16 staff and 11-hour weekdays
+but used 45 weeks. Sent one fixed interval schedule through HBJSON and the PHX average and rounding
+functions. Used the same staffing row twice in the estimator port, changing only the pattern days.
+
+| Room schedule | Annual person-hours | Pattern days in estimator | Estimator building count | PHX from hours alone |
+| --- | --- | --- | --- | --- |
+| 45 weeks | 39,600 | 225 | 7.33 → 8 | 4.52 → 5 |
+| Same 45 weeks | 39,600 | 250 | 6.60 → 7 | 4.52 → 5 |
+
+The hourly values alone cannot distinguish these inputs. Counting occupied dates would give 225 in
+both cases. The 45-week check used the calculator port. Only the original example was verified in Excel.
+
+**Run.** Repeated with Honeybee ScheduleRulesets. In both, the date rule supplied the same 45 weeks.
+The PH operating period used five days per week for 45 or 50 weeks respectively. After HBJSON round
+trips all 8,760 hourly values matched the fixed schedule and the PHX pattern retained 225 or 250 days.
+Dividing the Room's annual person-hours by the corresponding pattern hours (days × 24) reproduced
+both estimator results. Today's PHX building calculation gave 5 for both. This demonstrates that the
+existing fields can carry both quantities for this office. The mock currently emits a fixed interval
+schedule without those PH fields. Multiple groups and legacy schedules remain open.
+
 ## Follow the existing wire
 
 **Run.** Read the real row in Grasshopper. Captured duplicates of the four Rooms after Bldg Segment as a Honeybee

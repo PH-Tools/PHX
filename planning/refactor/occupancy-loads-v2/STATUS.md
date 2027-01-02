@@ -18,7 +18,9 @@ The Excel row reads that Room's name. The calculator results are fixed examples.
 The [merged canvas recheck](OFFICE.md#building-count-recheck-on-the-merged-mock-a-wire) found a residential
 default on Bldg Segment. With office use alone the files still have 0. With non-residential category
 they have 5, even with 250 explicit pattern days. The office group stays at 16. Excel confirmed 8 for the building.
-Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
+The [45-week check](OFFICE.md#what-phx-can-calculate-from-the-room) preserved the Room hours and independent
+pattern days in an existing ScheduleRuleset through HBJSON. This office needs no extra modeler input.
+Multiple groups and schedules without PH periods remain open. Planning only.
 
 ## What is here
 
