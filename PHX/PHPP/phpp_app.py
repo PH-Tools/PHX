@@ -768,6 +768,8 @@ class PHPPConnection:
         self.check_project_window_types(phx_project)
         psi_lengths_by_construction = self._collect_window_psi_lengths(phx_project)
         window_types = list(phx_project.window_types.values())
+        choices = self.variants.read_window_component_choices() if window_types or clear_stale else set()
+        selected_before = self.components.selected_window_entries(choices)
         glazing_component_rows = [
             component_glazing.GlazingRow(shape=self.shape.COMPONENTS, phx_construction=phx_construction)
             for phx_construction in window_types
@@ -783,6 +785,14 @@ class PHPPConnection:
             )
         ]
         self.components.write_frames(frame_component_rows, clear_stale=clear_stale)
+        if selected_before:
+            selected_after = self.components.selected_window_entries({choice for _, choice in selected_before})
+            if changed := sorted(key for key, entry in selected_before.items() if selected_after.get(key) != entry):
+                affected = ", ".join(f"{section} '{choice}'" for section, choice in changed)
+                self.xl.warn(
+                    f"\nPHPPVariantsComponentsWarning: the export changed the 'Components' entries for "
+                    f"{affected}. Check the frame and glazing choices for window types on 'Variants'.\n"
+                )
         return None
 
     def write_project_ventilation_components(

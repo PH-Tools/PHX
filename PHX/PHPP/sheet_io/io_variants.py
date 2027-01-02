@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from string import ascii_lowercase
 
@@ -47,6 +47,10 @@ class VariantSlot:
     row: int
     name: str
     has_values: bool  # -- True if the user typed a value for any variant
+
+
+class _VariantSectionMissingError(Exception):
+    """An expected section marker was not present on the Variants worksheet."""
 
 
 class Variants:
@@ -107,7 +111,7 @@ class Variants:
         if end_row < 10_000:
             return self.get_user_input_section_start(_start_row=end_row, _read_length=500)
 
-        raise Exception(
+        raise _VariantSectionMissingError(
             f'Error: Unable to locate the "{self.shape.input_header.locator_string_header}" '
             f'section of the "{self.shape.name}" worksheet in '
             f"{self.shape.input_header.locator_col_header}{_start_row}:{self.shape.input_header.locator_col_header}{end_row}?"
@@ -131,7 +135,7 @@ class Variants:
             if column_val == self.shape.assemblies.locator_string_header:
                 return i
 
-        raise Exception(
+        raise _VariantSectionMissingError(
             f'Error: Unable to locate the "{self.shape.assemblies.locator_string_header}" '
             f'section of the "{self.shape.name}" worksheet in column '
             f'"{self.shape.assemblies.locator_col_header}"?'
@@ -155,7 +159,7 @@ class Variants:
             if column_val == self.shape.windows.locator_string_header:
                 return i
 
-        raise Exception(
+        raise _VariantSectionMissingError(
             f'Error: Unable to locate the "{self.shape.windows.locator_string_header}" '
             f'section of the "{self.shape.name}" worksheet in column '
             f'"{self.shape.windows.locator_col_header}"?'
@@ -236,18 +240,40 @@ class Variants:
             for prefix, row in _prefixes
         ]
 
-    def _rows_with_typed_values(self, _first_row: int, _last_row: int) -> set[int]:
-        """Return the rows where the user typed a value for any variant."""
+    def read_window_component_choices(self) -> set[str]:
+        """Read literal choices within the window slots, excluding the active and formula columns."""
+        if self.shape.name.upper() not in self.xl.worksheet_names:
+            return set()
+
+        try:
+            slots = self.get_window_type_slots()
+        except _VariantSectionMissingError:
+            return set()
+        if not slots:
+            return set()
+
+        rows_per_slot = slots[1][1] - slots[0][1] if len(slots) > 1 else 9
+        rows = self._read_typed_values(slots[0][1], slots[-1][1] + rows_per_slot - 1)
+        return {value for row in rows for value in row if isinstance(value, str) and value}
+
+    def _read_typed_values(self, _first_row: int, _last_row: int) -> list[Sequence[object]]:
+        """Read what was typed, including formulas whose values cannot be read on macOS."""
         # -- The first column after the active value belongs to PHPP: it holds formulas.
         first_column = col_offset(self.shape.active_value_column, 2)
         last_column = col_offset(self.shape.active_value_column, 1 + self.VARIANT_COLUMNS)
 
-        # -- What was typed, not the values: on macOS a cell with an error has no value, and reads as an empty one.
         rows = (
             self.xl.get_sheet_by_name(self.shape.name)
             .range(f"{first_column}{_first_row}:{last_column}{_last_row}")
             .formula
         )
+        if not isinstance(rows, (list, tuple)):
+            return []
+        return [row for row in rows if isinstance(row, (list, tuple))]
+
+    def _rows_with_typed_values(self, _first_row: int, _last_row: int) -> set[int]:
+        """Return the rows where the user typed a value for any variant."""
+        rows = self._read_typed_values(_first_row, _last_row)
         all_rows = range(_first_row, _last_row + 1)
         if len(rows) != len(all_rows) or any(len(row) != self.VARIANT_COLUMNS for row in rows):
             return set(all_rows)  # -- Excel left cells out: take no slot for an empty one
