@@ -9,10 +9,13 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at the [dishwasher checks below CHECK #305](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).
-The maintainer accepts the green People link. Clearing People ends membership for that
-Room. Other linked Rooms keep the shared household. Next decision is how to handle generated
-appliances if the group changes. P.01-A exported two dishwashers after one Room left.
+Continue at [Who added the dishwasher?](RESIDENTIAL.md#who-added-the-dishwasher) below CHECK #305.
+The Program shares one dishwasher across P.01-A. Add Process Equipment applies the full
+load twice when wired to both Rooms, yet both files count one. Confirm the manual residential
+intent before deciding how to record assignments. The green panels are sketches only.
+The maintainer accepts the People link. Clearing People ends membership for that Room.
+Other linked Rooms keep the shared household. [P.01-A exported two dishwashers after one
+Room left](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).
 Conflicting unit counts under a single identifier reproduced the separate order issue.
 See [which count goes where](RULES.md#which-occupancy-number-goes-where)
 and the [live occupancy comparison](RESIDENTIAL.md#same-rooms-different-people-loads).

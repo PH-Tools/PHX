@@ -500,6 +500,55 @@ and [PH-Composer #1108](https://github.com/ph-composer/ph-composer-skp/issues/11
 need version and producer round trips. [REVIVE #5](https://github.com/PH-Tools/honeybee_REVIVE_grasshopper/issues/5)
 uses a separate outage count. No outage model or receiving application was run.
 
+## Who added the dishwasher?
+
+**Rule.** Phius 2024 r2 §1.4.4.8 (PDF pp. 97–100) uses a device list and references
+case occupants for dishwashing. METr follows the same section (§1.4.6.9, p. 165).
+That reference does not describe how to divide a dishwasher's EnergyPlus gains across
+Rooms. The energy below comes from the installed Honeybee-PH default, not a certification
+value. PHPP has its own dishwasher calculation (PHPP 10 manual §34.5, p. 364).
+
+**Run, written.** P.01-A has one dwelling and two Rooms. Each path below starts at the
+same Set Dwelling output with no appliances. The live canvas uses separate paths so the
+manual component does not add to the Program's appliances. Get Occupancy supplies the
+existing manual count inputs. The fixed comparison also ran the workers with one Room
+wired and with separate calls. Bldg Segment and HBJSON reload preceded PHX conversion.
+
+| Assignment | Room 1 and Room 2, kWh/year | EnergyPlus total, kWh/year | Dishwasher quantity in both files |
+| --- | --- | ---: | ---: |
+| Set Residential Program | 134.5 + 134.5 | 269 | 1 |
+| Add Process Equipment once with both Rooms | 269 + 269 | 538 | 1 |
+| Add Process Equipment on Room 1 only | 269 + 0 | 269 | 1 |
+| Add Process Equipment separately on each Room | 269 + 269 | 538 | 2 |
+
+**Run.** Repeated the first two cases after overwriting Room 2's People via Program.
+Each annual total stayed unchanged. METr JSON and WUFI-Passive XML now counted two
+dishwashers in both cases. EnergyPlus 24.1 completed all six runs with warnings and no
+severe errors. Summed hourly dishwasher electricity by Process identifier. The first two
+live component outputs also matched the worker runs for scheduled energy and file counts.
+No PHPP export or receiving application calculation. The effect of reference quantity on
+the receiving calculation remains open ([PHX #549](https://github.com/PH-Tools/PHX/issues/549)).
+
+**Read, run.** The [Program](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/set_res_program.py#L368-L423)
+divides the appliance watts. [Add Process Equipment](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/add_process_equip.py#L160-L216)
+puts the full load on each Room. Both repeat the Process and equipment identifiers across
+the two Rooms in a single call. Even distinct households in P.01-B and the two floor groups
+in P.02-A shared identifiers within each model. [PHX](../../../PHX/from_HBJSON/cleanup.py#L610)
+uses current dwelling membership to tell them apart. The identifiers alone do not tell
+a shared appliance from two independent installations.
+
+**Sketch only.** The component creating the load records the assignment on the Process PH
+data. A household default gets one assignment per dwelling group with its quantity. Its
+Room shares refer to that same assignment. A manual appliance gets a separate assignment
+for each receiving Room. PHX can count each assignment once even after People changes.
+No new modeler input in this sketch. With both Rooms still present, changing People alone
+leaves the Program dishwasher at one and the manual pair at two. The split of gains is
+a separate decision. Partial exports, copied Rooms, rerunning a Program, occupant-dependent
+energy and old files without this information remain open.
+
+**Question for the maintainer.** When one manual dishwasher goes to both Rooms in a
+single home, does that mean two installations? The earlier answer covered non-residential use.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these

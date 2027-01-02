@@ -216,6 +216,14 @@ People is cleared. Other linked Rooms keep the shared dwelling. See the
 [remaining failure cases](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).
 What to do with previously generated loads remains open.
 
+After reviewing the duplicated dishwasher, he moved on to appliance ownership.
+
+> ok, lets look at appliance ownership next. What are you thinking?
+
+**Open.** The earlier per-Room instruction below was about an office. The
+[household example](RESIDENTIAL.md#who-added-the-dishwasher) asks whether it also
+applies to manual residential assignments. No answer yet.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

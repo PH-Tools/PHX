@@ -118,6 +118,12 @@ An empty slot list means he has not started it.
   They isolate Room 1 leaving, so Room 2 still has both legacy residents. The interactive
   toggle above replaces Room 2 instead.
 
+  `MOCK A appliance ownership` (4495, 3215 to 6112, 3987) compares
+  [two dishwasher assignments](RESIDENTIAL.md#who-added-the-dishwasher) on separate branches.
+  The hidden input comes from P.01-A Set Dwelling. Both load components and Get Occupancy
+  are installed components. The blue panels integrate their dishwasher schedules live.
+  The green panels are static design examples. The yellow panel records file checks.
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
