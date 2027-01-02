@@ -8,16 +8,17 @@ ISSUE: none yet
 # Status
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
-Continue with the [three-Room house](RESIDENTIAL.md#open-sketch-for-the-house). The maintainer
+Continue with the [live two-Room house](RESIDENTIAL.md#live-two-room-house). The maintainer
 [prefers](CONSTRAINTS.md#residential-walkthrough--2027-01-01) Create Dwelling followed by Set Dwelling,
 with a shared PhDwelling on People. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
-The open question is whether a full load reset can remove dwelling membership. No residential
-mock or change to production. Keep the existing
-canvas rows. See [METHOD.md](METHOD.md) for their layout and check the open document before editing.
+Review the fixed Create Dwelling and Set Dwelling mocks with the maintainer. The installed downstream
+components read one dwelling, one bedroom and two residents using the current Room fields. The new
+storage format and full reset behavior remain open. Keep the existing canvas rows. See
+[METHOD.md](METHOD.md) for their layout and check the open document before editing.
 
-**[Residential occupancy](RESIDENTIAL.md).** The live one-Room house
-has blank counts. In the three-Room bench house, entering 3 bedrooms and 4 people as single values
+**[Residential occupancy](RESIDENTIAL.md).** In the separate three-Room bench house,
+entering 3 bedrooms and 4 people as single values
 gives 12 residents in both files. The lists give 4. Set Residential Program changes the hourly meaning
 of 4 from mean to peak. For the five apartments Excel and both files agree on 12 residents.
 
@@ -73,7 +74,7 @@ Shared patterns across Rooms and schedules without PH periods remain open. Plann
 5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
    index. Do not open it.
 6. **The canvas.** Removed the three old mock rows in memory. All 64 existing objects retained their IDs. Added
-   separate office annotations, a row for custom Programs and the new static office mock. The document remains unsaved.
+   separate office annotations, a row for custom Programs and the office and house mocks. The document remains unsaved.
    See [METHOD.md](METHOD.md).
 7. **A coordinating issue** for this restart, if he wants one.
 

@@ -14,7 +14,7 @@ PHPP's own residential occupancy method for these homes. PHPP output was not tes
 
 ## One house
 
-**Run on the existing canvas.** The live row is one 100 m² Room. Both count inputs on Set Res Occupancy
+**Earlier canvas check.** The initial row had one 100 m² Room. Both count inputs on Set Res Occupancy
 are blank. Set Residential Program warns that it used the Honeybee load. The resulting HBJSON gives
 one unit, zero recorded bedrooms and zero recorded residents. Both PHX files give zero residents.
 EnergyPlus still has a People load, with 1.63 at peak and 1.18 on average. This row has no bedroom
@@ -109,8 +109,8 @@ Dividing gains by floor area still takes the full set of participating Rooms. A 
 each distinct dwelling in its scope. The apartment check is two floor groups representing five units,
 with the laundry and corridor outside those groups.
 
-**Sketch only.** The same object is accessible from any of the three output Rooms before HB Model.
-No residential mock has been drawn on the live canvas.
+**Three-Room sketch.** The same object is accessible from any of the three output Rooms before HB Model.
+The [live mock](#live-two-room-house) uses the two Rooms in the maintainer's updated row.
 
 ```text
 1 unit + 3 bedrooms → Create Dwelling → PhDwelling ─┐
@@ -158,10 +158,36 @@ dwelling link and zero density survived an HBJSON round trip.
 Keeping membership through arbitrary replacement would require a link independent of the old load.
 The current sketch keeps a single link on People and assumes the Program comes first.
 
+## Live two-Room house
+
+**Run in Grasshopper.** The current single-unit row has two stacked 100 m² Rooms. The existing
+Set Res Occupancy inputs are 0, 1 bedrooms and 0, 2 people. The blue row below branches from
+Create Spaces after HB Solve Adjacency. Both rows use the same geometry.
+
+```text
+Create Spaces above ────────────────────────┐
+1 unit + 1 bedroom → Create Dwelling ───────┴→ Set Dwelling ─┬→ Get Occupancy → 1 bedroom, 2 people, 1 unit
+                                                         └→ Set Residential Program → Bldg Segment
+```
+
+**Mock.** Create Dwelling and Set Dwelling are GhPython examples for these inputs only. Changing
+the numbers does not run a calculator. The first sends one existing `PhDwellings` object with
+temporary bedroom and resident values. The second assigns that same object to both copies' People
+loads. For today's components, it also supplies the existing two lists internally to the current
+Set Res Occupancy worker. This compatibility step makes the counts readable by the installed
+components. It is not a decision about the new storage format.
+
+**Verified.** Both Rooms shared the same object immediately after Set Dwelling and still shared it
+after the installed Set Residential Program and Bldg Segment. Get Occupancy read one unit, one bedroom
+and two residents. The assigned peak changed from 1.3873 to 1 per Room across the Program step.
+After HBJSON readback PHX held one unit, one bedroom and two residents. METr JSON and WUFI-Passive
+XML both contained two residents. The temporary fields are absent from HBJSON. The exported counts
+came from the existing Room fields. No new EnergyPlus simulation for this row.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these
 residential checks. Used EnergyPlus 24.1 with Chicago weather, design days and hourly zone occupant
 counts for 8,760 hours in each run. The two live rows required HVAC template expansion. The four
-completed runs had warnings and no severe errors. Only occupant counts were checked. No change to
-the residential canvas rows or production code.
+completed runs had warnings and no severe errors. Only occupant counts were checked in those runs.
+The new mock is in memory only. The existing rows and production code are unchanged.

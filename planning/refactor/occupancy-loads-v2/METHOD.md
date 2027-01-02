@@ -53,7 +53,7 @@ What the bench is:
   Dwelling object add up to its occupants. They compare head counts only, not energy, and every one passes on rows that [PROBLEM.md](PROBLEM.md) lists
   observations about: a pass is not a verdict. The PHPP values they compare are typed in the scenario from a code
   reading, not measured. They are instruments left from earlier work. Change or drop them freely.
-- A scenario can carry up to three design rows, named A, B and C, under `variants`. Only the office has a sketch. A design row lists
+- A scenario can carry up to three design rows, named A, B and C, under `variants`. Only the office has a generated sketch. A design row lists
   its components, their pins, and what each writes. It may start from today's measured row or from nothing. The code
   for it is in `board.py`; read it before writing one, and change it to suit the design. To draw a design row on the canvas,
   name in the scenario's `existing.canvas.rooms` the objects of the real row that hand over the Rooms.
@@ -87,7 +87,8 @@ An empty slot list means he has not started it.
 
   | Row title | Group name begins | Bounds (x, y) | How it got there |
   | --- | --- | --- | --- |
-  | SINGLE-UNIT \| EXISTING | no name | (42, 33) to (1848, 462) | Placed by the maintainer by hand. One Room, not the bench's three. |
+  | SINGLE-UNIT \| EXISTING | no name | (19, 31) to (2042, 460) | Updated by the maintainer. Two Rooms, one bedroom and two residents. |
+  | SINGLE-UNIT \| MOCK A | `MOCK A single-family ·` | (32, 508) to (2042, 932) | Added separately below the house. Branches from the existing Create Spaces. |
   | MULTI-UNIT \| EXISTING | `EXISTING apartment ·` | (48, 996) to (2993, 1839) | Drawn by script, then arranged by the maintainer |
   | NON-RES \| EXISTING | `EXISTING non-residential ·` | (72, 2718) to (2639, 3312) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
 

@@ -122,6 +122,13 @@ Asked whether to create a Dwelling separately and then assign it, or enter the d
 People's PH properties as the preference. [Check what happens when People changes](RESIDENTIAL.md#keeping-the-link-on-people).
 The choice of storage and what a full load reset means for membership remain open.
 
+After discussing the full reset and the shared reference on People, he asked to see the design.
+
+> ok, that makes sense. lets mock that up on the canvas so I can see it.
+
+**Reading of the answer.** Show the [two-Room mock](RESIDENTIAL.md#live-two-room-house) beside
+the existing workflow. This covers the canvas sketch only.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his
