@@ -156,7 +156,8 @@ dwelling link and zero density survived an HBJSON round trip.
 
 **Open.** Does deliberately replacing the People load also remove the Room from its dwelling?
 Keeping membership through arbitrary replacement would require a link independent of the old load.
-The current sketch keeps a single link on People and assumes the Program comes first.
+The first sketch keeps a single link on People and assumes the Program comes first.
+The [interactive comparison](#replace-people-in-one-room) tests the alternative.
 
 ## Live two-Room house
 
@@ -413,6 +414,40 @@ The combined input removes a separate wiring step. The following behaviors remai
   [PHX #112](https://github.com/PH-Tools/PHX/issues/112) name separate model checks.
   All ten controlled runs kept three EnergyPlus zones and three distinct ideal-loads systems.
   These synthetic runs do not cover the named acceptance models.
+
+## Replace People in one Room
+
+**Run in Grasshopper.** The [#305](https://github.com/PH-Tools/honeybee_ph/issues/305)
+comparison takes copies of P.01-A after Bldg Segment. Room 1 keeps its override. Room 2 carries
+the existing bedroom and resident counts. The installed HB Apply ProgramType assigns a new
+Program to Room 2 with the same presence schedule. The replacement People has no dwelling.
+The other Program loads match after HBJSON readback.
+
+| Overwrite | Room 2 Program peak | Rooms linked today | PHX bedrooms | Residents in METr and WUFI files | EnergyPlus house peak / mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 1 | 2 | 1 | 2 | 2 / 1.44 |
+| On | 1 | 1 | 0 | 0 | 2 / 1.44 |
+| On | 2 | 1 | 0 | 0 | 3 / 2.16 |
+
+**Read, run.** Overwrite clears the Room's load overrides. Honeybee Energy then gets People
+from the Program. The PH data on the old People are no longer reachable. The Building Segment
+stayed on both Rooms. The first two runs matched all 17,520 hourly Room occupancy values.
+In the third, only Room 2 changed. Each EnergyPlus 24.1 run finished with 14 warnings and
+no severe errors. Both Room orders gave the same PHX totals and one unit in both files.
+The reported unit-count change remains unreproduced in this example.
+
+**Mock.** The green panel tests one shared dwelling referenced from each Room's PH properties,
+like Building Segment. A temporary marker in the copies' Room user data stands in for this link.
+Both copies retained the same dwelling identifier after HBJSON reload in either order. Counting
+the definition once gives one bedroom and two residents throughout. Today's PHX ignores this
+marker. The green panel is a design example and the table reports today's real exports.
+
+**Open decision.** Does replacing People also end Room membership? If membership survives,
+Set Dwelling can assign one shared household record to the Rooms and create their initial
+People loads. A later Program change can replace those loads without changing the household.
+The last run shows why the certification count alone cannot establish hourly gains. A link
+held only on People would need a fresh assignment after a full reset. No transfer to shared
+Program People, second editable copy of the counts or automatic restoration of loads was tested.
 
 ## Check limits
 

@@ -9,8 +9,11 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at PHIUS CHECK beside P.02-A. See [which count goes where](RULES.md#which-occupancy-number-goes-where)
-and the [live comparison above it](RESIDENTIAL.md#same-rooms-different-people-loads).
+Continue at [CHECK #305](RESIDENTIAL.md#replace-people-in-one-room), right of the live comparison.
+The installed HB Apply ProgramType removed membership on overwrite even with identical hourly
+occupancy. The green panel illustrates a Room-held link. Next decision is whether replacing
+People also removes a Room from its dwelling. See [which count goes where](RULES.md#which-occupancy-number-goes-where)
+and the [live occupancy comparison](RESIDENTIAL.md#same-rooms-different-people-loads).
 The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined Set
 Dwelling workflow. The [three fixed examples](RESIDENTIAL.md#one-workflow-across-three-models)
 match today's rows. The single-family Program resets People to a peak. Multifamily loads

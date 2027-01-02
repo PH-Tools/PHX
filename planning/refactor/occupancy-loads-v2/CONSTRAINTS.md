@@ -190,6 +190,14 @@ with the hourly schedule reducing their presence during the day.
 maintainer. Keep that EnergyPlus interpretation distinct from the
 [Phius certification inputs](RULES.md#which-occupancy-number-goes-where).
 
+After checking the Phius headcount rules, he returned to dwelling membership.
+
+> ok, that makes sense. So lets look at #305 next. How do we handle replacing the People object?
+
+**Reading of the question.** Compare the earlier preference for a link on People with a
+[Room-held link](RESIDENTIAL.md#replace-people-in-one-room) on the same canvas. The ownership
+decision is open.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his
