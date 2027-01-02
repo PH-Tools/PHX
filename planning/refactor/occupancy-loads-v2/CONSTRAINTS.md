@@ -198,6 +198,15 @@ After checking the Phius headcount rules, he returned to dwelling membership.
 [Room-held link](RESIDENTIAL.md#replace-people-in-one-room) on the same canvas. The ownership
 decision is open.
 
+Asked whether replacing a Room's People load also ends its dwelling membership.
+
+> explain the rational to me a little more? It seems to me its completely reasonable that if the user repalces/clears the 'People' object the Dwelling should also get lost? no?
+
+**Reading of the question.** Consider losing the replaced load's link as an intentional
+consequence. Distinguish the Room leaving the dwelling from losing the household totals
+while another Room remains linked. See [the two mocks](RESIDENTIAL.md#replace-people-in-one-room).
+The question leaves the choice open.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

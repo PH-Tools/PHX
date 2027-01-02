@@ -110,6 +110,8 @@ An empty slot list means he has not started it.
   `CHECK #305` (4495, 1475 to 5926, 2125) is an [interactive comparison](RESIDENTIAL.md#replace-people-in-one-room)
   to the right of the live occupancy checks. The hidden input reads P.01-A after Bldg Segment.
   Only Room copies enter the test. Overwrite is on and the Room 2 Program peak is 1.
+  Green reads a shared dwelling through People. Blue reads the Room marker. Yellow is
+  current behavior. The last panel reports the Honeybee load shared by the comparison.
 
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.

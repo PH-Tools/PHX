@@ -436,18 +436,24 @@ In the third, only Room 2 changed. Each EnergyPlus 24.1 run finished with 14 war
 no severe errors. Both Room orders gave the same PHX totals and one unit in both files.
 The reported unit-count change remains unreproduced in this example.
 
-**Mock.** The green panel tests one shared dwelling referenced from each Room's PH properties,
-like Building Segment. A temporary marker in the copies' Room user data stands in for this link.
-Both copies retained the same dwelling identifier after HBJSON reload in either order. Counting
-the definition once gives one bedroom and two residents throughout. Today's PHX ignores this
-marker. The green panel is a design example and the table reports today's real exports.
+**Mock, run.** The two panels now separate where the link lives from where the counts live.
+Both read one household record once by identifier. Neither changes the actual exports above.
 
-**Open decision.** Does replacing People also end Room membership? If membership survives,
-Set Dwelling can assign one shared household record to the Rooms and create their initial
-People loads. A later Program change can replace those loads without changing the household.
-The last run shows why the certification count alone cannot establish hourly gains. A link
-held only on People would need a fresh assignment after a full reset. No transfer to shared
-Program People, second editable copy of the counts or automatic restoration of loads was tested.
+- **A · People link (green).** The mock uses the temporary household counts on the shared
+  dwelling created by Set Dwelling. With Overwrite off, both Rooms reach the same record.
+  With Overwrite on, Room 2 loses its link. Room 1 still reaches one bedroom and two
+  residents. A subsequent component grouping by dwelling sees only Room 1 in Home A.
+  If the last link disappears, no Room carries that home forward. The temporary counts
+  are absent from today's HBJSON.
+- **B · Room link (blue).** A temporary marker in each copy's Room user data stands in for
+  a link on Room PH. Both Rooms stayed in Home A in both toggle positions. Both copies
+  retained the identifier after HBJSON reload in either order. PHX ignores the marker.
+
+**Open decision.** A full Program overwrite can replace People incidentally while changing
+other loads. B keeps that Room in later household calculations. A treats the overwrite as
+ending that Room's membership. The same headcount in both panels hides that difference.
+Neither option automatically redistributes existing People or appliances. The fact that
+today's export loses the counts does not by itself settle which behavior fits the workflow.
 
 ## Check limits
 

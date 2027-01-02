@@ -11,8 +11,9 @@ ISSUE: none yet
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
 Continue at [CHECK #305](RESIDENTIAL.md#replace-people-in-one-room), right of the live comparison.
 The installed HB Apply ProgramType removed membership on overwrite even with identical hourly
-occupancy. The green panel illustrates a Room-held link. Next decision is whether replacing
-People also removes a Room from its dwelling. See [which count goes where](RULES.md#which-occupancy-number-goes-where)
+occupancy. Both mocks keep the household totals through Room 1. Green drops Room 2
+when its People is replaced. Blue keeps both Rooms linked. The maintainer sees losing
+the link as reasonable. Whether a later household calculation includes Room 2 is open. See [which count goes where](RULES.md#which-occupancy-number-goes-where)
 and the [live occupancy comparison](RESIDENTIAL.md#same-rooms-different-people-loads).
 The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined Set
 Dwelling workflow. The [three fixed examples](RESIDENTIAL.md#one-workflow-across-three-models)
