@@ -8,10 +8,12 @@ ISSUE: none yet
 # Status
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
-Continue with the [three-Room house](RESIDENTIAL.md#open-sketch-for-the-house). The maintainer asked
-to explore a shared Dwelling like Building Segment. The [PR comparison and round trip](RESIDENTIAL.md#building-segment-precedent)
-are complete. No residential mock or change to production. The open choice is whether to enter
-the dwelling data with its Rooms or create the Dwelling separately and apply it. Keep the existing
+Continue with the [three-Room house](RESIDENTIAL.md#open-sketch-for-the-house). The maintainer
+[prefers](CONSTRAINTS.md#residential-walkthrough--2027-01-01) Create Dwelling followed by Set Dwelling,
+with a shared PhDwelling on People. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
+and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
+The open question is whether a full load reset can remove dwelling membership. No residential
+mock or change to production. Keep the existing
 canvas rows. See [METHOD.md](METHOD.md) for their layout and check the open document before editing.
 
 **[Residential occupancy](RESIDENTIAL.md).** The live one-Room house

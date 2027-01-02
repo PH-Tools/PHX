@@ -114,6 +114,14 @@ Asked how he wants to enter the three bedrooms of one house modeled as several H
 on Rooms before HB Model exists. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 is an investigation. The object, its location and the component inputs are still open.
 
+Asked whether to create a Dwelling separately and then assign it, or enter the data and Rooms together.
+
+> yes, I think the 'create-then-apply' pattern is typical of the Grasshopper workflows, and if we can use that here i think that would make a lot of sense. So create a new 'PhDwelling' object, and then 'set' it on the Rooms. That makes sense I think. My preference would be for the 'PhDwelling' to stay a child of 'People' - is there an issue with keeping it there? We can move it, but in that case we start to decouple and separate occupancy data (not that 'People' and 'PhDwelling' are really coupled - setting one does not automatically set the other - thats a limitation of honeybee's extension architecture, but at least they are logically and semantically 'near' each other in the code, so easier to see they are connected)
+
+**Reading of the answer.** Explore Create Dwelling followed by Set Dwelling. Keep the link on
+People's PH properties as the preference. [Check what happens when People changes](RESIDENTIAL.md#keeping-the-link-on-people).
+The choice of storage and what a full load reset means for membership remain open.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

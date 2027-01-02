@@ -101,24 +101,62 @@ PHX at `0926631`. Used Rhino stand-ins and an in-memory JSON round trip through 
 
 ## Open sketch for the house
 
-**Under discussion.** One record shared directly by the three Rooms could carry one unit and three
-bedrooms, giving four residents under the ordinary Phius rule. The Room People loads still describe
+**Maintainer preference.** Create a PhDwelling, then set it on Rooms through their People loads.
+One record shared by the three loads could carry one unit and three bedrooms, giving four residents
+under the ordinary Phius rule. The Room People loads still describe
 where and when people contribute heat. A component with one Room could read the household count.
 Dividing gains by floor area still takes the full set of participating Rooms. A Segment total needs
 each distinct dwelling in its scope. The apartment check is two floor groups representing five units,
 with the laundry and corridor outside those groups.
 
-Two ways to enter the same information, neither selected or drawn on the live canvas yet.
+**Sketch only.** The same object is accessible from any of the three output Rooms before HB Model.
+No residential mock has been drawn on the live canvas.
 
 ```text
-Together     1 unit + 3 bedrooms + 3 Rooms → Set Dwelling → 3 Rooms sharing one Dwelling
+1 unit + 3 bedrooms → Create Dwelling → PhDwelling ─┐
+                         Kitchen, Living, Bedrooms ─┴→ Set Dwelling → 3 Rooms
 
-Separately   1 unit + 3 bedrooms → Create Dwelling ─┐
-                                          3 Rooms ─┴→ Apply Dwelling → same 3 Rooms
+Kitchen  → People → PH ───┐
+Living   → People → PH ───┼→ one PhDwelling · 1 unit · 3 bedrooms · 4 residents
+Bedrooms → People → PH ───┘
 ```
 
-The next question is where the modeler wants to enter the household information. The peak versus
-mean question, handling a partial set of Rooms, existing files and apartment grouping remain open.
+The shared identifier lets the components and PHX count this household once. In this sketch the
+headcount belongs to the Dwelling. Copying four into each of today's per-Room resident fields would
+still give twelve. The on-disk representation, peak versus mean, partial groups and apartment grouping
+remain open.
+
+## Keeping the link on People
+
+**Read, run.** Inspected the installed Grasshopper components and replayed their Honeybee Energy
+operations on copies of the bench house after Bldg Segment. These runs use today's `PhDwellings`
+and per-Room counts. Each went through HBJSON and the PHX writers. METr JSON and WUFI-Passive XML
+agreed. The canvas was unchanged.
+
+| Operation on the Bedrooms Room | Rooms linked after reload | Residents in each file |
+| --- | ---: | ---: |
+| Original assignment | 3 | 4 |
+| HB Apply Absolute Load Values with one person | 3 | 4 |
+| HB Apply Room Schedules with an always-on occupancy schedule | 3 | 4 |
+| HB Apply ProgramType keeping overrides | 3 | 4 |
+| HB Apply ProgramType with `overwrite_` true | 2 | 0 |
+
+The count and schedule edits duplicate the existing People including its PH properties. Setting
+one person lowered the Bedrooms peak from two to one. The PH headcount stayed at four. The two
+values do not synchronize automatically.
+
+The full reset reverts to the Program's People. Today's Bedrooms Room held all the PH counts, so
+discarding its override lost them. Resetting only the Kitchen also removed its link but left four
+residents in both files. With a shared Dwelling the remaining links could still supply four, while
+the reset Room would be outside the group. Resetting all three removed every link. In the apartment
+example, resetting Level 1 left only Level 2's three units and seven residents.
+
+**Run.** With no People to start, today's Set Dwelling created a zero-density People load. Its
+dwelling link and zero density survived an HBJSON round trip.
+
+**Open.** Does deliberately replacing the People load also remove the Room from its dwelling?
+Keeping membership through arbitrary replacement would require a link independent of the old load.
+The current sketch keeps a single link on People and assumes the Program comes first.
 
 ## Check limits
 
