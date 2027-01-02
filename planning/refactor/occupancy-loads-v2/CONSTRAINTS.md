@@ -129,6 +129,13 @@ After discussing the full reset and the shared reference on People, he asked to 
 **Reading of the answer.** Show the [two-Room mock](RESIDENTIAL.md#live-two-room-house) beside
 the existing workflow. This covers the canvas sketch only.
 
+While reviewing that row, he asked whether Bldg Segment still needs an input for the total.
+
+> ok, so do we even need the 'num_dwelling_units_' input on 'Bldg Segment' anymore then? I actually think that old attribute might never get used anyplace any more? A holdover from earlier versions of the tooling?
+
+**Reading of the question.** Check the [history, consumers and file output](RESIDENTIAL.md#unit-count-on-bldg-segment).
+No change to the installed component or stored field was requested.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

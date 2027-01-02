@@ -184,6 +184,35 @@ After HBJSON readback PHX held one unit, one bedroom and two residents. METr JSO
 XML both contained two residents. The temporary fields are absent from HBJSON. The exported counts
 came from the existing Room fields. No new EnergyPlus simulation for this row.
 
+## Unit count on Bldg Segment
+
+**Read.** [PHX change d59c4395 on 2023-02-03](https://github.com/PH-Tools/PHX/commit/d59c43954fb027dfba8a3cbf96fc6c0a1a227198)
+switched the PH case unit count from `BldgSegment.num_dwelling_units` to the Room's People PH
+properties. Today [cleanup](../../../PHX/from_HBJSON/cleanup.py#L255) totals units once per distinct
+dwelling in the Rooms being merged, with a minimum of one. Both the [zone](../../../PHX/from_HBJSON/create_building.py#L434)
+and the [case](../../../PHX/from_HBJSON/create_variant.py#L348) use that result. The floor count still comes
+from the Segment. The [PHPP Verification writer](../../../PHX/PHPP/phpp_app.py#L436) uses the same PHX
+case unit count. This last path was traced only.
+
+**Run, written.** Used the bench component workers with Rhino stand-ins. With `num_dwelling_units_`
+unwired, Bldg Segment stored 1 in HBJSON. With 77 supplied it stored 77. Both runs gave the following
+counts in PHX and in the [METr](../../../PHX/to_METr_JSON/metr_schemas.py#L1655) and
+[WUFI-Passive](../../../PHX/to_WUFI_XML/xml_schemas.py#L413) files read back from disk.
+
+| Rooms | Unit count in both files |
+| --- | ---: |
+| House with a shared dwelling | 1 |
+| Apartments with groups of 2 and 3 units | 5 |
+
+Changing only the serialized Segment count to 1, 5 or 77 gave the same results. With no assigned
+dwelling and a Segment count of 77, both files gave 1. The Segment count supplied no fallback.
+
+**Compatibility.** The Grasshopper worker still validates and stores this input. Honeybee-PH copies
+and serializes the field. The schema accepts it. In both examples, giving one Room a different count
+under the same Segment identifier triggered a conflict when saving the Model to a dictionary.
+Retiring a visible input and deleting the stored field are separate decisions. The apartment canvas
+still has a wire to this pin. The house mock leaves it empty.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these

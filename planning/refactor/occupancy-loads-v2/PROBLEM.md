@@ -26,8 +26,9 @@ The issues report that one building can arrive as different buildings in those p
 
 - **measured** · The number of dwelling units is typed in Set Dwelling and again in Bldg Segment. In the house and the
   apartment building on the bench, both objects hold it at the end of the row.
-- **traced** · PHX takes the unit count from the objects Set Dwelling makes, with a minimum of 1. Nothing found reads
-  the Bldg Segment value. A run with 7 typed on the Segment and one dwelling gave 1.
+- **written** · PHX takes the unit count from distinct dwellings, with a minimum of 1. The
+  [Segment count check](RESIDENTIAL.md#unit-count-on-bldg-segment) found no effect on exported counts.
+  The field still participates in the Segment conflict check.
 - **traced** · Units, bedrooms and occupants are typed again in Add Process Equipment, and units again in REVIVE's
   Set Resiliency Program.
 - **measured** · Bedrooms and occupants are typed for each Room in Set Res Occupancy (0, 0, 3 and 0, 0, 4 for the

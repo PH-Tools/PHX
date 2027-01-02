@@ -13,8 +13,10 @@ Continue with the [live two-Room house](RESIDENTIAL.md#live-two-room-house). The
 with a shared PhDwelling on People. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
 Review the fixed Create Dwelling and Set Dwelling mocks with the maintainer. The installed downstream
-components read one dwelling, one bedroom and two residents using the current Room fields. The new
-storage format and full reset behavior remain open. Keep the existing canvas rows. See
+components read one dwelling, one bedroom and two residents using the current Room fields.
+The [Bldg Segment unit input](RESIDENTIAL.md#unit-count-on-bldg-segment) stopped supplying PHX's
+case count in 2023. Its retirement, the new storage format and full reset behavior remain open.
+Keep the existing canvas rows. See
 [METHOD.md](METHOD.md) for their layout and check the open document before editing.
 
 **[Residential occupancy](RESIDENTIAL.md).** In the separate three-Room bench house,
