@@ -9,12 +9,12 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Resume at [Final PHX quantity](RESIDENTIAL.md#final-phx-quantity) on the lower
-WALKTHROUGH group. Step 2 wrote one dishwasher row of quantity two in both formats,
-identical to setting quantity two explicitly. The maintainer prioritizes the final PHX
-state and identified no use case for sharing a physical appliance across Rooms.
-Set aside the earlier split at Bldg Segment. Distinguish one manually selected appliance
-from one household default set when both Rooms enter a single Add. No implementation.
+Resume at [One call or two](RESIDENTIAL.md#one-call-or-two) on the four-Room
+WALKTHROUGH. One Add receives the entire dwelling's Room list and the residential
+default set. PHX, METr and WUFI all give one dishwasher with quantity one.
+The maintainer ruled out sharing an appliance across separate Adds as a design case.
+Do not pursue the equal split or change Bldg Segment for it. The earlier comparisons
+are controls only. No implementation.
 The maintainer accepts the People link. Clearing People ends membership for that Room.
 Other linked Rooms keep the shared household. [P.01-A exported two dishwashers after one
 Room left](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).

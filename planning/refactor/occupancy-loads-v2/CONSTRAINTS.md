@@ -257,6 +257,21 @@ quantity. No modeling case was identified for sharing a physical appliance acros
 separate Adds. The [file comparison](RESIDENTIAL.md#final-phx-quantity) separates
 that question from assigning household defaults. The earlier equal split was hypothetical.
 
+On the difference between steps 2 and 3:
+
+> oh - wait, I see the difference - you are doing two SEPARATE adds, one for each room? So not a single Add Process Equipment, assigning to multiple rooms?
+
+**Clarification.** Yes. Step 2 used separate calls and step 3 a single list.
+The [four-Room control](RESIDENTIAL.md#one-call-or-two) holds the default set fixed.
+
+On whether those separate calls represent an actual shared appliance:
+
+> No, thats stupid - we don't do that. Thats not a real scenario
+
+**Maintainer.** Drop the case of deliberately sharing a single appliance across
+separate Adds. Keep one Add receiving the dwelling's Rooms together for the defaults.
+This does not rule out two independently installed appliances.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

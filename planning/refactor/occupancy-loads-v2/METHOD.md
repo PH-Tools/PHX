@@ -143,6 +143,11 @@ An empty slot list means he has not started it.
   the current comparison. It shows [fixed file results](RESIDENTIAL.md#final-phx-quantity)
   and the explicit quantity check. No shared-load step is assumed.
 
+  `WALKTHROUGH | Four Rooms with default equipment` (6245, 6995 to 7618, 7272)
+  is the current example. The locked Add takes all four Rooms together. The panels
+  show the [fixed file result](RESIDENTIAL.md#one-call-or-two). The separate-Add
+  and Bldg Segment sharing sketches above are historical only.
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).

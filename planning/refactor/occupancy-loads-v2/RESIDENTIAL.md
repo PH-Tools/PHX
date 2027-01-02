@@ -661,6 +661,29 @@ Room watts. That control is not a design for assigning identifiers.
 dwelling. The remaining question is what one manual selection sent to multiple Rooms
 in one Add means. Today its PHX count matches the household default in this example.
 
+## One call or two
+
+**Maintainer.** Only the first row below models the default set for this house.
+The other rows are diagnostic controls. Do not design a way to share one physical
+appliance across separate Adds or assign that task to Bldg Segment. The default
+dishwasher count already matches the intended final PHX state.
+
+**Run, written.** Held one synthetic dwelling, four Rooms, one Segment and the Phius
+default set fixed. Changed only the Room grouping at Add Process Equipment. Read
+the dishwasher after HBJSON reload, PHX conversion and both file writes. Letters
+stand for distinct dishwasher Process IDs within a test.
+
+| Rooms per call | Process IDs on Rooms 1–4 | PHX rows × quantity | METr quantity | WUFI quantity |
+| --- | --- | --- | ---: | ---: |
+| All four together | A A A A | 1 × 1 | 1 | 1 |
+| First pair, second pair | A A B B | 1 × 2 | 2 | 2 |
+| Each separately | A B C D | 1 × 4 | 4 | 4 |
+
+All three tests had one dishwasher equipment ID. Each call created its own Process.
+For this default dishwasher in a single dwelling, PHX counts one per distinct Process.
+The distinction is the number of calls with the list split, independent of the number
+of Rooms in each list. This describes current behavior only.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these
