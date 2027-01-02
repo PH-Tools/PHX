@@ -27,6 +27,19 @@ asking for this restart. He has not confirmed each of them one by one.
 10. **A new field, pin or check needs a real modeling case or a named rule behind it.**
 11. **Finish one building before starting the next.**
 
+## Project records
+
+For a real example, start in the selected project's `11_QAQC/.index.md` and look
+for the occupancy and appliance workflow. Keep the record there and link it from
+the project index. Keep names, paths, screenshots and measured project data out
+of this public repository. The public bench uses synthetic examples.
+
+Record the live Room order, tree paths, source panels, Program and overrides,
+what each dwelling represents, which Rooms receive defaults and which receive
+individual equipment. Follow those Rooms to HB Model. Distinguish live outputs,
+saved HBJSON and PHX readback. Count device rows and their quantities separately.
+Use actual residential and common-space branches for the multifamily comparison.
+
 ## The bench
 
 In [bench/](bench/). Run the first four from the PHX repository root with `.venv/bin/python`.

@@ -272,6 +272,12 @@ On whether those separate calls represent an actual shared appliance:
 separate Adds. Keep one Add receiving the dwelling's Rooms together for the defaults.
 This does not rule out two independently installed appliances.
 
+On the scope of the next model comparison:
+
+> yeah, don't worru about REVIVE right now - we can refactor all that part separately later on
+
+**Maintainer.** Use real workflows. Defer REVIVE work. See [project records](METHOD.md#project-records).
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

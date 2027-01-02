@@ -9,8 +9,11 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Resume at [One call or two](RESIDENTIAL.md#one-call-or-two) on the four-Room
-WALKTHROUGH. One Add receives the entire dwelling's Room list and the residential
+**Next: real multifamily walkthrough.** The single-family workflow is documented
+in the project's QA/QC index. See [project records](METHOD.md#project-records).
+Use actual wiring and final PHX quantities. Defer REVIVE to a separate refactor.
+The public [four-Room example](RESIDENTIAL.md#one-call-or-two) is synthetic.
+One Add receives the entire dwelling's Room list and the residential
 default set. PHX, METr and WUFI all give one dishwasher with quantity one.
 The maintainer ruled out sharing an appliance across separate Adds as a design case.
 Do not pursue the equal split or change Bldg Segment for it. The earlier comparisons
