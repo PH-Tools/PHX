@@ -240,6 +240,12 @@ one dishwasher's energy equally.
 [point where Rooms meet](RESIDENTIAL.md#where-the-rooms-meet) is still under discussion.
 No decision about defaults, separate dwellings or offices.
 
+On the idea of dividing loads inside Bldg Segment:
+
+> hmm... I don't love it - but I'm open to it. Walk me through the scenario one step at a time, with diagrams. Whats the issue exactly?
+
+**Open.** Compare the inputs to the first Add before choosing where to divide the watts.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

@@ -581,6 +581,19 @@ Creates. A single Add sees all its Rooms and can split the watts. Separate Adds 
 each other's Rooms. Counting once in PHX leaves the full load on each Room in Honeybee.
 A global ID rule also changes the earlier office expectation of one installation per Room.
 
+## What the first Add can see
+
+**Run.** One home, one created dishwasher. Repeated the worker and HBJSON check above
+with only the kitchen connected, then with the living room on a second Add. The first
+Add gets exactly the same appliance and kitchen in both cases. It schedules 269 kWh/year
+both times. In the second case the other Add independently schedules another 269.
+An automatic equal split would require the first Add to return 269 in the first case
+and 134.5 in the second with identical inputs.
+
+**Mock.** Feeding both Rooms to one Add gives it enough information to split the load
+locally. Today that wiring still schedules 538 kWh/year, even though PHX counts one.
+Only the separate-Add example needs another place to see both Rooms for an automatic split.
+
 ## Where the Rooms meet
 
 **Maintainer.** Tentatively expects an equal split for two separate Adds fed by the

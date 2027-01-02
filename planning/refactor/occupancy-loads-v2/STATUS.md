@@ -9,8 +9,9 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at [Where the Rooms meet](RESIDENTIAL.md#where-the-rooms-meet) in MOCK B shared
-appliance. The maintainer tentatively expects equal shares when two Adds use one created
+Start at [What the first Add can see](RESIDENTIAL.md#what-the-first-add-can-see) on the
+WALKTHROUGH group to the right of MOCK B. The maintainer is open to [Bldg Segment](RESIDENTIAL.md#where-the-rooms-meet)
+but has reservations. First discuss whether sharing needs to work across separate Adds. The maintainer tentatively expects equal shares when two Adds use one created
 dishwasher in one home. The new sketch brings those Rooms together at Bldg Segment.
 The controlled test on copied loads gave 134.5 + 134.5 + 0 kWh/year and one PHX dishwasher.
 Confirm the boundary before generalizing to other cases. No implementation.

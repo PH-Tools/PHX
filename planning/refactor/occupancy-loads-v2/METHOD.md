@@ -134,6 +134,11 @@ An empty slot list means he has not started it.
   Segment input. HB Model takes the Segment output. Locked sketches and [fixed
   results](RESIDENTIAL.md#where-the-rooms-meet) only.
 
+  `WALKTHROUGH` (6245, 5425 to 7628, 6130) immediately to the right isolates
+  the problem before Bldg Segment. Fixed examples in order: kitchen alone, same
+  dishwasher in two Adds, both Rooms in one Add. The first Add in rows one and two
+  has identical inputs. Compare today's results with the equal-share targets.
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
