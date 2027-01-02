@@ -16,8 +16,8 @@ per Room. In Mock A, Set Phius People now returns the open office with the examp
 assigned. Its People load and hourly values matched the two standard components in Grasshopper.
 The Excel row reads that Room's name. The calculator results are fixed examples.
 The [merged canvas recheck](OFFICE.md#building-count-recheck-on-the-merged-mock-a-wire) found a residential
-default on Bldg Segment. The files have 0 as wired, 5 with the same Rooms classified as an office, and
-16 in the office group throughout. Excel confirmed 8 for the building.
+default on Bldg Segment. With office use alone the files still have 0. With non-residential category
+they have 5, even with 250 explicit pattern days. The office group stays at 16. Excel confirmed 8 for the building.
 Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here

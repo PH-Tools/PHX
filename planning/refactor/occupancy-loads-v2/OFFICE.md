@@ -29,17 +29,19 @@ in Excel 16.118.1. Replaced the sample inputs with one office pattern and one oc
 
 **Run, written.** The live sketch now uses Split List. The open office gets the fixed staff load, the
 other three Rooms get explicit zeros, and Merge feeds Bldg Segment. Captured copies of all four Rooms
-after that component. The `phius_certification_` input was unwired. The resulting HBJSON had residential
-category and use. The mock's **8** is a sample panel value. It does not feed Bldg Segment.
+after that component. At first `phius_certification_` was unwired. A second live capture included
+Phius Certification with `4-Office` wired to `building_use_type_` and `building_category_type_` empty.
+The mock's **8** is a sample panel value. It does not feed Bldg Segment.
 
 Converted this HBJSON with PHX at `316ae1a` and read the files back. Both writers took the same
 single zone's [occupant quantity](../../../PHX/model/building.py#L167). The controls changed only
-the named Phius certification fields in copies of the same HBJSON. All three runs retained the office
+the named Phius certification fields in copies of the same HBJSON. All runs retained the office
 group of **16** and three zero rows.
 
 | Phius category and use | PHX non-residential average | [METr loadsZ.nOcc](../../../PHX/to_METr_JSON/metr_schemas.py#L1009) | [WUFI-Passive OccupantQuantityUserDef](../../../PHX/to_WUFI_XML/xml_schemas.py#L295) |
 | --- | --- | --- | --- |
-| As wired · residential, residential | Skipped | 0 | 0 |
+| No certification wire · residential, residential | Skipped | 0 | 0 |
+| Office use alone · residential, office | Skipped | 0 | 0 |
 | Category alone changed to non-residential · diagnostic only | 5.02283 | 5 | 5 |
 | Non-residential, office | 5.02283 | 5 | 5 |
 
@@ -54,6 +56,21 @@ full-year pattern with 68.61% absence. The mock passes no detailed PH periods wi
 in Excel. The unrounded building result was 7.33333 over 250 operating days, rounded up to **8**.
 The group was **16**. The difference is already present in PHX before either writer runs.
 This check covers file values only. The separate [library row](#follow-the-existing-wire) still writes 7.
+
+### Where the 365 days come from
+
+**Read.** The building count and the utilization pattern have separate calculations.
+For the [building count](../../../PHX/from_HBJSON/create_building.py#L578), PHX divides full-load
+hours by 8,760 for an hourly schedule. With detailed PH periods it multiplies the average fraction
+on an operating day by operating days ÷ 365. Neither denominator comes from a certification input.
+For the [pattern](../../../PHX/from_HBJSON/create_schedules.py#L341), an hourly schedule without PH
+periods uses the [365-day default](../../../PHX/model/schedules/occupancy.py#L76).
+
+**Run, written.** In a copy of the office case, replaced the fixed interval schedule with a ruleset
+carrying explicit PH periods (07–18, five days a week for 50 weeks, full presence). All 8,760 values
+matched after an HBJSON round trip. Both files then showed 07–18 and **250 days**. The building count
+remained **5**. The pattern still had 54.17% absence instead of zero, consistent with the separate
+[library schedule observation](#follow-the-existing-wire).
 
 ## Follow the existing wire
 

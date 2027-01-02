@@ -96,7 +96,7 @@ An empty slot list means he has not started it.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
   The `MOCK A non-residential` group (112, 5060 to 4107, 5681) has since been rearranged. Split List sends
   the office to Set Phius People and the remaining Rooms to HB Apply Absolute Load Values with zero people.
-  Merge feeds Bldg Segment. Its Phius certification input was unwired at the recheck. The bench drawing
+  Merge feeds Bldg Segment. Phius Certification now feeds that segment with office use and no category input. The bench drawing
   still shows the earlier List Item branches. Preserve the live arrangement.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
