@@ -161,6 +161,16 @@ After the combined Set Dwelling sketch he clarified how to present each design s
 **Working instruction.** Put design ideas on the live Grasshopper canvas first. Keep chat brief.
 Preserve the existing rows and layout. Keep the document unsaved.
 
+After seeing the combined Set Dwelling on the two-unit model, he asked to try it on the other two buildings.
+
+> so we're basically just merging together the existing 'Set Dwelling' and 'Set Res Occupancy'. Thats fine. I don't have any issue with this as a Grasshopper workflow.
+>
+> Lets try and apply this idea and component setup back to the P.01-A simple model, and then also the E.02-A multi-family model. We want to figure out an architecture and workflow that makes sense for all these cases.
+
+**Reading of the answer.** The combined Grasshopper workflow is acceptable. How to store a group
+of units and how the downstream loads use resident counts remain open.
+See [the three live comparisons](RESIDENTIAL.md#one-workflow-across-three-models).
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

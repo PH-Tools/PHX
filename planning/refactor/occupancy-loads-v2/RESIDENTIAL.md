@@ -58,7 +58,7 @@ in Excel. The two residential Rooms on the canvas each represent a floor. Level 
 As a cross-check, three one-bedroom and two two-bedroom units gave the same result by unit type.
 That mix is a test assumption. Only occupancy was checked.
 
-**Run, written.** The live row supplies 5 and 7 people explicitly, and 5 units again at Bldg Segment.
+**Run, written.** The existing E.02-A row supplies 5 and 7 people explicitly, and 5 units again at Bldg Segment.
 The Segment's Rooms gave 5 units, 7 bedrooms and 12 residents after HBJSON readback. Both PHX files
 give 12 residents. EnergyPlus gave 16.65 at peak and 12 on average in the two apartment Rooms.
 The corridor had zero and the laundry had a separate 2.15 people every hour. That load is outside
@@ -159,6 +159,9 @@ Keeping membership through arbitrary replacement would require a link independen
 The current sketch keeps a single link on People and assumes the Program comes first.
 
 ## Live two-Room house
+
+The first sketch below tested a separate creation step. The [current P.01-A row](#one-workflow-across-three-models)
+combines creation and assignment in Set Dwelling.
 
 **Run in Grasshopper.** The current single-unit row has two stacked 100 m² Rooms. The existing
 Set Res Occupancy inputs are 0, 1 bedrooms and 0, 2 people. The blue mock initially branched from
@@ -293,12 +296,51 @@ with its unit input unwired.
 and after Bldg Segment. No runtime messages. Get Occupancy read two units, two bedrooms and
 four residents. Final peaks were two in Unit B and one in each Room of A. After HBJSON readback
 both PHX files gave two units and four residents. METr JSON also held two dishwashers.
-No new hourly simulation for this mock.
+The hourly comparison follows below.
+
+## One workflow across three models
+
+**Run in Grasshopper.** P.01-A now uses the combined Set Dwelling from P.01-B. P.02-A is a
+separate copy below E.02-A. Each branch supplies its Rooms, unit count and total bedrooms once.
+The resident count is an output of the calculation. The unit input on Bldg Segment is unwired.
+
+| Mock | Rooms grouped on each branch | Units | Bedrooms | Residents | Building totals (units, bedrooms, residents) |
+| --- | --- | --- | --- | --- | --- |
+| P.01-A | Both Rooms of the house | 1 | 1 | 2 | 1, 1, 2 |
+| P.01-B | B alone / both Rooms of A | 1 / 1 | 1 / 1 | 2 / 2 | 2, 2, 4 |
+| P.02-A | First apartment floor / second apartment floor | 2 / 3 | 3 / 4 | 5 / 7 | 5, 7, 12 |
+
+**Sketch.** Each branch creates one record shared by its Rooms' People loads. In P.02-A that
+record describes several units. Counting distinct records would give two units instead of five.
+Count each record once and sum its unit count. Individual apartments cannot be recovered from
+the floor totals. The choice of how to represent those groups in Honeybee-PH remains open.
+
+**Wiring.** P.02-A grafts and simplifies all three inputs so the lists line up by floor.
+Flatten the residential output into Get Occupancy and the existing multifamily residential load
+component. Keep corridor and laundry on the non-residential load path until Bldg Segment.
+Neither common Room acquired a dwelling. The house and two-unit rows feed all residential Rooms
+to one Set Residential Program call. Splitting a household between calls can still duplicate
+loads as shown in the [split household check](#dwelling-identity-and-room-branches).
+
+**Mock limits.** The GhPython components use fixed examples. They attach an existing
+`PhDwellings` object per branch and supply the counts on People for the installed workers.
+The counts survive HBJSON through those existing fields. Shared identity after serialization
+and calculation for arbitrary inputs remain untested.
+
+**Verified.** Get Occupancy and PHX after HBJSON readback matched all three totals. METr JSON
+and WUFI-Passive XML contained the matching unit and resident counts for each pair. The four
+multifamily residential load outputs also matched E.02-A. EnergyPlus matched every hourly
+Room occupant count in the three pairs, matching Rooms by geometry (9 Rooms × 8,760 hours).
+
+**Open question.** What does the resident count mean for the schedule? In P.01-A and P.01-B
+the final peaks are 2 and 4 with annual means of 1.44 and 2.88. In P.02-A the apartment Rooms
+average 12 and peak at 16.65, excluding the laundry. The combined assignment preserves both
+behaviors. The comparison establishes agreement with the existing rows only.
 
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these
 residential checks. Used EnergyPlus 24.1 with Chicago weather, design days and hourly zone occupant
-counts for 8,760 hours in each run. The two live rows required HVAC template expansion. The four
-completed runs had warnings and no severe errors. Only occupant counts were checked in those runs.
+counts for 8,760 hours in each run. The latest six runs used HVAC template expansion and had
+warnings but no severe errors. Only occupant counts were compared in EnergyPlus.
 The mocks are in memory only. The existing rows and production code are unchanged.

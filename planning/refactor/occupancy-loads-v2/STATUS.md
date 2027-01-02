@@ -9,12 +9,12 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue with the [live two-unit mock](RESIDENTIAL.md#live-two-unit-mock) below the existing row.
-One Program call after two separate assignments matched the existing row's hourly occupancy.
-The [maintainer confirmed](CONSTRAINTS.md#residential-walkthrough--2027-01-01) that reusing one
-PhDwelling means one dwelling. A combined Set Dwelling is also acceptable. Review the
-[one-component sketch and split household check](RESIDENTIAL.md#dwelling-identity-and-room-branches).
-The final component layout is open. The preference is a shared PhDwelling on People.
+Continue at [P.02-A below E.02-A](RESIDENTIAL.md#one-workflow-across-three-models).
+The [maintainer accepted](CONSTRAINTS.md#residential-walkthrough--2027-01-01) the combined
+Set Dwelling workflow. All three live examples match the existing rows in both files and
+every hourly Room occupant count. One branch can cover a home across Rooms or several units
+on a floor. The mocks use fixed inputs. Storage on People for grouped units remains open.
+Next, compare the peak and annual mean on the canvas before settling the schedule convention.
 The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
 In the [single-unit mock](RESIDENTIAL.md#live-two-room-house), the installed downstream
@@ -81,7 +81,7 @@ Shared patterns across Rooms and schedules without PH periods remain open. Plann
 5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
    index. Do not open it.
 6. **The canvas.** Removed the three old mock rows in memory. All 64 existing objects retained their IDs. Added
-   separate office annotations, a row for custom Programs and the office and house mocks. The document remains unsaved.
+   separate office annotations, a row for custom Programs and the office and three residential mocks. The document remains unsaved.
    See [METHOD.md](METHOD.md).
 7. **A coordinating issue** for this restart, if he wants one.
 
