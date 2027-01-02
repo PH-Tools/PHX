@@ -397,7 +397,7 @@ def _mock_row(
     for component in spec["components"]:
         if component["id"] in NOT_MOCKED or component["id"] in real:
             continue
-        keys = ("id", "name", "outputs", "note", "col", "lane", "library", "preview", "show_preview")
+        keys = ("id", "name", "outputs", "note", "col", "lane", "library", "preview", "show_preview", "panel_offset_y")
         kept = {k: component[k] for k in keys if k in component}
         pins: dict[str, dict[str, Any]] = {}
         for pin in component["inputs"]:

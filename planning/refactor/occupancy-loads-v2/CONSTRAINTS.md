@@ -43,6 +43,17 @@ After seeing the two standard components tested with the office counts and sched
 **Reading of the answer.** Show Create Phius People feeding the two standard components in Mock A.
 The request covers the canvas mock only.
 
+He then asked about combining the two components.
+
+> interesting. Ok, yes, this is getting closer. Do you think we could merge together the 'Create Phius People' and the 'Occupied Space' components? I'm not clear on the 'Occupied Space' ? what is this object? And existing honeybee, honeybee-energy, or honeybee-ph object? Or something new?
+
+After seeing the combined sketch with a separate Utilization Pattern, he wrote
+
+> edit the canvas so I can see
+
+**Reading of the answer.** Try the combined component on the canvas for this office. How to enter multiple
+groups is still open.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

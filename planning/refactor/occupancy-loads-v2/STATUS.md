@@ -12,7 +12,8 @@ The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count
 The maintainer wants to work in Grasshopper and copy the inputs to Excel for the certification record.
 The modeler owns the wiring. The assignment overrides existing Program People. Two standard Honeybee
 components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
-per Room. Mock A now connects the fixed Create Phius People example to both standard components.
+per Room. In Mock A, Create Phius People now takes the Room and estimator inputs directly and feeds
+both standard components. Utilization Pattern stays separate. The example values are fixed.
 Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here

@@ -110,15 +110,21 @@ case still loses the operating window and days.
 calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
 
 **Mock.** [Create Phius People](bench/board.html#non-residential/A/variant:people) supplies fixed sample values.
+The selected Room and its estimator inputs feed the same component. Utilization Pattern stays separate.
 The two Honeybee components are real. The Excel panels are a separate branch.
 
 ```text
-Four Rooms ────────────────────────────────────────→ Create Phius People → group, building and Excel panels
-   └─ List Item → open office ─┐                         ↑       │
-                               ├─ Occupied Space ────────┘       ├─ Rooms + counts → HB Apply Absolute Load Values
-Office + annual days → Pattern ┘                                  │                            ↓ rooms
-                                                                 └─ schedules ─────→ HB Apply Room Schedules → mod_obj
+Four Rooms ──────────────────────┐
+   └─ List Item → open office ───┤
+Office + annual days → Pattern ──┼─→ Create Phius People → group, building and Excel panels
+Hours, weeks, absence ───────────┤          ├─ Rooms + counts → HB Apply Absolute Load Values
+Daily maxima, Monday to Sunday ──┘          │                           ↓ rooms
+                                           └─ schedules ─────→ HB Apply Room Schedules → mod_obj
 ```
+
+**Read, run.** The former Occupied Space mock represented one estimator row. Its output held only the text
+`Open office`. Honeybee-PH's existing Space accounts for floor area and volume inside a Room.
+The merged sketch sends the selected Honeybee Room directly to `_occupied_room`.
 
 **Run.** The Grasshopper List Item selects the open office. Create Phius People passes all four Rooms through.
 Changing its upstream panels does not recalculate the sample counts, staff schedule or Excel text.
@@ -141,7 +147,7 @@ untested.
 
 **Maintainer.** The modeler is responsible for what is wired. No inference or correction of an omission.
 
-**Mock.** Treat the occupied-space list as complete for the Rooms connected to Create Phius People.
+**Mock.** The one estimator row accounts for all staff in the four connected Rooms.
 The open office contributes 16 and the other three Rooms contribute no extra people. If a separate visitor
 group were left out, it would simply be absent.
 

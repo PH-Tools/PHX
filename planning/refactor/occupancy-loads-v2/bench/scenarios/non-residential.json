@@ -413,7 +413,7 @@
   "variants": {
     "A": {
       "title": "Create Phius People and apply Honeybee loads",
-      "note": "Fixed office example. The two Honeybee components are real. The estimator preview and Excel copy text stay fixed when inputs change.",
+      "note": "One estimator row goes directly into Create Phius People. Its outputs are fixed examples. Both Honeybee components are real.",
       "start": {
         "measured": "non-residential",
         "step": "create_spaces"
@@ -479,58 +479,6 @@
           }
         },
         {
-          "id": "space",
-          "name": "Occupied Space",
-          "col": 4.25,
-          "lane": 1.2,
-          "inputs": [
-            {
-              "name": "_room",
-              "from": "pick_office",
-              "out": "i"
-            },
-            {
-              "name": "_pattern",
-              "from": "pattern",
-              "out": "pattern_"
-            },
-            {
-              "name": "_start_hour",
-              "value": "7"
-            },
-            {
-              "name": "_end_hour",
-              "value": "18"
-            },
-            {
-              "name": "_weeks_per_year",
-              "value": "50"
-            },
-            {
-              "name": "_absence",
-              "value": "0"
-            },
-            {
-              "name": "_max_mon_to_sun",
-              "value": "16\n16\n16\n16\n16\n0\n0",
-              "list": true
-            }
-          ],
-          "outputs": [
-            "space_"
-          ],
-          "preview": {
-            "space_": "Open office"
-          },
-          "note": "Take the name and area from the Room. Enter daily maxima in Monday to Sunday order. One staff group also uses the meeting room.",
-          "writes": {
-            "review:Office": {
-              "office.space": "Open office · 07–18 · 50 weeks · 0% absence",
-              "office.week": "16 16 16 16 16 0 0"
-            }
-          }
-        },
-        {
           "id": "people",
           "name": "Create Phius People",
           "col": 5.45,
@@ -549,10 +497,40 @@
               "out": "hb_rooms_"
             },
             {
-              "name": "_spaces",
-              "from": "space",
-              "out": "space_",
-              "list": true
+              "name": "_occupied_room",
+              "from": "pick_office",
+              "out": "i"
+            },
+            {
+              "name": "_pattern",
+              "from": "pattern",
+              "out": "pattern_"
+            },
+            {
+              "name": "_start_hour",
+              "value": "7",
+              "width": 125
+            },
+            {
+              "name": "_end_hour",
+              "value": "18",
+              "width": 125
+            },
+            {
+              "name": "_weeks_per_year",
+              "value": "50",
+              "width": 125
+            },
+            {
+              "name": "_absence",
+              "value": "0",
+              "width": 125
+            },
+            {
+              "name": "_max_mon_to_sun",
+              "value": "16\n16\n16\n16\n16\n0\n0",
+              "list": true,
+              "width": 125
             }
           ],
           "outputs": [
@@ -584,12 +562,15 @@
           "note": "Fixed office example. Four Rooms, counts and schedules in Room order. The staff use both spaces. Only the open office receives people gains. The building result is for the estimator.",
           "writes": {
             "review:Office": {
+              "office.space": "Open office · 07–18 · 50 weeks · 0% absence",
+              "office.week": "16 16 16 16 16 0 0",
               "office.counts": "16, 0, 0, 0 · open office, meeting room, corridor, restroom",
               "office.schedules": "Staff hours, then three original schedules",
               "office.estimator": "Group 16 · building 8",
               "office.copy": "Pattern name · annual days · tab-separated space inputs"
             }
-          }
+          },
+          "panel_offset_y": 305
         },
         {
           "id": "absolute",

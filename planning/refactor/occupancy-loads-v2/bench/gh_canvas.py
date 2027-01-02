@@ -182,12 +182,12 @@ def draw(row, made_before):
         obj = solids(spec, x, y) if "boxes" in spec else library(spec, x, y) if "library" in spec else mock(spec, x, y)
         objects[spec["id"]] = obj
         members.append(obj)
-        # -- Panels stand to the left of the component, stacked around its middle.
+        # -- Shift the panel stack down where upstream wires need room above it.
         obj.Attributes.ExpireLayout()
         obj.Attributes.PerformLayout()
         left = obj.Attributes.Bounds.Left
         heights = {p["name"]: 24 + 16 * len(p["value"].split("\n")) for p in spec.get("inputs", []) if p.get("value")}
-        top = y - (sum(heights.values()) + 8 * (len(heights) - 1)) / 2.0
+        top = y + spec.get("panel_offset_y", 0) - (sum(heights.values()) + 8 * (len(heights) - 1)) / 2.0
         for pin in spec.get("inputs", []):
             height = heights.get(pin["name"], 0)
             if pin.get("late") and not (is_mock and not is_real(spec)):
