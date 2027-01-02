@@ -110,13 +110,13 @@ case still loses the operating window and days.
 calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
 
 **Mock.** [Create Phius People](bench/board.html#non-residential/A/variant:people) supplies fixed sample values.
-The selected Room and its estimator inputs feed the same component. Utilization Pattern stays separate.
+The selected Room, pattern name, annual days and other estimator inputs feed the same component.
 The two Honeybee components are real. The Excel panels are a separate branch.
 
 ```text
 Four Rooms ──────────────────────┐
    └─ List Item → open office ───┤
-Office + annual days → Pattern ──┼─→ Create Phius People → group, building and Excel panels
+Pattern name and annual days ────┼─→ Create Phius People → group, building and Excel panels
 Hours, weeks, absence ───────────┤          ├─ Rooms + counts → HB Apply Absolute Load Values
 Daily maxima, Monday to Sunday ──┘          │                           ↓ rooms
                                            └─ schedules ─────→ HB Apply Room Schedules → mod_obj
@@ -125,6 +125,11 @@ Daily maxima, Monday to Sunday ──┘          │                           
 **Read, run.** The former Occupied Space mock represented one estimator row. Its output held only the text
 `Open office`. Honeybee-PH's existing Space accounts for floor area and volume inside a Room.
 The merged sketch sends the selected Honeybee Room directly to `_occupied_room`.
+
+**Run.** The same component takes `_pattern_name` (Office), `_weeks_per_year` (50 weeks of occupancy)
+and `_days_per_year` (250 operating days for the pattern). The estimator uses the two time inputs separately.
+In the calculator port, changing only the weeks to 45 gave a building count of 7. Changing the pattern days
+to 225 as well gave 8 again. The group stayed at 16. The canvas retains the original 50 weeks and 250 days.
 
 **Run.** The Grasshopper List Item selects the open office. Create Phius People passes all four Rooms through.
 Changing its upstream panels does not recalculate the sample counts, staff schedule or Excel text.

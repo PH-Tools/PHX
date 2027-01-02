@@ -54,6 +54,17 @@ After seeing the combined sketch with a separate Utilization Pattern, he wrote
 **Reading of the answer.** Try the combined component on the canvas for this office. How to enter multiple
 groups is still open.
 
+He asked whether the pattern needed a component of its own.
+
+> ok, better. Next: do we really thing the 'Utilization Pattern' needs its own component? the hours and weeks per year are all on the 'Create Phius People'. -seems like the 'days per year' shoud be too?
+
+After seeing the sketch with the name, annual days and weeks on Create Phius People, he wrote
+
+> merge it in.
+
+**Reading of the answer.** Show a single Phius component in the office mock. Keep annual pattern days
+and weeks of occupancy as two inputs on it.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

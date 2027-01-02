@@ -72,18 +72,18 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
     """The example is static. Catch stale or scrambled copy text when editing the diagram."""
     office = next(s for s in _board().load_scenarios() if s["id"] == "non-residential")
     nodes = {node["id"]: node for node in office["variants"]["A"]["components"]}
-    pattern = {p["name"]: p["value"] for p in nodes["pattern"]["inputs"]}
     inputs = {p["name"]: p for p in nodes["people"]["inputs"]}
     assert inputs["_occupied_room"]["from"] == "pick_office"
-    assert inputs["_pattern"]["from"] == "pattern"
+    assert "pattern" not in nodes, "Put the pattern name and annual days directly on Create Phius People."
     assert inputs["_max_mon_to_sun"]["list"]
     index = int(next(p["value"] for p in nodes["pick_office"]["inputs"] if p["name"] == "i"))
     rooms = next(n for n in office["existing"]["canvas"]["components"] if n["id"] == "rooms_office")
     names = next(p["value"] for p in rooms["inputs"] if p["name"] == "_name_").splitlines()
     example = nodes["people"]["preview"]
-    assert example["names_copy"] == pattern["_name"] == nodes["pattern"]["preview"]["pattern_"]
-    assert example["days_copy"] == pattern["_days_per_year"]
-    fields = [names[index], pattern["_name"]]
+    assert example["names_copy"] == inputs["_pattern_name"]["value"]
+    assert example["days_copy"] == inputs["_days_per_year"]["value"] == "250"
+    assert inputs["_weeks_per_year"]["value"] == "50"
+    fields = [names[index], inputs["_pattern_name"]["value"]]
     fields.extend(inputs[k]["value"] for k in ("_start_hour", "_end_hour", "_weeks_per_year", "_absence"))
     fields.extend(inputs["_max_mon_to_sun"]["value"].splitlines())
     assert len(fields) == 13 and example["spaces_copy"] == "\t".join(

@@ -413,7 +413,7 @@
   "variants": {
     "A": {
       "title": "Create Phius People and apply Honeybee loads",
-      "note": "One estimator row goes directly into Create Phius People. Its outputs are fixed examples. Both Honeybee components are real.",
+      "note": "Create Phius People takes one estimator row and the pattern name and annual days. Its outputs are fixed examples. Both Honeybee components are real.",
       "start": {
         "measured": "non-residential",
         "step": "create_spaces"
@@ -451,34 +451,6 @@
           "note": "Pick the open office from the four Rooms."
         },
         {
-          "id": "pattern",
-          "name": "Utilization Pattern",
-          "col": 3,
-          "lane": 1.28,
-          "inputs": [
-            {
-              "name": "_name",
-              "value": "Office"
-            },
-            {
-              "name": "_days_per_year",
-              "value": "250"
-            }
-          ],
-          "outputs": [
-            "pattern_"
-          ],
-          "preview": {
-            "pattern_": "Office"
-          },
-          "note": "Name and annual operating days. The same pattern can serve several spaces.",
-          "writes": {
-            "review:Office": {
-              "office.pattern": "Office · 250 days/year"
-            }
-          }
-        },
-        {
           "id": "people",
           "name": "Create Phius People",
           "col": 5.45,
@@ -502,9 +474,9 @@
               "out": "i"
             },
             {
-              "name": "_pattern",
-              "from": "pattern",
-              "out": "pattern_"
+              "name": "_pattern_name",
+              "value": "Office",
+              "width": 125
             },
             {
               "name": "_start_hour",
@@ -519,6 +491,11 @@
             {
               "name": "_weeks_per_year",
               "value": "50",
+              "width": 125
+            },
+            {
+              "name": "_days_per_year",
+              "value": "250",
               "width": 125
             },
             {
@@ -562,6 +539,7 @@
           "note": "Fixed office example. Four Rooms, counts and schedules in Room order. The staff use both spaces. Only the open office receives people gains. The building result is for the estimator.",
           "writes": {
             "review:Office": {
+              "office.pattern": "Office · 250 days/year",
               "office.space": "Open office · 07–18 · 50 weeks · 0% absence",
               "office.week": "16 16 16 16 16 0 0",
               "office.counts": "16, 0, 0, 0 · open office, meeting room, corridor, restroom",
@@ -570,7 +548,7 @@
               "office.copy": "Pattern name · annual days · tab-separated space inputs"
             }
           },
-          "panel_offset_y": 305
+          "panel_offset_y": 222
         },
         {
           "id": "absolute",

@@ -13,7 +13,8 @@ The maintainer wants to work in Grasshopper and copy the inputs to Excel for the
 The modeler owns the wiring. The assignment overrides existing Program People. Two standard Honeybee
 components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
 per Room. In Mock A, Create Phius People now takes the Room and estimator inputs directly and feeds
-both standard components. Utilization Pattern stays separate. The example values are fixed.
+both standard components. The pattern name, annual days and occupied weeks are separate inputs on the
+same mock. Its example outputs are fixed.
 Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here
