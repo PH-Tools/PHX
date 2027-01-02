@@ -47,6 +47,11 @@
       "id": "output:PHPP",
       "label": "PHPP",
       "kind": "Output"
+    },
+    {
+      "id": "review:Office",
+      "label": "Office estimator",
+      "kind": "Mock"
     }
   ],
   "existing": {
@@ -207,7 +212,7 @@
         370,
         2900
       ],
-      "row_height": 620,
+      "row_height": 2440,
       "variant_height": 620,
       "components": [
         {
@@ -393,11 +398,211 @@
             }
           ]
         }
+      ],
+      "rooms": [
+        "spaces_office"
+      ],
+      "front": [
+        "solids_office",
+        "program_office",
+        "rooms_office",
+        "spaces_office"
       ]
     }
   },
   "variants": {
-    "A": null,
+    "A": {
+      "title": "Grasshopper inputs and a copy for Excel",
+      "note": "Office occupancy only. Static example. Equipment, certification and downstream wiring are omitted from this view.",
+      "start": {
+        "measured": "non-residential",
+        "step": "create_spaces"
+      },
+      "components": [
+        {
+          "id": "hb_rooms",
+          "name": "Rooms with Programs",
+          "inputs": [],
+          "outputs": [
+            "hb_rooms_"
+          ],
+          "note": "Start after Create Spaces with the four existing Programs."
+        },
+        {
+          "id": "pick_office",
+          "name": "List Item",
+          "library": "List Item",
+          "col": 3,
+          "lane": 0.48,
+          "inputs": [
+            {
+              "name": "L",
+              "from": "hb_rooms",
+              "out": "hb_rooms_"
+            },
+            {
+              "name": "i",
+              "value": "0"
+            }
+          ],
+          "outputs": [
+            "i"
+          ],
+          "note": "Pick the open office from the four Rooms."
+        },
+        {
+          "id": "pattern",
+          "name": "Utilization Pattern",
+          "col": 3,
+          "lane": 1.28,
+          "inputs": [
+            {
+              "name": "_name",
+              "value": "Office"
+            },
+            {
+              "name": "_days_per_year",
+              "value": "250"
+            }
+          ],
+          "outputs": [
+            "pattern_"
+          ],
+          "preview": {
+            "pattern_": "Office"
+          },
+          "note": "Name and annual operating days. The same pattern can serve several spaces.",
+          "writes": {
+            "review:Office": {
+              "office.pattern": "Office · 250 days/year"
+            }
+          }
+        },
+        {
+          "id": "space",
+          "name": "Occupied Space",
+          "col": 4.25,
+          "lane": 1.2,
+          "inputs": [
+            {
+              "name": "_room",
+              "from": "pick_office",
+              "out": "i"
+            },
+            {
+              "name": "_pattern",
+              "from": "pattern",
+              "out": "pattern_"
+            },
+            {
+              "name": "_start_hour",
+              "value": "7"
+            },
+            {
+              "name": "_end_hour",
+              "value": "18"
+            },
+            {
+              "name": "_weeks_per_year",
+              "value": "50"
+            },
+            {
+              "name": "_absence",
+              "value": "0"
+            },
+            {
+              "name": "_max_mon_to_sun",
+              "value": "16\n16\n16\n16\n16\n0\n0",
+              "list": true
+            }
+          ],
+          "outputs": [
+            "space_"
+          ],
+          "preview": {
+            "space_": "Open office"
+          },
+          "note": "Take the name and area from the Room. Enter daily maxima in Monday to Sunday order. One staff group also uses the meeting room.",
+          "writes": {
+            "review:Office": {
+              "office.space": "Open office · 07–18 · 50 weeks · 0% absence",
+              "office.week": "16 16 16 16 16 0 0"
+            }
+          }
+        },
+        {
+          "id": "apply",
+          "name": "Apply Phius Occupancy",
+          "col": 5.55,
+          "lane": 0,
+          "show_preview": true,
+          "inputs": [
+            {
+              "name": "_hb_rooms",
+              "from": "hb_rooms",
+              "out": "hb_rooms_"
+            },
+            {
+              "name": "_spaces",
+              "from": "space",
+              "out": "space_"
+            }
+          ],
+          "outputs": [
+            "group_people_",
+            "building_people_",
+            "names_copy",
+            "days_copy",
+            "spaces_copy",
+            "hb_rooms_"
+          ],
+          "preview": {
+            "group_people_": "16",
+            "building_people_": "8",
+            "names_copy": "Office",
+            "days_copy": "250",
+            "spaces_copy": "Open office\tOffice\t7\t18\t50\t0\t16\t16\t16\t16\t16\t0\t0"
+          },
+          "note": "Static preview only. This sketch takes the wired spaces as the complete list of people groups for the connected Rooms. No omitted group is inferred. The mock passes Rooms through unchanged.",
+          "writes": {
+            "room:Open office": {
+              "people.source": "Custom Program (mock)",
+              "program": "Office staff",
+              "people.design": 16,
+              "people.per_m2": 0.08,
+              "people.mean": 5.0228,
+              "people.hours": 2750,
+              "people.ph.pattern": "07–18 · 250 days · 0% absence"
+            },
+            "room:Meeting room": {
+              "people.source": "Shared staff (mock)",
+              "program": "Staff meeting",
+              "people.design": 0,
+              "people.per_m2": 0,
+              "people.mean": 0,
+              "people.hours": 0,
+              "people.ph.pattern": "No separate people group"
+            },
+            "output:EnergyPlus": {
+              "people.design": 16,
+              "people.mean": 5.0228
+            },
+            "output:METr / WUFI": {
+              "nonres.occupants": 7.3333,
+              "nonres.occupants_written": 8,
+              "nonres.design_people": 16,
+              "nonres.people_rows": "One office group · 0% absence"
+            },
+            "output:PHPP": {
+              "phpp.nonres": "not written"
+            },
+            "review:Office": {
+              "office.copy": "Pattern name · annual days · tab-separated space inputs"
+            }
+          }
+        }
+      ]
+    },
     "B": null,
     "C": null
   }

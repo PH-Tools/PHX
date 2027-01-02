@@ -397,7 +397,8 @@ def _mock_row(
     for component in spec["components"]:
         if component["id"] in NOT_MOCKED or component["id"] in real:
             continue
-        kept = {k: component[k] for k in ("id", "name", "outputs", "note", "col", "lane") if k in component}
+        keys = ("id", "name", "outputs", "note", "col", "lane", "library", "preview", "show_preview")
+        kept = {k: component[k] for k in keys if k in component}
         pins: dict[str, dict[str, Any]] = {}
         for pin in component["inputs"]:
             merged = pins.setdefault(pin["name"], {k: v for k, v in pin.items() if k != "from"})
@@ -477,7 +478,7 @@ def canvas_script(scenario_id: str, variant: str | None = None, rooms_from: str 
             else:
                 mocks = _mock_row(scenario, variant, [left + 500, below], drawn.get("rooms", []))
             if label:
-                mocks["label"] = label + " | PROPOSED " + variant
+                mocks["label"] = label + " | MOCK " + variant + " | STATIC EXAMPLE"
             plan["rows"].append(mocks)
     elif variant:
         raise SpecError(

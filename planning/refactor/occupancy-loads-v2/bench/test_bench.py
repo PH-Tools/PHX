@@ -1,4 +1,4 @@
-"""The design board builds from its specs, its page is current, and it starts with no variant.
+"""Check the board, its measured rows and the office walkthrough.
 
 Run it from the repository root:  python -m pytest planning/refactor/occupancy-loads-v2/bench
 """
@@ -36,15 +36,23 @@ def test_every_drawn_flow_has_a_result_for_each_check():
                 assert len(checks) == 2, f"{scenario['id']} {flow} ran only: {sorted(checks)}"
 
 
-def test_every_mock_on_the_canvas_passes_its_rooms_on():
-    """A mock with no wired Rooms input gives nothing to the next one, and the row goes empty."""
+def test_mock_outputs_are_wired_or_static_examples():
     board = _board()
     for scenario in board.load_scenarios():
         for variant in board.VARIANTS:
             if scenario["variants"].get(variant):
-                for mock in board._mock_row(scenario, variant, [0, 0], ["rooms"])["components"]:
-                    wired = [pin for pin in mock["inputs"] if pin.get("sources") and not pin.get("out")]
-                    assert wired, f"{scenario['id']} {variant} '{mock['id']}' has no input that is wired from Rooms."
+                sources = {"rooms": ["hb_rooms_"]}
+                for node in board._mock_row(scenario, variant, [0, 0], ["rooms"])["components"]:
+                    for pin in node["inputs"]:
+                        for source in pin.get("sources", []):
+                            assert pin["out"] in sources[source], f"Check the output feeding {node['id']} {pin['name']}"
+                    sources[node["id"]] = node["outputs"]
+                    if "library" in node:
+                        continue
+                    outputs = set(node.get("preview", {}))
+                    if any(p["name"] == "_hb_rooms" and p.get("sources") for p in node["inputs"]):
+                        outputs.add("hb_rooms_")
+                    assert outputs == set(node["outputs"]), f"Give each {node['id']} output a preview or a Rooms wire."
 
 
 def _keys(value: Any) -> set[str]:
@@ -54,9 +62,27 @@ def _keys(value: Any) -> set[str]:
     return set().union(*(_keys(item) for item in value)) if isinstance(value, list) else set()
 
 
-def test_no_variant_is_carried_over():
-    """The specs hold today's components only. Remove this test when the first variant is written."""
+def test_no_decision_is_carried_over():
     for scenario in _board().load_scenarios():
-        assert scenario["variants"] == {"A": None, "B": None, "C": None}, f"{scenario['id']} holds a variant."
         carried = {key for key in _keys(scenario) if key.startswith("decision")}
         assert not carried, f"{scenario['id']} holds {sorted(carried)}. Delete those keys from the spec."
+
+
+def test_office_preview_matches_the_inputs_pasted_in_excel():
+    """The example is static. Catch stale or scrambled copy text when editing the diagram."""
+    office = next(s for s in _board().load_scenarios() if s["id"] == "non-residential")
+    nodes = {node["id"]: node for node in office["variants"]["A"]["components"]}
+    pattern = {p["name"]: p["value"] for p in nodes["pattern"]["inputs"]}
+    space = {p["name"]: p["value"] for p in nodes["space"]["inputs"] if "value" in p}
+    example = nodes["apply"]["preview"]
+    assert example["names_copy"] == pattern["_name"] == nodes["pattern"]["preview"]["pattern_"]
+    assert example["days_copy"] == pattern["_days_per_year"]
+    fields = [nodes["space"]["preview"]["space_"], pattern["_name"]]
+    fields.extend(space[k] for k in ("_start_hour", "_end_hour", "_weeks_per_year", "_absence"))
+    fields.extend(space["_max_mon_to_sun"].splitlines())
+    assert len(fields) == 13 and example["spaces_copy"] == "\t".join(fields), (
+        "Match the static copy panel to the office inputs, including all seven daily maxima in weekday order."
+    )
+    assert (example["group_people_"], example["building_people_"]) == ("16", "8"), (
+        "Recheck the synthetic example in Excel and update OFFICE.md before changing these results."
+    )

@@ -13,6 +13,22 @@ Asked how he normally tells Grasshopper that the 16 people at the desks also use
 **Reading of the answer.** Check the custom Program workflow. Calculator integration is an idea to examine.
 The answer leaves the meeting room's hourly occupancy open.
 
+Asked how he wants to divide the work between Grasshopper and the Phius estimator workbook.
+
+> In an ideal scenario, all work can be done in Grasshopper mirroring the structure and values of the Phius Calcualtor. For 'certification' work, we would then want tbe GH components to output the data in a format we can easily copy/paste into the Excel workbook. Phius will want the workbook as the record - but the ideal workflow for the modeler is to have all the work done in Grasshopper
+
+**Reading of the answer.** The modeler enters the data and gets the results in Grasshopper. For certification,
+the same inputs go into the official workbook by copy and paste. Retaining that workbook is the maintainer's
+workflow. This statement does not establish a submission requirement or select particular components.
+
+Asked how Grasshopper would distinguish a staff-only meeting room from a Room accidentally left out when
+only the open office is wired as occupied.
+
+> I don;t think I would Maybe I don't understand - if I accidentuially left something out or mis-wired something I would not expect the system to fix that for me. I'd expect the output to be wrong if the input is wrong
+
+**Reading of the answer.** No attempt to infer missing wires or correct the modeler's input. The answer does
+not specify how an existing Program's People load interacts with a new occupancy assignment.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

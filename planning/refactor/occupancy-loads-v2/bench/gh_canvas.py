@@ -89,20 +89,24 @@ def mock(spec, x, y):
         if n >= comp.Params.Input.Count:
             comp.Params.RegisterInputParam(pins.CreateParameter(GH_ParameterSide.Input, n), n)
         comp.Params.Input[n].Name = comp.Params.Input[n].NickName = name
+        if name == "_hb_rooms" or any(p["name"] == name and p.get("list") for p in spec["inputs"]):
+            comp.Params.Input[n].Access = Grasshopper.Kernel.GH_ParamAccess.list
     while comp.Params.Input.Count > max(len(names), 1):
         comp.Params.UnregisterInputParameter(comp.Params.Input[comp.Params.Input.Count - 1], True)
     for n, name in enumerate(spec["outputs"]):
         if n + 1 >= comp.Params.Output.Count:
             comp.Params.RegisterOutputParam(pins.CreateParameter(GH_ParameterSide.Output, n + 1), n + 1)
         comp.Params.Output[n + 1].Name = comp.Params.Output[n + 1].NickName = name
-    wired = [pin["name"] for pin in spec["inputs"] if (pin.get("sources") or pin.get("from")) and not pin.get("out")]
-    passed = wired[-1] if wired else None
     note = spec.get("note", "")
     comp.Name = comp.NickName = spec["name"]
     comp.Description = "Design mock. No implementation. " + note
-    comp.Code = '"""Design mock. No implementation."""\nprint({!r})\n{} = {}\n'.format(
-        note, spec["outputs"][-1], passed
-    )
+    # Fixed examples only. Never calculate a result or modify the model in a mock.
+    lines = ['"""Design mock. No implementation."""', "print(" + repr(note) + ")"]
+    for name, value in spec.get("preview", {}).items():
+        lines.append(name + " = " + repr(value))
+    if "_hb_rooms" in names and "hb_rooms_" in spec["outputs"]:
+        lines.append("hb_rooms_ = _hb_rooms")
+    comp.Code = "\n".join(lines) + "\n"
     pins.VariableParameterMaintenance()
     comp.Params.OnParametersChanged()
     return comp
@@ -177,6 +181,16 @@ def draw(row, made_before):
             top += height + 8 if height else 0
         if is_mock and not is_real(spec):
             members.append(add_group(spec["name"], [obj], Color.FromArgb(150, 255, 255, 255)))
+            if spec.get("show_preview"):
+                for n, name in enumerate(spec["preview"]):
+                    px, py = obj.Attributes.Bounds.Right + 100, y - 120 + n * 83
+                    sample = place(GH_Panel(), px, py)
+                    sample.NickName = name + " (example)"
+                    sample.Properties.DrawIndices = False
+                    sample.Properties.DrawPaths = False
+                    sample.Attributes.Bounds = RectangleF(px, py, 490 if name == "spaces_copy" else 210, 70)
+                    sample.AddSource(output_of(obj, name))
+                    members.append(sample)
     color = Color.FromArgb(70, 60, 110, 220) if is_mock else Color.FromArgb(60, 120, 120, 120)
     return objects, add_group(row["tag"] + row["title"], members, color), late
 

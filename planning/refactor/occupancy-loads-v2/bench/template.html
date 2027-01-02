@@ -138,7 +138,10 @@ function laneHTML(key) {
   const skipped = flow.flags.filter((f) => f.level === "n/a").length;
   const ran = flow.flags.length - skipped;
   const apart = skipped ? ` ${skipped} do not apply here.` : "";
-  const tally = flow.measured
+  const office = lastStep(flow).state["output:METr / WUFI"];
+  const tally = office?.["nonres.occupants_written"] != null
+    ? `<li>${flow.measured ? "Current export" : "Static example"} · Design people ${fmt(office["nonres.design_people"])} · Building entry ${fmt(office["nonres.occupants_written"])}</li>`
+    : flow.measured
     ? `<li class="okay">${passed} of ${ran} checks pass.${apart}</li>`
     : `<li class="typed">As typed, ${passed} of ${ran} checks are consistent.${apart} This row is not measured.</li>`;
   const people = flow.flags.filter((f) => f.level === "ok" && f.check === "Targets agree" && f.text.includes("EnergyPlus has"));

@@ -10,8 +10,8 @@ ISSUE: none yet. The maintainer has not opened a coordinating issue for this res
 This folder is the starting point for a new design of how occupancy and loads are authored in the Honeybee-PH
 Grasshopper components and carried by PHX to EnergyPlus, METr, WUFI-Passive and PHPP.
 
-**It holds the problem, today's behavior, the rules and the tools. It holds no design.** Nothing here says what to
-build. The design is the work of the session that starts from this folder, done with the maintainer.
+**The first office sketch is under discussion.** The starting evidence, rules and bench are separate from
+the new mock. See [STATUS.md](STATUS.md) for what the maintainer has confirmed and what remains open.
 
 ## Three rules before anything else
 
@@ -71,5 +71,6 @@ every line under it. Do not build on a weaker mark as if it were a stronger one.
 | **maintainer** | Typed by the maintainer in his own words |
 | **run** | Observed in the named application on the synthetic example |
 | **assumed** | An input chosen for the example, pending the maintainer's review |
+| **mock** | Static example under discussion. No component behavior implemented. |
 
 The bench measurements describe inputs and files. [OFFICE.md](OFFICE.md) distinguishes them from host results.

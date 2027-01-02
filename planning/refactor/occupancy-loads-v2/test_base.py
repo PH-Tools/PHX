@@ -1,9 +1,8 @@
-"""The starting base holds the problem and no design, and carries nothing of the earlier attempt.
+"""Keep the starting evidence and the new office sketch free of the earlier attempt.
 
 Run it from the repository root:  python -m pytest planning/refactor/occupancy-loads-v2
 
-A failure names the file, the line and the word. Reword the line to state a fact about today, or remove it. When the
-design work begins this test has to change: say so in the commit that changes it.
+A failure names the file, the line and the word. Reword the line to state a fact about today, or remove it.
 """
 
 from __future__ import annotations
@@ -111,4 +110,6 @@ def test_nothing_points_into_the_earlier_folder():
 def test_no_design_row_is_carried_over():
     for path in sorted((BASE / "bench" / "scenarios").glob("*.json")):
         spec = json.loads(path.read_text(encoding="utf-8"))
-        assert all(value is None for value in spec["variants"].values()), f"{path.name} holds a design row."
+        active = {key for key, value in spec["variants"].items() if value is not None}
+        expected = {"A"} if spec["id"] == "non-residential" else set()
+        assert active == expected, f"{path.name}: keep only the office walkthrough in non-residential A."

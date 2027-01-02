@@ -103,3 +103,42 @@ PH periods to [an annual mean](../../../PHX/from_HBJSON/create_schedules.py#L341
 44,000 ÷ (365 × 24) = 5.02, rounded to **5**. The estimator uses 44,000 ÷ (250 × 24) = 7.33 and rounds up
 to **8**. A change to rounding alone would give 6. A custom Program can match the hourly people while the PH
 case still loses the operating window and days.
+
+## Grasshopper to Excel · first sketch
+
+**Maintainer.** [Workflow in his words](CONSTRAINTS.md#office-walkthrough--2027-01-01). Author the inputs and
+calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
+
+**Mock.** [The office sketch](bench/board.html#non-residential/A/variant:apply) shows the occupancy part of the wire.
+The component names and the division of work between them are still open.
+
+```text
+Four Rooms ──────────────────────────────────────────→ Apply Phius Occupancy → Rooms
+   └─ List Item → open office ─┐                           ↑                 → group and building counts
+                               ├─ Occupied Space ──────────┘                 → three copy outputs
+Office + annual days → Pattern ┘   hours, weeks, absence, daily maxima
+```
+
+**Run.** The Grasshopper List Item selects the open office. The last mock passes through all four Rooms.
+Its five sample values are fixed. Changing the panels does not recalculate them or change the exported model.
+The board shows the intended result for this example.
+
+**Run.** Tested the same plain text by hand in Excel 16.118.1 on a disposable copy of the official v25.1.0
+estimator after clearing the sample inputs. The original file's hash was unchanged.
+
+| Copy output | Result for this office |
+| --- | --- |
+| Pattern name | Pasting into the formula bar preserved the merged name cell. A direct paste prompted about the selection size. Padding the name with an extra tab broke the merge. |
+| Annual days | Pasted separately. The intervening calculated hours stayed intact. |
+| Occupied spaces | One tab-separated line filled all 13 inputs. The pattern dropdown remained and the calculated hours and absence matched. |
+
+Excel recalculated **16** for the group and **8** for the building. Checked the mock panel's text separately.
+Multiple patterns, repeated pastes on a populated project and direct clipboard transfer from Grasshopper remain
+untested.
+
+**Maintainer.** The modeler is responsible for what is wired. No inference or correction of an omission.
+
+**Mock.** Treat the occupied-space list as complete for the Rooms connected to Apply Phius Occupancy.
+In this example the open office contributes 16 and the other three Rooms contribute no extra people. None
+of their lighting or equipment changes. If a separate visitor group were left out, it would simply be absent.
+This precedence over Program People is a sketch assumption. It has not been selected as a general rule.

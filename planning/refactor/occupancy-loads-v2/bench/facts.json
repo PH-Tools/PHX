@@ -222,5 +222,21 @@
   "calc.lighting_kwh": {
     "label": "Lighting kWh / yr",
     "section": ""
+  },
+  "office.pattern": {
+    "label": "Pattern",
+    "section": "Office example"
+  },
+  "office.space": {
+    "label": "Occupied space",
+    "section": "Office example"
+  },
+  "office.week": {
+    "label": "Daily maxima, Mon–Sun",
+    "section": "Office example"
+  },
+  "office.copy": {
+    "label": "Excel copy outputs",
+    "section": "Office example"
   }
 }

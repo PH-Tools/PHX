@@ -9,18 +9,21 @@ ISSUE: none yet
 
 **In progress · 2027-01-01.** [Office occupancy](OFFICE.md) now covers the library and custom Program rows.
 The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count is 5 against 8 in Excel.
-Next, clarify how the maintainer wants to divide inputs between Grasshopper and the estimator. No design chosen.
+The maintainer wants to work in Grasshopper and copy the inputs to Excel for the certification record.
+The modeler owns the wiring. The static sketch takes the occupied-space list as complete. The next design
+point is how that assignment interacts with existing Program People in the connected Rooms.
 
 ## What is here
 
 - The problem, the issues reduced to their problems, today's behavior with three measured buildings, the rules and
   calculators with how far each is prepared, the maintainer's own words, and the working method.
 - A bench that measures today's components, writes the files PHX makes, builds a page and draws rows on the canvas.
+- [Office sketch](bench/board.html#non-residential/A/variant:apply) and an Excel paste check for one occupied group.
 - A test that keeps the earlier attempt out of this folder.
 
 ## What is not here
 
-- No design, no chosen components, pins or fields, and no plan.
+- No approved components, pins, fields or implementation plan.
 - No worked calculator example for the other loads or either residential building.
 - No description of PH-Composer's export. A checkout exists at `ph-composer/ph-composer-skp`; one subagent saw that it
   writes the same dwelling and equipment objects, and traced no further.
@@ -46,7 +49,7 @@ Next, clarify how the maintainer wants to divide inputs between Grasshopper and 
 5. **The earlier attempt's folder.** Settled 2027-01-01: it stays where it is, marked Superseded in the planning
    index. Do not open it.
 6. **The canvas.** Removed the three old mock rows in memory. All 64 existing objects retained their IDs. Added
-   separate office annotations and a row of existing components for custom Programs. The document remains unsaved.
+   separate office annotations, a row for custom Programs and the new static office mock. The document remains unsaved.
    See [METHOD.md](METHOD.md).
 7. **A coordinating issue** for this restart, if he wants one.
 

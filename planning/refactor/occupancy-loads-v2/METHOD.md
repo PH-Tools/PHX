@@ -53,7 +53,7 @@ What the bench is:
   Dwelling object add up to its occupants. They compare head counts only, not energy, and every one passes on rows that [PROBLEM.md](PROBLEM.md) lists
   observations about: a pass is not a verdict. The PHPP values they compare are typed in the scenario from a code
   reading, not measured. They are instruments left from earlier work. Change or drop them freely.
-- A scenario can carry up to three design rows, named A, B and C, under `variants`. All are empty. A design row lists
+- A scenario can carry up to three design rows, named A, B and C, under `variants`. Only the office has a sketch. A design row lists
   its components, their pins, and what each writes. It may start from today's measured row or from nothing. The code
   for it is in `board.py`; read it before writing one, and change it to suit the design. To draw a design row on the canvas,
   name in the scenario's `existing.canvas.rooms` the objects of the real row that hand over the Rooms.
@@ -94,6 +94,8 @@ An empty slot list means he has not started it.
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (100, 3795 to 3136, 4921) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
+  The new `MOCK A non-residential` group (55, 5175 to 3462, 5790) is the current office sketch. Its first
+  components are real. The three design nodes supply fixed examples and pass the four Rooms through unmodified.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
 - The script Rhino runs is Python 3.9. Compare Grasshopper objects by `InstanceGuid`, never with `is`.
@@ -133,5 +135,4 @@ shape.
 - Keep the maintainer's words in [CONSTRAINTS.md](CONSTRAINTS.md), with the question he was answering.
 - Keep [STATUS.md](STATUS.md) current: where the work stands and the next step.
 - Planning-only commits go straight to `main`, after checking that no release run is in flight.
-- `test_base.py` guards this folder's starting state. When the design work begins it will need to change: say so in
-  the commit that changes it.
+- `test_base.py` allows only the new office sketch. The bench checks the preview wires and sample copy text.
