@@ -546,8 +546,43 @@ leaves the Program dishwasher at one and the manual pair at two. The split of ga
 a separate decision. Partial exports, copied Rooms, rerunning a Program, occupant-dependent
 energy and old files without this information remain open.
 
-**Question for the maintainer.** When one manual dishwasher goes to both Rooms in a
-single home, does that mean two installations? The earlier answer covered non-residential use.
+## One Create output
+
+**Run.** Repeated the one-home comparison with a single Create Electrical Equipment
+worker output reused as input. Each Add below is one call to Add Process Equipment.
+Used two equal Rooms in one Building Segment, a dishwasher set to 269 kWh/year and
+quantity one unless noted. Ran the component workers, reloaded HBJSON and converted
+to PHX. Room totals integrate the schedules. No new EnergyPlus or writer run here.
+
+| Wiring | Equipment IDs | Process IDs | PHX rows × quantity | Room total, kWh/year |
+| --- | ---: | ---: | --- | ---: |
+| One Create, one Add with both Rooms | 1 | 1 | 1 × 1 | 538 |
+| One Create, two Adds, one per Room | 1 | 2 | 1 × 2 | 538 |
+| Two Creates, two Adds, one per Room | 2 | 2 | 2 × 1 | 538 |
+| One Create with quantity two, one Add on Room 1 | 1 | 1 | 1 × 2 | 538 |
+| Default dishwasher selected separately in two Adds | 1 | 2 | 1 × 2 | 538 |
+| Phius default package, one Add with both Rooms | 1 | 1 | 1 × 1 | 538 |
+
+**Read, run.** [Default copies](https://github.com/PH-Tools/honeybee_ph/blob/f7b38a5/honeybee_energy_ph/load/ph_equipment.py#L304-L329)
+reuse an identifier within a session. [PHX](../../../PHX/from_HBJSON/cleanup.py#L586-L630)
+merges rows by equipment ID within a Segment. Quantity also depends on the Process, dwelling
+and stored counts. Two examples show why a shared ID alone cannot set quantity to one.
+
+- P.01-B geometry, one Add with the default set across both homes. The dishwasher had one
+  equipment ID and one Process ID. PHX counted two. The three Rooms scheduled 807 kWh/year.
+  Sharing one dishwasher within each home gives 269 + 269 = 538 kWh/year in the sketch.
+- E.02-A multifamily worker. The same dishwasher and Process IDs appear on both floors.
+  One per unit gives two on one floor and three on the other. PHX counted five.
+
+**Mock B.** One created dishwasher could describe one installation shared across Rooms.
+Another Create gives independent placement. Quantity covers identical appliances in one
+place. Residential defaults can create one per represented dwelling without five manual
+Creates. A single Add sees all its Rooms and can split the watts. Separate Adds cannot see
+each other's Rooms. Counting once in PHX leaves the full load on each Room in Honeybee.
+A global ID rule also changes the earlier office expectation of one installation per Room.
+
+**Open.** When the same Create output goes to two separate Adds in one home, is that
+one dishwasher or two? If one, where do the Rooms meet to divide the load?
 
 ## Check limits
 

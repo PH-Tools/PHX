@@ -220,9 +220,19 @@ After reviewing the duplicated dishwasher, he moved on to appliance ownership.
 
 > ok, lets look at appliance ownership next. What are you thinking?
 
-**Open.** The earlier per-Room instruction below was about an office. The
-[household example](RESIDENTIAL.md#who-added-the-dishwasher) asks whether it also
-applies to manual residential assignments. No answer yet.
+Asked whether one manual dishwasher wired to both Rooms in one home means two installations.
+Excerpt omits the project discussion.
+
+> I think I probably would, yes. any time I add A piece of equipment to a room, I'd expect it to get added to that room. I guess the 'default residential' case is maybe violating that 'rule' though, isn't it?
+
+> yeah, it seems like this violates my own rule - we pass in all the rooms into 'Add Process Equipment', but only one of each piece of equipment gets added.
+
+He then asked about counting one appliance by identifier.
+
+> In this case, I guess the rule is something like "a single piece of equipment (by ID) can be added to as many rooms as the user wants, but only a single instance of a unique piece of equipment ever makes it through into PHX. If the user wants MORE than one piece of equipment, they need to make unique equipment and distribute it to the rooms" . Does that makes any sense in our scenarios here? Kind of a complicated 'rule', but I suppoise it has some logic to it?
+
+**Open.** This is an idea to test. See [one Create output](RESIDENTIAL.md#one-create-output)
+for the difference between one row and one installed appliance.
 
 ### Earlier statements
 
@@ -267,8 +277,7 @@ Shown that one equipment item wired through Add Process Equipment to four Rooms 
 > a piece of equipment, added to EACH room like that should come through on EACH room. So yes, should get added that
 > many times. If the user only wants to add equipment to ONE room, they need to split out the room
 
-He was speaking of a non-residential model. He has not been asked whether the same holds for a home or an apartment
-building.
+He was speaking of a non-residential model. See the residential discussion above.
 
 On people in a non-residential model:
 

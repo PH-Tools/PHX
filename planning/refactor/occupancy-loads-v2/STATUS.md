@@ -9,10 +9,11 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-Continue at [Who added the dishwasher?](RESIDENTIAL.md#who-added-the-dishwasher) below CHECK #305.
-The Program shares one dishwasher across P.01-A. Add Process Equipment applies the full
-load twice when wired to both Rooms, yet both files count one. Confirm the manual residential
-intent before deciding how to record assignments. The green panels are sketches only.
+Continue at [One Create output](RESIDENTIAL.md#one-create-output) on the two MOCK B groups
+below the live dishwasher comparison. The maintainer is exploring one appliance per ID.
+One Create wired to two Adds gave one PHX row with quantity two. One Add with both Rooms
+gave quantity one. Both scheduled 538 kWh/year. Confirm what reusing the same output
+means across two Adds. Neither ownership sketch is settled.
 The maintainer accepts the People link. Clearing People ends membership for that Room.
 Other linked Rooms keep the shared household. [P.01-A exported two dishwashers after one
 Room left](RESIDENTIAL.md#when-a-room-leaves-the-dwelling).

@@ -124,6 +124,11 @@ An empty slot list means he has not started it.
   are installed components. The blue panels integrate their dishwasher schedules live.
   The green panels are static design examples. The yellow panel records file checks.
 
+  `MOCK B equipment identity` (4500, 4095 to 6140, 4724) shows [fixed worker results
+  and a sketch](RESIDENTIAL.md#one-create-output). `MOCK B wiring` (4500, 4790 to 6128, 5419)
+  shows one Create output feeding one or two Adds. The components are locked placeholders.
+  The two lower Adds share an equipment source and receive separate Room inputs.
+
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (134, 5026 to 3168, 6151) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
