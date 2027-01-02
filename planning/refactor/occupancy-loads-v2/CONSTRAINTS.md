@@ -278,6 +278,19 @@ On the scope of the next model comparison:
 
 **Maintainer.** Use real workflows. Defer REVIVE work. See [project records](METHOD.md#project-records).
 
+### Multifamily walkthrough · 2027-01-02
+
+Excerpts omit the project and workbook path.
+
+> But yes, in this case a "Honeybee-Room" carries multiple dwellings within it.
+
+> In this case the 'Get' components are not relevant and we're manually overriding. Ideal scenario is automatic calculation within Grasshopper though.
+
+**Maintainer.** Multiple apartments in one Room are a normal workflow. Keep direct
+entry of annual MEL and lighting totals from the multifamily calculator available.
+Automatic calculation in Grasshopper is the preferred workflow. See the
+[multifamily comparison](RESIDENTIAL.md#automatic-and-manual-multifamily-loads).
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

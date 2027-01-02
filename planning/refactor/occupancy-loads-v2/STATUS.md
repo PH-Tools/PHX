@@ -1,5 +1,5 @@
 ---
-DATE: 2027-01-01
+DATE: 2027-01-02
 STATUS: In progress
 AUTHOR: Claude
 ISSUE: none yet
@@ -7,14 +7,14 @@ ISSUE: none yet
 
 # Status
 
-**Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
+**Resume here · 2027-01-02.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
 **Single-family and multifamily walkthroughs recorded.** See the respective project
 QA/QC indexes and [project records](METHOD.md#project-records). Keep REVIVE separate.
-Next compare the existing multifamily mock with a project workflow where PH Spaces
-represent apartments, several apartments share one HB Room and manual load totals
-feed the setters. Distinguish unit counts, appliance quantities and reference periods.
-Compare the live output and the saved export separately. No implementation decisions.
+Continue at [automatic and manual multifamily loads](RESIDENTIAL.md#automatic-and-manual-multifamily-loads).
+Several apartments per HB Room and direct annual overrides are confirmed workflows.
+The maintainer prefers automatic calculation. Check the separate elevator contribution
+when comparing common MEL. Keep reference quantity separate from energy rating period.
 The public [four-Room example](RESIDENTIAL.md#one-call-or-two) is synthetic.
 One Add receives the entire dwelling's Room list and the residential
 default set. PHX, METr and WUFI all give one dishwasher with quantity one.

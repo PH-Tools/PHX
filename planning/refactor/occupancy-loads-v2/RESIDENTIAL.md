@@ -1,5 +1,5 @@
 ---
-DATE: 2027-01-01
+DATE: 2027-01-02
 STATUS: In progress
 AUTHOR: Codex
 ISSUE: none yet
@@ -63,6 +63,25 @@ The Segment's Rooms gave 5 units, 7 bedrooms and 12 residents after HBJSON readb
 give 12 residents. EnergyPlus gave 16.65 at peak and 12 on average in the two apartment Rooms.
 The corridor had zero and the laundry had a separate 2.15 people every hour. That load is outside
 the 12 apartment residents. Whether that common Room represents extra people is still open.
+
+## Automatic and manual multifamily loads
+
+**Maintainer.** A residential Room can represent several apartments. Count the
+units represented by each Room. Keep building totals for MEL and lighting separate
+from appliance quantities. The [two supported ways of working](CONSTRAINTS.md#multifamily-walkthrough--2027-01-02)
+are to calculate totals in Grasshopper or supply them directly from the workbook.
+In the second case the Set inputs take the supplied values. The Get components'
+numeric outputs can stay unwired.
+
+**Read.** The [common-area Get worker](https://github.com/PH-Tools/honeybee_grasshopper_ph/blob/16754f8/honeybee_ph_rhino/gh_compo_io/program/get_phius_mf_nonres_data.py#L139-L145)
+sums area-based MEL across Spaces. The [Space calculation](https://github.com/PH-Tools/honeybee_ph/blob/f7b38a5/honeybee_energy_ph/load/phius_mf.py#L417-L432)
+does not supply a separate building elevator allowance to that sum. The reference
+calculator v24.0.2 treats elevator energy separately. See Phius 2024 r2, N-7.
+
+**Next check.** Compare like versions and distinguish the Space subtotal from the
+building allowance. Use a synthetic multifamily example with elevator Spaces on
+several floors. Check the automatic total and the manual override through PHX.
+Keep the project-specific evidence in the project QA/QC record. No changes to components.
 
 ## Building Segment precedent
 
