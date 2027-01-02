@@ -14,8 +14,8 @@ The modeler owns the wiring. The assignment overrides existing Program People. T
 components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
 per Room. In Mock A, Create Phius People now takes the Room and estimator inputs directly and feeds
 both standard components. The pattern name, annual days and occupied weeks are separate inputs on the
-same mock. Its example outputs are fixed. The maintainer confirmed the modeler passes in the specific
-Room receiving the load. Mock A still takes both the four Rooms and a selection.
+same mock. Its `_room` input takes only the open office. The Excel row reads that Room's name.
+The calculator results are fixed examples. The meeting room has a separate zero override.
 Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here

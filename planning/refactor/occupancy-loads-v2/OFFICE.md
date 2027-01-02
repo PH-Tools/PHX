@@ -109,33 +109,33 @@ case still loses the operating window and days.
 **Maintainer.** [Workflow in his words](CONSTRAINTS.md#office-walkthrough--2027-01-01). Author the inputs and
 calculate in Grasshopper. For certification, transfer inputs to Excel and keep the recalculated workbook.
 
-**Mock.** [Create Phius People](bench/board.html#non-residential/A/variant:people) supplies fixed sample values.
-The selected Room, pattern name, annual days and other estimator inputs feed the same component.
-The two Honeybee components are real. The Excel panels are a separate branch.
+**Mock.** [Create Phius People](bench/board.html#non-residential/A/variant:people) takes one Room.
+It passes through that Room, reads its name for the Excel row and supplies fixed example values for
+the calculator. The Honeybee components on both branches are real.
 
 ```text
-Four Rooms ──────────────────────┐
-   └─ List Item → open office ───┤
+List Item 0 → open office ───────┐
 Pattern name and annual days ────┼─→ Create Phius People → group, building and Excel panels
-Hours, weeks, absence ───────────┤          ├─ Rooms + counts → HB Apply Absolute Load Values
-Daily maxima, Monday to Sunday ──┘          │                           ↓ rooms
-                                           └─ schedules ─────→ HB Apply Room Schedules → mod_obj
+Hours, weeks, absence ───────────┤          ├─ Room + 16 → HB Apply Absolute Load Values
+Daily maxima, Monday to Sunday ──┘          │                        ↓ rooms
+                                           └─ schedule ─→ HB Apply Room Schedules → open office
+
+List Item 1 → meeting room + 0 ─────────────────────────→ HB Apply Absolute Load Values → meeting room
 ```
 
 **Read, run.** The former Occupied Space mock represented one estimator row. Its output held only the text
 `Open office`. Honeybee-PH's existing Space accounts for floor area and volume inside a Room.
-The merged sketch sends the selected Honeybee Room directly to `_occupied_room`.
+The merged sketch sends the selected Honeybee Room directly to `_room`.
 
 **Run.** The same component takes `_pattern_name` (Office), `_weeks_per_year` (50 weeks of occupancy)
 and `_days_per_year` (250 operating days for the pattern). The estimator uses the two time inputs separately.
 In the calculator port, changing only the weeks to 45 gave a building count of 7. Changing the pattern days
 to 225 as well gave 8 again. The group stayed at 16. The canvas retains the original 50 weeks and 250 days.
 
-**Run.** The Grasshopper List Item selects the open office. Create Phius People passes all four Rooms through.
-Changing its upstream panels does not recalculate the sample counts, staff schedule or Excel text.
-At `mod_obj` the Rooms have 16, 0, 0 and 0 people. The first schedule has 2,750 occupied hours out of 8,760.
-The other three schedule identifiers and all four Programs stayed the same. The row ends there.
-The [board](bench/board.html#non-residential/A/variant:schedules) shows the separate downstream test below.
+**Run.** At `mod_obj` the open office has 16 people and 2,750 occupied hours out of 8,760.
+The separate meeting room output has zero people and keeps its original occupancy schedule.
+The corridor and restroom retain their Programs. The two branches end separately on the canvas.
+The [board](bench/board.html#non-residential/A/variant:schedules) shows the separate four-Room export test below.
 
 **Run.** Tested the same plain text by hand in Excel 16.118.1 on a disposable copy of the official v25.1.0
 estimator after clearing the sample inputs. The original file's hash was unchanged.
@@ -153,10 +153,9 @@ untested.
 **Maintainer.** For a Room-specific assignment, the modeler passes in that Room. No inference or correction
 of an omission.
 
-**Read, run.** Mock A still takes both the four Rooms and a selection. Its fixed example supplies three
-explicit zeros. Applying 16 to the open office alone leaves the meeting room's Program People in place
-(21.53 design occupants). To reproduce this example on separate wires, the meeting room needs its own
-zero on `person_count_`. The corridor and restroom already have zero people.
+**Read, run.** Applying 16 to the office alone leaves the meeting room's Program People in place
+(21.53 design occupants). The meeting room's own wire supplies zero on `person_count_`.
+The corridor and restroom already have zero people.
 
 **Mock.** The one estimator row accounts for all staff in the four connected Rooms.
 The open office contributes 16 and the other three Rooms contribute no extra people. If a separate visitor
@@ -193,6 +192,6 @@ on load. WUFI-Passive was checked by XML readback. The annual averaging above st
 when present. Even that path [averages building occupants over the year](../../../PHX/from_HBJSON/create_building.py#L560).
 The fixed interval schedule tested here carried only hourly values.
 
-**Mock.** Create Phius People supplies counts and schedules in the same order as the Rooms.
+**Mock.** Create Phius People supplies one count and one schedule for the selected Room.
 The estimator's **8** is a separate building result.
 How the operating period, group and building result reach PHX through HBJSON remains open.

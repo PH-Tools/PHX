@@ -71,7 +71,13 @@ he clarified who chooses the Room receiving the load.
 > right, if the occupancy is for a specific room, we expect the user to pass in *that* room.
 
 **Reading of the answer.** The modeler selects the Room directly. For the 16 staff, that is the open office.
-The statement leaves open which component receives the Room first.
+
+After seeing the description of a single `_room` input and a separate meeting room override, he wrote
+
+> ok - update the canvas so I can see
+
+**Reading of the answer.** Show the single-Room version in Mock A. Use the Room name in the Excel row
+and keep the meeting room assignment outside Create Phius People.
 
 ### Earlier statements
 

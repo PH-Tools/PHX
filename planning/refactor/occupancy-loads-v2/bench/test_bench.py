@@ -52,6 +52,8 @@ def test_mock_outputs_are_wired_or_static_examples():
                     outputs = set(node.get("preview", {}))
                     if any(p["name"] == "_hb_rooms" and p.get("sources") for p in node["inputs"]):
                         outputs.add("hb_rooms_")
+                    if any(p["name"] == "_room" and p.get("sources") for p in node["inputs"]):
+                        outputs.add("room_")
                     assert outputs == set(node["outputs"]), f"Give each {node['id']} output a preview or a Rooms wire."
 
 
@@ -73,7 +75,8 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
     office = next(s for s in _board().load_scenarios() if s["id"] == "non-residential")
     nodes = {node["id"]: node for node in office["variants"]["A"]["components"]}
     inputs = {p["name"]: p for p in nodes["people"]["inputs"]}
-    assert inputs["_occupied_room"]["from"] == "pick_office"
+    assert inputs["_room"]["from"] == "pick_office"
+    assert not {"_hb_rooms", "_occupied_room"} & inputs.keys()
     assert "pattern" not in nodes, "Put the pattern name and annual days directly on Create Phius People."
     assert inputs["_max_mon_to_sun"]["list"]
     index = int(next(p["value"] for p in nodes["pick_office"]["inputs"] if p["name"] == "i"))
@@ -95,12 +98,12 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
     ), "Recheck the synthetic example in Excel and update OFFICE.md before changing these results."
 
 
-def test_office_uses_room_order_and_standard_honeybee_components():
+def test_office_and_meeting_room_use_separate_honeybee_assignments():
     board = _board()
     office = next(s for s in board.load_scenarios() if s["id"] == "non-residential")
     nodes = {node["id"]: node for node in board._mock_row(office, "A", [0, 0], ["rooms"])["components"]}
     people = nodes["people"]
-    assert people["preview"]["person_count_"] == [16, 0, 0, 0]
+    assert people["preview"]["person_count_"] == 16
     assert people["preview"]["occupancy_sch_"] == {"sample": "office_staff"}
     assert set(people["show_preview"]) == {
         "group_people_",
@@ -112,11 +115,20 @@ def test_office_uses_room_order_and_standard_honeybee_components():
     assert nodes["absolute"]["library"] == "HB Apply Absolute Load Values"
     assert nodes["schedules"]["library"] == "HB Apply Room Schedules"
     assert [(p["name"], p["sources"], p["out"]) for key in ("absolute", "schedules") for p in nodes[key]["inputs"]] == [
-        ("_rooms", ["people"], "hb_rooms_"),
+        ("_rooms", ["people"], "room_"),
         ("person_count_", ["people"], "person_count_"),
         ("_room_or_program", ["absolute"], "rooms"),
         ("occupancy_sch_", ["people"], "occupancy_sch_"),
-    ], "Pass all four Rooms through the two Honeybee components, keeping the counts and schedules in Room order."
+    ], "Pass just the open office, count and staff schedule through the two Honeybee components."
+    meeting = nodes["meeting_zero"]
+    assert meeting["library"] == "HB Apply Absolute Load Values"
+    assert next(p["value"] for p in nodes["pick_meeting"]["inputs"] if p["name"] == "i") == "1"
+    pins = {p["name"]: p for p in meeting["inputs"]}
+    assert pins["_rooms"]["sources"] == ["pick_meeting"]
+    assert pins["person_count_"]["value"] == "0", "Explicitly zero the meeting room's own Program People."
     state = board.flow_steps(office, "A")["schedules"].state
+    assert state["room:Meeting room"]["people.design"] == 0
+    for name in ("Corridor", "Restroom"):
+        assert state["room:" + name]["people.source"] == "Program"
     assert state["room:Open office"]["people.hours"] == 2750
     assert state["output:METr / WUFI"]["nonres.occupants_written"] == 5, "Keep the PHX result separate from Excel."

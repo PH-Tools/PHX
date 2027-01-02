@@ -413,7 +413,7 @@
   "variants": {
     "A": {
       "title": "Create Phius People and apply Honeybee loads",
-      "note": "Create Phius People takes one estimator row and the pattern name and annual days. Its outputs are fixed examples. Both Honeybee components are real.",
+      "note": "One Room goes into Create Phius People. The meeting room gets a separate zero override. The corridor and restroom keep their Programs.",
       "start": {
         "measured": "non-residential",
         "step": "create_spaces"
@@ -451,6 +451,59 @@
           "note": "Pick the open office from the four Rooms."
         },
         {
+          "id": "pick_meeting",
+          "name": "List Item",
+          "library": "List Item",
+          "col": 3,
+          "lane": 2.04,
+          "inputs": [
+            {
+              "name": "L",
+              "from": "hb_rooms",
+              "out": "hb_rooms_"
+            },
+            {
+              "name": "i",
+              "value": "1"
+            }
+          ],
+          "outputs": [
+            "i"
+          ],
+          "note": "Pick the meeting room separately. The same staff use it."
+        },
+        {
+          "id": "meeting_zero",
+          "name": "HB Apply Absolute Load Values",
+          "library": "HB Apply Absolute Load Values",
+          "col": 3.95,
+          "lane": 2.35,
+          "inputs": [
+            {
+              "name": "_rooms",
+              "from": "pick_meeting",
+              "out": "i"
+            },
+            {
+              "name": "person_count_",
+              "value": "0",
+              "width": 110
+            }
+          ],
+          "outputs": [
+            "rooms"
+          ],
+          "note": "Zero the meeting room count explicitly. Keep its schedule and other loads.",
+          "writes": {
+            "room:Meeting room": {
+              "people.source": "Room override",
+              "people.design": 0,
+              "people.per_m2": 0,
+              "people.mean": 0
+            }
+          }
+        },
+        {
           "id": "people",
           "name": "Create Phius People",
           "col": 5.45,
@@ -464,12 +517,7 @@
           ],
           "inputs": [
             {
-              "name": "_hb_rooms",
-              "from": "hb_rooms",
-              "out": "hb_rooms_"
-            },
-            {
-              "name": "_occupied_room",
+              "name": "_room",
               "from": "pick_office",
               "out": "i"
             },
@@ -516,7 +564,7 @@
             "names_copy",
             "days_copy",
             "spaces_copy",
-            "hb_rooms_",
+            "room_",
             "person_count_",
             "occupancy_sch_"
           ],
@@ -526,24 +574,19 @@
             "names_copy": "Office",
             "days_copy": "250",
             "spaces_copy": "Open office\tOffice\t7\t18\t50\t0\t16\t16\t16\t16\t16\t0\t0",
-            "person_count_": [
-              16,
-              0,
-              0,
-              0
-            ],
+            "person_count_": 16,
             "occupancy_sch_": {
               "sample": "office_staff"
             }
           },
-          "note": "Fixed office example. Four Rooms, counts and schedules in Room order. The staff use both spaces. Only the open office receives people gains. The building result is for the estimator.",
+          "note": "Pass the selected Room and its name through. The count, schedule, estimator results and other Excel fields are fixed office examples.",
           "writes": {
             "review:Office": {
               "office.pattern": "Office · 250 days/year",
               "office.space": "Open office · 07–18 · 50 weeks · 0% absence",
               "office.week": "16 16 16 16 16 0 0",
-              "office.counts": "16, 0, 0, 0 · open office, meeting room, corridor, restroom",
-              "office.schedules": "Staff hours, then three original schedules",
+              "office.counts": "Open office · 16",
+              "office.schedules": "One staff schedule · 2,750 occupied hours",
               "office.estimator": "Group 16 · building 8",
               "office.copy": "Pattern name · annual days · tab-separated space inputs"
             }
@@ -560,7 +603,7 @@
             {
               "name": "_rooms",
               "from": "people",
-              "out": "hb_rooms_"
+              "out": "room_"
             },
             {
               "name": "person_count_",
@@ -571,31 +614,13 @@
           "outputs": [
             "rooms"
           ],
-          "note": "Override the four People counts. The Program schedules still give 64,240 person-hours at this point.",
+          "note": "Override the office count only. Its original schedule still gives 64,240 person-hours at this point.",
           "writes": {
             "room:Open office": {
               "people.source": "Room override",
               "people.design": 16,
               "people.per_m2": 0.08,
               "people.mean": 7.3333
-            },
-            "room:Meeting room": {
-              "people.source": "Room override",
-              "people.design": 0,
-              "people.per_m2": 0,
-              "people.mean": 0
-            },
-            "room:Corridor": {
-              "people.source": "Room override",
-              "people.design": 0,
-              "people.per_m2": 0,
-              "people.mean": 0
-            },
-            "room:Restroom": {
-              "people.source": "Room override",
-              "people.design": 0,
-              "people.per_m2": 0,
-              "people.mean": 0
             }
           }
         },
@@ -620,7 +645,7 @@
           "outputs": [
             "mod_obj"
           ],
-          "note": "Only the first schedule changes. The downstream results below come from the separate office test. The canvas ends at mod_obj.",
+          "note": "Apply the staff schedule to the office alone. The downstream figures come from the separate four-Room test.",
           "writes": {
             "room:Open office": {
               "people.mean": 5.0228,

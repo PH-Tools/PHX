@@ -89,12 +89,17 @@ def preview_code(spec):
                     "from honeybee_energy.lib.scheduletypelimits import schedule_type_limit_by_identifier",
                     "weekday = [0]*7 + [1]*11 + [0]*6",
                     "hours = [0]*24 + (weekday*5 + [0]*48)*50 + [0]*336",
-                    "staff = ScheduleFixedInterval('Office_staff_sample', hours, schedule_type_limit_by_identifier('Fractional'))",
-                    "occupancy_sch_ = [staff] + [r.properties.energy.people.occupancy_schedule for r in _hb_rooms[1:]]",
+                    "fraction = schedule_type_limit_by_identifier('Fractional')",
+                    "occupancy_sch_ = ScheduleFixedInterval('Office_staff_sample', hours, fraction)",
                 ]
             )
+        elif name == "spaces_copy" and "room_" in spec["outputs"]:
+            # Only the Room name comes from the wire. The other twelve entries are fixed examples.
+            lines.append("spaces_copy = _room.display_name + " + repr("\t" + value.split("\t", 1)[1]))
         else:
             lines.append(name + " = " + repr(value))
+    if "room_" in spec["outputs"]:
+        lines.append("room_ = _room")
     if "hb_rooms_" in spec["outputs"]:
         lines.append("hb_rooms_ = _hb_rooms")
     return "\n".join(lines) + "\n"
