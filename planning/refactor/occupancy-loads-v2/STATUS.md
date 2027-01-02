@@ -9,9 +9,12 @@ ISSUE: none yet
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
 **Show each design on the live Grasshopper canvas first. Keep chat brief.**
-**Next: real multifamily walkthrough.** The single-family workflow is documented
-in the project's QA/QC index. See [project records](METHOD.md#project-records).
-Use actual wiring and final PHX quantities. Defer REVIVE to a separate refactor.
+**Single-family and multifamily walkthroughs recorded.** See the respective project
+QA/QC indexes and [project records](METHOD.md#project-records). Keep REVIVE separate.
+Next compare the existing multifamily mock with a project workflow where PH Spaces
+represent apartments, several apartments share one HB Room and manual load totals
+feed the setters. Distinguish unit counts, appliance quantities and reference periods.
+Compare the live output and the saved export separately. No implementation decisions.
 The public [four-Room example](RESIDENTIAL.md#one-call-or-two) is synthetic.
 One Add receives the entire dwelling's Room list and the residential
 default set. PHX, METr and WUFI all give one dishwasher with quantity one.

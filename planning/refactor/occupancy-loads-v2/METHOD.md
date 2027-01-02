@@ -29,9 +29,9 @@ asking for this restart. He has not confirmed each of them one by one.
 
 ## Project records
 
-For a real example, start in the selected project's `11_QAQC/.index.md` and look
-for the occupancy and appliance workflow. Keep the record there and link it from
-the project index. Keep names, paths, screenshots and measured project data out
+For a real example, start in the selected project's `11_QAQC/.index.md` or
+`11 QAQC/.index.md` and look for the occupancy and appliance workflow. Keep the
+record there and link it from the index. Keep names, paths, screenshots and measured project data out
 of this public repository. The public bench uses synthetic examples.
 
 Record the live Room order, tree paths, source panels, Program and overrides,
