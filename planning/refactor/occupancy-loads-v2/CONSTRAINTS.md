@@ -65,6 +65,14 @@ After seeing the sketch with the name, annual days and weeks on Create Phius Peo
 **Reading of the answer.** Show a single Phius component in the office mock. Keep annual pattern days
 and weeks of occupancy as two inputs on it.
 
+He asked what `_occupied_room` did. After discussing the four Rooms and the separate selection in Mock A,
+he clarified who chooses the Room receiving the load.
+
+> right, if the occupancy is for a specific room, we expect the user to pass in *that* room.
+
+**Reading of the answer.** The modeler selects the Room directly. For the 16 staff, that is the open office.
+The statement leaves open which component receives the Room first.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

@@ -150,7 +150,13 @@ Excel recalculated **16** for the group and **8** for the building. Checked the 
 Multiple patterns, repeated pastes on a populated project and direct clipboard transfer from Grasshopper remain
 untested.
 
-**Maintainer.** The modeler is responsible for what is wired. No inference or correction of an omission.
+**Maintainer.** For a Room-specific assignment, the modeler passes in that Room. No inference or correction
+of an omission.
+
+**Read, run.** Mock A still takes both the four Rooms and a selection. Its fixed example supplies three
+explicit zeros. Applying 16 to the open office alone leaves the meeting room's Program People in place
+(21.53 design occupants). To reproduce this example on separate wires, the meeting room needs its own
+zero on `person_count_`. The corridor and restroom already have zero people.
 
 **Mock.** The one estimator row accounts for all staff in the four connected Rooms.
 The open office contributes 16 and the other three Rooms contribute no extra people. If a separate visitor
