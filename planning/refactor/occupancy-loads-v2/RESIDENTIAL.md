@@ -161,11 +161,11 @@ The current sketch keeps a single link on People and assumes the Program comes f
 ## Live two-Room house
 
 **Run in Grasshopper.** The current single-unit row has two stacked 100 m² Rooms. The existing
-Set Res Occupancy inputs are 0, 1 bedrooms and 0, 2 people. The blue row below branches from
-Create Spaces after HB Solve Adjacency. Both rows use the same geometry.
+Set Res Occupancy inputs are 0, 1 bedrooms and 0, 2 people. The blue mock initially branched from
+Create Spaces after HB Solve Adjacency. It now has its own copy of the geometry and Create Spaces.
 
 ```text
-Create Spaces above ────────────────────────┐
+Create Spaces ──────────────────────────────┐
 1 unit + 1 bedroom → Create Dwelling ───────┴→ Set Dwelling ─┬→ Get Occupancy → 1 bedroom, 2 people, 1 unit
                                                          └→ Set Residential Program → Bldg Segment
 ```
@@ -212,6 +212,40 @@ and serializes the field. The schema accepts it. In both examples, giving one Ro
 under the same Segment identifier triggered a conflict when saving the Model to a dictionary.
 Retiring a visible input and deleting the stored field are separate decisions. The apartment canvas
 still has a wire to this pin. The house mock leaves it empty.
+
+## Two units across three Rooms
+
+**Run on the existing canvas.** Follow the [maintainer's unit labels](CONSTRAINTS.md#residential-walkthrough--2027-01-01).
+The three stacked Rooms each have 100 m² of floor area. The index on Split List is 1.
+The first output is the single Room. Room names below are from this solve.
+
+| Unit | Split output | Rooms | Existing bedroom entries | Existing people entries | EnergyPlus peak per Room |
+| --- | --- | --- | --- | --- | --- |
+| A | List B | Room 14, Room 15 | 0, 1 | 0, 2 | 1, 1 |
+| B | List A | Room 13 | 1 | 2 | 2 |
+
+**Rule and calculator.** Each one-bedroom home has two residents under §1.4.4.8.
+Recalculated the two unit types in a scratch copy of the official multifamily workbook in Excel.
+It gave two units, two bedrooms and four residents. Only occupancy was checked.
+
+**Run, written.** The live row has two Set Residential Program components feeding one Bldg Segment.
+For comparison, passed both Set Res Occupancy results together through one call to the installed
+Program worker in Grasshopper. It grouped the three Rooms by dwelling. Applied the same Segment
+to the output copies. Both runs gave two units and four residents in METr JSON and WUFI-Passive XML.
+METr had two dishwashers in each run. In EnergyPlus 24.1 all 26,280 hourly Room counts matched
+between runs. The building had 25,258 person-hours, about 2.88 people on average. Both simulations
+finished with 19 warnings and no severe errors. No PHPP run or application-level METr or WUFI check.
+
+**Control.** Assigned the same existing dwelling to all three copies before the one Program call,
+leaving the per-Room PH counts in place. PHX still had four residents, but both files now gave
+one unit, METr had one dishwasher, and the Program distributed the peak equally across all three Rooms.
+A correct resident total alone misses that error.
+
+**Open sketch.** One Create Dwelling could describe a one-bedroom home. Each Set Dwelling could
+give the Rooms on its branch a distinct household identifier, shared within that branch. The other
+interpretation makes Create Dwelling identify one particular household. That requires two creations
+here, even though their inputs match. The test above used today's assignments. Neither alternative
+has been implemented or added to the two-unit canvas row.
 
 ## Check limits
 

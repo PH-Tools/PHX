@@ -8,11 +8,15 @@ ISSUE: none yet
 # Status
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
-Continue with the [live two-Room house](RESIDENTIAL.md#live-two-room-house). The maintainer
+Continue with [two units across three Rooms](RESIDENTIAL.md#two-units-across-three-rooms).
+One Program call after two separate assignments matched the existing row's hourly occupancy.
+The next question is whether reusing one Create Dwelling output gives two independent households
+when set on separate branches, or whether the modeler creates each household separately.
+The maintainer
 [prefers](CONSTRAINTS.md#residential-walkthrough--2027-01-01) Create Dwelling followed by Set Dwelling,
 with a shared PhDwelling on People. The [Building Segment comparison](RESIDENTIAL.md#building-segment-precedent)
 and [People replacement checks](RESIDENTIAL.md#keeping-the-link-on-people) are complete.
-Review the fixed Create Dwelling and Set Dwelling mocks with the maintainer. The installed downstream
+In the [single-unit mock](RESIDENTIAL.md#live-two-room-house), the installed downstream
 components read one dwelling, one bedroom and two residents using the current Room fields.
 The [Bldg Segment unit input](RESIDENTIAL.md#unit-count-on-bldg-segment) stopped supplying PHX's
 case count in 2023. Its retirement, the new storage format and full reset behavior remain open.

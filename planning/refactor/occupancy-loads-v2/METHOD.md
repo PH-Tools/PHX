@@ -88,14 +88,15 @@ An empty slot list means he has not started it.
   | Row title | Group name begins | Bounds (x, y) | How it got there |
   | --- | --- | --- | --- |
   | SINGLE-UNIT \| EXISTING | no name | (19, 31) to (2042, 460) | Updated by the maintainer. Two Rooms, one bedroom and two residents. |
-  | SINGLE-UNIT \| MOCK A | `MOCK A single-family ·` | (32, 508) to (2042, 932) | Added separately below the house. Branches from the existing Create Spaces. |
-  | MULTI-UNIT \| EXISTING | `EXISTING apartment ·` | (48, 996) to (2993, 1839) | Drawn by script, then arranged by the maintainer |
-  | NON-RES \| EXISTING | `EXISTING non-residential ·` | (72, 2718) to (2639, 3312) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
+  | SINGLE-UNIT \| MOCK A | `MOCK A single-family ·` | (23, 764) to (2032, 1339) | The maintainer gave the mock its own geometry and Create Spaces. |
+  | TWO-UNITS \| EXISTING | no name | (2111, 44) to (4346, 615) | Added by the maintainer. One Room above the split wire on List A, two below on List B. |
+  | MULTI-UNIT \| EXISTING | `EXISTING apartment ·` | (66, 2167) to (3010, 3010) | Drawn by script, then arranged by the maintainer |
+  | NON-RES \| EXISTING | `EXISTING non-residential ·` | (81, 3537) to (2647, 4130) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
 
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
-  The `OFFICE CHECK` group below it (100, 3795 to 3136, 4921) uses real components to test custom Programs.
+  The `OFFICE CHECK` group below it (109, 4614 to 3144, 5739) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
-  The `MOCK A non-residential` group (112, 5060 to 4127, 5988) has since been rearranged. Split List sends
+  The `MOCK A non-residential` group (121, 5878 to 4372, 6806) has since been rearranged. Split List sends
   the office to Set Phius People and the remaining Rooms to HB Apply Absolute Load Values with zero people.
   Merge feeds Bldg Segment. Phius Certification now has non-residential category and office use wired.
   Set Phius People retains the group preview and three Excel panels. The building panel is gone. The bench drawing

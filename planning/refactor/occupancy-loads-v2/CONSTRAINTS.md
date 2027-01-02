@@ -136,6 +136,17 @@ While reviewing that row, he asked whether Bldg Segment still needs an input for
 **Reading of the question.** Check the [history, consumers and file output](RESIDENTIAL.md#unit-count-on-bldg-segment).
 No change to the installed component or stored field was requested.
 
+He added a second residential case to the canvas. The screenshot sits between the two parts of
+the following sentence.
+
+> ok, next: lets consider how this might work on a more complex scenario (just added to the canvas) 2 units . Unit-
+
+> A has 2-Rooms, and Unit-B has 1-room
+
+**Reading of the example.** Follow the unit names in his description. The Split List output called
+List B feeds Unit A, and List A feeds Unit B. The [two-unit comparison](RESIDENTIAL.md#two-units-across-three-rooms)
+leaves open whether one Create Dwelling output can be reused for two separate households.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his
