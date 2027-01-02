@@ -91,6 +91,19 @@ He then asked how far the assignment could be combined and whether it needs the 
 the headcount alone. For this office, the count needs a floor area to become a density. Show Set Phius
 People on the canvas with the selected Room and leave the separate meeting room override in place.
 
+After comparing the building total in PHX and Excel, he asked where the calculation belongs.
+
+> ok, so can't we just fix that in PHX then? (obviously we're not fixing anything now - this is 100% planning only)
+
+> ok, so do we even need the 'building_people_' output on the GH component then? Doesn't seem like it?
+
+After discussing removal of the building output while keeping the group and Excel panels, he asked to move on.
+
+> good. update the canvas. It seems to me that the non-res is actually the simpler case. it aligns better to the honeybee model here data is stored on a 'per room' basis. The more complex scenario are the two residential cases. Unless there is something else important we're still missing for non-res, I'd like to look at occupancy for those resi cases next?
+
+**Reading of the answer.** Remove the building total from this Room mock. Keep the PHX work in planning
+and walk through how the modeler enters residential occupancy.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his

@@ -31,7 +31,9 @@ in Excel 16.118.1. Replaced the sample inputs with one office pattern and one oc
 other three Rooms get explicit zeros, and Merge feeds Bldg Segment. Captured copies of all four Rooms
 after that component. At first `phius_certification_` was unwired. A second live capture included
 Phius Certification with `4-Office` wired to `building_use_type_` and `building_category_type_` empty.
-The mock's **8** is a sample panel value. It does not feed Bldg Segment.
+The former **8** panel displayed a fixed sample. Removing that output and panel left the office Room
+connected to Merge. A fresh capture with both non-residential category and office use wired gave **16**
+for the group, zero in the other Rooms and **5** for the building in both files. The estimator still gives **8**.
 
 Converted this HBJSON with PHX at `316ae1a` and read the files back. Both writers took the same
 single zone's [occupant quantity](../../../PHX/model/building.py#L167). The controls changed only
@@ -178,6 +180,13 @@ PH periods to [an annual mean](../../../PHX/from_HBJSON/create_schedules.py#L341
 to **8**. A change to rounding alone would give 6. A custom Program can match the hourly people while the PH
 case still loses the operating window and days.
 
+## Two Rooms on one pattern
+
+**Run.** Split the 16 desks between two occupied offices with 10 and 6 staff and the same Office pattern.
+The estimator port returned one group of 16 and a building count of 8. Both space rows displayed the
+same group total. Adding those two displayed quantities would count the group twice. The one-Room
+sketch leaves grouping across Rooms open. This check used the port only.
+
 ## Grasshopper to Excel · Mock A
 
 **Maintainer.** [Workflow in his words](CONSTRAINTS.md#office-walkthrough--2027-01-01). Author the inputs and
@@ -191,7 +200,7 @@ Changing the estimator panels does not recalculate the example.
 ```text
 List Item 0 → open office ───────┐
 Pattern name and annual days ────┼─→ Set Phius People → open office with 16 people and staff schedule
-Hours, weeks, absence ───────────┤          └─────────→ group, building and Excel panels
+Hours, weeks, absence ───────────┤          └─────────→ group and Excel panels
 Daily maxima, Monday to Sunday ──┘
 
 List Item 1 → meeting room + 0 ───→ HB Apply Absolute Load Values → meeting room

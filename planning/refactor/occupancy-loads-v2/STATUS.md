@@ -7,20 +7,27 @@ ISSUE: none yet
 
 # Status
 
-**In progress · 2027-01-01.** [Office occupancy](OFFICE.md) now covers the library and custom Program rows.
+**In progress · 2027-01-01.** [Residential occupancy](RESIDENTIAL.md) is next. The live one-Room house
+has blank counts. In the three-Room bench house, entering 3 bedrooms and 4 people as single values
+gives 12 residents in both files. The lists give 4. Set Residential Program changes the hourly meaning
+of 4 from mean to peak. For the five apartments Excel and both files agree on 12 residents.
+The first open question is how the modeler enters one household across several Rooms.
+
+[Office occupancy](OFFICE.md) now covers the library and custom Program rows.
 The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count is 5 against 8 in Excel.
 The maintainer wants to work in Grasshopper and copy the inputs to Excel for the certification record.
 The modeler owns the wiring. The assignment overrides existing Program People. Two standard Honeybee
 components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
 per Room. In Mock A, Set Phius People now returns the open office with the example count and schedule
 assigned. Its People load and hourly values matched the two standard components in Grasshopper.
-The Excel row reads that Room's name. The calculator results are fixed examples.
+The Excel row reads that Room's name. The group preview is a fixed example. The Room mock no longer
+shows a building total. The live Segment now has non-residential category and office use wired.
 The [merged canvas recheck](OFFICE.md#building-count-recheck-on-the-merged-mock-a-wire) found a residential
 default on Bldg Segment. With office use alone the files still have 0. With non-residential category
 they have 5, even with 250 explicit pattern days. The office group stays at 16. Excel confirmed 8 for the building.
 The [45-week check](OFFICE.md#what-phx-can-calculate-from-the-room) preserved the Room hours and independent
 pattern days in an existing ScheduleRuleset through HBJSON. This office needs no extra modeler input.
-Multiple groups and schedules without PH periods remain open. Planning only.
+Shared patterns across Rooms and schedules without PH periods remain open. Planning only.
 
 ## What is here
 
@@ -33,10 +40,10 @@ Multiple groups and schedules without PH periods remain open. Planning only.
 ## What is not here
 
 - No approved components, pins, fields or implementation plan.
-- No worked calculator example for the other loads or either residential building.
+- No worked calculator example for the other loads.
 - No description of PH-Composer's export. A checkout exists at `ph-composer/ph-composer-skp`; one subagent saw that it
   writes the same dwelling and equipment objects, and traced no further.
-- No teardown of the multifamily, non-residential lighting, hot-water or criteria calculators. See
+- No full teardown of the multifamily, non-residential lighting, hot-water or criteria calculators. See
   [RULES.md](RULES.md).
 
 ## Waiting on the maintainer

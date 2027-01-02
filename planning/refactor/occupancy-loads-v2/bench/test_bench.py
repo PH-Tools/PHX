@@ -90,10 +90,8 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
     assert len(fields) == 13 and example["spaces_copy"] == "\t".join(
         fields
     ), "Match the static copy panel to the office inputs, including all seven daily maxima in weekday order."
-    assert (example["group_people_"], example["building_people_"]) == (
-        "16",
-        "8",
-    ), "Recheck the synthetic example in Excel and update OFFICE.md before changing these results."
+    assert example["group_people_"] == "16", "Recheck the office group in Excel before changing this result."
+    assert "building_people_" not in example, "The Room preview has no building total."
 
 
 def test_set_phius_people_returns_the_office_and_leaves_the_meeting_override_separate():
@@ -106,7 +104,6 @@ def test_set_phius_people_returns_the_office_and_leaves_the_meeting_override_sep
     assert set(people["outputs"]) == {"room_", *people["show_preview"]}
     assert set(people["show_preview"]) == {
         "group_people_",
-        "building_people_",
         "names_copy",
         "days_copy",
         "spaces_copy",

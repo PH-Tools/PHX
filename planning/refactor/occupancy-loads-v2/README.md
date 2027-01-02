@@ -10,7 +10,7 @@ ISSUE: none yet. The maintainer has not opened a coordinating issue for this res
 This folder is the starting point for a new design of how occupancy and loads are authored in the Honeybee-PH
 Grasshopper components and carried by PHX to EnergyPlus, METr, WUFI-Passive and PHPP.
 
-**The first office sketch is under discussion.** The starting evidence, rules and bench are separate from
+**The walkthrough has moved from office to residential occupancy.** The starting evidence, rules and bench are separate from
 the new mock. See [STATUS.md](STATUS.md) for what the maintainer has confirmed and what remains open.
 
 ## Three rules before anything else
@@ -52,6 +52,7 @@ carried into this folder. What it decided has not, and neither have his clicks o
 6. [RULES.md](RULES.md) — the Phius and PHI sections and calculators, where they are, and how far each is prepared.
 7. [METHOD.md](METHOD.md) — how to work: the Grasshopper canvas, the board page, the tools, the checkouts.
 8. [OFFICE.md](OFFICE.md) — the first worked example, including the assumptions that the current row lacks.
+9. [RESIDENTIAL.md](RESIDENTIAL.md) — the house and apartment counts, Room inputs and hourly results.
 
 [bench/](bench/) holds the tools. [test_base.py](test_base.py) keeps this folder free of the earlier attempt.
 

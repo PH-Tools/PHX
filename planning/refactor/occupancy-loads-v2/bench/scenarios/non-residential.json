@@ -510,7 +510,6 @@
           "lane": 0,
           "show_preview": [
             "group_people_",
-            "building_people_",
             "names_copy",
             "days_copy",
             "spaces_copy"
@@ -560,7 +559,6 @@
           ],
           "outputs": [
             "group_people_",
-            "building_people_",
             "names_copy",
             "days_copy",
             "spaces_copy",
@@ -568,7 +566,6 @@
           ],
           "preview": {
             "group_people_": "16",
-            "building_people_": "8",
             "names_copy": "Office",
             "days_copy": "250",
             "spaces_copy": "Open office\tOffice\t7\t18\t50\t0\t16\t16\t16\t16\t16\t0\t0",
@@ -584,7 +581,7 @@
               "office.week": "16 16 16 16 16 0 0",
               "office.counts": "Open office · 16",
               "office.schedules": "One staff schedule · 2,750 occupied hours",
-              "office.estimator": "Group 16 · building 8",
+              "office.estimator": "Group 16",
               "office.copy": "Pattern name · annual days · tab-separated space inputs"
             },
             "room:Open office": {

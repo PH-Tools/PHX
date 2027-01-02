@@ -94,9 +94,10 @@ An empty slot list means he has not started it.
   The separate `WORKED OFFICE` group below the office row holds text only. It records one run, with no live wires.
   The `OFFICE CHECK` group below it (100, 3795 to 3136, 4921) uses real components to test custom Programs.
   The hourly data are internalized. The captions are static. See [OFFICE.md](OFFICE.md).
-  The `MOCK A non-residential` group (112, 5060 to 4107, 5681) has since been rearranged. Split List sends
+  The `MOCK A non-residential` group (112, 5060 to 4127, 5988) has since been rearranged. Split List sends
   the office to Set Phius People and the remaining Rooms to HB Apply Absolute Load Values with zero people.
-  Merge feeds Bldg Segment. Phius Certification now feeds that segment with office use and no category input. The bench drawing
+  Merge feeds Bldg Segment. Phius Certification now has non-residential category and office use wired.
+  Set Phius People retains the group preview and three Excel panels. The building panel is gone. The bench drawing
   still shows the earlier List Item branches. Preserve the live arrangement.
 - Check every library name and pin name in a read-only script first. A wrong name stops a drawing halfway and leaves
   objects in no group.
