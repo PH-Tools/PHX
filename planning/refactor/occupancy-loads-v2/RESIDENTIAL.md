@@ -277,10 +277,28 @@ EnergyPlus run. The separate calls in the last row each saw only part of A. The 
 why a shared identifier alone cannot distribute the loads. All Rooms of a household need to meet
 when those loads are calculated. The test used the existing workers and left the canvas unchanged.
 
+## Live two-unit mock
+
+**Run in Grasshopper.** The blue row below TWO-UNITS | EXISTING has its own three stacked
+100 m² solids. Split List at 1 and Entwine keep the existing order. The first branch holds
+Unit B alone. The second holds Unit A lower and upper. The Rooms by dwelling panel shows both.
+
+One Set Dwelling mock takes one unit and one bedroom per branch, fixed for this example.
+Each branch gets a distinct dwelling shared by the copied People loads. The mock also
+supplies the legacy counts to the installed occupancy worker. Get Occupancy and Set Residential
+Program each receive all three Rooms flattened. Bldg Segment receives the Program output
+with its unit input unwired.
+
+**Verified.** Both A Rooms shared one object and B had a different identifier after assignment
+and after Bldg Segment. No runtime messages. Get Occupancy read two units, two bedrooms and
+four residents. Final peaks were two in Unit B and one in each Room of A. After HBJSON readback
+both PHX files gave two units and four residents. METr JSON also held two dishwashers.
+No new hourly simulation for this mock.
+
 ## Check limits
 
 Read METr JSON and WUFI-Passive XML case counts from disk. Neither application was run for these
 residential checks. Used EnergyPlus 24.1 with Chicago weather, design days and hourly zone occupant
 counts for 8,760 hours in each run. The two live rows required HVAC template expansion. The four
 completed runs had warnings and no severe errors. Only occupant counts were checked in those runs.
-The new mock is in memory only. The existing rows and production code are unchanged.
+The mocks are in memory only. The existing rows and production code are unchanged.

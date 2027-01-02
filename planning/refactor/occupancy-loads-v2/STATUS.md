@@ -8,7 +8,8 @@ ISSUE: none yet
 # Status
 
 **Resume here · 2027-01-01.** Planning only. Follow the [README](README.md) read order and exclusions.
-Continue with [two units across three Rooms](RESIDENTIAL.md#two-units-across-three-rooms).
+**Show each design on the live Grasshopper canvas first. Keep chat brief.**
+Continue with the [live two-unit mock](RESIDENTIAL.md#live-two-unit-mock) below the existing row.
 One Program call after two separate assignments matched the existing row's hourly occupancy.
 The [maintainer confirmed](CONSTRAINTS.md#residential-walkthrough--2027-01-01) that reusing one
 PhDwelling means one dwelling. A combined Set Dwelling is also acceptable. Review the

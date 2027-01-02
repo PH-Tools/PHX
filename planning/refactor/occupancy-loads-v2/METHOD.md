@@ -10,7 +10,7 @@ asking for this restart. He has not confirmed each of them one by one.
 
 1. **A design question comes with a picture.** Draw the components, the wires and the data for each option. Keep the
    words to what the picture cannot show.
-2. **Work on the canvas.** Today's real components in one row. A design under discussion as a second row of mock
+2. **Show every design on the live canvas first.** Today's real components in one row. A design under discussion as a second row of mock
    components: nodes, pins, wires and a description, with no implementation.
 3. **Three buildings.** A single-family house, an apartment building, a non-residential building.
 4. **No edge cases of edge cases.** See rule 1 in the README.
@@ -90,6 +90,7 @@ An empty slot list means he has not started it.
   | SINGLE-UNIT \| EXISTING | no name | (19, 31) to (2042, 460) | Updated by the maintainer. Two Rooms, one bedroom and two residents. |
   | SINGLE-UNIT \| MOCK A | `MOCK A single-family ·` | (23, 764) to (2032, 1339) | The maintainer gave the mock its own geometry and Create Spaces. |
   | TWO-UNITS \| EXISTING | no name | (2111, 44) to (4346, 615) | Added by the maintainer. One Room above the split wire on List A, two below on List B. |
+  | TWO-UNITS \| MOCK A | `MOCK A two-units ·` | (2114, 762) to (4346, 1368) | Own geometry. Entwine feeds one combined Set Dwelling mock. [Wiring](RESIDENTIAL.md#live-two-unit-mock) |
   | MULTI-UNIT \| EXISTING | `EXISTING apartment ·` | (66, 2167) to (3010, 3010) | Drawn by script, then arranged by the maintainer |
   | NON-RES \| EXISTING | `EXISTING non-residential ·` | (81, 3537) to (2647, 4130) | Drawn by script, arranged by the maintainer, then two equipment components added as single objects |
 

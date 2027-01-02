@@ -154,6 +154,13 @@ Asked what he expects if the same Create Dwelling output feeds two Set Dwelling 
 Creating and assigning from the inputs together is also acceptable. The final component layout
 is open. This does not require supporting both forms.
 
+After the combined Set Dwelling sketch he clarified how to present each design step.
+
+> update the canvas with what you are thinking ( **ALWAYS** - the point of the canvas is so I can see what you are thinkig, rather than read walls of text)
+
+**Working instruction.** Put design ideas on the live Grasshopper canvas first. Keep chat brief.
+Preserve the existing rows and layout. Keep the document unsaved.
+
 ### Earlier statements
 
 Only statements he typed himself are here. His answers to multiple-choice cards are left out. Quotes keep his
