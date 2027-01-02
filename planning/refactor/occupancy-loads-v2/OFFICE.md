@@ -141,4 +141,38 @@ untested.
 **Mock.** Treat the occupied-space list as complete for the Rooms connected to Apply Phius Occupancy.
 In this example the open office contributes 16 and the other three Rooms contribute no extra people. None
 of their lighting or equipment changes. If a separate visitor group were left out, it would simply be absent.
-This precedence over Program People is a sketch assumption. It has not been selected as a general rule.
+
+## Standard Honeybee components
+
+**Maintainer.** The assignment overrides existing Program People. Check whether standard components can apply it.
+
+**Run.** Added a temporary branch to the live office row after Create Spaces. Passed its output through
+Add Process Equipment and Bldg Segment. Removed the branch after capture. All pre-existing objects kept
+their IDs and positions. The static sketch above is unchanged.
+
+In Room order (open office, meeting room, corridor, restroom), a single 16 on `person_count_` repeated four
+times, giving 64 design occupants. **[16, 0, 0, 0]** set all four Room overrides, including an explicit zero
+in the meeting room. The original Programs retained their densities. No meeting Program rebuild was needed.
+
+| Input to HB Apply Absolute Load Values and then HB Apply Room Schedules | EnergyPlus 24.1 · all 8,760 hours | METr and WUFI-Passive files · lighting pattern references |
+| --- | --- | --- |
+| Counts only, no schedule component | 7⅓ every hour, 64,240 person-hours | Four distinct patterns |
+| Counts and one staff schedule for all Rooms | 16 for 2,750 hours, zero otherwise, 44,000 person-hours | One shared pattern |
+| Counts and four schedules, changing only the office entry | Same 44,000 person-hours | Four distinct patterns |
+
+The third run used HB Deconstruct ProgramType, HB Deconstruct People and Replace Items to change the first
+schedule. Both [METr](../../../PHX/to_METr_JSON/metr_schemas.py#L1437) and
+[WUFI-Passive](../../../PHX/to_WUFI_XML/xml_schemas.py#L1978) use occupancy pattern references for lighting.
+The changed references alone do not establish a change in lighting energy.
+
+**Written, run.** With four schedules both files still gave **5** for the building and **16** for the office.
+The office pattern became 24 hours a day, 365 days a year with 68.61% absence. METr retained these values
+on load. WUFI-Passive was checked by XML readback. The annual averaging above still applies.
+
+**Read.** PHX already [reads detailed PH operating periods](../../../PHX/from_HBJSON/create_schedules.py#L357)
+when present. Even that path [averages building occupants over the year](../../../PHX/from_HBJSON/create_building.py#L560).
+The fixed interval schedule tested here carried only hourly values.
+
+**Mock.** A combined Create Phius People could supply counts and schedules in the same order as the Rooms.
+The two standard components already apply those values. The estimator's **8** is a separate building result.
+How the operating period, group and building result reach PHX through HBJSON remains open.

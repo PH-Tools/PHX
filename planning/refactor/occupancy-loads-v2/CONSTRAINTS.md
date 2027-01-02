@@ -26,8 +26,15 @@ only the open office is wired as occupied.
 
 > I don;t think I would Maybe I don't understand - if I accidentuially left something out or mis-wired something I would not expect the system to fix that for me. I'd expect the output to be wrong if the input is wrong
 
-**Reading of the answer.** No attempt to infer missing wires or correct the modeler's input. The answer does
-not specify how an existing Program's People load interacts with a new occupancy assignment.
+**Reading of the answer.** No attempt to infer missing wires or correct the modeler's input.
+
+Asked whether the occupancy assignment in the office sketch overrides existing Program People.
+
+> yes - I would expect it to override the existing Program People. So in the Mock-A, do you think there is a significant benefit to using a custom 'Apply Phius Occupancy' vs the standard honeybee-energy ''HB Apply Absolute Load Values' with its 'person_count_' ? It seems fine to have a combined 'create Phius People' component that setup up the schedule and what not, but If possible its prefferable to use the standard honeybee-energy components if we can? If not, its fine to create new ones - but double check ?
+
+**Reading of the answer.** Override the Program People on the connected Rooms. Prefer standard Honeybee
+components where they work. A combined calculator and schedule component is open for discussion.
+See the [office test](OFFICE.md#standard-honeybee-components).
 
 ### Earlier statements
 

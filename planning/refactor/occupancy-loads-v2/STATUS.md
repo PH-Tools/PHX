@@ -10,8 +10,9 @@ ISSUE: none yet
 **In progress · 2027-01-01.** [Office occupancy](OFFICE.md) now covers the library and custom Program rows.
 The custom row matches 44,000 person-hours in EnergyPlus. Its PHX building count is 5 against 8 in Excel.
 The maintainer wants to work in Grasshopper and copy the inputs to Excel for the certification record.
-The modeler owns the wiring. The static sketch takes the occupied-space list as complete. The next design
-point is how that assignment interacts with existing Program People in the connected Rooms.
+The modeler owns the wiring. The assignment overrides existing Program People. Two standard Honeybee
+components achieved the same 44,000 person-hours and kept distinct lighting patterns with one schedule
+per Room. Next, trace how the estimator's operating period and building count can reach PHX through HBJSON.
 
 ## What is here
 
@@ -66,4 +67,4 @@ point is how that assignment interacts with existing Program People in the conne
 2027-01-01 · The full PHX run reached the private PHPP replay failure tracked in
 [#591](https://github.com/PH-Tools/PHX/issues/591). The failing test was
 `test_aperture_export_replay_matches_golden_cell_state`. No cause investigated in this office walkthrough.
-5,093 passed, 4 skipped, 1 deselected, 1 failed. All 129 bench and repository rule checks passed separately.
+5,093 passed, 4 skipped, 1 deselected, 1 failed. Bench and repository rule checks passed separately.

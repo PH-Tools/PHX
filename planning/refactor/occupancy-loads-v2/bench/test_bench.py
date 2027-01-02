@@ -80,9 +80,10 @@ def test_office_preview_matches_the_inputs_pasted_in_excel():
     fields = [nodes["space"]["preview"]["space_"], pattern["_name"]]
     fields.extend(space[k] for k in ("_start_hour", "_end_hour", "_weeks_per_year", "_absence"))
     fields.extend(space["_max_mon_to_sun"].splitlines())
-    assert len(fields) == 13 and example["spaces_copy"] == "\t".join(fields), (
-        "Match the static copy panel to the office inputs, including all seven daily maxima in weekday order."
-    )
-    assert (example["group_people_"], example["building_people_"]) == ("16", "8"), (
-        "Recheck the synthetic example in Excel and update OFFICE.md before changing these results."
-    )
+    assert len(fields) == 13 and example["spaces_copy"] == "\t".join(
+        fields
+    ), "Match the static copy panel to the office inputs, including all seven daily maxima in weekday order."
+    assert (example["group_people_"], example["building_people_"]) == (
+        "16",
+        "8",
+    ), "Recheck the synthetic example in Excel and update OFFICE.md before changing these results."
